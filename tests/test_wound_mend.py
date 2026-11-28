@@ -7,9 +7,10 @@ The fixture's char1 has every characteristic at 10, so an arm's maximum is
 read from `wounds.maxima_of` rather than written here. The doors are called
 on a body set up by assignment to its Attributes: the writer's own rules
 are the business of tests/test_wound_states.py, and these tests ask only
-what the doors do to a body that is already hurt. Nothing calls the doors
-in production until Healing HL-T9; the census holds that
-(tests/test_client_state.py, `AWAITING_CALLER`).
+what the doors do to a body that is already hurt. First Aid's rule calls
+them from Healing HL-T9 (`world/treatment.py`, tests/test_treatment.py); the
+census holds `mend` to that one caller, which pushes
+(tests/test_client_state.py, `DOOR_WRITES`).
 
 WHAT EACH TEST PUTS PRESSURE ON
 -------------------------------

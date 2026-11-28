@@ -218,6 +218,19 @@ def _spy_stone(char):
 
 
 class TestTheStatue(_Clock):
+    def test_no_player_and_a_clock_stopped_past_its_time_is_stone_and_awake(self):
+        # Healing HL-T9, choice 2b: HL-T8's finding. Before HL-T9 the body
+        # turned to stone at `stop_clock` and kept `wound_unconscious`.
+        self.blow(8, "head", char=self.char2)
+        self.at(52.5)
+        wounds._wake_due(self.char2, NOW + 52.5)
+        self.at(120)
+        with _spy_stone(self.char2) as stone:
+            wounds.stop_clock(self.char2, "head")
+        self.assertTrue(self.char2.is_statue)
+        self.assertFalse(self.char2.attributes.has("wound_unconscious"))
+        stone.assert_called_once_with()
+
     def test_no_player_and_a_clock_is_no_statue_until_it_is_stopped(self):
         self.blow(6, "left_arm", char=self.char2)
         self.assertFalse(self.char2.has_account)
@@ -325,3 +338,29 @@ class TestNoWakingWhileAClockIsDue(_Clock):
         self.assertIn(wounds.COME_TO, _said(mine))
         self.assertFalse(self.char1.attributes.has("wound_unconscious"))
         self.assertEqual(self.char1.location, self.room1)
+
+    def test_a_clock_stopped_past_its_time_lets_the_body_come_to_now(self):
+        # Healing HL-T9, choice 2b: a clock held past its deadline (HL4)
+        # and then stopped. The waking alarm rang at the deadline, found the
+        # clock due and was not set again, so `stop_clock` is the reader
+        # that wakes the body; before HL-T9 it lay out until someone read it.
+        self.blow(8, "head")
+        self.at(52.5)
+        wounds._wake_due(self.char1, NOW + 52.5)
+        self.assertTrue(self.char1.attributes.has("wound_unconscious"))
+        self.at(120)
+        with mock.patch.object(self.char1, "msg") as mine:
+            self.assertTrue(wounds.stop_clock(self.char1, "head"))
+        self.assertIn(wounds.COME_TO, _said(mine))
+        self.assertFalse(self.char1.attributes.has("wound_unconscious"))
+
+    def test_a_clock_stopped_past_its_time_keeps_the_body_down_while_another_is_due(self):
+        self.blow(6, "left_arm")   # won: awake, a clock to NOW + 1260
+        self.at(1200)
+        wounds.knock_out(self.char1, "head", 1)   # out until NOW + 1260
+        self.blow(12, "chest")     # chest 6: a vital Major, its clock to NOW + 1252.5
+        self.at(1300)
+        with mock.patch.object(self.char1, "msg") as mine:
+            self.assertTrue(wounds.stop_clock(self.char1, "chest"))
+        self.assertNotIn(wounds.COME_TO, _said(mine))
+        self.assertTrue(wounds.unconscious(self.char1))

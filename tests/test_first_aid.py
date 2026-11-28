@@ -12,8 +12,8 @@ together. `first_aid` stands in a table of its own,
 reads (BD5), and `backfill_combat_skills` keeps its meaning on a database it
 has already run on.
 
-It is NOT in `improvable_skills`: the label and the call move together
-(HL6), in HL-T9, which builds the test that rolls it.
+It is in `improvable_skills` from HL-T9, which builds the test that rolls
+it: the label and the call move together (HL6).
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------
@@ -80,9 +80,9 @@ class TestTheTable(EvenniaTest):
     def test_it_is_not_a_combat_skill(self):
         self.assertNotIn("first_aid", skill_base.COMBAT_SKILL_TRAITS)
 
-    def test_it_is_not_trainable_yet(self):
-        # HL6: the label moves with the call, in HL-T9.
-        self.assertNotIn("first_aid", self.char1.improvable_skills)
+    def test_it_is_trainable(self):
+        # HL6: the label moved with the call, in HL-T9.
+        self.assertIn("first_aid", self.char1.improvable_skills)
 
 
 class TestOnCreation(EvenniaTest):

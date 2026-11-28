@@ -975,9 +975,9 @@ class TestPenaltyReachesHarvest(_PenaltyFixture, EvenniaCommandTest):
 
 
 # The physical rolls, counted per module: the six W3.1 classified (Rev 5,
-# Q1-Q3), the awake test (Survival Loop S3.3), the collapse test (S3.4) and
-# the wound's Resilience test (Wounds WN-T8), which add the physical modifier
-# and are physical too.
+# Q1-Q3), the awake test (Survival Loop S3.3), the collapse test (S3.4), the
+# wound's Resilience test (Wounds WN-T8) and First Aid's test (Healing
+# HL-T9), which add the physical modifier and are physical too.
 # forage rolls nothing; world/skillcheck.py is the roll itself (its forms in
 # ROLL_NAMES call skill_check) and is not a call site.
 ROLL_SITES = {
@@ -995,6 +995,10 @@ ROLL_SITES = {
     # creature has neither fatigue nor load. Not physical. A use that ever
     # takes a modifier is a call of its own, and counts here.
     "world/creature_wounds.py": 1,
+    # First Aid's test (Healing HL-T9): physical, the whole
+    # physical_modifier() (HL5, WN7's reason); its modifier is pinned in
+    # tests/test_treatment.py, an overloaded and Wearied healer included.
+    "world/treatment.py": 1,
 }
 ROLL_NAMES = ("skill_check", "opposed_check", "opposed_against")
 # The public forms of world/skillcheck.py that roll nothing, so a call to one

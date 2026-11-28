@@ -1028,12 +1028,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         modifier follows the load and the gauge (a timed craft reads it when
         it completes, not when it starts).
 
-        The nine physical rolls add this to their own modifiers: craft
+        The ten physical rolls add this to their own modifiers: craft
         (`MongooseCraftRecipe.do_craft`), `disassemble`, `scribe`, `repair`,
         `hunt` (as `attacker_mod`), `harvest`, the awake test
         (`world.fatigue.awake_test`, S3.3), the collapse test
-        (`world.fatigue.collapse_test`, S3.4) and the wound's Resilience test
-        (`wounds.resilience_test`, WN7). A new skill test decides
+        (`world.fatigue.collapse_test`, S3.4), the wound's Resilience test
+        (`wounds.resilience_test`, WN7) and First Aid's test
+        (`treatment.first_aid`, HL5; Healing HL-T9). A new skill test decides
         whether it is physical (the census in tests/test_encumbrance.py).
         A later penalty of the same kind is added here too, so the call sites
         never change.
@@ -1296,7 +1297,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     # D.1, DISPLAY ONLY. Skill keys that some call-site actually routes through
     # attempt_skill_improvement, so `progress` can say "(not yet trainable)"
-    # instead of drawing a bar that is guaranteed never to move. Perception,
+    # instead of drawing a bar that is guaranteed never to move. First Aid
+    # joined with its test (HL6; Healing HL-T9): the label and the call move
+    # together. Perception,
     # stealth and athletics have no call-site at all, and Resilience, Evade,
     # Unarmed and Brawn none until Stage 5's WN and ML slices (BD8); an empty
     # bar beside them reads as broken, and hiding the rows would hide the fact
@@ -1309,7 +1312,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # nothing else. tests/test_improvement_engine.py::TestImprovableSkillsSet
     # holds it against the call-sites and the harvest table so the drift is
     # caught rather than trusted.
-    improvable_skills = frozenset({"craft", "hunting"})
+    improvable_skills = frozenset({"craft", "hunting", "first_aid"})
 
     # C.3: per-login baseline of every skill's permanent level, captured in
     # at_post_puppet and diffed on demand by the `progress` command to show
@@ -1331,10 +1334,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
              "experience check on success" and stops failure from paying.
           2. Real difficulty: `meaningful` must be True. A call site passes
              meaningful=False when the task is too easy to teach, so AFK-farmable
-             work does not reward. Six call sites: craft (do_craft) and
+             work does not reward. Seven call sites: craft (do_craft) and
              disassemble pass meaningful= from world.knowledge.routine_for (the
-             E.2 trivial-work gate); repair, hunt-attack, hunt-harvest and scribe
-             pass the default -- each site says why.
+             E.2 trivial-work gate); repair, hunt-attack, hunt-harvest, scribe
+             and First Aid (`treatment.first_aid`, HL6) pass the default --
+             each site says why.
           3. Cooldown: at most one tick per skill per `improvement_cooldown` real
              seconds (Cooldowns contrib). The direct anti-spam rate-limiter -- a
              hunter firing many checks still banks only one improvement per window.
@@ -1398,10 +1402,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Presentation layer for on-use skill growth: the improvement primitive
         (world/improvement.py) stays pure and silent; every call site that fires
         a tick routes its result dict through here and messages the return. One
-        place for the copy across all SIX call sites (craft, repair, hunt-attack,
-        hunt-harvest, disassemble, scribe -- P-6), and the single seam the
-        threshold celebration composes onto. The count has been wrong here twice;
-        if you add a seventh, this line is part of the change.
+        place for the copy across all SEVEN call sites (craft, repair, hunt-attack,
+        hunt-harvest, disassemble, scribe -- P-6 -- and First Aid, whose rule
+        returns the result and whose command, `treat`, messages it: Healing
+        HL-T9, HL-T10), and the single seam the threshold celebration composes
+        onto. The count has been wrong here twice; if you add an eighth, this
+        line is part of the change.
 
         THREE OUTCOMES, ONE SIGNAL EACH (Stage 4.5, C.2 then D.1)
         ---------------------------------------------------------

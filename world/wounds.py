@@ -850,6 +850,21 @@ def unconscious(char):
     return False
 
 
+def knocked_out_by(char):
+    """
+    The location whose wound keeps the body out now, or None (Healing
+    HL-T9). First Aid's Serious row gives back consciousness *in the case
+    of the Abdomen, Chest or Head* (p. 50): its own location's, so the row
+    wakes the body only when this names the treated location.
+
+    Read through `unconscious`, so a time that has passed wakes the body
+    here as it does there.
+    """
+    if not unconscious(char):
+        return None
+    return _unconscious_record(char)["location"]
+
+
 def _wake_due(char, until):
     """
     The alarm (persistent; a module-level function, so the task handler can
@@ -857,7 +872,9 @@ def _wake_due(char, until):
     time it was set for is still the stored one and has passed: a later
     knock-out, a death or a revive has made it stale. A body with a clock
     due is not woken but left to that clock's alarm (`unconscious`), and
-    this alarm is not set again: the death removes what it would read.
+    this alarm is not set again: the death removes what it would read, and
+    a clock held past its deadline (HL4) and then stopped is read again by
+    `stop_clock`, which wakes the body then (Healing HL-T9, choice 2b).
     """
     record = _unconscious_record(char)
     if record is None or record["until"] != until:
@@ -1047,9 +1064,17 @@ def _clock_due(char, location, deadline):
 def stop_clock(char, location):
     """
     Stop a location's clock: the deadline is removed, so its alarm finds
-    nothing (§2's second choice). The function slice HL calls (treatment,
-    p. 87); nothing calls it in WN. A body with no player turns to stone once
-    nothing holds it.
+    nothing (§2's second choice). First Aid's Major row calls it (HL7, 1;
+    Healing HL-T9): it stabilises and wakes no one (p. 50).
+
+    A wound's unconsciousness is then read again (`unconscious`), and the
+    stored time decides (Healing HL-T9, choice 2b): a time that has passed
+    wakes the body now -- a vital Major Wound held past its deadline (HL4),
+    whose waking alarm rang while the clock was due and was not set again
+    -- and a time still to come is left to its alarm. Another clock due
+    keeps the body down. A body with no player turns to stone once nothing
+    holds it: `_come_to` sees to that for a body that wakes here, so it is
+    never stone with a wound's unconsciousness still stored.
 
     Returns:
         bool: True when there was a clock.
@@ -1062,15 +1087,19 @@ def stop_clock(char, location):
         char.db.wound_clocks = clocks
     else:
         char.attributes.remove("wound_clocks")
-    _stone_if_released(char)
+    if _unconscious_record(char) is not None:
+        unconscious(char)
+    else:
+        _stone_if_released(char)
     return True
 
 
 def revive(char):
     """
     Bring a body knocked out by a wound round now (p. 87: *the restoration
-    of a single Hit Point ... will revive them*). Written here for slice HL;
-    nothing calls it in WN.
+    of a single Hit Point ... will revive them*). First Aid's Serious row
+    for the location that knocked the body out, and its unconsciousness row,
+    call it (HL7, 1; Healing HL-T9).
 
     Returns:
         bool: True when there was a body to revive.

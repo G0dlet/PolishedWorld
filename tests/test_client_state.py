@@ -1040,6 +1040,8 @@ class TestPushCensus(EvenniaTest):
         ("commands/names_commands.py", "_layers_changed", "push_room"): 1,
         ("typeclasses/clothing.py", "ClothingWithBuffs.wear", "push_room_soon"): 1,
         ("typeclasses/clothing.py", "ClothingWithBuffs.remove", "push_room_soon"): 1,
+        # Healing HL-T9: First Aid's rule, `mend`'s one caller, after a won row
+        ("world/treatment.py", "first_aid", "push"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the
@@ -1094,13 +1096,17 @@ class TestPushCensus(EvenniaTest):
     # Healing HL-T7: the mark, `wound_tended`, and two doors for one
     # location. `heal` and `restore_at_respawn` empty the mark under the
     # callers they have. `mend` moves `body_damage`, which the panel shows,
-    # so it is a door -- in DOORS from now -- but its caller is HL-T9's:
-    # its writes stand in AWAITING_CALLER, and
-    # test_awaiting_doors_have_no_caller_yet fails the day the caller is
-    # written, when they move to DOOR_WRITES with it (lesson candidate 39).
+    # so it is a door -- in DOORS from HL-T7 -- whose caller was HL-T9's:
+    # from HL-T7 to HL-T9 its writes stood in a table of their own,
+    # AWAITING_CALLER, whose twin test failed the day the caller was written
+    # (lesson candidate 39). Healing HL-T9: the caller is First Aid's rule,
+    # `treatment.first_aid`, which pushes `char` after a won row, and the
+    # writes moved here; the table and its twin went with the debt.
     # `restore_use` and `mark_tended` move nothing in the snapshot (the
     # panel's health is the damage; the hands are not in it), so their
-    # writes are NOT_PANEL, as `stop_clock`'s are.
+    # writes are NOT_PANEL, as `stop_clock`'s are -- and stay so under their
+    # caller: the rule calls them, and `stop_clock` and `revive` too, but
+    # none is a door, since none moves what `char` shows.
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                         "wound_tended")
     DOOR_WRITES = {
@@ -1137,18 +1143,19 @@ class TestPushCensus(EvenniaTest):
             ("world/healing.py", "accrue", "char"),
         ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_tended')"):
             ("typeclasses/characters.py", "Character.at_character_death", "char"),
-    }
-
-    # Healing HL-T7: a door's writes before the door has its one caller,
-    # with the task that writes it. Counted as known writes; the twin test
-    # holds each door at no caller, so the debt cannot be paid unseen.
-    AWAITING_CALLER = {
-        ("world/wounds.py", "mend", "char.db.body_damage"): "HL-T9",
-        ("world/wounds.py", "mend", "char.attributes.remove('body_damage')"): "HL-T9",
-        ("world/wounds.py", "mend", "char.db.wound_states"): "HL-T9",
-        ("world/wounds.py", "mend", "char.attributes.remove('wound_states')"): "HL-T9",
-        ("world/wounds.py", "mend", "char.db.wound_tended"): "HL-T9",
-        ("world/wounds.py", "mend", "char.attributes.remove('wound_tended')"): "HL-T9",
+        # Healing HL-T9: `mend`, under First Aid's rule.
+        ("world/wounds.py", "mend", "char.db.body_damage"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('body_damage')"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mend", "char.db.wound_states"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('wound_states')"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mend", "char.db.wound_tended"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('wound_tended')"):
+            ("world/treatment.py", "first_aid", "char"),
     }
 
     # Healing HL-T8: the one thing the wound module keeps in `ndb`, the
@@ -1278,21 +1285,7 @@ class TestPushCensus(EvenniaTest):
     def test_every_current_write_is_known(self):
         self.assertEqual(
             self.writes,
-            set(self.GAUGE_WRITES) | self.NOT_PANEL | set(self.DOOR_WRITES)
-            | set(self.AWAITING_CALLER))
-
-    def test_awaiting_doors_have_no_caller_yet(self):
-        # The twin of AWAITING_CALLER (Healing HL-T7): each door there is
-        # counted by the census (in DOORS) and has no caller in production
-        # yet. When the named task writes the caller this fails, and the
-        # writes move to DOOR_WRITES with the caller, which must push.
-        awaiting = {(door, task) for (_rel, door, _t), task in self.AWAITING_CALLER.items()}
-        self.assertEqual(awaiting, {("mend", "HL-T9")})
-        for door, task in sorted(awaiting):
-            with self.subTest(door=door):
-                self.assertIn(door, self.DOORS)
-                called = {key: n for key, n in self.door_calls.items() if key[0] == door}
-                self.assertEqual(called, {}, f"{door} has a caller: {task} pays its debt now.")
+            set(self.GAUGE_WRITES) | self.NOT_PANEL | set(self.DOOR_WRITES))
 
     def test_the_treatment_note_has_one_writer(self):
         # Healing HL-T8: every assignment to `<x>.ndb.wound_treatment` in
