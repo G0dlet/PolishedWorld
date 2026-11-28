@@ -19,8 +19,9 @@ location when it is whole and for all at respawn (Healing HL-T7; HL7, 2).
 One thing is kept in `ndb` and not in `db`: `ndb.wound_treatment`, the
 treatments under way, which the clock's alarm asks before it kills and
 which dies with the timed-action slot at a reload (Healing HL-T8; HL4).
-Slice HL adds two doors for one location: `mend`, and `restore_use` for
-First Aid's Serious row (HL7, 4). A missing Attribute is an unhurt,
+Slice HL adds three doors for one location: `mend`, `restore_use` for
+First Aid's Serious row (HL7, 4), and `cure_maimed` for surgery (HL9, 1;
+Healing HL-T12a). A missing Attribute is an unhurt,
 unmarked, waking body with no clock and no mark. Readers test for a
 `Mapping`, never a `dict` (a stored dict comes back as a `_SaverDict`), and
 for a `Set`, never a `set` (a stored set comes back as a `_SaverSet`);
@@ -745,6 +746,44 @@ def restore_use(char, location):
     _check_one(location)
     states = states_of(char)
     if states.get(location) != DISABLED:
+        return False
+    kept = {key: state for key, state in states.items() if key != location}
+    if kept:
+        char.db.wound_states = kept
+    else:
+        char.attributes.remove("wound_states")
+    return True
+
+
+def cure_maimed(char, location):
+    """
+    Take *maimed* from one location: surgery's won test (HL9, 1; Healing
+    HL-T12a). `restore_use`'s form, for the state that door never takes.
+
+    Refused, with nothing written: a location that is not *maimed*;
+    *severed*, which has no cure while `SEVERED_ENABLED` is False and none
+    after either -- surgery re-attaches a limb *but this will not make it
+    usable* (p. 60; HL9, 7); and a location whose clock runs, which is
+    First Aid's Major row first, as `mend` refuses it (HL9, 2). The caller
+    asks the same things and gives a reason for each; this door is the last
+    word, not the first.
+
+    The damage is not touched, and no *disabled* is set at 0 Hit Points or
+    below: a location keeps one state, and the use of a limb at 0 is the
+    project's reading already (HL7, 4). `gear.held` reads an arm lazily
+    (GR22), so what the hand held is held again, if still carried. Nothing
+    in the snapshot moves (the panel's health is the damage), so the census
+    keeps the writes in NOT_PANEL.
+
+    Raises:
+        ValueError: for anything but a key of `body.LOCATIONS`.
+
+    Returns:
+        bool: True when *maimed* was taken.
+    """
+    _check_one(location)
+    states = states_of(char)
+    if states.get(location) != MAIMED or location in clocks_of(char):
         return False
     kept = {key: state for key, state in states.items() if key != location}
     if kept:

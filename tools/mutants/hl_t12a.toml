@@ -1,0 +1,113 @@
+# HL-T12a -- surgery's rule (Healing decomposition §11; HL9). The task was
+# split at its STOPP 0: the rule here, `operate` in HL-T12b, which carries
+# HLM52 (the time in real minutes).
+# Run: python3 tools/mutate.py tools/mutants/hl_t12a.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   HLM47 2 -- test_surgery: oneself refused; and the order of the reasons,
+#          whose untaught surgeon on herself now reads UNTAUGHT.
+#   HLM48 5 -- test_surgery: the lost operation and the fumble read *maimed*
+#          gone; and three tests whose second operation finds the arm cured
+#          by the first and is refused NOT_MAIMED: the lost-and-fumbled wear
+#          (80 read as 90), the modifier (no second test to read), and the
+#          push (a won operation that pushes nothing).
+#   HLM49 1 -- test_surgery: a lost and a fumbled operation each wear the kit.
+#          The won one still wears; the refusals wear nothing either way.
+#   HLM50 2 -- test_surgery: a running clock refused (the test is made, and
+#          the door's own refusal leaves *maimed*, so only the reason and the
+#          roll show it); and the order of the reasons, whose clocked arm
+#          with no kit now reads NO_KIT.
+#   HLM51 1 -- test_surgery: the untaught surgeon refused; she now makes the
+#          test at her base and loses it, wearing the kit. In the order test
+#          oneself comes first and hides it.
+#
+# Nothing here touches hl_t9.toml's regions: every `old` there still matches
+# exactly once in world/treatment.py (read before the run). hl_t9's HLM37
+# names test_seven_call_sites_in_the_game_code, now
+# test_eight_call_sites_in_the_game_code; its other name still matches, and
+# the harness needs one (tools/mutate.py, `expectation`).
+#
+# Run 2026-11-28 (sandbox; baseline 24 tests OK, 12 s; after the whole suite,
+# 2964 OK in 1524 s): all five killed, each by the tests the expectation
+# names, in the counts 2, 5, 1, 2 and 1 predicted, with --parallel 2.
+# HLM48's list, cut to three and +2 by the harness, was run in full by hand:
+# the five named above (the modifier test as an ERROR, its second test
+# missing). The source's sha256 was the same before and after.
+
+modules = [
+    "tests.test_surgery",
+]
+
+[[mutant]]
+id = "HLM47"
+# Oneself allowed.
+file = "world/treatment.py"
+old = '''    _check(location)
+    if patient is healer:
+        return ONESELF
+'''
+new = '''    _check(location)
+'''
+expect = [
+    "test_oneself_is_refused",
+    "test_the_reasons_come_in_their_order",
+]
+
+[[mutant]]
+id = "HLM48"
+# A lost test removing *maimed*.
+file = "world/treatment.py"
+old = '''    if not won:   # lost or fumbled: the time and the kit's wear (choice D)
+        return outcome
+'''
+new = '''    if not won:   # lost or fumbled: the time and the kit's wear (choice D)
+        wounds.cure_maimed(patient, location)
+        return outcome
+'''
+expect = [
+    "test_a_lost_operation_leaves_maimed_and_may_be_made_again",
+    "test_a_fumble_is_a_lost_test_and_starts_no_clock",
+    "test_a_lost_and_a_fumbled_operation_each_wear_the_kit_once",
+    "test_healing_at_plus_0_with_the_whole_physical_modifier",
+    "test_a_won_operation_pushes_char_once_and_a_lost_one_nothing",
+]
+
+[[mutant]]
+id = "HLM49"
+# The kit not worn on a lost test: worn only once the test is won.
+file = "world/treatment.py"
+old = '''    outcome["condition"] = kit.apply_wear(kit.OPERATION_WEAR)
+    won = check["success"]
+    if not won:   # lost or fumbled: the time and the kit's wear (choice D)
+        return outcome
+'''
+new = '''    won = check["success"]
+    if not won:   # lost or fumbled: the time and the kit's wear (choice D)
+        return outcome
+    outcome["condition"] = kit.apply_wear(kit.OPERATION_WEAR)
+'''
+expect = "test_a_lost_and_a_fumbled_operation_each_wear_the_kit_once"
+
+[[mutant]]
+id = "HLM50"
+# A running clock allowed.
+file = "world/treatment.py"
+old = '''    if location in wounds.clocks_of(patient):
+        return BLEEDING
+'''
+new = ""
+expect = [
+    "test_a_running_clock_is_refused",
+    "test_the_reasons_come_in_their_order",
+]
+
+[[mutant]]
+id = "HLM51"
+# The recipe not asked for.
+file = "world/treatment.py"
+old = '''    if not skill_base.knows_healing(healer):
+        return UNTAUGHT
+'''
+new = ""
+expect = "test_a_surgeon_who_does_not_know_the_recipe_is_refused"

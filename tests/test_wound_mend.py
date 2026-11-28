@@ -24,6 +24,10 @@ WHAT EACH TEST PUTS PRESSURE ON
 - `TestRestoreUse`: a limb at 0 or below loses *disabled* and keeps its
   damage (HL7, 4); another limb's state stays; *maimed* and *severed* are
   never taken (HLM25); what the hand held is held again (GR22).
+- `TestCureMaimed` (Healing HL-T12a; HL9, 1 and 7): surgery's door takes
+  *maimed* and keeps the damage; another location's state stays; *severed*,
+  *disabled*, nothing and a running clock are refused with nothing written;
+  one location only. The rule that calls it is tests/test_surgery.py's.
 - `TestTheMark`: a hurt location is marked once and an unhurt one never; the
   stored mark reads back through a `_SaverSet`; a new blow leaves it (p. 50);
   natural healing that makes a location whole takes its mark and leaves a
@@ -149,6 +153,47 @@ class TestRestoreUse(_Body):
         self.assertIsNone(gear.held(self.char1)[gear.RIGHT])
         wounds.restore_use(self.char1, "right_arm")
         self.assertEqual(gear.held(self.char1)[gear.RIGHT], stick)
+
+
+class TestCureMaimed(_Body):
+
+    def test_maimed_is_taken_and_the_damage_stays(self):
+        self.hurt(right_arm=2 * self.arm)
+        self.char1.db.wound_states = {"right_arm": wounds.MAIMED}
+        self.assertTrue(wounds.cure_maimed(self.char1, "right_arm"))
+        self.assertFalse(self.char1.attributes.has("wound_states"))
+        self.assertEqual(wounds.damage_of(self.char1), {"right_arm": 2 * self.arm})
+
+    def test_another_location_keeps_its_state(self):
+        self.char1.db.wound_states = {"right_arm": wounds.MAIMED,
+                                      "chest": wounds.MAIMED,
+                                      "left_leg": wounds.DISABLED}
+        self.assertTrue(wounds.cure_maimed(self.char1, "right_arm"))
+        self.assertEqual(wounds.states_of(self.char1),
+                         {"chest": wounds.MAIMED, "left_leg": wounds.DISABLED})
+
+    def test_severed_disabled_nothing_and_a_clock_are_refused(self):
+        cases = (
+            ({"right_arm": wounds.SEVERED}, None),
+            ({"right_arm": wounds.DISABLED}, None),
+            (None, None),
+            ({"right_arm": wounds.MAIMED}, {"right_arm": 1_000_600.0}),
+        )
+        for states, clocks in cases:
+            self.char1.attributes.remove("wound_states")
+            self.char1.attributes.remove("wound_clocks")
+            if states:
+                self.char1.db.wound_states = dict(states)
+            if clocks:
+                self.char1.db.wound_clocks = dict(clocks)
+            self.assertFalse(wounds.cure_maimed(self.char1, "right_arm"), (states, clocks))
+            self.assertEqual(wounds.states_of(self.char1), dict(states or {}),
+                             (states, clocks))
+
+    def test_one_location_only(self):
+        for location in (wounds.ALL, wounds.RANDOM, "arm"):
+            with self.assertRaises(ValueError, msg=location):
+                wounds.cure_maimed(self.char1, location)
 
 
 class TestTheMark(_Body):

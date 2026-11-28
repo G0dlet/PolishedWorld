@@ -1,6 +1,7 @@
 """
 Treatment: First Aid's rule (Healing Decomposition §10, Task HL-T9; Combat
-Design §4.4, HL1, HL5, HL6, HL7; *Legend* core pp. 50-51).
+Design §4.4, HL1, HL5, HL6, HL7; *Legend* core pp. 50-51), and surgery's
+(§11, Task HL-T12a; HL9; p. 60).
 
 The rule before the command (Healing Decomposition §2, the fourth choice):
 this module says which row a location is on, what refuses it, what the test
@@ -44,15 +45,27 @@ nothing and may be made again. A fumble is `FUMBLE_DAMAGE` to the treated
 location through `Character.apply_health_damage` with no `made` (HL7, 3;
 OQ-WN1; Wounds WN-T8, choice B), which pushes.
 
-THE PUSH: `wounds.mend` is a door and pushes nothing (WN-T4); this is its
-one caller, and pushes `char` for the patient after a won row
+THE PUSH: `wounds.mend` is a door and pushes nothing (WN-T4); `_mend` is
+its one caller, shared by both rules, and pushes `char` for the patient
+once after every won row and every won operation
 (tests/test_client_state.py, `DOOR_WRITES`). `stop_clock`, `revive`,
-`restore_use` and `mark_tended` move nothing in the `char` snapshot, which
-shows only what the damage gives (`NOT_PANEL`).
+`restore_use`, `mark_tended` and `cure_maimed` move nothing in the `char`
+snapshot, which shows only what the damage gives (`NOT_PANEL`).
+
+SURGERY (HL9; Healing HL-T12a): `surgery_refusal` says why an operation is
+refused -- oneself, the recipe not known, *severed*, a clock running, not
+*maimed*, no kit carried, a broken kit -- and `surgery` makes the Healing
+test at +0 with `physical_modifier()` whole, wears the kit once whatever
+the test gives, and on a won test takes *maimed* (`wounds.cure_maimed`),
+with one Hit Point on a critical to a hurt location. A fumble is a lost
+test: nothing permanent and no point (HL9, 4; HL-T12a's fifth choice, D,
+since a point through the writer would start the clock again at a Major
+Wound). `operate` (HL-T12b) is
+built around it as `treat` is around First Aid.
 
 Imports `wounds`, `skillcheck`, `skill_base`, `healing` and `client_state`,
 and nothing from `commands/` or `typeclasses/` (§2, the first choice): the
-healer's and the patient's own methods are called on the objects.
+healer's, the patient's and the kit's own methods are called on the objects.
 """
 
 from random import randint
@@ -85,6 +98,21 @@ SERIOUS_POINTS = 1
 
 # A fumble's damage to the treated location (p. 51).
 FUMBLE_DAMAGE = 1
+
+# Surgery (HL9; Healing HL-T12a). The skill, and a critical's point to a
+# hurt location (p. 60).
+SURGERY_SKILL = "healing"
+SURGERY_CRITICAL_POINTS = 1
+
+# The reasons an operation is refused (HL9, 2, 3 and 7), each a line in
+# `operate` (HL-T12b), in the order `surgery_refusal` asks them.
+ONESELF = "oneself"
+UNTAUGHT = "untaught"
+SEVERED = "severed"
+BLEEDING = "bleeding"
+NOT_MAIMED = "not_maimed"
+NO_KIT = "no_kit"
+KIT_BROKEN = "kit_broken"
 
 
 def _check(location):
@@ -177,6 +205,27 @@ def modifier_for(healer, patient, *, cloth):
     return modifier
 
 
+def _mend(patient, location, points):
+    """
+    `wounds.mend`'s one caller, and the push after a won test (HL-T12a, the
+    third choice). First Aid's Injured and Serious rows and surgery's
+    critical give their points here; every won First Aid row and every won
+    operation pushes `char` for the patient here, once, points or none.
+
+    `mend` is a door and pushes nothing (WN-T4), and the push census keeps
+    one caller per door (tests/test_client_state.py, `DOOR_WRITES`): two
+    rules that each called it would be two callers.
+
+    Returns:
+        int: points that landed (0 with no points, no location, or refused).
+    """
+    landed = 0
+    if points and location is not None:
+        landed = wounds.mend(patient, location, points)
+    client_state.push(patient, "char")
+    return landed
+
+
 def first_aid(healer, patient, location, *, cloth):
     """
     Make one First Aid test on `location` of `patient` and do what its row
@@ -237,13 +286,125 @@ def first_aid(healer, patient, location, *, cloth):
             points += CRITICAL_BONUS
     elif row == SERIOUS and not healing.is_blocked(patient):
         points = SERIOUS_POINTS
-    if points:
-        outcome["points"] = wounds.mend(patient, location, points)
+    # `_mend` before the mark: a location made whole is not marked
+    # (`mark_tended` refuses it). It pushes `char` once, for every won row.
+    outcome["points"] = _mend(patient, location, points)
     if location is not None:
         wounds.mark_tended(patient, location)
     # HL6: a won test teaches; the use is never routine (+0, a bandage and
     # minutes, one won test per location until it is whole), so
     # `meaningful` stays True (TestImprovementCallSiteCensus).
     outcome["improved"] = healer.attempt_skill_improvement("first_aid", check)
-    client_state.push(patient, "char")
+    return outcome
+
+
+def surgery_refusal(healer, patient, location, kit):
+    """
+    Why an operation on `location` of `patient` is refused now, or None
+    (HL9, 2, 3 and 7). Asked when `operate` begins and again by `surgery`
+    when its time is out (TR2). Rolls nothing and writes nothing.
+
+    In this order: `ONESELF`, since nobody operates on themselves (HL9, 3);
+    `UNTAUGHT`, a healer who does not know the healer's kit's recipe (HL3);
+    `SEVERED`, which has no cure (HL9, 7); `BLEEDING`, a clock still running,
+    which is First Aid's Major row first (HL9, 2); `NOT_MAIMED`; `NO_KIT`,
+    no kit or one the healer does not carry; `KIT_BROKEN`. A maimed location
+    with no damage -- a death empties the damage and keeps the state (WN9)
+    -- is not refused.
+
+    Args:
+        healer: the character who operates.
+        patient: the character operated on.
+        location (str): a key of `body.LOCATIONS`.
+        kit: the healer's kit, or None.
+
+    Raises:
+        ValueError: for any other `location`, before anything is asked.
+
+    Returns:
+        str or None: a reason, or None when the operation may be made.
+    """
+    _check(location)
+    if patient is healer:
+        return ONESELF
+    if not skill_base.knows_healing(healer):
+        return UNTAUGHT
+    state = wounds.states_of(patient).get(location)
+    if state == wounds.SEVERED:
+        return SEVERED
+    if location in wounds.clocks_of(patient):
+        return BLEEDING
+    if state != wounds.MAIMED:
+        return NOT_MAIMED
+    if kit is None or kit.location != healer:
+        return NO_KIT
+    if kit.is_broken:
+        return KIT_BROKEN
+    return None
+
+
+def surgery(healer, patient, location, kit):
+    """
+    Make one Healing test on `location` of `patient` and do what it says
+    (HL9; p. 60). What refuses is asked here, now (TR2).
+
+    THE TEST: `healing` at +0 with the healer's `physical_modifier()` whole,
+    as First Aid's (WN7's reason), and no penalty of its own; the trait is
+    made here if it is missing (`skill_base.ensure_healing`, OQ-HL7).
+
+    THE KIT is worn once as soon as the test is made, whatever it gives --
+    won, lost or fumbled (HL9, 4 and 6) -- by the kit's own
+    `OPERATION_WEAR`. A refused operation wears nothing.
+
+    WHAT IT DOES: won, *maimed* is taken (`wounds.cure_maimed`), and a
+    critical gives `SURGERY_CRITICAL_POINTS` if the location is hurt
+    (`_mend`, which pushes). Lost, nothing more: it may be made again.
+    **A fumble is a lost test** (HL-T12a's STOPP 0, the fifth choice, D):
+    the book's *permanently maimed* is not built (HL9, 4), and neither is
+    the lock's one point through the writer. The operated location stands
+    at a Major Wound nearly always -- its clock stopped, its damage still
+    there -- and a point through the writer with no `made` gives what a
+    Major Wound gives whatever the test (Wounds WN-T8, choice B): the clock
+    again, and on a vital location the body out with 52.5 seconds. Surgery
+    is never dangerous, only dear (HL9, 4), and the point was the lock's
+    means where that is its reason. A won test teaches (HL6), `meaningful`
+    left True: a kit's wear and minutes, never routine.
+
+    Args:
+        healer: the character who operates.
+        patient: the character operated on; never the healer.
+        location (str): a key of `body.LOCATIONS`.
+        kit: the healer's kit, carried.
+
+    Raises:
+        ValueError: for any other `location`, before anything is rolled.
+
+    Returns:
+        dict: {
+            "refusal": the reason, or None,
+            "result": the test's result, or None when refused,
+            "points": Hit Points that landed (only on a won critical),
+            "improved": what `attempt_skill_improvement` returned, or None,
+            "condition": the kit's condition after the wear, or None when
+                refused,
+        }
+    """
+    reason = surgery_refusal(healer, patient, location, kit)
+    outcome = {"refusal": reason, "result": None, "points": 0, "improved": None,
+               "condition": None}
+    if reason is not None:
+        return outcome
+    skill_base.ensure_healing(healer)
+    check = skillcheck.skill_check(skill_base.value_of(healer, SURGERY_SKILL),
+                                   healer.physical_modifier())
+    outcome["result"] = check["result"]
+    outcome["condition"] = kit.apply_wear(kit.OPERATION_WEAR)
+    won = check["success"]
+    if not won:   # lost or fumbled: the time and the kit's wear (choice D)
+        return outcome
+    wounds.cure_maimed(patient, location)
+    critical = check["result"] == skillcheck.CRITICAL
+    outcome["points"] = _mend(patient, location,
+                              SURGERY_CRITICAL_POINTS if critical else 0)
+    outcome["improved"] = healer.attempt_skill_improvement("healing", check)
     return outcome

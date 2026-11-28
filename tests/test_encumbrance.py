@@ -998,7 +998,10 @@ ROLL_SITES = {
     # First Aid's test (Healing HL-T9): physical, the whole
     # physical_modifier() (HL5, WN7's reason); its modifier is pinned in
     # tests/test_treatment.py, an overloaded and Wearied healer included.
-    "world/treatment.py": 1,
+    # Surgery's (Healing HL-T12a): physical too, the whole
+    # physical_modifier() and nothing of its own (HL9); pinned in
+    # tests/test_surgery.py.
+    "world/treatment.py": 2,
 }
 ROLL_NAMES = ("skill_check", "opposed_check", "opposed_against")
 # The public forms of world/skillcheck.py that roll nothing, so a call to one

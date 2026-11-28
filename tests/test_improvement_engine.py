@@ -799,7 +799,8 @@ class TestImprovableSkillsSet(EvenniaTest):
 
     character_typeclass = CHARACTER
 
-    #: The modules holding the seven call-sites (P-6, and First Aid's, HL6).
+    #: The modules holding the eight call-sites (P-6, First Aid's, HL6, and
+    #: surgery's, HL9).
     CALL_SITE_MODULES = (
         "world/crafting_base.py",
         "commands/crafting_commands.py",
@@ -859,24 +860,33 @@ class TestImprovableSkillsSet(EvenniaTest):
     def test_every_declared_skill_actually_exists_on_a_character(self):
         # Drift in the other direction: a renamed skill would leave a dead key
         # here, and the row it was meant to caption would fall through to the
-        # bar branch and read as trainable-but-stuck.
+        # bar branch and read as trainable-but-stuck. Healing is an Advanced
+        # skill: no character has its trait until she knows the healer's
+        # kit's recipe (HL2, HL3), so its key is held against the table it is
+        # made from (Healing HL-T12a, the fourth choice).
+        from world.skill_base import HEALING_TRAITS
+
+        self.assertNotIn("healing", self.char1.skills.all())   # receipt
         self.assertLessEqual(
-            set(self.char1.improvable_skills), set(self.char1.skills.all())
+            set(self.char1.improvable_skills),
+            set(self.char1.skills.all()) | set(HEALING_TRAITS),
         )
 
 
 class TestImprovementCallSiteCensus(EvenniaTest):
     """
-    E.2 (T2.1): `attempt_skill_improvement` has exactly seven call sites.
+    E.2 (T2.1): `attempt_skill_improvement` has exactly eight call sites.
     The seventh is First Aid's (Healing HL-T9, HL6), which passes the
     default `meaningful`: the test is at +0, costs a bandage and minutes, and
-    a location takes one won test until it is whole -- never routine.
+    a location takes one won test until it is whole -- never routine. The
+    eighth is surgery's (Healing HL-T12a, HL9), which passes it too: a use
+    of the kit and minutes for every test, won or lost.
 
     The docstring once said "both live call sites" while there were six
     (lesson 191: count the calls, do not trust the prose). Two shapes are
     counted, by ast rather than grep: a direct `.attempt_skill_improvement(`
     call, and do_craft's `getattr(crafter, "attempt_skill_improvement", ...)`
-    lookup. A seventh site must be added here on purpose, with a decision about
+    lookup. A ninth site must be added here on purpose, with a decision about
     `meaningful` (Skill Progression decomp section 7 E.3, Trivial Work TD5).
     """
 
@@ -885,7 +895,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
         "commands/hunting_commands.py": 2,    # hunt-attack, hunt-harvest
         "commands/repair_commands.py": 1,     # repair
         "world/crafting_base.py": 1,          # craft (do_craft)
-        "world/treatment.py": 1,              # first_aid (Healing HL-T9)
+        "world/treatment.py": 2,              # first_aid (HL-T9), surgery (HL-T12a)
     }
 
     @staticmethod
@@ -906,7 +916,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 count += 1
         return count
 
-    def test_seven_call_sites_in_the_game_code(self):
+    def test_eight_call_sites_in_the_game_code(self):
         root = Path(__file__).resolve().parent.parent
         found = {}
         for package in ("commands", "server", "typeclasses", "web", "world"):
@@ -915,7 +925,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 if n:
                     found[path.relative_to(root).as_posix()] = n
         self.assertEqual(found, self.EXPECTED)
-        self.assertEqual(sum(found.values()), 7)
+        self.assertEqual(sum(found.values()), 8)
 
 
 class TestImproveIsLogged(ActivityLogMixin, EvenniaTest):

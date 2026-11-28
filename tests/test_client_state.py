@@ -1040,8 +1040,10 @@ class TestPushCensus(EvenniaTest):
         ("commands/names_commands.py", "_layers_changed", "push_room"): 1,
         ("typeclasses/clothing.py", "ClothingWithBuffs.wear", "push_room_soon"): 1,
         ("typeclasses/clothing.py", "ClothingWithBuffs.remove", "push_room_soon"): 1,
-        # Healing HL-T9: First Aid's rule, `mend`'s one caller, after a won row
-        ("world/treatment.py", "first_aid", "push"): 1,
+        # Healing HL-T9: First Aid's rule, `mend`'s one caller, after a won row;
+        # from HL-T12a `_mend`, which First Aid and surgery share, once per
+        # won row or won operation.
+        ("world/treatment.py", "_mend", "push"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the
@@ -1107,6 +1109,10 @@ class TestPushCensus(EvenniaTest):
     # writes are NOT_PANEL, as `stop_clock`'s are -- and stay so under their
     # caller: the rule calls them, and `stop_clock` and `revive` too, but
     # none is a door, since none moves what `char` shows.
+    # Healing HL-T12a: `cure_maimed`, surgery's door, is NOT_PANEL for the
+    # same reason. `mend` gained a second rule to serve, surgery's critical,
+    # and kept one caller: `treatment._mend`, which both rules call and which
+    # pushes, so the writes under it moved from `first_aid` to `_mend`.
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                         "wound_tended")
     DOOR_WRITES = {
@@ -1143,19 +1149,20 @@ class TestPushCensus(EvenniaTest):
             ("world/healing.py", "accrue", "char"),
         ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_tended')"):
             ("typeclasses/characters.py", "Character.at_character_death", "char"),
-        # Healing HL-T9: `mend`, under First Aid's rule.
+        # Healing HL-T9: `mend`, under First Aid's rule; from HL-T12a under
+        # `treatment._mend`, which First Aid and surgery share.
         ("world/wounds.py", "mend", "char.db.body_damage"):
-            ("world/treatment.py", "first_aid", "char"),
+            ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "mend", "char.attributes.remove('body_damage')"):
-            ("world/treatment.py", "first_aid", "char"),
+            ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "mend", "char.db.wound_states"):
-            ("world/treatment.py", "first_aid", "char"),
+            ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "mend", "char.attributes.remove('wound_states')"):
-            ("world/treatment.py", "first_aid", "char"),
+            ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "mend", "char.db.wound_tended"):
-            ("world/treatment.py", "first_aid", "char"),
+            ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "mend", "char.attributes.remove('wound_tended')"):
-            ("world/treatment.py", "first_aid", "char"),
+            ("world/treatment.py", "_mend", "char"),
     }
 
     # Healing HL-T8: the one thing the wound module keeps in `ndb`, the
@@ -1180,6 +1187,10 @@ class TestPushCensus(EvenniaTest):
         ("world/wounds.py", "restore_use", "char.db.wound_states"),
         ("world/wounds.py", "restore_use", "char.attributes.remove('wound_states')"),
         ("world/wounds.py", "mark_tended", "char.db.wound_tended"),
+        # Healing HL-T12a: surgery's door takes a state, as `restore_use`
+        # does; the snapshot shows the damage and not the state.
+        ("world/wounds.py", "cure_maimed", "char.db.wound_states"),
+        ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"),
     }
 
     def setUp(self):
