@@ -996,6 +996,21 @@ def being_treated(char, location):
     return note is not None and _believed(char, note)
 
 
+def treated_by(char, location):
+    """
+    The healer treating `location` of `char` now, or None (Healing HL-T10):
+    `being_treated`'s question, answered with who. `treat` names the first
+    healer when it refuses a second (HL4, HL12). Read the same way -- a
+    note believed while its marker is the healer's live action and the
+    healer stands in the patient's room -- and as little a pure read, since
+    `is_current` empties the slot of a healer with no player.
+    """
+    note = _notes_of(char).get(location)
+    if note is None or not _believed(char, note):
+        return None
+    return note[0]
+
+
 def note_treatment(char, location, healer, marker):
     """
     Note on the patient that `healer` is treating `location` now, with the

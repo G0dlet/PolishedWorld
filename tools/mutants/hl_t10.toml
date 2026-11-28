@@ -1,0 +1,292 @@
+# HL-T10 -- treat, with tend (Healing decomposition §10; HL5, HL8, HL12).
+# Run: python3 tools/mutate.py tools/mutants/hl_t10.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   HLM38 19 -- test_treat_command: every test that reads the material after
+#          the start or needs it at the end: the six of TestTheTime that end
+#          with nothing used or a row, the senseless body roused, the
+#          one-to-three minutes (its second subTest finds no material), all
+#          five of TestTheMaterial, the Serious and Major words (the second
+#          `treat` finds none), the won Injured and Major rows, the
+#          improvement, and the won pushes. `looked_for_again` was
+#          predicted to pass on the belief that `delete()` on a deleted
+#          object answers False; it raises (see the run below).
+#   HLM39 1 -- test_treat_command: the bandage before cloth (the begin line
+#          says cloth, the test is at -20).
+#   HLM40 2 -- test_treat_command: the row that applies then (the Injured
+#          line for a leg that is a Serious Wound now), and the scheduled
+#          arguments, which carry the row.
+#   HLM41 many -- test_treat_command: the slot on the patient. Not counted
+#          in advance: the callback then runs with the patient as healer, so
+#          nearly every test that fires it or reads the healer's slot fails;
+#          the expectation names three that must be among them.
+#   HLM42 1 -- test_treat_command: the statue refused.
+#   HLM43 2 -- test_treat_command: the material looked for again (a deleted
+#          bandage is "used" and the rule runs), and the scheduled arguments.
+#
+# Run 2026-11-28 (sandbox; baseline 42 tests OK, 18 s; after the whole suite,
+# 2923 OK in 1549 s): all six killed, each by the tests the expectation
+# names, in the counts 20, 1, 2, 21, 1 and 2, with --parallel 2. HLM38 is one
+# over its prediction: `test_the_material_is_looked_for_again` errors, since
+# Evennia replaces `delete` on a deleted object with `_deleted`, which raises
+# ObjectDoesNotExist (evennia/typeclasses/models.py:762) -- the test deletes
+# the bandage the mutant already deleted. HLM41 was not counted in advance.
+
+modules = [
+    "tests.test_treat_command",
+]
+
+[[mutant]]
+id = "HLM38"
+# The material used up at the start.
+file = "commands/healing_commands.py"
+old = '''        _begin(caller, patient, location, row, held)
+'''
+new = '''        _material.delete()
+        _begin(caller, patient, location, row, held)
+'''
+expect = [
+    "test_nothing_is_used_at_the_start",
+    "test_a_patient_who_walks_out_ends_it_and_nothing_is_used",
+    "test_a_refusal_at_the_end_uses_nothing",
+]
+
+[[mutant]]
+id = "HLM39"
+# The cloth taken before the bandage.
+file = "commands/healing_commands.py"
+old = '''MATERIALS = (BANDAGE, CLOTH)
+'''
+new = '''MATERIALS = (CLOTH, BANDAGE)
+'''
+expect = "test_a_bandage_is_taken_before_cloth_at_no_penalty"
+
+[[mutant]]
+id = "HLM40"
+# The row read at the start and kept: carried to the end and put in place of
+# the rule's own.
+file = "commands/healing_commands.py"
+old = '''        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    found = find_material(healer)
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+'''
+new = '''        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location, row,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, row, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location, row)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location, row):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    found = find_material(healer)
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+    if outcome["refusal"] is None:
+        outcome["row"] = row
+'''
+expect = [
+    "test_the_row_is_the_row_that_applies_when_the_time_is_out",
+    "test_one_to_three_minutes_in_the_healers_slot_and_noted_on_the_patient",
+]
+
+[[mutant]]
+id = "HLM41"
+# The patient's slot occupied, not the healer's.
+file = "commands/healing_commands.py"
+old = '''            caller, "treat", seconds, _finish_treatment, patient, location,
+'''
+new = '''            patient, "treat", seconds, _finish_treatment, patient, location,
+'''
+expect = [
+    "test_one_to_three_minutes_in_the_healers_slot_and_noted_on_the_patient",
+    "test_a_step_by_the_healer_ends_it_and_nothing_is_used",
+    "test_a_second_healer_on_the_same_location_is_refused_not_on_another",
+]
+
+[[mutant]]
+id = "HLM42"
+# A statue treated.
+file = "commands/healing_commands.py"
+old = '''        if patient.is_statue:
+            caller.msg(STONE)
+            return
+'''
+new = '''        if False:
+            caller.msg(STONE)
+            return
+'''
+expect = "test_a_statue_is_refused"
+
+[[mutant]]
+id = "HLM43"
+# The material not looked for again at the end: the one found at the start
+# carried to the end and used.
+file = "commands/healing_commands.py"
+old = '''        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    found = find_material(healer)
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+'''
+new = '''        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location, found,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, found, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location, found)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location, found):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+'''
+expect = [
+    "test_the_material_is_looked_for_again",
+    "test_one_to_three_minutes_in_the_healers_slot_and_noted_on_the_patient",
+]

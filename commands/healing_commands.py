@@ -1,0 +1,423 @@
+"""
+Healing commands: `treat`, with `tend` (Healing Decomposition §10, Task
+HL-T10; Combat Design §4.4, HL4, HL5, HL8, HL12; TR2, TR3, TR5).
+
+The command around the rule (§2, the fourth choice). `world/treatment.py`
+says which row a location is on, what refuses it, what the test is and what
+each outcome does; this module finds the patient, picks the location, holds
+the material, takes the time and says what happens. It decides nothing the
+rule decides.
+
+THE FORM (choice 2)
+- `treat <someone> [<location>]`, `treat me [<location>]`; `tend` is the
+  same. The patient is found by `caller.search()` -- NM's search, TR5's
+  first sentence -- and kept as an object (TR2).
+- The location is read from the END of the arguments, since a short
+  description has several words: the last two or the last one, matched
+  against the seven names with a space or an underscore (`left arm`,
+  `left_arm`, `head`). A word is taken only when something stands before it;
+  `treat left arm` asks whom. A bare `arm` or `leg` asks which.
+- With no location, `treatment.most_urgent` picks; when it finds none, the
+  unconsciousness (`row_for(patient, None)`). A body hurt only where the
+  rule refuses is told why for its most damaged location, so a marked arm
+  is not "nothing to treat" (HL12).
+
+AT THE START, in this order: the search; not a character (a creature has
+its own line, OQ-HL4); a statue (§4.2); the row or its refusal; the
+material, a `bandage` before a `cloth`, carried in the hands
+(`caller.contents`, as `inscribe` looks); another healer on the location
+(HL4, `wounds.treated_by`); `timed_actions.start` on the HEALER (HL8, 2);
+`wounds.note_treatment`; the lines. Nothing is used up here (HL5).
+
+WHEN THE TIME IS OUT (choice 4), `_finish_treatment`: the slot is claimed
+first, so a fault can never leave the healer busy; the patient is read
+again -- there, in the healer's room, no statue (a death moves the body to
+its respawn); the material is looked for again; the rule is called, which
+reads the row itself (TR2). A refusal then is a refusal: nothing is used.
+Otherwise the material is deleted, won or lost (HL5), and the outcome's
+lines follow. The location chosen at the start is kept; its row is not.
+
+THE PUSHES (choice 6): none here. The material's deletion pushes the
+holder's `char` (`ObjectParent.at_object_delete`), the rule pushes the
+patient's after a won row, and a fumble's point goes through the writer.
+
+THE LINES (choices 3 and 5, HL12): no figures. A line to one reader goes
+through `msg`, with another named by `get_display_name(reader)`; the room's
+through `msg_contents` with `$You()` and role keys (TR3), and it names no
+location: what a bystander sees is ML's. A location is *the left arm* to
+another's healer and *your left arm* on oneself. A critical has the won
+line: the difference is a figure. OQ-HL6: the test is made when the time is
+out, so a critical does not halve the time (Combat Design §5).
+"""
+
+from random import randint
+
+from django.conf import settings
+from evennia.utils import logger
+from evennia.utils.utils import inherits_from
+
+from commands.command import Command
+from world import names, skillcheck, timed_actions, treatment, wounds
+
+# HL5: 1D3 real minutes, rolled when the treatment begins (calibration).
+TREAT_SECONDS = 60
+TREAT_DICE = 3
+
+# The material, in the order it is looked for (HL5): a bandage, else cloth
+# at CLOTH_PENALTY. Matched by tag, as the crafting contrib and `inscribe`
+# match theirs.
+BANDAGE = "bandage"
+CLOTH = "cloth"
+MATERIALS = (BANDAGE, CLOTH)
+MATERIAL_CATEGORY = "crafting_material"
+
+CREATURE_TYPECLASS = "typeclasses.creatures.Creature"
+
+LIMBS = ("right_arm", "left_arm", "right_leg", "left_leg")
+SIDELESS = ("arm", "leg")
+
+# The player's words for a location (WN-T11's names, `wounds.report`).
+WORDS = {}
+for _key in wounds.LOCATIONS:
+    WORDS[_key] = _key
+    WORDS[_key.replace("_", " ")] = _key
+del _key
+
+# --- Refusals (choice 3) -----------------------------------------------------
+WHOM = "Treat whom?"
+WHICH = "Which {limb}, left or right?"
+NOT_A_BODY = "You cannot treat {target}."
+CREATURE = "You know how to tend people, not beasts."
+STONE = "Nothing you can do will mend stone."
+NOTHING_THERE = "There is nothing there for you to tend."
+NOTHING_ON_YOU = "You have nothing to tend."
+NO_MATERIAL = "You have no bandage, nor any cloth to tear for one."
+ALREADY = "{other} is already tending {whose} {where}."
+REFUSALS = {
+    treatment.UNHURT: "{Whose} {where} is not hurt.",
+    treatment.TENDED: (
+        "{Whose} {where} has been tended already; it needs time now, "
+        "not another bandage."
+    ),
+    treatment.MAIMED: "{Whose} {where} is maimed; that is past bandages, and wants a surgeon.",
+    treatment.STARVING: (
+        "Hunger and thirst have hold of {body}; no bandage mends it until it is "
+        "fed and watered."
+    ),
+}
+
+# --- The beginning (choice 5) ------------------------------------------------
+WITH = {BANDAGE: "with a bandage", CLOTH: "with strips torn from your cloth"}
+BEGIN_OTHER = "You kneel beside {patient} and "
+BEGIN_SELF = "You "
+BEGIN = {
+    treatment.INJURED: "begin to bind {whose} hurt {where}, {material}.",
+    treatment.SERIOUS: (
+        "begin to bind {whose} {where}'s " + wounds.LEVEL_WORDS[wounds.SERIOUS]
+        + ", {material}."
+    ),
+    treatment.MAJOR: (
+        "press hard on {whose} {where}, which is " + wounds.BLEEDING + ", {material}."
+    ),
+}
+BEGIN_ROUSE = "You kneel and try to rouse {patient}."
+BEGIN_PATIENT = "{healer} kneels beside you and begins to tend your {where}."
+BEGIN_ROOM = "$You(healer) kneels beside $you(patient) and sets to work."
+BEGIN_ROOM_SELF = "$You(healer) sits down to tend a wound."
+
+# --- The end (choices 4 and 5) -----------------------------------------------
+INTERRUPTED = "You leave off tending the wound."
+GONE = "Your patient is no longer here; the work comes to nothing."
+NOTHING_LEFT = "You reach for something to bind it with, and have nothing."
+BROKEN = "Something went wrong as you finished your work."
+
+WON = {
+    treatment.INJURED: "You tie off the {used} on {whose} {where}; it will mend the better for it.",
+    treatment.SERIOUS: "You bind {whose} {where}'s wound closed.",
+    treatment.MAJOR: "The bleeding from {whose} {where} slows, and stops.",
+    treatment.UNCONSCIOUS: "You have done what you can.",
+}
+WON_LIMB = "You bind {whose} {where}'s wound closed; it will bear use again."
+LOST = "You do what you can for {whose} {where}, but it does no good; the {used} is spent."
+LOST_ROUSE = "You do what you can to rouse {patient}, but it does no good; the {used} is spent."
+FUMBLED = "Your hands slip, and you make {whose} {where} worse."
+
+WON_PATIENT = {
+    treatment.INJURED: "{healer} finishes binding your {where}.",
+    treatment.SERIOUS: "{healer} finishes binding your {where}.",
+    treatment.MAJOR: "{healer} stops the bleeding from your {where}.",
+}
+LOST_PATIENT = "{healer} finishes with your {where}, but it does no good."
+FUMBLED_PATIENT = "{healer} fumbles, and your {where} hurts worse."
+END_ROOM = "$You(healer) finishes tending $you(patient)."
+END_ROOM_SELF = "$You(healer) finishes tending a wound."
+
+
+def parse_target(args):
+    """
+    Split `treat`'s arguments into who and where (choice 2).
+
+    Returns:
+        tuple: (target text, location key or None, a line to send instead
+            or None).
+    """
+    words = args.split()
+    if len(words) >= 2:
+        two = " ".join(words[-2:]).lower()
+        if two in WORDS:
+            rest = " ".join(words[:-2])
+            return rest, WORDS[two], None if rest else WHOM
+        one = words[-1].lower()
+        if one in WORDS:
+            return " ".join(words[:-1]), WORDS[one], None
+        if one in SIDELESS:
+            return "", None, WHICH.format(limb=one)
+    return " ".join(words), None, None
+
+
+def find_material(char):
+    """
+    The material `char` holds, a bandage before cloth (HL5), or None.
+
+    Returns:
+        tuple or None: (the object, BANDAGE or CLOTH).
+    """
+    for tag in MATERIALS:
+        for obj in char.contents:
+            if obj.tags.has(tag, category=MATERIAL_CATEGORY):
+                return obj, tag
+    return None
+
+
+def _where(location):
+    return location.replace("_", " ")
+
+
+def _whose(healer, patient, capital=False):
+    word = "your" if healer is patient else "the"
+    return word.capitalize() if capital else word
+
+
+def refusal_line(healer, patient, location, reason):
+    """The line for one of the rule's reasons (choice 3); no figures."""
+    if location is None:   # only UNHURT has no location
+        return NOTHING_ON_YOU if healer is patient else NOTHING_THERE
+    return REFUSALS[reason].format(
+        Whose=_whose(healer, patient, capital=True),
+        where=_where(location),
+        body="your body" if healer is patient else "that body",
+    )
+
+
+def why_not(patient):
+    """
+    Why a body with nothing `most_urgent` would take is refused (choice 2):
+    the reason for its most damaged location, ties in `body.LOCATIONS`
+    order, or the unconsciousness's answer when no location is hurt.
+
+    Returns:
+        tuple: (location or None, reason).
+    """
+    damages = wounds.damage_of(patient)
+    worst = None
+    for location in wounds.LOCATIONS:
+        if damages.get(location, 0) > 0 and (
+                worst is None or damages[location] > damages[worst]):
+            worst = location
+    if worst is None:
+        return None, treatment.UNHURT
+    return worst, treatment.row_for(patient, worst)[1]
+
+
+def _say_room(healer, patient, line, line_self):
+    room = healer.location
+    if room is None:
+        return
+    if healer is patient:
+        room.msg_contents(line_self, from_obj=healer, mapping={"healer": healer},
+                          exclude=[healer])
+    else:
+        room.msg_contents(line, from_obj=healer,
+                          mapping={"healer": healer, "patient": patient},
+                          exclude=[healer, patient])
+
+
+def _tell_patient(healer, patient, line, location):
+    """A line to the patient, unless she is the healer or senseless."""
+    if healer is patient or wounds.unconscious(patient):
+        return
+    patient.msg(line.format(healer=names.line_start(healer, patient),
+                            where=_where(location)))
+
+
+def _tell_outcome(healer, patient, location, outcome, used):
+    """The outcome's lines (choice 5): the row that applied at the end."""
+    row, result = outcome["row"], outcome["result"]
+    words = {"whose": _whose(healer, patient), "used": used,
+             "patient": patient.get_display_name(healer)}
+    if location is not None:
+        words["where"] = _where(location)
+    if result in (skillcheck.CRITICAL, skillcheck.SUCCESS):
+        line = WON[row]
+        if row == treatment.SERIOUS and location in LIMBS:
+            line = WON_LIMB
+        healer.msg(line.format(**words))
+        if row in WON_PATIENT:
+            _tell_patient(healer, patient, WON_PATIENT[row], location)
+    elif result == skillcheck.FUMBLE and location is not None:
+        healer.msg(FUMBLED.format(**words))
+        _tell_patient(healer, patient, FUMBLED_PATIENT, location)
+    elif location is None:
+        healer.msg(LOST_ROUSE.format(**words))
+    else:
+        healer.msg(LOST.format(**words))
+        _tell_patient(healer, patient, LOST_PATIENT, location)
+    _say_room(healer, patient, END_ROOM, END_ROOM_SELF)
+
+
+def _begin(healer, patient, location, row, held):
+    """The three lines when the work begins (choice 5)."""
+    name = patient.get_display_name(healer)
+    if row == treatment.UNCONSCIOUS:
+        healer.msg(BEGIN_ROUSE.format(patient=name))
+    else:
+        lead = BEGIN_SELF if healer is patient else BEGIN_OTHER.format(patient=name)
+        healer.msg(lead + BEGIN[row].format(whose=_whose(healer, patient),
+                                            where=_where(location),
+                                            material=WITH[held]))
+        _tell_patient(healer, patient, BEGIN_PATIENT, location)
+    _say_room(healer, patient, BEGIN_ROOM, BEGIN_ROOM_SELF)
+
+
+class CmdTreat(Command):
+    """
+    Tend a wound, another's or your own.
+
+    Usage:
+      treat <someone> [<location>]
+      treat me [<location>]
+      tend <someone> [<location>]
+
+    Kneel and bind a wound with a bandage, or with strips torn from a bolt of
+    cloth, which serves worse. It takes a minute or three; only you are kept
+    busy, and if you move, or your patient leaves, the work comes to nothing
+    and nothing is used. When it is done the bandage is spent, whether or not
+    it helped.
+
+    Name a location -- head, chest, abdomen, left arm, right arm, left leg,
+    right leg -- or leave it out, and you take the worst: a wound bleeding
+    out, then a serious wound, then the most hurt. A body knocked senseless
+    with nothing else to treat you try to rouse.
+
+    A location you have bound well needs time, not another bandage, until it
+    is whole. Bandages give nothing to a starving or thirsting body, and a
+    maimed limb wants a surgeon. Treating yourself is harder.
+
+    Examples:
+      treat youth
+      treat youth left arm
+      tend me
+    """
+
+    key = "treat"
+    aliases = ["tend"]
+    locks = "cmd:all()"
+    help_category = "Survival"
+
+    def func(self):
+        caller = self.caller
+        text, location, line = parse_target(self.args)
+        if line is None and not text:
+            line = WHOM
+        if line is not None:
+            caller.msg(line)
+            return
+        patient = caller.search(text)
+        if not patient:
+            return   # search() has told the caller
+        if not inherits_from(patient, settings.BASE_CHARACTER_TYPECLASS):
+            if inherits_from(patient, CREATURE_TYPECLASS):
+                caller.msg(CREATURE)
+            else:
+                caller.msg(NOT_A_BODY.format(target=patient.get_display_name(caller)))
+            return
+        if patient.is_statue:
+            caller.msg(STONE)
+            return
+
+        if location is None:
+            location = treatment.most_urgent(patient)
+        row, reason = treatment.row_for(patient, location)
+        if location is None and reason is not None:
+            location, reason = why_not(patient)
+        if reason is not None:
+            caller.msg(refusal_line(caller, patient, location, reason))
+            return
+
+        found = find_material(caller)
+        if found is None:
+            caller.msg(NO_MATERIAL)
+            return
+        _material, held = found
+
+        if location is not None:
+            other = wounds.treated_by(patient, location)
+            if other is not None and other is not caller:
+                caller.msg(ALREADY.format(other=names.line_start(other, caller),
+                                          whose=_whose(caller, patient),
+                                          where=_where(location)))
+                return
+
+        seconds = randint(1, TREAT_DICE) * TREAT_SECONDS
+        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    found = find_material(healer)
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+    if outcome["refusal"] is not None:
+        healer.msg(refusal_line(healer, patient, location, outcome["refusal"]))
+        return
+    material.delete()
+    _tell_outcome(healer, patient, location, outcome, used)
+    text = healer._improvement_feedback(outcome["improved"])
+    if text:
+        healer.msg(text)
