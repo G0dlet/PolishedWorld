@@ -1,6 +1,7 @@
 """
 Healing commands: `treat`, with `tend` (Healing Decomposition §10, Task
-HL-T10; Combat Design §4.4, HL4, HL5, HL8, HL12; TR2, TR3, TR5).
+HL-T10; Combat Design §4.4, HL4, HL5, HL8, HL12; TR2, TR3, TR5), and
+`operate` (§11, Task HL-T12b; HL9, HL12, HL13).
 
 The command around the rule (§2, the fourth choice). `world/treatment.py`
 says which row a location is on, what refuses it, what the test is and what
@@ -57,6 +58,31 @@ location: what a bystander sees is ML's. A location is *the left arm* to
 another's healer and *your left arm* on oneself. A critical has the won
 line: the difference is a figure. OQ-HL6: the test is made when the time is
 out, so a critical does not halve the time (Combat Design §5).
+
+OPERATE (HL-T12b), built around `treatment.surgery` as `treat` is around
+`first_aid`, and written beside it with its own text, so that no older
+mutant's `old` is repeated (tools/mutants/hl_t10.toml, hl_t11.toml):
+- The form: `operate <someone> [<location>]`, read by `parse_target`, with
+  its own *on whom*. With no location, `treatment.maimed_of`: one is taken,
+  several are asked about (nothing is urgent, and each try costs the kit),
+  none is told why for its most telling location -- maimed and bleeding,
+  then severed -- through the rule, or that there is nothing there.
+- The kit (`find_kit`): carried, by typeclass (the prototype has no tag), the
+  first whole one, else the first spent one so that the rule says it is
+  spent. Looked for again when the time is out and handed to the rule, which
+  asks everything again (TR2); a refusal then wears nothing and writes
+  nothing. A kit this operation spends still gives it, and is said.
+- The time: `OPERATE_DICE` x `OPERATE_SECONDS`, rolled at the start, in the
+  healer's slot only (HL9, 5; HL8, 2). No note on the patient: the note is
+  HL4's, for a clock's alarm, and surgery holds no clock. A second surgeon
+  on the same location is refused at the end, by `not_maimed`, at no cost.
+- The log: one `treat` line per operation whose test is made, `skill`
+  `healing`, `row` `maimed` (the state operated on), `material`
+  `healers_kit` -- its own `record(`, one call per command (HL13).
+- The lines: the healer's names the location and its state in words, the
+  room's names none; a fumble is a lost test (HL-T12a, D) and has the lost
+  lines. No push here: the rule's `_mend` pushes after a won operation, and
+  a kit's condition is not in the snapshot.
 """
 
 from random import randint
@@ -160,6 +186,53 @@ LOST_PATIENT = "{healer} finishes with your {where}, but it does no good."
 FUMBLED_PATIENT = "{healer} fumbles, and your {where} hurts worse."
 END_ROOM = "$You(healer) finishes tending $you(patient)."
 END_ROOM_SELF = "$You(healer) finishes tending a wound."
+
+# --- operate (Healing HL-T12b) -----------------------------------------------
+# HL9 (5): 1D3 x 10 game minutes -- 150, 300 or 450 real seconds (calibration).
+OPERATE_SECONDS = 150
+OPERATE_DICE = 3
+
+# The kit, found by its typeclass: its prototype carries no tag.
+KIT_TYPECLASS = "typeclasses.healers_kit.HealersKit"
+# The log's `material` (HL13): the kit's prototype key.
+KIT_MATERIAL = "healers_kit"
+
+OPERATE_WHOM = "Operate on whom?"
+OPERATE_WHICH = "Which: {choices}?"
+OPERATE_NOT_A_BODY = "You cannot operate on {target}."
+OPERATE_NOTHING = "There is nothing there for a surgeon."
+OPERATE_REFUSALS = {
+    treatment.ONESELF: (
+        "You cannot cut and stitch your own body; another must do it for you."
+    ),
+    treatment.UNTAUGHT: "You do not know the healer's art well enough to operate.",
+    treatment.SEVERED: "The {where} is gone; no surgeon can give it back.",
+    treatment.BLEEDING: (
+        "The {where} is still bleeding; it must be bound before a surgeon can "
+        "work on it."
+    ),
+    treatment.NOT_MAIMED: "The {where} is not maimed; there is nothing there for a surgeon.",
+    treatment.NO_KIT: "You have no healer's kit.",
+    treatment.KIT_BROKEN: "Your healer's kit is spent; you need another.",
+}
+
+OPERATE_BEGIN = (
+    "You kneel beside {patient}, open your healer's kit and begin work on the "
+    "maimed {where}."
+)
+OPERATE_BEGIN_PATIENT = (
+    "{healer} kneels beside you, opens a healer's kit and begins work on your {where}."
+)
+OPERATE_BEGIN_ROOM = "$You(healer) kneels beside $you(patient) and opens a healer's kit."
+OPERATE_INTERRUPTED = "You leave off your work and close the kit."
+OPERATE_GONE = "Your patient is no longer here; you put the kit away."
+OPERATE_WON_LIMB = "You close the last stitch; the {where} will bear use again."
+OPERATE_WON = "You close the last stitch in the {where}; the worst of it is mended."
+OPERATE_WON_PATIENT = "{healer} finishes work on your {where}; it feels whole again."
+OPERATE_LOST = "You work long over the {where}, but cannot set it right."
+OPERATE_LOST_PATIENT = "{healer} finishes work on your {where}, but it is no better."
+OPERATE_END_ROOM = "$You(healer) closes the healer's kit beside $you(patient)."
+KIT_SPENT = "Your healer's kit is spent."
 
 
 def parse_target(args):
@@ -435,6 +508,190 @@ def _finish(healer, patient, location):
         material=used,
     )
     _tell_outcome(healer, patient, location, outcome, used)
+    text = healer._improvement_feedback(outcome["improved"])
+    if text:
+        healer.msg(text)
+
+
+# --- operate (Healing HL-T12b) -----------------------------------------------
+
+def find_kit(char):
+    """
+    The healer's kit `char` carries (the third choice): the first whole one,
+    else the first spent one, so that the rule refuses it as spent and not
+    as missing; None when none is carried.
+    """
+    spent = None
+    for obj in char.contents:
+        if inherits_from(obj, KIT_TYPECLASS):
+            if not obj.is_broken:
+                return obj
+            if spent is None:
+                spent = obj
+    return spent
+
+
+def operate_refusal_line(location, reason):
+    """The line for one of surgery's reasons (the fourth choice); no figures."""
+    return OPERATE_REFUSALS[reason].format(where=_where(location))
+
+
+def _no_body_to_operate_on(caller, patient):
+    """The line refusing what is no body to operate on, or None."""
+    if not inherits_from(patient, settings.BASE_CHARACTER_TYPECLASS):
+        if inherits_from(patient, CREATURE_TYPECLASS):
+            return CREATURE
+        return OPERATE_NOT_A_BODY.format(target=patient.get_display_name(caller))
+    if patient.is_statue:
+        return STONE
+    return None
+
+
+def _why_no_operation(patient):
+    """
+    The most telling location of a body with nothing `maimed_of` would take
+    (the second choice): a maimed location still bleeding, then a severed
+    one, in `body.LOCATIONS` order; None when there is neither.
+    """
+    states = wounds.states_of(patient)
+    clocks = wounds.clocks_of(patient)
+    for wanted in (wounds.MAIMED, wounds.SEVERED):
+        for location in wounds.LOCATIONS:
+            if states.get(location) == wanted and (
+                    wanted == wounds.SEVERED or location in clocks):
+                return location
+    return None
+
+
+def _either(locations):
+    """`the head, the right arm or the left leg`."""
+    named = [f"the {_where(location)}" for location in locations]
+    return ", ".join(named[:-1]) + " or " + named[-1]
+
+
+def _tell_operation(healer, patient, location, outcome):
+    """The outcome's lines (the seventh choice); a fumble is a lost test."""
+    where = _where(location)
+    if outcome["result"] in (skillcheck.CRITICAL, skillcheck.SUCCESS):
+        line = OPERATE_WON_LIMB if location in LIMBS else OPERATE_WON
+        healer.msg(line.format(where=where))
+        _tell_patient(healer, patient, OPERATE_WON_PATIENT, location)
+    else:
+        healer.msg(OPERATE_LOST.format(where=where))
+        _tell_patient(healer, patient, OPERATE_LOST_PATIENT, location)
+    _say_room(healer, patient, OPERATE_END_ROOM, OPERATE_END_ROOM)
+
+
+class CmdOperate(Command):
+    """
+    Operate on a maimed limb or body, to take the maiming away.
+
+    Usage:
+      operate <someone> [<location>]
+
+    A maimed location keeps its use from the body however well it heals.
+    Someone who knows the healer's art, and carries a healer's kit, can
+    kneel and work on it for a few minutes, and only you are kept busy.
+    If you move, or your patient leaves, the work comes to nothing and the
+    kit is not worn. When it is done the kit is worn, whether or not the
+    work took.
+
+    Name a location -- head, chest, abdomen, left arm, right arm, left leg,
+    right leg -- or leave it out when only one is maimed. A wound still
+    bleeding must be stopped first, with `treat`. Nobody can operate on
+    themselves, and a severed limb is past any surgeon.
+
+    Examples:
+      operate youth
+      operate youth left arm
+    """
+
+    key = "operate"
+    locks = "cmd:all()"
+    help_category = "Survival"
+
+    def func(self):
+        caller = self.caller
+        text, location, line = parse_target(self.args)
+        if line == WHOM or (line is None and not text):
+            line = OPERATE_WHOM
+        if line is not None:
+            caller.msg(line)
+            return
+        patient = caller.search(text)
+        if not patient:
+            return   # search() has told the caller
+        line = _no_body_to_operate_on(caller, patient)
+        if line is not None:
+            caller.msg(line)
+            return
+
+        if location is None:
+            choices = treatment.maimed_of(patient)
+            if len(choices) > 1:
+                caller.msg(OPERATE_WHICH.format(choices=_either(choices)))
+                return
+            location = choices[0] if choices else _why_no_operation(patient)
+            if location is None:
+                caller.msg(OPERATE_NOTHING)
+                return
+
+        reason = treatment.surgery_refusal(caller, patient, location, find_kit(caller))
+        if reason is not None:
+            caller.msg(operate_refusal_line(location, reason))
+            return
+
+        seconds = randint(1, OPERATE_DICE) * OPERATE_SECONDS
+        marker = timed_actions.start(
+            caller, "operate", seconds, _finish_operation, patient, location,
+            label="operating", interrupt_msg=OPERATE_INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+
+        caller.msg(OPERATE_BEGIN.format(patient=patient.get_display_name(caller),
+                                        where=_where(location)))
+        _tell_patient(caller, patient, OPERATE_BEGIN_PATIENT, location)
+        _say_room(caller, patient, OPERATE_BEGIN_ROOM, OPERATE_BEGIN_ROOM)
+
+
+def _finish_operation(healer, patient, location, marker):
+    """
+    The time is out. The delay's callback, as `_finish_treatment` is: the
+    slot is claimed first, so a fault never leaves the healer busy, and a
+    fault is logged and the healer told. A stale marker is silent.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _end_operation(healer, patient, location)
+    except Exception:
+        logger.log_trace("operate: the end of an operation raised.")
+        healer.msg(BROKEN)
+
+
+def _end_operation(healer, patient, location):
+    """Everything read again, the kit found again, the rule called (TR2)."""
+    there = (patient.pk and patient.location is not None
+             and patient.location == healer.location and not patient.is_statue)
+    if not there:
+        healer.msg(OPERATE_GONE)
+        return
+    outcome = treatment.surgery(healer, patient, location, find_kit(healer))
+    if outcome["refusal"] is not None:
+        healer.msg(operate_refusal_line(location, outcome["refusal"]))
+        return
+    activity_log.record(
+        "treat", healer,
+        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SURGERY_SKILL,
+        row=wounds.MAIMED,
+        result=outcome["result"],
+        material=KIT_MATERIAL,
+    )
+    _tell_operation(healer, patient, location, outcome)
+    if outcome["condition"] is not None and outcome["condition"] <= 0:
+        healer.msg(KIT_SPENT)
     text = healer._improvement_feedback(outcome["improved"])
     if text:
         healer.msg(text)

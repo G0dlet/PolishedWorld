@@ -61,7 +61,8 @@ with one Hit Point on a critical to a hurt location. A fumble is a lost
 test: nothing permanent and no point (HL9, 4; HL-T12a's fifth choice, D,
 since a point through the writer would start the clock again at a Major
 Wound). `operate` (HL-T12b) is
-built around it as `treat` is around First Aid.
+built around it as `treat` is around First Aid, and `maimed_of` is its
+reader when no location is named.
 
 Imports `wounds`, `skillcheck`, `skill_base`, `healing` and `client_state`,
 and nothing from `commands/` or `typeclasses/` (§2, the first choice): the
@@ -296,6 +297,23 @@ def first_aid(healer, patient, location, *, cloth):
     # `meaningful` stays True (TestImprovementCallSiteCensus).
     outcome["improved"] = healer.attempt_skill_improvement("first_aid", check)
     return outcome
+
+
+def maimed_of(patient):
+    """
+    The locations surgery could take *maimed* from now (HL9, 2; Healing
+    HL-T12b, the second choice): *maimed* with no clock running, in
+    `body.LOCATIONS` order. `operate` with no location named takes the one,
+    asks which of several, and with none says why. Only reads the patient;
+    what the healer knows and carries is `surgery_refusal`'s.
+
+    Returns:
+        list of str: locations, possibly empty.
+    """
+    states = wounds.states_of(patient)
+    clocks = wounds.clocks_of(patient)
+    return [location for location in wounds.LOCATIONS
+            if states.get(location) == wounds.MAIMED and location not in clocks]
 
 
 def surgery_refusal(healer, patient, location, kit):
