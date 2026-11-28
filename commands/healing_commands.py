@@ -37,6 +37,15 @@ reads the row itself (TR2). A refusal then is a refusal: nothing is used.
 Otherwise the material is deleted, won or lost (HL5), and the outcome's
 lines follow. The location chosen at the start is kept; its row is not.
 
+THE LOG (HL-T11; HL13): one `treat` line in the activity log for every
+treatment whose test is made, written in `_finish` after the material is
+deleted and before the outcome's lines, so a fault in a line never loses
+the event. The actor is the healer; `counterpart` the patient's pair (the
+healer's own for oneself, since then the two are one); `skill`, the row
+that applied when the time was out (TR2), the test's result and the
+material. A treatment that never reaches its test -- the healer gone, the
+patient gone, the material gone, the rule refusing then -- writes nothing.
+
 THE PUSHES (choice 6): none here. The material's deletion pushes the
 holder's `char` (`ObjectParent.at_object_delete`), the rule pushes the
 patient's after a won row, and a fumble's point goes through the writer.
@@ -57,7 +66,7 @@ from evennia.utils import logger
 from evennia.utils.utils import inherits_from
 
 from commands.command import Command
-from world import names, skillcheck, timed_actions, treatment, wounds
+from world import activity_log, names, skillcheck, timed_actions, treatment, wounds
 
 # HL5: 1D3 real minutes, rolled when the treatment begins (calibration).
 TREAT_SECONDS = 60
@@ -417,6 +426,14 @@ def _finish(healer, patient, location):
         healer.msg(refusal_line(healer, patient, location, outcome["refusal"]))
         return
     material.delete()
+    activity_log.record(
+        "treat", healer,
+        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SKILL,
+        row=outcome["row"],
+        result=outcome["result"],
+        material=used,
+    )
     _tell_outcome(healer, patient, location, outcome, used)
     text = healer._improvement_feedback(outcome["improved"])
     if text:

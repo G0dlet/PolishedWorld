@@ -41,7 +41,8 @@ def _percent(value):
 def _wound_lines(char):
     """
     The wounded locations under the health line, one indented line each
-    (`wounds.report`, WN11); nothing for a body with only Minor Wounds.
+    (`wounds.report`, WN11); nothing for a body with only unmarked Minor
+    Wounds (Healing HL-T11).
     """
     return "".join(f"    {line}\n" for line in wounds.report(char))
 

@@ -232,6 +232,8 @@ def health_shown(char):
 LEVEL_WORDS = {SERIOUS: "serious wound", MAJOR: "major wound"}
 STATE_WORDS = {DISABLED: "useless", MAIMED: "maimed", SEVERED: "severed"}
 BLEEDING = "bleeding out"
+# A location that has had its First Aid (HL12; Healing HL-T11).
+TENDED = "tended"
 
 
 def _left(deadline):
@@ -245,13 +247,17 @@ def report(char):
     Where a body is badly hurt, one line per location (WN11, Wounds WN-T11).
 
     A location is listed when it is at a Serious Wound or worse, has a
-    state, or has a running clock -- in `body.LOCATIONS`' order, never the
-    stored damage's. A body with only Minor Wounds has no line: a starving
-    body has seven, and the health figure already says so. Each line is the
-    location's name, its Hit Points (the book's, below 0 if so) and what is
-    worth saying: the level, the state, the clock.
+    state, has a running clock, or has had its First Aid -- in
+    `body.LOCATIONS`' order, never the stored damage's. A body with only
+    unmarked Minor Wounds has no line: a starving body has seven, and the
+    health figure already says so. A marked one has, since the mark is why
+    the next bandage is refused, and the Injured row is the one play reaches
+    first (HL12; Healing HL-T11). Each line is the location's name, its Hit
+    Points (the book's, below 0 if so) and what is worth saying: the level,
+    the state, the clock, the mark.
 
         left arm    -1/4  serious wound, useless
+        right leg    3/5  tended
 
     Only reads: `status` and `sheet` call it while the body may be out.
 
@@ -262,6 +268,7 @@ def report(char):
     if maxima is None:
         return []
     damages, states, clocks = damage_of(char), states_of(char), clocks_of(char)
+    tended = tended_of(char)
     lines = []
     for key in LOCATIONS:
         hurt = damages.get(key, 0)
@@ -271,6 +278,8 @@ def report(char):
             parts.append(STATE_WORDS[states[key]])
         if key in clocks:
             parts.append(f"{BLEEDING} ({_left(clocks[key])})")
+        if key in tended:
+            parts.append(TENDED)
         if not parts:
             continue
         name = key.replace("_", " ")

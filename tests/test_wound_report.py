@@ -31,6 +31,12 @@ WHAT EACH TEST PUTS PRESSURE ON
   line, and nothing for a body with only Minor Wounds. **A maimed leg after
   a respawn reads 100/100 and its line** -- the decomposition's red: on
   WN-T10's code `status` read 100 % and said nothing of it.
+- `TestTended` (Healing HL-T11; HL12): a location that has had its First
+  Aid reads *tended*, last on its line -- a Minor Wound too, which has no
+  line without the mark (red: the Injured row's refusal had nothing in
+  `status` to explain it); after a Serious Wound's level and a Major
+  Wound's state. `status` shows it, and the word goes when natural healing
+  makes the location whole and the mark goes with the damage (HL7, 2).
 
 HOW TO RUN
 ----------
@@ -183,5 +189,36 @@ class TestTheScreens(_Report):
         self.starve(1)
         out = self.call(CmdStatus(), "", caller=self.char1)
         lines = out.splitlines()
+        health = next(i for i, line in enumerate(lines) if "Health:" in line)
+        self.assertIn("Hunger:", lines[health + 1])
+
+
+class TestTended(_Report):
+    def test_a_marked_minor_wound_has_a_line(self):
+        self.char1.db.body_damage = {"left_arm": 1}
+        self.assertEqual(self.report(), [])
+        wounds.mark_tended(self.char1, "left_arm")
+        self.assertEqual(self.report(), ["left arm     3/4  tended"])
+
+    def test_the_mark_follows_the_level_and_the_state(self):
+        self.char1.db.body_damage = {"chest": 7}
+        wounds.mark_tended(self.char1, "chest")
+        self.blow(8, "left_arm")                # arm 4: -4, Major, won: maimed
+        wounds.stop_clock(self.char1, "left_arm")
+        wounds.mark_tended(self.char1, "left_arm")
+        self.assertEqual(self.report(), [
+            "chest        0/7  serious wound, tended",
+            "left arm    -4/4  major wound, maimed, tended",
+        ])
+
+    def test_status_shows_it_and_not_once_the_location_is_whole(self):
+        self.char1.db.body_damage = {"left_arm": 1}
+        wounds.mark_tended(self.char1, "left_arm")
+        lines = self.call(CmdStatus(), "", caller=self.char1).splitlines()
+        health = next(i for i, line in enumerate(lines) if "Health:" in line)
+        self.assertIn("left arm     3/4  tended", lines[health + 1])
+        self.assertEqual(wounds.heal(self.char1, 1), 1)
+        self.assertEqual(wounds.tended_of(self.char1), frozenset())
+        lines = self.call(CmdStatus(), "", caller=self.char1).splitlines()
         health = next(i for i, line in enumerate(lines) if "Health:" in line)
         self.assertIn("Hunger:", lines[health + 1])

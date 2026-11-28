@@ -32,6 +32,17 @@ WHAT EACH TEST PUTS PRESSURE ON
   improvement through `_improvement_feedback`; oneself.
 - `TestThePushes` (choice 6): the material's deletion pushes the healer's
   `char`, the rule the patient's; a refusal at the end pushes nothing.
+- `TestTheLog` (Healing HL-T11; HL13): each of the test's four results
+  writes one `treat` line with the five fields; `counterpart` is the
+  patient's pair (**HLM46**), the healer's own on oneself; the row is the
+  one that applied when the time was out (**HLM45**); cloth is written as
+  cloth; the unconsciousness's row; the line is written before the
+  outcome's lines, so a fault in them keeps it. A healer who walked away, a
+  patient who walked out (**HLM44b**), the material gone and a refusal at
+  the end (**HLM44**) write nothing.
+
+Every class has `ActivityLogMixin` (from HL-T11), so no test here writes to
+the checkout's own `server/logs/activity.jsonl`.
 
 HOW TO RUN
 ----------
@@ -48,6 +59,7 @@ from evennia.utils.test_resources import EvenniaCommandTestMixin
 from commands import healing_commands as heal
 from commands.default_cmdsets import CharacterCmdSet
 from commands.healing_commands import CmdTreat
+from tests.test_activity_log import ActivityLogMixin
 from tests.test_currency_commands import SecondSessionMixin
 from tests.test_wound_clocks import _Clock, _said
 from typeclasses.characters import Character
@@ -73,7 +85,7 @@ def _never(char, marker):
     """Another action's callback; the patched `delay` never fires it."""
 
 
-class _Treat(SecondSessionMixin, EvenniaCommandTestMixin, _Clock):
+class _Treat(ActivityLogMixin, SecondSessionMixin, EvenniaCommandTestMixin, _Clock):
     """`char1` treats `char2`, who has a session; arms 3, legs 4, head 4."""
 
     def setUp(self):
@@ -539,3 +551,108 @@ class TestThePushes(_Treat):
         self.fire(WIN)
         self.assertNotIn(mock.call(self.char1, "char"), self.soon.call_args_list)
         self.push.assert_not_called()
+
+
+class TestTheLog(_Treat):
+    def setUp(self):
+        super().setUp()
+        self.hurt(left_leg=2)
+
+    def logged(self):
+        """The `treat` lines, without the clock's two fields."""
+        return [{key: value for key, value in entry.items() if key not in ("ts", "gt")}
+                for entry in self.activity_records("treat")]
+
+    def line(self, row, result, material="bandage"):
+        return {"kind": "treat", "actor": [self.char1.dbref, self.char1.key],
+                "room": self.room1.dbref,
+                "counterpart": [self.char2.dbref, self.char2.key],
+                "skill": "first_aid", "row": row, "result": result, "material": material}
+
+    def test_each_result_writes_one_line_with_the_five_fields(self):
+        results = ((CRIT, "critical"), (WIN, "success"), (LOSE, "failure"),
+                   (FUMBLE, "fumble"))
+        # A loop and not subTest: a failing subTest cannot be sent back from a
+        # parallel worker (Testing Reference §28.1).
+        for count, (roll, result) in enumerate(results, start=1):
+            self.hurt(left_leg=2)
+            self.char2.attributes.remove("wound_tended")
+            self.give("bandage")
+            self.begin()
+            self.fire(roll)
+            lines = self.logged()
+            self.assertEqual(len(lines), count, result)
+            self.assertEqual(lines[-1], self.line("injured", result))
+
+    def test_the_row_is_the_row_that_applied_when_the_time_was_out(self):
+        self.give("bandage")
+        self.begin()
+        self.hurt(left_leg=4)   # leg 4: 0, a Serious Wound now
+        self.fire(WIN)
+        self.assertEqual(self.logged(), [self.line("serious", "success")])
+
+    def test_cloth_is_written_as_cloth(self):
+        self.give("cloth")
+        self.begin()
+        self.fire(LOSE)
+        self.assertEqual(self.logged(), [self.line("injured", "failure", "cloth")])
+
+    def test_oneself_is_the_healers_own_pair(self):
+        self.hurt(char=self.char1, left_leg=2)
+        self.give("bandage")
+        self.begin("me")
+        self.fire(WIN)
+        (entry,) = self.logged()
+        self.assertEqual(entry["counterpart"], [self.char1.dbref, self.char1.key])
+        self.assertEqual(entry["counterpart"], entry["actor"])
+
+    def test_the_unconsciousness_has_its_row(self):
+        self.hurt()
+        self.char2.db.wound_unconscious = {"until": self.now.return_value + 600,
+                                           "location": "head"}
+        self.give("bandage")
+        self.begin()
+        self.fire(WIN)
+        self.assertEqual(self.logged(), [self.line("unconscious", "success")])
+
+    def test_a_fault_in_the_outcomes_lines_keeps_the_line(self):
+        self.give("bandage")
+        self.begin()
+        with mock.patch.object(heal, "_tell_outcome", side_effect=RuntimeError), \
+                mock.patch.object(heal.logger, "log_trace"):
+            healer, _ = self.fire(WIN)
+        self.assertEqual(healer, [heal.BROKEN])
+        self.assertEqual(self.logged(), [self.line("injured", "success")])
+
+    def test_a_healer_who_walked_away_writes_nothing(self):
+        self.give("bandage")
+        self.begin()
+        self.char1.move_to(self.room2, quiet=True)
+        healer, _ = self.fire(WIN)
+        self.assertEqual(healer, [])
+        self.assertEqual(self.logged(), [])
+
+    def test_a_patient_who_walked_out_writes_nothing(self):
+        self.give("bandage")
+        self.begin()
+        self.char2.move_to(self.room2, quiet=True)
+        healer, _ = self.fire(WIN)
+        self.assertEqual(healer, [heal.GONE])
+        self.assertEqual(self.logged(), [])
+
+    def test_the_material_gone_writes_nothing(self):
+        (bandage,) = self.give("bandage")
+        self.begin()
+        bandage.delete()
+        healer, _ = self.fire(WIN)
+        self.assertEqual(healer, [heal.NOTHING_LEFT])
+        self.assertEqual(self.logged(), [])
+
+    def test_a_refusal_at_the_end_writes_nothing(self):
+        self.give("bandage")
+        self.begin()
+        wounds.mark_tended(self.char2, "left_leg")
+        healer, _ = self.fire(WIN)
+        self.assertEqual(len(healer), 1)
+        self.assertIn("has been tended already", healer[0])
+        self.assertEqual(self.logged(), [])
