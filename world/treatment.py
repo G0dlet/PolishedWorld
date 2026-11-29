@@ -11,9 +11,10 @@ it -- the search, the time, the material, the lines -- and calls
 the row that applies is the row that applies then (TR2).
 
 THE ROWS (HL7, 1; p. 50)
-- `MAJOR`: a location whose clock runs. A won test stops the clock and gives
-  no Hit Points; it stabilises and wakes no one (choice 2b: the stored time
-  of a wound's unconsciousness decides, `wounds.stop_clock`).
+- `MAJOR`: a location whose clock runs, marked or not (ML7). A won test
+  stops the clock and gives no Hit Points; it stabilises and wakes no one
+  (choice 2b: the stored time of a wound's unconsciousness decides,
+  `wounds.stop_clock`).
 - `SERIOUS`: a location at 0 Hit Points or below with no clock. A won test
   gives one Hit Point, the limb's use (`wounds.restore_use`, HL7, 4) and
   wakes the body if this location knocked it out (`wounds.knocked_out_by`).
@@ -24,8 +25,11 @@ THE ROWS (HL7, 1; p. 50)
 
 WHAT REFUSES, a reason apiece that the caller turns into a line (HL12):
 `UNHURT`; `TENDED`, a location marked by a won test until it is whole
-(HL7, 2; p. 50), whatever row it would be on; `MAIMED`, *maimed* or
-*severed* with no clock, which is surgery's (HL9); and `STARVING` (HL7, 5):
+(HL7, 2; p. 50), on any row but the Major one: a running clock is read
+before the mark, so a tended location struck to a Major Wound may be
+stabilised, the mark staying and no Hit Points given (ML7; Close Combat
+ML-T1); `MAIMED`, *maimed* or *severed* with no clock, which is surgery's
+(HL9); and `STARVING` (HL7, 5):
 on a Starving or Dehydrated body (`healing.is_blocked`, which reads
 `healing.BLOCKING`) the Injured row, and the Serious row when it has
 nothing but its Hit Point to give -- no *disabled* to take and no
@@ -149,10 +153,12 @@ def row_for(patient, location):
     damage = wounds.damage_of(patient).get(location, 0) if maxima is not None else 0
     if not damage:
         return None, UNHURT
-    if location in wounds.tended_of(patient):
-        return None, TENDED
+    # The clock before the mark (ML7): the Major row gives no Hit Points,
+    # which is what p. 50's *until it has fully healed* measures.
     if location in wounds.clocks_of(patient):
         return MAJOR, None
+    if location in wounds.tended_of(patient):
+        return None, TENDED
     state = wounds.states_of(patient).get(location)
     if state in (wounds.MAIMED, wounds.SEVERED):
         return None, MAIMED

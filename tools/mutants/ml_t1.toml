@@ -1,0 +1,68 @@
+# ML-T1 -- A tended location whose clock runs may be stabilised (Close Combat
+# decomposition §6; ML7).
+# Run: python3 tools/mutate.py tools/mutants/ml_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM1 3 -- test_treatment: the turned test and the stabilised location
+#          struck again are refused as tended where they take the Major
+#          row; the urgency test takes the leg, the arm being refused. The
+#          marked location struck to a Serious Wound is refused either way
+#          and is not this mutant's. No test in test_treat_command,
+#          test_operate_command or test_surgery puts a mark and a running
+#          clock on one location.
+#   MLM2 3 -- test_treatment: HL's won Major row, the turned test and the
+#          stabilised location struck again each read the mark after the
+#          won row. Written after `mark_tended`, which would otherwise mark
+#          the location again. test_treat_command's won Major row
+#          (`test_a_won_major_row_stops_the_bleeding`) reads the lines and
+#          the clock, not the mark.
+#
+# Run 2026-11-29 (sandbox; baseline 168 tests OK, 69 s): both killed by
+# exactly the predicted tests, 3 and 3, with --parallel 2. Neither fails a
+# subTest.
+
+modules = [
+    "tests.test_treatment",
+    "tests.test_treat_command",
+    "tests.test_operate_command",
+    "tests.test_surgery",
+]
+
+[[mutant]]
+id = "MLM1"
+# The two reads back in their old order: the mark before the clock.
+file = "world/treatment.py"
+old = '''    if location in wounds.clocks_of(patient):
+        return MAJOR, None
+    if location in wounds.tended_of(patient):
+        return None, TENDED
+'''
+new = '''    if location in wounds.tended_of(patient):
+        return None, TENDED
+    if location in wounds.clocks_of(patient):
+        return MAJOR, None
+'''
+expect = [
+    "test_a_marked_location_with_a_running_clock",
+    "test_a_stabilised_location_struck_again_bleeds_and_may_be_stabilised_again",
+    "test_a_marked_location_with_a_running_clock_comes_first",
+]
+
+[[mutant]]
+id = "MLM2"
+# The mark cleared when the Major row is taken.
+file = "world/treatment.py"
+old = '''    if location is not None:
+        wounds.mark_tended(patient, location)
+    # HL6: a won test teaches;'''
+new = '''    if location is not None:
+        wounds.mark_tended(patient, location)
+    if row == MAJOR:
+        patient.db.wound_tended = set(wounds.tended_of(patient) - {location})
+    # HL6: a won test teaches;'''
+expect = [
+    "test_the_major_row_stops_the_clock_and_gives_no_points",
+    "test_a_marked_location_with_a_running_clock",
+    "test_a_stabilised_location_struck_again_bleeds_and_may_be_stabilised_again",
+]

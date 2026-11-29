@@ -1,7 +1,7 @@
 """
 First Aid's rule. Healing, Task HL-T9 (docs/PolishedWorld_Healing_Decomposition.md
 §10; Combat Design §4.4, HL1, HL5, HL6, HL7, HL8 (1, 5); *Legend* core
-pp. 50-51).
+pp. 50-51), and Close Combat, Task ML-T1 (ML7).
 
 The fixture is tests/test_wound_clocks.py's `_Clock`: char1 (the patient)
 and char2 are CON 10, SIZ 10, POW 11 -- head 4, chest 6, abdomen 5, arms 3,
@@ -32,9 +32,15 @@ WHAT EACH CLASS PUTS PRESSURE ON
 - `TestTheModifier`: +0 for another; −10 on oneself, for no one else
   (HLM34); −20 with cloth; both; an overloaded, Wearied healer's whole
   `physical_modifier()` (HLM33).
-- `TestRefusals`: unhurt; marked, a running clock included (HL7, 2; p. 50);
-  *maimed* or *severed* with no clock; a refusal rolls nothing, writes
-  nothing and pushes nothing; one location or None, else `ValueError`.
+- `TestRefusals`: unhurt; marked with no clock running (HL7, 2; p. 50), a
+  marked location struck to a Serious Wound again included; *maimed* or
+  *severed* with no clock; a refusal rolls nothing, writes nothing and
+  pushes nothing; one location or None, else `ValueError`.
+- `TestATendedLocationBleeding` (ML7; Close Combat ML-T1): a marked
+  location with a running clock takes the Major row -- the clock stopped, no
+  points, the mark kept (red against the mark read first; MLM1, MLM2); a
+  stabilised location struck again has a new clock, which may be stopped
+  too.
 - `TestAStarvingBody` (HL7, 5; choice 2a): no points on either Hit Point
   row (HLM35); a disabled limb gets its use; a vital Serious Wound that
   knocked the body out wakes it; starvation's own Serious Wound is refused;
@@ -42,8 +48,8 @@ WHAT EACH CLASS PUTS PRESSURE ON
 - `TestTheMajorRowWakes` (choice 2b): a head held past its deadline and won
   comes to at once; won before its deadline, it stays out until its time.
 - `TestTheUrgency`: two clocks, a clock and a Serious Wound, a Serious and
-  an injured location, two injured ones; a marked location passed over;
-  nothing to treat.
+  an injured location, two injured ones; a marked location passed over,
+  and one with a running clock taken first (ML7); nothing to treat.
 - `TestWhatTeachesAndPushes` (HL6): a won test teaches with its own check,
   `first_aid` by name; a lost, a fumbled and a refused one teach nothing
   (HLM37); a won row pushes `char` once, a lost one nothing.
@@ -278,15 +284,14 @@ class TestRefusals(_Treat):
         self.push.reset_mock()
         self.refused("left_leg", treatment.TENDED)
 
-    def test_a_marked_location_with_a_running_clock(self):
-        # p. 50: *cannot benefit from First Aid again until it has fully
-        # healed*. A location won on its injured row, then struck to a Major
-        # Wound, keeps its mark (Healing HL-T7: a new blow leaves it).
+    def test_a_marked_location_struck_to_a_serious_wound_is_still_refused(self):
+        # ML7 excepts the Major row alone: a tended location struck to a
+        # Serious Wound again has no clock, and p. 50 refuses it.
         self.hurt(left_arm=2)
         self.aid("left_arm", WIN, die=1)   # arm 3: 1 left, marked
-        self.blow(5, "left_arm")           # 6: -3, a Major Wound
+        self.blow(3, "left_arm")           # 4: -1, a Serious Wound
         self.push.reset_mock()             # the writer's push
-        self.assertEqual(self.clocks(), {"left_arm": NOW + 1260})
+        self.assertIsNone(self.clocks())
         self.refused("left_arm", treatment.TENDED)
 
     def test_maimed_or_severed_with_no_clock_is_surgerys(self):
@@ -305,6 +310,46 @@ class TestRefusals(_Treat):
             with self.assertRaises(ValueError), mock.patch(TEST_DIE) as die:
                 treatment.first_aid(self.char2, self.char1, word, cloth=False)
             die.assert_not_called()
+
+
+class TestATendedLocationBleeding(_Treat):
+    def test_a_marked_location_with_a_running_clock(self):
+        # ML7: p. 50's *until it has fully healed* measures the benefit in
+        # Hit Points, and the Major row gives none. A location won on its
+        # injured row, then struck to a Major Wound, keeps its mark (Healing
+        # HL-T7: a new blow leaves it) and may be stabilised.
+        self.hurt(left_arm=2)
+        self.aid("left_arm", WIN, die=1)   # arm 3: 1 left, marked
+        self.blow(5, "left_arm")           # 6: -3, a Major Wound
+        self.assertEqual(self.marks(), {"left_arm"})
+        self.assertEqual(self.clocks(), {"left_arm": NOW + 1260})
+        self.assertEqual(treatment.row_for(self.char1, "left_arm"), (treatment.MAJOR, None))
+        before = self.damage()
+        outcome = self.aid("left_arm", WIN)
+        self.assertEqual((outcome["row"], outcome["refusal"], outcome["points"]),
+                         (treatment.MAJOR, None, 0))
+        self.assertIsNone(self.clocks())
+        self.assertEqual(self.damage(), before)
+        self.assertEqual(wounds.states_of(self.char1), {"left_arm": wounds.MAIMED})
+        self.assertEqual(self.marks(), {"left_arm"})
+
+    def test_a_stabilised_location_struck_again_bleeds_and_may_be_stabilised_again(self):
+        # A stopped clock is gone from the store (`wounds.stop_clock`), so a
+        # new Major blow starts a new one (`wounds.start_clock`), with a
+        # deadline of its own; ML7 lets a healer stop that one too.
+        self.blow(6, "left_arm")
+        self.aid("left_arm", WIN)          # stopped, marked
+        self.assertIsNone(self.clocks())
+        self.assertEqual(self.marks(), {"left_arm"})
+        self.at(10)
+        self.blow(1, "left_arm")           # 7: still a Major Wound
+        self.assertEqual(self.clocks(), {"left_arm": NOW + 10 + 1260})
+        self.assertEqual(treatment.row_for(self.char1, "left_arm"), (treatment.MAJOR, None))
+        outcome = self.aid("left_arm", WIN)
+        self.assertEqual((outcome["row"], outcome["points"]), (treatment.MAJOR, 0))
+        self.assertIsNone(self.clocks())
+        self.assertEqual(self.damage(), {"left_arm": 7})
+        self.assertEqual(self.marks(), {"left_arm"})
 
 
 class TestAStarvingBody(_Treat):
@@ -412,6 +457,15 @@ class TestTheUrgency(_Treat):
         self.hurt(left_leg=1, chest=4)
         self.char1.db.wound_tended = {"chest"}
         self.assertEqual(self.urgent(), "left_leg")
+
+    def test_a_marked_location_with_a_running_clock_comes_first(self):
+        # ML7: `most_urgent` asks `row_for`, so a tended arm that bleeds is
+        # taken before a leg with more to mend.
+        self.hurt(left_arm=2)
+        self.aid("left_arm", WIN, die=1)   # arm 3: 1 left, marked
+        self.blow(5, "left_arm")           # a Major Wound
+        self.char1.db.body_damage = {**self.damage(), "left_leg": 3}
+        self.assertEqual(self.urgent(), "left_arm")
 
     def test_nothing_to_treat(self):
         self.assertIsNone(self.urgent())
