@@ -46,7 +46,8 @@ without `general_damage` is unhurt. Read the damage through `damage_of`,
 never the row: the stored figure is not yet healed.
 
 Healing (CE11; core p. 86) is counted at the read: one point per
-`healing.interval_for(resilience)` game seconds since `heal_anchor`, the
+`healing.book_interval_for(resilience)` game seconds -- the book's rate, not
+a character's twelve times faster (HL10) -- since `heal_anchor`, the
 game second the stored figure is healed up to, from
 `gametime_utils.get_absolute_gametime()`. Only the door writes it (CE-T5's
 STOPP 0): to now on a blow that finds no damage left or no anchor -- a
@@ -58,7 +59,7 @@ under a state, nor without CON: the stored figure is the answer.
 
 The state at 0 (CE6) is `hurt_state`, one row holding {"kind", "due"} so
 the two are never read half-changed. The kind names what happens at `due`,
-a `time.time()`: STANDING tests Resilience again, DYING dies, OUT -- knocked
+a `_now()`: STANDING tests Resilience again, DYING dies, OUT -- knocked
 senseless by the table with Hit Points left (CE8) -- wakes. The one
 persistent alarm, `_state_due`, carries the pair it was set for and does
 nothing unless the stored state is still that pair and its time has come,
@@ -77,12 +78,12 @@ it, which `Creature.get_display_desc` adds after the description. An
 unhurt creature, and one without CON, has no line.
 """
 
-import time
 from random import randint
 from typing import NamedTuple
 
 from django.conf import settings
 from evennia.objects.objects import DefaultObject
+from evennia.utils import gametime
 from evennia.utils.utils import delay
 
 from world import body, gametime_utils, healing, wounds
@@ -249,8 +250,11 @@ def armour_points_of(creature):
 
 
 def _interval(creature):
-    """Game seconds per Hit Point healed, by the creature's Resilience (p. 86)."""
-    return healing.interval_for(resilience_of(creature))
+    """
+    Game seconds per Hit Point healed, by the creature's Resilience: the
+    book's row (p. 86; CE11), not a character's (HL10).
+    """
+    return healing.book_interval_for(resilience_of(creature))
 
 
 def _healed(creature, now):
@@ -319,7 +323,7 @@ def hit_points_of(creature):
 def state_of(creature):
     """
     The creature's state as a plain dict, {"kind": STANDING, DYING or OUT,
-    "due": a time.time()}, or None when it has none (CE6, CE8). It writes
+    "due": a _now()}, or None when it has none (CE6, CE8). It writes
     nothing.
     """
     stored = creature.attributes.get(STATE)
@@ -356,9 +360,18 @@ def hurt_of(creature):
     return HURT
 
 
+def _now():
+    """
+    The server's runtime, `gametime.runtime()`, which a state's `due` is
+    counted in: it stands still while the server is down, as the wound
+    clocks' does (HL11; Healing Decomposition OQ-HL5). Tests patch it.
+    """
+    return gametime.runtime()
+
+
 def _set_state(creature, kind, seconds):
     """Store a state due `seconds` from now and set its one alarm."""
-    due = time.time() + seconds
+    due = _now() + seconds
     creature.attributes.add(STATE, {"kind": kind, "due": due})
     delay(seconds, _state_due, creature, kind, due, persistent=True)
 
@@ -455,7 +468,7 @@ def _state_due(creature, kind, due):
     state = state_of(creature)
     if state is None or state["kind"] != kind or state["due"] != due:
         return
-    left = due - time.time()
+    left = due - _now()
     if left > 0:
         delay(left, _state_due, creature, kind, due, persistent=True)
         return

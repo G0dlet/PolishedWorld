@@ -12,11 +12,20 @@ for every writer -- `damage`, `heal`, `room_to_heal`, `restore_at_respawn`
 the locations that have something: `db.body_damage`, location to a whole
 number (WN-T5), and `db.wound_states`, location to `DISABLED`, `MAIMED` or
 `SEVERED` (WN-T8). A third, `db.wound_unconscious`, holds a wound's
-unconsciousness while it lasts (WN-T9), and a fourth, `db.wound_clocks`, a
-Major Wound's deadline per location (WN-T10). A missing Attribute is an
-unhurt, unmarked, waking body with no clock. Readers
-test for a `Mapping`, never a `dict` (a stored dict comes back as a
-`_SaverDict`); writers assign a fresh dict and never change one in place, and
+unconsciousness while it lasts (WN-T9), a fourth, `db.wound_clocks`, a
+Major Wound's deadline per location (WN-T10), and a fifth, `db.wound_tended`,
+the set of locations that have had a won First Aid test, emptied for a
+location when it is whole and for all at respawn (Healing HL-T7; HL7, 2).
+One thing is kept in `ndb` and not in `db`: `ndb.wound_treatment`, the
+treatments under way, which the clock's alarm asks before it kills and
+which dies with the timed-action slot at a reload (Healing HL-T8; HL4).
+Slice HL adds three doors for one location: `mend`, `restore_use` for
+First Aid's Serious row (HL7, 4), and `cure_maimed` for surgery (HL9, 1;
+Healing HL-T12a). A missing Attribute is an unhurt,
+unmarked, waking body with no clock and no mark. Readers test for a
+`Mapping`, never a `dict` (a stored dict comes back as a `_SaverDict`), and
+for a `Set`, never a `set` (a stored set comes back as a `_SaverSet`);
+writers assign a fresh dict or set and never change one in place, and
 remove the Attribute when nothing is left. The `health` trait is not read.
 
 The damage is what is stored (WN1); Hit Points are worked out from it on
@@ -30,11 +39,11 @@ at a vital Major Wound leaves the same damage as a lost one and only the
 lost one is death (Wounds WN-T8, choice A).
 """
 
-import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from fractions import Fraction
 from random import randint
 
+from evennia.utils import gametime
 from evennia.utils.utils import delay
 
 from world import hero_points, skill_base, timed_actions
@@ -96,6 +105,12 @@ MINUTE = 60
 # WN4: the book's five-second round, the wound module's own constant for the
 # vital clock -- for the same reason it is not ROUND_SECONDS.
 VITAL_ROUND_SECONDS = 5
+
+# HL4: how long a due clock's alarm waits before it asks again while its
+# location is being treated -- and so how soon after a treatment lost past
+# the deadline the body dies. The wound module's own constant, for the same
+# reason VITAL_ROUND_SECONDS is: it must not move with the vital clock.
+TREATMENT_RECHECK_SECONDS = 5
 
 # The 1D20 table for a humanoid (p. 145): each row's highest roll and the
 # location it names, lowest first.
@@ -218,6 +233,8 @@ def health_shown(char):
 LEVEL_WORDS = {SERIOUS: "serious wound", MAJOR: "major wound"}
 STATE_WORDS = {DISABLED: "useless", MAIMED: "maimed", SEVERED: "severed"}
 BLEEDING = "bleeding out"
+# A location that has had its First Aid (HL12; Healing HL-T11).
+TENDED = "tended"
 
 
 def _left(deadline):
@@ -231,13 +248,17 @@ def report(char):
     Where a body is badly hurt, one line per location (WN11, Wounds WN-T11).
 
     A location is listed when it is at a Serious Wound or worse, has a
-    state, or has a running clock -- in `body.LOCATIONS`' order, never the
-    stored damage's. A body with only Minor Wounds has no line: a starving
-    body has seven, and the health figure already says so. Each line is the
-    location's name, its Hit Points (the book's, below 0 if so) and what is
-    worth saying: the level, the state, the clock.
+    state, has a running clock, or has had its First Aid -- in
+    `body.LOCATIONS`' order, never the stored damage's. A body with only
+    unmarked Minor Wounds has no line: a starving body has seven, and the
+    health figure already says so. A marked one has, since the mark is why
+    the next bandage is refused, and the Injured row is the one play reaches
+    first (HL12; Healing HL-T11). Each line is the location's name, its Hit
+    Points (the book's, below 0 if so) and what is worth saying: the level,
+    the state, the clock, the mark.
 
         left arm    -1/4  serious wound, useless
+        right leg    3/5  tended
 
     Only reads: `status` and `sheet` call it while the body may be out.
 
@@ -248,6 +269,7 @@ def report(char):
     if maxima is None:
         return []
     damages, states, clocks = damage_of(char), states_of(char), clocks_of(char)
+    tended = tended_of(char)
     lines = []
     for key in LOCATIONS:
         hurt = damages.get(key, 0)
@@ -257,6 +279,8 @@ def report(char):
             parts.append(STATE_WORDS[states[key]])
         if key in clocks:
             parts.append(f"{BLEEDING} ({_left(clocks[key])})")
+        if key in tended:
+            parts.append(TENDED)
         if not parts:
             continue
         name = key.replace("_", " ")
@@ -572,7 +596,201 @@ def heal(char, points):
                 char.db.wound_states = kept
             else:
                 char.attributes.remove("wound_states")
+    # A location made whole loses its First Aid mark (HL7, 2; Healing
+    # HL-T7): *until it has fully healed* (p. 50).
+    tended = tended_of(char)
+    if tended - set(left):
+        kept_marks = tended & set(left)
+        if kept_marks:
+            char.db.wound_tended = set(kept_marks)
+        else:
+            char.attributes.remove("wound_tended")
     return landed
+
+
+def _check_one(location):
+    """
+    Refuse anything but one location: the doors for one location take no
+    `ALL` or `RANDOM` (Healing HL-T7).
+
+    Raises:
+        ValueError: unless `location` is a key of `body.LOCATIONS`.
+    """
+    if location not in LOCATIONS:
+        raise ValueError(f"{location!r} is not a key of world.body.LOCATIONS")
+
+
+def tended_of(char):
+    """
+    The locations that have had a won First Aid test, as a frozenset; empty
+    for an unmarked body (HL7, 2; Healing HL-T7).
+
+    A stored set comes back as a `_SaverSet`, which is a `Set` and not a
+    `set`, so the test is for the abstract class, as it is `Mapping` for the
+    dicts. A stored name that is not a location is not returned. The reader
+    does not filter by damage: the writers keep the mark off a whole
+    location, and a test that reads the mark must see it if they do not.
+    """
+    stored = char.attributes.get("wound_tended") if hasattr(char, "attributes") else None
+    if not isinstance(stored, Set):
+        return frozenset()
+    return frozenset(key for key in stored if key in LOCATIONS)
+
+
+def mark_tended(char, location):
+    """
+    Mark a hurt location as having had its First Aid (HL7, 2: a location
+    that has had First Aid *cannot benefit from First Aid again until it has
+    fully healed*, p. 50). Only a won test marks; the caller (Healing HL-T9)
+    decides that, and this writes.
+
+    An unhurt location is refused, so the mark never stands on a whole
+    location -- the rule `heal`, `mend` and `restore_at_respawn` keep by
+    emptying it. A new blow leaves the mark as it is: the location has not
+    fully healed. Nothing in the snapshot shows the mark, so the census
+    keeps the write in NOT_PANEL.
+
+    Raises:
+        ValueError: for anything but a key of `body.LOCATIONS`.
+
+    Returns:
+        bool: True when the location was marked now; False when it was
+            already marked or has no damage.
+    """
+    _check_one(location)
+    tended = tended_of(char)
+    if location in tended or location not in damage_of(char):
+        return False
+    char.db.wound_tended = set(tended | {location})
+    return True
+
+
+def mend(char, location, points):
+    """
+    Mend `points` Hit Points on one location, never past unhurt; returns the
+    points that landed (HL7, 1; Healing HL-T7). First Aid's door: 1D3 on an
+    injured location, 1 on a Serious Wound (Healing HL-T9).
+
+    A location whose clock runs is refused and nothing is written, as `heal`
+    skips it (WN10): the Major row stops the clock and gives no points.
+    *Disabled* goes when the location is above 0 Hit Points, as in `heal`
+    (p. 145); the Serious row's use of a limb at 0 or below is
+    `restore_use`'s and not this door's. *Maimed* and *severed* are never
+    taken. A location made whole loses its mark. Like the other doors it
+    pushes nothing: its caller does (WN-T4).
+
+    Raises:
+        ValueError: for anything but a key of `body.LOCATIONS`.
+
+    Returns:
+        int: points that landed (0 when refused, unhurt, or `points` <= 0).
+    """
+    _check_one(location)
+    maxima = maxima_of(char)
+    if maxima is None or points <= 0 or location in clocks_of(char):
+        return 0
+    damages = damage_of(char)
+    had = damages.get(location, 0)
+    if not had:
+        return 0
+    landed = min(points, had)
+    left = {key: value - landed if key == location else value
+            for key, value in damages.items()
+            if key != location or value > landed}
+    if left:
+        char.db.body_damage = left
+    else:
+        char.attributes.remove("body_damage")
+    states = states_of(char)
+    if (states.get(location) == DISABLED
+            and hit_points(maxima[location], left.get(location, 0)) > 0):
+        kept = {key: state for key, state in states.items() if key != location}
+        if kept:
+            char.db.wound_states = kept
+        else:
+            char.attributes.remove("wound_states")
+    tended = tended_of(char)
+    if location in tended and location not in left:
+        kept_marks = tended - {location}
+        if kept_marks:
+            char.db.wound_tended = set(kept_marks)
+        else:
+            char.attributes.remove("wound_tended")
+    return landed
+
+
+def restore_use(char, location):
+    """
+    Give a limb its use back whatever its Hit Points: *disabled* is taken
+    from the location (HL7, 4; Healing HL-T7). First Aid's Serious row --
+    the limb works again (p. 50) -- with its point or without, since a
+    Starving or Dehydrated body gets none (HL7, 5; Healing HL-T9).
+
+    Two rules meet here. `heal` and `mend` let *disabled* go only above 0
+    Hit Points (p. 145, the wound's own rule); the book's First Aid row
+    gives the use back at 0 or below. This door is that row and nothing
+    else, so its caller is the one place the second rule is applied.
+
+    *Maimed* and *severed* are never taken: a Major Wound is surgery's
+    (HL9). The damage is not touched. Nothing in the snapshot moves (the
+    panel shows health, which is the damage), so the census keeps the
+    writes in NOT_PANEL. `gear.held` reads an arm lazily (GR22): what the
+    hand held when the arm was disabled is held again, if still carried.
+
+    Raises:
+        ValueError: for anything but a key of `body.LOCATIONS`.
+
+    Returns:
+        bool: True when *disabled* was taken.
+    """
+    _check_one(location)
+    states = states_of(char)
+    if states.get(location) != DISABLED:
+        return False
+    kept = {key: state for key, state in states.items() if key != location}
+    if kept:
+        char.db.wound_states = kept
+    else:
+        char.attributes.remove("wound_states")
+    return True
+
+
+def cure_maimed(char, location):
+    """
+    Take *maimed* from one location: surgery's won test (HL9, 1; Healing
+    HL-T12a). `restore_use`'s form, for the state that door never takes.
+
+    Refused, with nothing written: a location that is not *maimed*;
+    *severed*, which has no cure while `SEVERED_ENABLED` is False and none
+    after either -- surgery re-attaches a limb *but this will not make it
+    usable* (p. 60; HL9, 7); and a location whose clock runs, which is
+    First Aid's Major row first, as `mend` refuses it (HL9, 2). The caller
+    asks the same things and gives a reason for each; this door is the last
+    word, not the first.
+
+    The damage is not touched, and no *disabled* is set at 0 Hit Points or
+    below: a location keeps one state, and the use of a limb at 0 is the
+    project's reading already (HL7, 4). `gear.held` reads an arm lazily
+    (GR22), so what the hand held is held again, if still carried. Nothing
+    in the snapshot moves (the panel's health is the damage), so the census
+    keeps the writes in NOT_PANEL.
+
+    Raises:
+        ValueError: for anything but a key of `body.LOCATIONS`.
+
+    Returns:
+        bool: True when *maimed* was taken.
+    """
+    _check_one(location)
+    states = states_of(char)
+    if states.get(location) != MAIMED or location in clocks_of(char):
+        return False
+    kept = {key: state for key, state in states.items() if key != location}
+    if kept:
+        char.db.wound_states = kept
+    else:
+        char.attributes.remove("wound_states")
+    return True
 
 
 def restore_at_respawn(char):
@@ -580,13 +798,15 @@ def restore_at_respawn(char):
     What death gives back of the body (WN9): the damage is emptied,
     *disabled* is cleared, since every location is whole again, and a
     wound's unconsciousness ends without a waking line -- the death says
-    what happened; *maimed* and *severed* stay. Called from the restore
+    what happened; the marks of First Aid go with the damage (HL7, 2;
+    Healing HL-T7); *maimed* and *severed* stay. Called from the restore
     block of `Character.at_character_death`, which knows none of the
     Attributes and whose push_soon of all four domains sends it.
     """
     char.attributes.remove("body_damage")
     char.attributes.remove("wound_unconscious")
     char.attributes.remove("wound_clocks")
+    char.attributes.remove("wound_tended")
     states = states_of(char)
     kept = {key: state for key, state in states.items() if state != DISABLED}
     if kept != states:
@@ -596,13 +816,24 @@ def restore_at_respawn(char):
             char.attributes.remove("wound_states")
 
 
+def _now():
+    """
+    The server's runtime, `gametime.runtime()`: the one reader of *now* for
+    a stored deadline and the end of a wound's unconsciousness (HL11). It
+    stands still while the server is down, so a stop runs no clock; while
+    the server is up it passes as real time does, so `delay` keeps its
+    seconds. Tests patch this function (Healing Decomposition §6, HL-T1).
+    """
+    return gametime.runtime()
+
+
 def knock_out(char, location, minutes):
     """
     A wound knocks the body out for `minutes` real minutes (p. 145; WN3).
 
     The door behind `Character.apply_health_damage`, its one caller in
     production, which pushes. The time it ends is stored in
-    `db.wound_unconscious` -- {"location", "until"}, `until` a `time.time()`
+    `db.wound_unconscious` -- {"location", "until"}, `until` a `_now()`
     -- and that stored time is the truth (§2's second choice): the alarm,
     `delay(..., persistent=True)` to `_wake_due`, only wakes the check. It
     is not `db.collapsed`, whose refusal arms fatigue's recovery (§2's third
@@ -615,7 +846,7 @@ def knock_out(char, location, minutes):
     Returns:
         bool: True when the body was not already out.
     """
-    now = time.time()
+    now = _now()
     until = now + minutes * MINUTE
     current = _unconscious_record(char)
     already = current is not None and current["until"] > now
@@ -658,13 +889,28 @@ def unconscious(char):
     record = _unconscious_record(char)
     if record is None:
         return False
-    now = time.time()
+    now = _now()
     if now < record["until"]:
         return True
     if any(deadline <= now for deadline in clocks_of(char).values()):
         return True
     _come_to(char)
     return False
+
+
+def knocked_out_by(char):
+    """
+    The location whose wound keeps the body out now, or None (Healing
+    HL-T9). First Aid's Serious row gives back consciousness *in the case
+    of the Abdomen, Chest or Head* (p. 50): its own location's, so the row
+    wakes the body only when this names the treated location.
+
+    Read through `unconscious`, so a time that has passed wakes the body
+    here as it does there.
+    """
+    if not unconscious(char):
+        return None
+    return _unconscious_record(char)["location"]
 
 
 def _wake_due(char, until):
@@ -674,13 +920,15 @@ def _wake_due(char, until):
     time it was set for is still the stored one and has passed: a later
     knock-out, a death or a revive has made it stale. A body with a clock
     due is not woken but left to that clock's alarm (`unconscious`), and
-    this alarm is not set again: the death removes what it would read.
+    this alarm is not set again: the death removes what it would read, and
+    a clock held past its deadline (HL4) and then stopped is read again by
+    `stop_clock`, which wakes the body then (Healing HL-T9, choice 2b).
     """
     record = _unconscious_record(char)
     if record is None or record["until"] != until:
         return
-    left = until - time.time()
-    if left > 0:   # the alarm's clock ran a little ahead of time.time()
+    left = until - _now()
+    if left > 0:   # early: the task's wall-clock date came first (HL11)
         delay(left, _wake_due, char, until, persistent=True)
         return
     unconscious(char)
@@ -716,16 +964,16 @@ def holds_body(char):
     if clocks_of(char):
         return True
     record = _unconscious_record(char)
-    return record is not None and time.time() < record["until"]
+    return record is not None and _now() < record["until"]
 
 
 def minutes_until(deadline):
-    """Real minutes from now to `deadline` (a `time.time()`), never below 0."""
-    return max(0.0, (deadline - time.time()) / MINUTE)
+    """Real minutes from now to `deadline` (a `_now()`), never below 0."""
+    return max(0.0, (deadline - _now()) / MINUTE)
 
 
 def clocks_of(char):
-    """The running clocks as a plain dict, location -> deadline (`time.time()`)."""
+    """The running clocks as a plain dict, location -> deadline (`_now()`)."""
     stored = char.attributes.get("wound_clocks") if hasattr(char, "attributes") else None
     if not isinstance(stored, Mapping):
         return {}
@@ -749,7 +997,7 @@ def start_clock(char, location):
     clocks = clocks_of(char)
     if location in clocks:
         return clocks[location]
-    now = time.time()
+    now = _now()
     seconds = clock_seconds(int(char.stats.con.value), int(char.stats.pow.value), location)
     deadline = now + seconds
     clocks[location] = deadline
@@ -759,20 +1007,116 @@ def start_clock(char, location):
     return deadline
 
 
+def _notes_of(char):
+    """The treatments noted on a patient, location -> (healer, marker)."""
+    notes = getattr(getattr(char, "ndb", None), "wound_treatment", None)
+    return dict(notes) if isinstance(notes, Mapping) else {}
+
+
+def _believed(char, note):
+    """
+    A note is believed while its marker is the healer's live action and the
+    healer stands in the patient's room. `is_current` is asked first: it
+    empties the slot of a healer with no player.
+    """
+    healer, marker = note
+    if not timed_actions.is_current(healer, marker):
+        return False
+    return char.location is not None and healer.location == char.location
+
+
+def being_treated(char, location):
+    """
+    True while `location` of `char` is being treated now (HL4; Healing
+    HL-T8): a note for that location whose marker is still the healer's
+    live action (`timed_actions.is_current`, which compares by `is`), with
+    the healer in the patient's room -- a patient who walks away is no
+    longer being treated, though the healer's time has not run out. Another
+    location's note answers nothing here: treating an arm does not hold the
+    head's clock.
+
+    Not quite a pure read. `is_current` empties the slot of a healer with no
+    player, so this may be the first to notice that the healer has gone and
+    write that much (timed_actions.py, *what an unpuppeted character means
+    here*). The note itself is not changed.
+    """
+    note = _notes_of(char).get(location)
+    return note is not None and _believed(char, note)
+
+
+def treated_by(char, location):
+    """
+    The healer treating `location` of `char` now, or None (Healing HL-T10):
+    `being_treated`'s question, answered with who. `treat` names the first
+    healer when it refuses a second (HL4, HL12). Read the same way -- a
+    note believed while its marker is the healer's live action and the
+    healer stands in the patient's room -- and as little a pure read, since
+    `is_current` empties the slot of a healer with no player.
+    """
+    note = _notes_of(char).get(location)
+    if note is None or not _believed(char, note):
+        return None
+    return note[0]
+
+
+def note_treatment(char, location, healer, marker):
+    """
+    Note on the patient that `healer` is treating `location` now, with the
+    marker `timed_actions.start` gave the healer (HL4; Healing HL-T8, §2's
+    third choice). The treatment's own record is the healer's slot, and the
+    clock's alarm holds the patient, so the task that starts a treatment
+    (HL-T10) writes this note and the alarm reads it through
+    `being_treated`.
+
+    The note is `char.ndb.wound_treatment`, location -> (healer, marker),
+    a fresh dict on every write, and holds the marker object itself, since
+    `is_current` compares by identity. Nothing is stored in `db`: the note
+    dies with the slot at a reload, and the alarm then rings as it would
+    have (HL4). A note no longer believed is dropped when the next is
+    written. The census holds this function as the note's one writer
+    (`TestPushCensus.WOUND_NDB_WRITES`).
+
+    Raises:
+        ValueError: for anything but a key of `body.LOCATIONS`.
+
+    Returns:
+        bool: True when the treatment was noted; False when another is
+            believed for that location -- a second healer on the same
+            location is refused (HL4).
+    """
+    _check_one(location)
+    if being_treated(char, location):
+        return False
+    notes = {key: note for key, note in _notes_of(char).items() if _believed(char, note)}
+    notes[location] = (healer, marker)
+    char.ndb.wound_treatment = notes
+    return True
+
+
 def _clock_due(char, location, deadline):
     """
     The alarm (persistent; module-level). It reads the deadline again and
     does nothing unless that location's stored deadline is still the one it
     was set for and has passed -- a stopped clock, a death or a later clock
-    has made it stale. Then the body is told and dies (WO3); the death's
-    restore removes every clock, so a second alarm finds nothing and the
-    body is not killed again where it came back (WN9).
+    has made it stale. An early alarm sets itself for what is left, so a
+    treatment before the deadline buys no time. Past the deadline it asks
+    whether the location is being treated now (`being_treated`); if it is,
+    it sets itself again `TREATMENT_RECHECK_SECONDS` on, persistent and with
+    the same deadline, and returns (HL4; Healing HL-T8). A reload empties
+    the note and the alarm then kills as it would have. Otherwise the body
+    is told and dies (WO3); the death's restore removes every clock, so a
+    second alarm finds nothing and the body is not killed again where it
+    came back (WN9).
     """
     if clocks_of(char).get(location) != deadline:
         return
-    left = deadline - time.time()
-    if left > 0:   # the alarm's clock ran a little ahead of time.time()
+    left = deadline - _now()
+    if left > 0:   # early: the task's wall-clock date came first (HL11)
         delay(left, _clock_due, char, location, deadline, persistent=True)
+        return
+    if being_treated(char, location):   # HL4: it waits and asks again
+        delay(TREATMENT_RECHECK_SECONDS, _clock_due, char, location, deadline,
+              persistent=True)
         return
     char.msg(CLOCK_OUT)
     if char.location:
@@ -783,9 +1127,17 @@ def _clock_due(char, location, deadline):
 def stop_clock(char, location):
     """
     Stop a location's clock: the deadline is removed, so its alarm finds
-    nothing (§2's second choice). The function slice HL calls (treatment,
-    p. 87); nothing calls it in WN. A body with no player turns to stone once
-    nothing holds it.
+    nothing (§2's second choice). First Aid's Major row calls it (HL7, 1;
+    Healing HL-T9): it stabilises and wakes no one (p. 50).
+
+    A wound's unconsciousness is then read again (`unconscious`), and the
+    stored time decides (Healing HL-T9, choice 2b): a time that has passed
+    wakes the body now -- a vital Major Wound held past its deadline (HL4),
+    whose waking alarm rang while the clock was due and was not set again
+    -- and a time still to come is left to its alarm. Another clock due
+    keeps the body down. A body with no player turns to stone once nothing
+    holds it: `_come_to` sees to that for a body that wakes here, so it is
+    never stone with a wound's unconsciousness still stored.
 
     Returns:
         bool: True when there was a clock.
@@ -798,15 +1150,19 @@ def stop_clock(char, location):
         char.db.wound_clocks = clocks
     else:
         char.attributes.remove("wound_clocks")
-    _stone_if_released(char)
+    if _unconscious_record(char) is not None:
+        unconscious(char)
+    else:
+        _stone_if_released(char)
     return True
 
 
 def revive(char):
     """
     Bring a body knocked out by a wound round now (p. 87: *the restoration
-    of a single Hit Point ... will revive them*). Written here for slice HL;
-    nothing calls it in WN.
+    of a single Hit Point ... will revive them*). First Aid's Serious row
+    for the location that knocked the body out, and its unconsciousness row,
+    call it (HL7, 1; Healing HL-T9).
 
     Returns:
         bool: True when there was a body to revive.

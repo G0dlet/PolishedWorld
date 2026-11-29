@@ -1,0 +1,42 @@
+# HL-T12b -- `operate` (Healing decomposition §11; HL9). The command around
+# surgery's rule; the rule and HLM47-HLM51 are HL-T12a's (hl_t12a.toml).
+# HLM52b was added at this task's STOPP 0 (the sixth choice).
+# Run: python3 tools/mutate.py tools/mutants/hl_t12b.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   HLM52  1 -- test_operate_command: 150, 300 and 450 seconds in the healer's
+#          slot read 600, 1200 and 1800. No other test reads the seconds.
+#   HLM52b 1 -- the same test: 60, 120 and 180, `treat`'s time.
+#
+# Nothing here touches hl_t10.toml's or hl_t11.toml's regions in
+# commands/healing_commands.py, nor hl_t9.toml's or hl_t12a.toml's in
+# world/treatment.py: every `old` there still matches exactly once (read
+# after the build, lesson candidate 74).
+#
+# Run 2026-11-28 (sandbox; baseline 48 tests OK, 20 s; after the whole suite,
+# 3012 OK in 1553 s): both killed, each by the one test the expectation
+# names, in the counts 1 and 1 predicted, with --parallel 2. The source's
+# sha256 was the same before and after.
+
+modules = [
+    "tests.test_operate_command",
+]
+
+[[mutant]]
+id = "HLM52"
+file = "commands/healing_commands.py"
+old = '''OPERATE_SECONDS = 150
+'''
+new = '''OPERATE_SECONDS = 600
+'''
+expect = "test_one_to_three_times_150_seconds_in_the_healers_slot"
+
+[[mutant]]
+id = "HLM52b"
+file = "commands/healing_commands.py"
+old = '''        seconds = randint(1, OPERATE_DICE) * OPERATE_SECONDS
+'''
+new = '''        seconds = randint(1, OPERATE_DICE) * TREAT_SECONDS
+'''
+expect = "test_one_to_three_times_150_seconds_in_the_healers_slot"

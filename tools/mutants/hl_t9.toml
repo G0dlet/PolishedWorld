@@ -1,0 +1,161 @@
+# HL-T9 -- First Aid's rule (Healing decomposition §10; HL1, HL5, HL6, HL7).
+# Run: python3 tools/mutate.py tools/mutants/hl_t9.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   HLM30 3 -- test_treatment: the lost test marks the leg; the lost Major row
+#          marks the arm; and the push test's won row, after a lost one, is
+#          refused as tended and pushes nothing. A fumble returns before the
+#          lost branch and marks nothing, so the fumble tests do not see it.
+#   HLM31 1 -- test_treatment: the critical lands 2, not 3.
+#   HLM32 1 -- test_treatment: the Major row lands a point. Written after the
+#          clock is stopped, since `mend` refuses a clocked location and a
+#          point asked for before would be hidden by the door; the rule does
+#          the row first and the points last so that this can show.
+#   HLM33 4 -- test_treatment: oneself, cloth, both, and the overloaded
+#          Wearied healer read 0; another at +0 does not see it.
+#   HLM34 3 -- test_treatment: another at -10, cloth at -30, and the
+#          overloaded healer at -60; oneself and oneself with cloth are
+#          right by chance. WIN 30, LOSE 80 and CRIT 4 keep their outcomes at
+#          a target of 40, so no other test moves.
+#   HLM35 2 -- test_treatment: the Starving disabled arm and the Starving
+#          knocked-out head each land a point. The Injured row is refused by
+#          `row_for` and is not this mutant's.
+#   HLM36 3 -- test_treatment: the fumble's point goes to the hit location
+#          table's 1, the right leg, in the three fumble tests that read the
+#          damage; the teaching test's fumble reads nothing of the body.
+#   HLM37 2 -- test_treatment: a lost test sent to teach, with its success
+#          forced (the narrowest wrong belief that really teaches; the
+#          method's own first gate would stop the honest lost dict, lesson
+#          candidate 56); and test_improvement_engine's call-site census,
+#          which counts a second literal call in world/treatment.py.
+#
+# Run 2026-11-28 (sandbox; baseline 325 tests OK, 130 s): all eight killed
+# by exactly the predicted tests, in the predicted counts -- 3, 1, 1, 4, 3,
+# 2, 3 and 2 -- with --parallel 2. None of them fails a subTest.
+
+modules = [
+    "tests.test_treatment",
+    "tests.test_client_state",
+    "tests.test_improvement_engine",
+    "tests.test_encumbrance",
+    "tests.test_first_aid",
+    "tests.test_wound_clocks",
+    "tests.test_wound_mend",
+]
+
+[[mutant]]
+id = "HLM30"
+# A lost test marking the location.
+file = "world/treatment.py"
+old = '''    if not check["success"]:
+        return outcome
+'''
+new = '''    if not check["success"]:
+        if location is not None:
+            wounds.mark_tended(patient, location)
+        return outcome
+'''
+expect = [
+    "test_a_lost_test_writes_nothing_and_may_be_made_again",
+    "test_a_lost_major_row_leaves_the_clock",
+    "test_a_won_row_pushes_char_once_and_a_lost_one_nothing",
+]
+
+[[mutant]]
+id = "HLM31"
+# The critical giving 1D3.
+file = "world/treatment.py"
+old = '''        if check["result"] == skillcheck.CRITICAL:
+            points += CRITICAL_BONUS
+'''
+new = '''        if check["result"] == skillcheck.CRITICAL:
+            pass
+'''
+expect = "test_a_critical_on_an_injured_location_gets_1d3_plus_1"
+
+[[mutant]]
+id = "HLM32"
+# The Major row giving points: the Serious row's point, after the clock stops.
+file = "world/treatment.py"
+old = '''    elif row == SERIOUS and not healing.is_blocked(patient):
+'''
+new = '''    elif row in (SERIOUS, MAJOR) and not healing.is_blocked(patient):
+'''
+expect = "test_the_major_row_stops_the_clock_and_gives_no_points"
+
+[[mutant]]
+id = "HLM33"
+# The modifier 0.
+file = "world/treatment.py"
+old = '''    check = skillcheck.skill_check(skill_base.value_of(healer, SKILL),
+                                   modifier_for(healer, patient, cloth=cloth))
+'''
+new = '''    check = skillcheck.skill_check(skill_base.value_of(healer, SKILL), 0)
+'''
+expect = [
+    "test_oneself_at_minus_10",
+    "test_cloth_at_minus_20",
+    "test_oneself_with_cloth_at_minus_30",
+    "test_an_overloaded_wearied_healer_takes_the_whole_physical_modifier",
+]
+
+[[mutant]]
+id = "HLM34"
+# -10 given to every patient.
+file = "world/treatment.py"
+old = '''    if healer is patient:
+        modifier += SELF_PENALTY
+'''
+new = '''    if True:
+        modifier += SELF_PENALTY
+'''
+expect = [
+    "test_another_is_treated_at_plus_0",
+    "test_cloth_at_minus_20",
+    "test_an_overloaded_wearied_healer_takes_the_whole_physical_modifier",
+]
+
+[[mutant]]
+id = "HLM35"
+# A Starving body mended: the Serious row's point given whatever the body.
+file = "world/treatment.py"
+old = '''    elif row == SERIOUS and not healing.is_blocked(patient):
+'''
+new = '''    elif row == SERIOUS:
+'''
+expect = [
+    "test_a_disabled_limb_gets_its_use_and_no_point",
+    "test_a_vital_serious_wound_that_knocked_it_out_wakes_it_with_no_point",
+]
+
+[[mutant]]
+id = "HLM36"
+# The fumble's point on another location: at random.
+file = "world/treatment.py"
+old = '''            patient.apply_health_damage(FUMBLE_DAMAGE, location=location, source=healer)
+'''
+new = '''            patient.apply_health_damage(FUMBLE_DAMAGE, location=wounds.RANDOM, source=healer)
+'''
+expect = [
+    "test_a_fumble_is_one_point_on_the_treated_location_and_nowhere_else",
+    "test_a_fumble_to_a_serious_wound_sets_no_state",
+    "test_a_fumble_to_a_major_wound_gives_what_a_major_wound_gives",
+]
+
+[[mutant]]
+id = "HLM37"
+# A lost test teaching.
+file = "world/treatment.py"
+old = '''    if not check["success"]:
+        return outcome
+'''
+new = '''    if not check["success"]:
+        outcome["improved"] = healer.attempt_skill_improvement(
+            "first_aid", {**check, "success": True})
+        return outcome
+'''
+expect = [
+    "test_a_lost_a_fumbled_and_a_refused_test_teach_nothing",
+    "test_seven_call_sites_in_the_game_code",
+]

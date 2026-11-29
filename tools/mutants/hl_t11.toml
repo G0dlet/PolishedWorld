@@ -1,0 +1,218 @@
+# HL-T11 -- tended in status, and treat in the activity log (Healing
+# decomposition §10; HL12, HL13).
+# Run: python3 tools/mutate.py tools/mutants/hl_t11.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   HLM44 1 -- test_treat_command: the refusal at the end writes nothing.
+#          No other test reads the log after a refusal at the end.
+#   HLM44b 1 -- test_treat_command: the patient who walked out writes nothing.
+#          TestTheTime's death and statue also reach GONE and write under the
+#          mutant, but neither reads the log.
+#   HLM45 2 -- test_treat_command: the row that applied when the time was
+#          out (TestTheLog), and the scheduled arguments (TestTheTime's one to
+#          three minutes), which now carry the row. The senseless body's
+#          args[2] is still the location (None) and passes.
+#   HLM46 5 -- test_treat_command: every TestTheLog test that compares the
+#          whole line with another as patient: the four results, the row
+#          then, cloth, the unconsciousness, the fault in the lines. Oneself
+#          passes: there the healer's pair is the patient's.
+#
+# HLM45 is one contiguous replacement from `timed_actions.start(` in `func`
+# to the line's `row=`, as HLM40 and HLM43 are (the harness takes one per
+# mutant). It covers their regions, so hl_t10.toml SKIPs them if run again on
+# this code; that is expected (HL-T10's handoff).
+#
+# Run 2026-11-28 (sandbox; baseline 52 tests OK, 30 s; after the whole suite,
+# 2936 OK in 1938 s): all four killed, each by the tests the expectation
+# names, in the counts 1, 1, 2 and 5 predicted, with --parallel 2 (HLM45 ran
+# serially, as the harness chose). HLM46's list, cut to three and +2 by the
+# harness, was read in full by hand: the five named above.
+
+modules = [
+    "tests.test_treat_command",
+]
+
+[[mutant]]
+id = "HLM44"
+# A line written for a treatment broken off: before the refusal at the end is read.
+file = "commands/healing_commands.py"
+old = '''    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+    if outcome["refusal"] is not None:
+        healer.msg(refusal_line(healer, patient, location, outcome["refusal"]))
+        return
+    material.delete()
+    activity_log.record(
+        "treat", healer,
+        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SKILL,
+        row=outcome["row"],
+        result=outcome["result"],
+        material=used,
+    )
+'''
+new = '''    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+    activity_log.record(
+        "treat", healer,
+        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SKILL,
+        row=outcome["row"],
+        result=outcome["result"],
+        material=used,
+    )
+    if outcome["refusal"] is not None:
+        healer.msg(refusal_line(healer, patient, location, outcome["refusal"]))
+        return
+    material.delete()
+'''
+expect = [
+    "test_a_refusal_at_the_end_writes_nothing",
+]
+
+[[mutant]]
+id = "HLM44b"
+# A line written for a treatment broken off: the patient gone.
+file = "commands/healing_commands.py"
+old = '''        healer.msg(GONE)
+        return
+'''
+new = '''        healer.msg(GONE)
+        activity_log.record("treat", healer, counterpart=[patient.dbref, patient.key],
+                            skill=treatment.SKILL, row=None, result=None, material=None)
+        return
+'''
+expect = [
+    "test_a_patient_who_walked_out_writes_nothing",
+]
+
+[[mutant]]
+id = "HLM45"
+# `row` taken from the start and not from the end: carried through the slot.
+file = "commands/healing_commands.py"
+old = '''        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    found = find_material(healer)
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+    if outcome["refusal"] is not None:
+        healer.msg(refusal_line(healer, patient, location, outcome["refusal"]))
+        return
+    material.delete()
+    activity_log.record(
+        "treat", healer,
+        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SKILL,
+        row=outcome["row"],
+'''
+new = '''        marker = timed_actions.start(
+            caller, "treat", seconds, _finish_treatment, patient, location, row,
+            label="treating", interrupt_msg=INTERRUPTED,
+        )
+        if marker is None:
+            return   # busy or senseless: start() has told the caller
+        if location is not None and not wounds.note_treatment(patient, location, caller, marker):
+            # Not reached: `treated_by` was asked in this same tick. Kept so
+            # that a note refused never leaves a treatment that holds nothing.
+            timed_actions.claim(caller, marker)
+            return
+
+        _begin(caller, patient, location, row, held)
+
+
+def _finish_treatment(healer, patient, location, row, marker):
+    """
+    The time is out (choice 4). Runs as the delay's callback, outside the
+    command handler, so a fault is logged and the healer told by hand; the
+    slot is empty before anything else, so a fault never leaves the healer
+    busy. A stale marker, a healer who moved or logged out: silent, as the
+    interruption has already spoken.
+    """
+    if not timed_actions.claim(healer, marker):
+        return
+    try:
+        _finish(healer, patient, location, row)
+    except Exception:
+        logger.log_trace("treat: the end of a treatment raised.")
+        healer.msg(BROKEN)
+
+
+def _finish(healer, patient, location, row):
+    """Everything read again, the rule called, the material used (HL5, TR2)."""
+    if (not patient.pk or patient.location is None
+            or patient.location != healer.location or patient.is_statue):
+        healer.msg(GONE)
+        return
+    found = find_material(healer)
+    if found is None:
+        healer.msg(NOTHING_LEFT)
+        return
+    material, used = found
+    outcome = treatment.first_aid(healer, patient, location, cloth=used == CLOTH)
+    if outcome["refusal"] is not None:
+        healer.msg(refusal_line(healer, patient, location, outcome["refusal"]))
+        return
+    material.delete()
+    activity_log.record(
+        "treat", healer,
+        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SKILL,
+        row=row,
+'''
+expect = [
+    "test_the_row_is_the_row_that_applied_when_the_time_was_out",
+    "test_one_to_three_minutes_in_the_healers_slot_and_noted_on_the_patient",
+]
+
+[[mutant]]
+id = "HLM46"
+# `counterpart` the healer when another was treated.
+file = "commands/healing_commands.py"
+old = '''        counterpart=[patient.dbref, patient.key],
+        skill=treatment.SKILL,
+        row=outcome'''
+new = '''        counterpart=[healer.dbref, healer.key],
+        skill=treatment.SKILL,
+        row=outcome'''
+expect = [
+    "test_each_result_writes_one_line_with_the_five_fields",
+    "test_cloth_is_written_as_cloth",
+]

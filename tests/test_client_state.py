@@ -1040,6 +1040,10 @@ class TestPushCensus(EvenniaTest):
         ("commands/names_commands.py", "_layers_changed", "push_room"): 1,
         ("typeclasses/clothing.py", "ClothingWithBuffs.wear", "push_room_soon"): 1,
         ("typeclasses/clothing.py", "ClothingWithBuffs.remove", "push_room_soon"): 1,
+        # Healing HL-T9: First Aid's rule, `mend`'s one caller, after a won row;
+        # from HL-T12a `_mend`, which First Aid and surgery share, once per
+        # won row or won operation.
+        ("world/treatment.py", "_mend", "push"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the
@@ -1091,7 +1095,26 @@ class TestPushCensus(EvenniaTest):
     # WN-T10: the clocks. `start_clock` is a door (the writer pushes);
     # `stop_clock` is HL's entry point with no caller in WN, and nothing in
     # the snapshot moves when a clock stops, so its writes are NOT_PANEL.
-    WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks")
+    # Healing HL-T7: the mark, `wound_tended`, and two doors for one
+    # location. `heal` and `restore_at_respawn` empty the mark under the
+    # callers they have. `mend` moves `body_damage`, which the panel shows,
+    # so it is a door -- in DOORS from HL-T7 -- whose caller was HL-T9's:
+    # from HL-T7 to HL-T9 its writes stood in a table of their own,
+    # AWAITING_CALLER, whose twin test failed the day the caller was written
+    # (lesson candidate 39). Healing HL-T9: the caller is First Aid's rule,
+    # `treatment.first_aid`, which pushes `char` after a won row, and the
+    # writes moved here; the table and its twin went with the debt.
+    # `restore_use` and `mark_tended` move nothing in the snapshot (the
+    # panel's health is the damage; the hands are not in it), so their
+    # writes are NOT_PANEL, as `stop_clock`'s are -- and stay so under their
+    # caller: the rule calls them, and `stop_clock` and `revive` too, but
+    # none is a door, since none moves what `char` shows.
+    # Healing HL-T12a: `cure_maimed`, surgery's door, is NOT_PANEL for the
+    # same reason. `mend` gained a second rule to serve, surgery's critical,
+    # and kept one caller: `treatment._mend`, which both rules call and which
+    # pushes, so the writes under it moved from `first_aid` to `_mend`.
+    WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
+                        "wound_tended")
     DOOR_WRITES = {
         ("world/wounds.py", "damage", "char.db.body_damage"):
             ("typeclasses/characters.py", "Character.apply_health_damage", "char"),
@@ -1119,7 +1142,37 @@ class TestPushCensus(EvenniaTest):
             ("typeclasses/characters.py", "Character.at_character_death", "char"),
         ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_states')"):
             ("typeclasses/characters.py", "Character.at_character_death", "char"),
+        # Healing HL-T7: the mark, emptied under the doors' own callers.
+        ("world/wounds.py", "heal", "char.db.wound_tended"):
+            ("world/healing.py", "accrue", "char"),
+        ("world/wounds.py", "heal", "char.attributes.remove('wound_tended')"):
+            ("world/healing.py", "accrue", "char"),
+        ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_tended')"):
+            ("typeclasses/characters.py", "Character.at_character_death", "char"),
+        # Healing HL-T9: `mend`, under First Aid's rule; from HL-T12a under
+        # `treatment._mend`, which First Aid and surgery share.
+        ("world/wounds.py", "mend", "char.db.body_damage"):
+            ("world/treatment.py", "_mend", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('body_damage')"):
+            ("world/treatment.py", "_mend", "char"),
+        ("world/wounds.py", "mend", "char.db.wound_states"):
+            ("world/treatment.py", "_mend", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('wound_states')"):
+            ("world/treatment.py", "_mend", "char"),
+        ("world/wounds.py", "mend", "char.db.wound_tended"):
+            ("world/treatment.py", "_mend", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('wound_tended')"):
+            ("world/treatment.py", "_mend", "char"),
     }
+
+    # Healing HL-T8: the one thing the wound module keeps in `ndb`, the
+    # treatments under way, and its one writer. The note shows nothing in the
+    # snapshot and is no door; this holds that a treatment is noted through
+    # `note_treatment`, which refuses a second healer, and nowhere else
+    # (Healing Decomposition §2, the third choice). That nothing is stored in
+    # `db` is already held: a new `db` name in world/wounds.py fails
+    # test_every_attribute_the_wound_module_writes_is_named.
+    WOUND_NDB_WRITES = {("world/wounds.py", "note_treatment", "char.ndb.wound_treatment")}
 
     # Skill writes: no panel yet (inventory/skills is W7's); chargen's is
     # covered by node_done's push of all four.
@@ -1130,6 +1183,14 @@ class TestPushCensus(EvenniaTest):
         ("world/wounds.py", "_come_to", "char.attributes.remove('wound_unconscious')"),
         ("world/wounds.py", "stop_clock", "char.db.wound_clocks"),
         ("world/wounds.py", "stop_clock", "char.attributes.remove('wound_clocks')"),
+        # Healing HL-T7: a limb's use and the mark show nothing in the snapshot.
+        ("world/wounds.py", "restore_use", "char.db.wound_states"),
+        ("world/wounds.py", "restore_use", "char.attributes.remove('wound_states')"),
+        ("world/wounds.py", "mark_tended", "char.db.wound_tended"),
+        # Healing HL-T12a: surgery's door takes a state, as `restore_use`
+        # does; the snapshot shows the damage and not the state.
+        ("world/wounds.py", "cure_maimed", "char.db.wound_states"),
+        ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"),
     }
 
     def setUp(self):
@@ -1139,6 +1200,7 @@ class TestPushCensus(EvenniaTest):
         self.locations = set()
         self.pushes = {}
         self.door_calls = {}
+        self.ndb_notes = set()
         for rel, tree in _production_trees():
             imported = {
                 alias.asname or alias.name
@@ -1173,11 +1235,16 @@ class TestPushCensus(EvenniaTest):
                         if isinstance(target, ast.Attribute) and target.attr in (
                                 ("current",) + self.WOUND_ATTRIBUTES):
                             self.writes.add((rel, qual, ast.unparse(target)))
+                        if (isinstance(target, ast.Attribute)
+                                and target.attr == "wound_treatment"
+                                and isinstance(target.value, ast.Attribute)
+                                and target.value.attr == "ndb"):
+                            self.ndb_notes.add((rel, qual, ast.unparse(target)))
                         if isinstance(target, ast.Attribute) and target.attr in (
                                 "location", "db_location"):
                             self.locations.add((rel, qual, ast.unparse(target)))
 
-    DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock")
+    DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend")
 
     @classmethod
     def _door_called(cls, call, imported):
@@ -1228,7 +1295,14 @@ class TestPushCensus(EvenniaTest):
 
     def test_every_current_write_is_known(self):
         self.assertEqual(
-            self.writes, set(self.GAUGE_WRITES) | self.NOT_PANEL | set(self.DOOR_WRITES))
+            self.writes,
+            set(self.GAUGE_WRITES) | self.NOT_PANEL | set(self.DOOR_WRITES))
+
+    def test_the_treatment_note_has_one_writer(self):
+        # Healing HL-T8: every assignment to `<x>.ndb.wound_treatment` in
+        # production is `note_treatment`'s. A treatment noted anywhere else
+        # would skip its refusal of a second healer (HL4).
+        self.assertEqual(self.ndb_notes, self.WOUND_NDB_WRITES)
 
     def test_every_door_has_one_caller_and_it_pushes(self):
         self.assertEqual(

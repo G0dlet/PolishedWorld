@@ -23,6 +23,7 @@ from commands.world_commands import CmdRoomLook, CmdTime
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdRest
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
+from commands.healing_commands import CmdOperate, CmdTreat
 from commands.repair_commands import CmdRepair
 from commands.currency_commands import CmdWallet, CmdPay, CmdEconomy
 from commands.work_commands import CmdWork
@@ -106,6 +107,10 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdRefill())
         self.add(CmdHunt())
         self.add(CmdHarvest())
+        # Healing HL-T10: First Aid between players, and on oneself (HL8).
+        self.add(CmdTreat())
+        # Healing HL-T12b: surgery takes maimed away (HL9).
+        self.add(CmdOperate())
 
         self.add(CraftingCmdSet)
         # CmdCraftGated (key="craft") is added AFTER CraftingCmdSet so it
