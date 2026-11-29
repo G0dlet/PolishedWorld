@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 131 · 2026-11-29** — **nine entries annotated, one added**, docs only, in the commit that decomposes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 1, choices MLD1–MLD12; Combat Design Rev 20, Combat Decomposition Rev 31, README Rev 110). The five entries the handoff named were read whole before the first choice, and BACKLOG was searched on the names the decomposition gives (lessons 238, 408, 524): `melee`, `tactics`, `stop`, `MLD`, `name_in_sentence`, *Knife and Shield*, *senseless* and `refuse_if_collapsed`. **Annotated:** *Armour's warmth in the comfort bands* (the trigger fired and is re-armed for DR), *What a looker reads of a dressed and armed body* (not taken; ML-T25 adds a third line), *`sheet` and `skills` give a skill's name 14 characters* (SCHEDULED, ML-T10), *A statue's name takes no article in a sentence* (decided by a method on the body; SCHEDULED, ML-T4), *A multimatch lists every candidate as 1- and hides the caller* (the caller left out for three commands; the numbering stays), *Natural healing: the row lost to strenuous activity* (BLOCKED → SCHEDULED, ML-T7), *Others cannot tell a body lies senseless* (the word and its reader, ML-T6; fatigue's half stays) *A collapsed body's instant commands* (`hunt` is still let through, and ML-T23 refuses it) and *A staff `#dbref` begins a treatment across rooms* (built in ML-T16). **New, in the section of *A practice target players make and strike*:** ***A knife beside a shield is a style with no second hand***.
 > **Rev 130 · 2026-11-29** — **six entries annotated, two added**, docs only, in the commit that holds Stage 5's slice ML's design session (Combat Design Rev 19, locks ML1–ML21; Combat Decomposition Rev 30, roadmap Rev 97, README Rev 109). BACKLOG was searched on the names of the slice's data before the first lock (lessons 238, 408): `attack`, `apply_health_damage`, `made`, `glancing`, `mark_combat`, `wear_weapon`, `damage_weapon`, `attack_refusal`, `ROUND_SECONDS`, *Strike Rank*, *Combat Action*, *manoeuvre*, *parry* and *Evade*; and on *second species* and *practice* before the two entries were added. **Annotated:** *Natural healing: the row lost to strenuous activity* (defined, ML20), *Others cannot tell a body lies senseless* (decided, ML16), *A staff `#dbref` begins a treatment across rooms* (decided, ML17), *A statue's name takes no article in a sentence* and *A multimatch lists every candidate as 1- and hides the caller* (both left to ML's decomposition), and *When the closed alpha opens* (what ML21 adds to it); each of those five of ML's was read whole before the lock that touches it (lesson 495), except the statue's, read whole only when this revision was written — which corrected what the session had said of it, that ML writes no line naming a statue: `attack` makes the guard's line reachable. **Not taken by the session, and the decomposition's:** *What a looker reads of a dressed and armed body*, *Armour's warmth in the comfort bands* and *`sheet` and `skills` give a skill's name 14 characters*, of which only the head of each was read. **Added:** *A second species worth fighting* (Ecology & Supply) and *A practice target players make and strike* (Crafting & Tools).
 > **Rev 129 · 2026-11-29** — **two entries DONE, seven annotated, six added**, docs only, in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`). BACKLOG was searched on the slice's names before an entry was proposed (lessons 238, 408): `first_aid`, `healing`, `bandage`, *healer*, `maimed`, `stop_clock`, `revive`, `away_since`, `sinew`, *multimatch*, `N-name`, `dbref`, `he_t5`, *pluralis* and *29-recipe*. **DONE:** *Two-stage healing — field stabilisation vs. repair* (built as HL; *what a failed surgery does* as departure D; the Foraging note's RP9 and RP-L3 answered on the locations) and *Time away heals vs the statue as a snapshot* (HL-T3). **Annotated:** *Others cannot tell a body lies senseless*, *What a treatment costs is not in the log*, *Free Skill Points*, *Every knowledge-gated recipe has a profession grantor*, *Survival loop tuning*, *Persistent alpha instance* and *When the closed alpha opens* (nine of fourteen slices). **New:** *A multimatch lists every candidate as 1- and hides the caller* (UX & Item Identity), *A staff `#dbref` begins a treatment across rooms* (Health & Injury), *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* (Crafting & Tools), and in Tooling & Process *The runbook's older §7 lines carry `;`*, *`he_t5.toml`'s P1 matches nothing* and *Two test docstrings count what the code no longer has*. Not touched, read and unchanged by HL: *Natural healing: the row lost to strenuous activity*, *First Aid for a body felled by fatigue*, *Character panel: Legend combat state* and the pluralisation entries.
 > **Rev 128 · 2026-11-27** — **six entries annotated, two added**, docs only, in the commit that holds Stage 5's slice HL's design session (Combat Design Rev 17, locks HL1–HL13; Combat Decomposition Rev 27, roadmap Rev 95, README Rev 104). The two entries the session answers were read whole before the first lock (lesson 495), and BACKLOG was searched on the names of the slice's data and not only for *heal* (lessons 238, 408): `stop_clock`, `revive`, `maimed`, `wound_states`, `unconscious`, `_credit_time_away`, *First Aid*, `first_aid`, *bandage*, *splint*, *Healing skill* and *healer*; eight entries name one — the two the session answers, two that are DONE, and *Character panel: Legend combat state*, *A collapsed body's instant commands*, *Weight and encumbrance* and *Disassemble yields parts and raw materials*, which HL changes nothing in (the last names rags as *a bandage for two-stage healing*; HL5's bandage is made of `cloth`, and rags are no material yet). **Annotated:** *Two-stage healing — field stabilisation vs. repair* (its four open points are locked; BLOCKED → SCHEDULED, slice HL's decomposition), *Time away heals vs the statue as a snapshot* (the replacement is chosen; SCHEDULED), *Natural healing: the row lost to strenuous activity* (HL set the pace and not the row; ML's alone now), *Others cannot tell a body lies senseless* (more pressing since HL, and a reading that answers part of OQ-WN3), *Free Skill Points* (two more Common-skill readers of the gap, and OQ-HL2) and *Survival loop tuning* (the divisor twelve joins what the alpha's data tunes). **New, both in *Health & Injury*:** ***First Aid for a body felled by fatigue*** (BLOCKED on the Rest note's next slice; core p. 89) and ***What a treatment costs is not in the log*** (BLOCKED on the economy milestone).
@@ -1244,6 +1245,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Healing HL-T5, STOPP 0, 2026-11-27; filed at HL-T14b.
 - **Status:** OPEN
 
+### A knife beside a shield is a style with no second hand
+- **What:** A style counts its second hand only when the other hand holds the style's `second` type (`world/combat_styles.py`; Combat Design ML11, ML12). *Knife* has none, so a stone knife and a target shield held together give no extra Combat Action and no parry with the shield; the knife parries. The stone knife is the first weapon a character makes. From ML the player is told when an attack begins that the shield is no part of how the knife is fought with (Close Combat Decomposition MLD6, ML-T10 and ML-T14), which shows the trap and does not remove it.
+- **Smallest fix:** a row in `STYLES`, *Knife and Shield* (`knife`, one hand, `shield`), by BD4's rule; the ladder is shared and `skill_base` picks the row up. It is content: a skill a character trains apart from *Knife*.
+- **Why deferred:** ML proves the machinery on the styles that exist (ML21's reason for no second species), and before DR a shield parries nothing in play.
+- **Trigger:** DR's decomposition, when a shield first matters; or the first report from a player.
+- **Origin:** Close Combat Decomposition Rev 1, MLD6, 2026-11-29.
+- **Status:** OPEN
+
 ### A practice target players make and strike
 - **What:** A post or a straw figure, crafted, that `attack` can be aimed at: a sink for wood, and a use for a Combat Style that has almost nothing to be used on between ML and DR.
 - **Why deferred:** It is an item with rules of its own — what it defends with, whether a blow at it teaches (ML20: a blow that rolls no die teaches nothing), what wears — and none of them is combat's. Not designed.
@@ -2185,7 +2194,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   session set the table's pace — its rows divided by twelve — and not this
   row. The Trigger's second half is spent: it is ML's.
 - **Annotation (2026-11-29, Combat Design Rev 19, ML20):** **defined.** Strenuous is having fought since the last time healing was read, from the fight's stamp through `gear.fought_since`; work and load are not counted. Both in an exchange are stamped (ML13), so whoever was only attacked heals a row lower too. The reader in `world/healing.py`, and what *since the last read* is in seconds, are ML's decomposition's. Status unchanged.
-- **Status:** BLOCKED (Stage 5 slice ML)
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD9):** *since the last read* is the span the survival tick is adding, `game_seconds / TIME_FACTOR` real seconds, and a strenuous span's seconds are scaled by the two rows' intervals before they join `heal_progress`, so a carried remainder is never valued again. Task ML-T7.
+- **Status:** SCHEDULED (Close Combat Decomposition, ML-T7)
 
 ### Others cannot tell a body lies senseless
 - **What:** A body knocked out by a wound (WN-T9) shows nothing of it to
@@ -2219,7 +2229,9 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   The reader HL found for ML — the clock and the unconsciousness, never the bare
   level — stands. Trigger unchanged.
 - **Annotation (2026-11-29, Combat Design Rev 19, ML16):** **decided.** The short description's wound word reads, in this order, a wound's unconsciousness, a running clock and a stored state on a location, through readers that only read, and never the bare level (OQ-WN3 closed). A fighter shows as a derived line in `look`. Built with ML; the words are its decomposition's. Still unseen: a Serious Wound whose test was won. Status unchanged.
-- **Status:** BLOCKED (Stage 5 slice ML)
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD10):** the word is *senseless*, first of four (*bleeding*, *maimed*, *wounded*), from a new reader in `world/wounds.py` that does not wake the body. Task ML-T6. **What stays open:** a body felled by fatigue (`db.collapsed`) gets no word — ML16 names the wound's unconsciousness alone — and that half waits for the Rest note's next slice.
+- **Annotation (2026-11-29, status):** BLOCKED → SCHEDULED for the wound's half.
+- **Status:** SCHEDULED (Close Combat Decomposition, ML-T6) for a wound; fatigue's half BLOCKED (the Rest note's next slice)
 
 ### First Aid for a body felled by fatigue
 - **What:** *Legend* core p. 89: a successful First Aid or Healing test
@@ -2284,6 +2296,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   first time it misleads a protocol.
 - **Origin:** Healing HL-T13, the protocol, 2026-11-29.
 - **Annotation (2026-11-29, Combat Design Rev 19, ML17):** **decided:** a command that acts on another body reads the room when it begins as well as when it acts — `attack`, `treat` and `operate`, through one helper, in ML's slice. DONE when that task ships.
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD11):** the check ML17 gave `treat` and `operate` is built in ML-T16, in the one helper that finds another body in the caller's room; whether a `#dbref` is already narrowed by the candidates is read in Evennia's manager there.
 - **Status:** OPEN
 
 ## Survival
@@ -2619,6 +2632,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** ML's decomposition, or *Survival loop tuning*, whichever comes
   first.
 - **Origin:** Gear GR-T12, read again at GR-T15b.
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** the Trigger's first half fired and was not taken. ML gives armour a reason only once something strikes a player, which is DR; until then nobody wears a whole kit, and the number would be tuned against no data. **Re-armed:** DR's decomposition, or *Survival loop tuning*, whichever comes first.
 - **Status:** OPEN
 
 ### A `rate` multiplier below ×1.5 is lost to the gauges' rounding
@@ -2694,6 +2708,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   `put` (`commands/inventory_commands.py:166`), `drop` and `give`, beside
   `get`. A collapsed body cannot take a club in hand, and can put on armour,
   bag it or give it away. The entry's list is otherwise unchanged.
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** HB2's two refusals are built by ML: `attack` in ML-T14 and `hunt` in ML-T23, which also refuses both, and `work` and `craft`, to a body whose Major Wound's clock runs (ML14). `git grep -n 'refuse_if_collapsed(' -- commands` at `bb418a1` gave `eat`, `drink`, `empty`, `wield` and `unwield` alone, so `hunt` goes through until then. The rest of the list stays with Rest slice 2.
 - **Status:** OPEN
 
 ---
@@ -3727,6 +3742,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** The next change to `get_display_desc`, or CL or ML, which both
   read the body; the tests above change with it.
 - **Origin:** Gear GR-T14's protocol (Adam), and GR-T15b's reading.
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** not taken by ML. ML-T25 adds a third derived line to `get_display_desc`, *X is attacking Y.*, in the form of the second, so the looker reads the body's name three times in a fight. The four points are one sentence's composition and are still one change; the Trigger stands for CL, and ML-T25 is where the tests named above are next read.
 - **Status:** OPEN
 
 ### `recipes` lists floored recipes under "can craft"
@@ -4305,7 +4321,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   style whose name is longer than 14.
 - **Origin:** Body Decomposition BD-T6 (2026-11-22), noticed while the names
   were written.
-- **Status:** OPEN
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** taken as part of ML-T10, the task after which a style can first become a trait: the field as wide as the longest name shown.
+- **Status:** SCHEDULED (Close Combat Decomposition, ML-T10)
 
 ### A statue's name takes no article in a sentence
 - **What:** `Character.get_display_name` (`typeclasses/characters.py:903`)
@@ -4330,7 +4347,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Haven Decomposition HV-T7's STOPP 0, choice 8, 2026-11-27 (Rev
   127).
 - **Annotation (2026-11-29, Combat Design Rev 19):** ML's design session took no lock on it. `attack` is the first play to reach the guard's line about a player or a statue (PV1), so the Trigger stands: ML's decomposition, when the line that names a target is written.
-- **Status:** OPEN
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD11):** decided, by a third way: neither (A) nor (B). A body gives its own name for a sentence through a method on `Character` and `Creature` — *the stone statue of …*, *the rabbit* — and `get_display_name` is not touched; the guard's line under PV1 takes it, and so do a creature's lines, which name it by its bare key today (*You fell rabbit.*). Task ML-T4.
+- **Status:** SCHEDULED (Close Combat Decomposition, ML-T4)
 
 ### A multimatch lists every candidate as 1- and hides the caller
 - **What:** `caller.search` on a word several characters share lists them
@@ -4350,6 +4368,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   first report from a player.
 - **Origin:** Healing HL-T12b, the in-game check, 2026-11-28; the cause read at HL-T14b.
 - **Annotation (2026-11-29, Combat Design Rev 19, ML17):** left to ML's decomposition, as the Trigger says, with a blow at oneself, which `attack` must refuse whichever answer is taken.
+- **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD11):** half taken. `attack`, `treat` and `operate` find their target through one helper that leaves the caller out of the candidates and reads `me` and `self` itself (ML-T16) — Evennia resolves `me` only when the caller is among the candidates (`objects.py:559` at 6.1.0). **What stays here:** the numbering across the whole list, which is Names' search, and `give`, `pay` and `trade`. A blow at oneself is refused by a line of its own.
 - **Status:** OPEN
 
 ## Tooling & Process
