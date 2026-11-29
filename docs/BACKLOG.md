@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 129 · 2026-11-29** — **two entries DONE, seven annotated, six added**, docs only, in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`). BACKLOG was searched on the slice's names before an entry was proposed (lessons 238, 408): `first_aid`, `healing`, `bandage`, *healer*, `maimed`, `stop_clock`, `revive`, `away_since`, `sinew`, *multimatch*, `N-name`, `dbref`, `he_t5`, *pluralis* and *29-recipe*. **DONE:** *Two-stage healing — field stabilisation vs. repair* (built as HL; *what a failed surgery does* as departure D; the Foraging note's RP9 and RP-L3 answered on the locations) and *Time away heals vs the statue as a snapshot* (HL-T3). **Annotated:** *Others cannot tell a body lies senseless*, *What a treatment costs is not in the log*, *Free Skill Points*, *Every knowledge-gated recipe has a profession grantor*, *Survival loop tuning*, *Persistent alpha instance* and *When the closed alpha opens* (nine of fourteen slices). **New:** *A multimatch lists every candidate as 1- and hides the caller* (UX & Item Identity), *A staff `#dbref` begins a treatment across rooms* (Health & Injury), *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* (Crafting & Tools), and in Tooling & Process *The runbook's older §7 lines carry `;`*, *`he_t5.toml`'s P1 matches nothing* and *Two test docstrings count what the code no longer has*. Not touched, read and unchanged by HL: *Natural healing: the row lost to strenuous activity*, *First Aid for a body felled by fatigue*, *Character panel: Legend combat state* and the pluralisation entries.
 > **Rev 128 · 2026-11-27** — **six entries annotated, two added**, docs only, in the commit that holds Stage 5's slice HL's design session (Combat Design Rev 17, locks HL1–HL13; Combat Decomposition Rev 27, roadmap Rev 95, README Rev 104). The two entries the session answers were read whole before the first lock (lesson 495), and BACKLOG was searched on the names of the slice's data and not only for *heal* (lessons 238, 408): `stop_clock`, `revive`, `maimed`, `wound_states`, `unconscious`, `_credit_time_away`, *First Aid*, `first_aid`, *bandage*, *splint*, *Healing skill* and *healer*; eight entries name one — the two the session answers, two that are DONE, and *Character panel: Legend combat state*, *A collapsed body's instant commands*, *Weight and encumbrance* and *Disassemble yields parts and raw materials*, which HL changes nothing in (the last names rags as *a bandage for two-stage healing*; HL5's bandage is made of `cloth`, and rags are no material yet). **Annotated:** *Two-stage healing — field stabilisation vs. repair* (its four open points are locked; BLOCKED → SCHEDULED, slice HL's decomposition), *Time away heals vs the statue as a snapshot* (the replacement is chosen; SCHEDULED), *Natural healing: the row lost to strenuous activity* (HL set the pace and not the row; ML's alone now), *Others cannot tell a body lies senseless* (more pressing since HL, and a reading that answers part of OQ-WN3), *Free Skill Points* (two more Common-skill readers of the gap, and OQ-HL2) and *Survival loop tuning* (the divisor twelve joins what the alpha's data tunes). **New, both in *Health & Injury*:** ***First Aid for a body felled by fatigue*** (BLOCKED on the Rest note's next slice; core p. 89) and ***What a treatment costs is not in the log*** (BLOCKED on the economy milestone).
 > **Rev 127 · 2026-11-27** — **two entries added, four annotated**, docs only, in the commit that closes Stage 5's slice HV (`docs/PolishedWorld_Haven_Decomposition.md` Rev 9; merged as `0f25d51`, PR #38, tagged `alpha-20261127`). BACKLOG was searched first for the names of the slice's data and not only for *haven* (lessons 238, 408): `is_haven`, `attack_refusal`, `PVP_ENABLED`, `HAVEN_REFUSAL`, `grace_active` and `get_from_err_msg`, then *grace* and *Old Temple*; only `get_from_err_msg` hit, in *Death contract surfaces*, and no entry the other words found says anything HV made untrue. **Annotated:** *Death contract surfaces* — three of its surfaces read the body's room; *Survival loop tuning* and *Persistent alpha instance* with the tag `alpha-20261127` (lesson 490); *When the closed alpha opens* — eight of the fourteen slices merged, HV among them, and the quarry that stays (OQ-HV2) if the alpha opens before DR. **New:** in *Death & Corpses*, ***`typeclasses/objects.py` points at a corpse line that moved*** (OPEN), a comment wrong since before HV; in *UX & Item Identity*, ***A statue's name takes no article in a sentence*** (OPEN), first shown by the guard's line. *`typeclasses/creatures.py` still calls `natural_ap` reserved* is unchanged: HV did not touch the file, so its trigger has not fired.
 > **Rev 126 · 2026-11-26** — **one entry added, four annotated**, docs only, in the commit that closes Stage 5's slice CE (`docs/PolishedWorld_Creatures_Decomposition.md` Rev 9; merged as `02238ac`, PR #37, tagged `alpha-20261126`). BACKLOG was searched first for the names the slice touched (lessons 238, 408): `General Hit Points`, `Critical Wound`, `wounded quarry`, `natural_ap`, `flee_skill`, `Resilience`, `rabbit`, `at_death` and a creature's hurt, damage, wounds, Hit Points and CON; fourteen entries hit, and two bear on what CE built. **Annotated:** *Survival loop tuning* and *Persistent alpha instance* with the tag `alpha-20261126` (lesson 490); *When the closed alpha opens* — seven of the fourteen slices merged, CE among them; *Seasonal supply & population memory* — a creature can now die of its wounds after its hunter has left, with no killer, and a stock written only when the killer is a player misses that death. **New,** in *Health & Injury*: ***`typeclasses/creatures.py` still calls `natural_ap` reserved*** (OPEN) — a docstring line found at CE-T8's STOPP 0.
@@ -1231,6 +1232,17 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   corrected test with no edit to its command (SC4). SC-T8 closes this entry.
 - **Status:** DONE (merged as `d3d7ae1`, PR #32; `docs/PolishedWorld_Skill_Check_Forms_Decomposition.md` Rev 2) — `opposed_check` resolves through one private `_judge`, where a roll outside the skill counts 0 in a tie (SC2: target 3 rolling 05 now loses to target 30 rolling 04); opposed skills over 100 % lower the highest modified target to 100 and take the excess off both sides, reported as `excess` (SC3). The docstring's cap at 100 is gone, and so is `world/improvement.py`'s warning. Combat's two forms are `compare_levels` and `opposed_against`. `hunt` gets all of it with no edit to its command; `tests/test_hunt_resolution.py` reads its outcome.
 
+### Cloth's registry sinks lack `inscribe`, `scribe` and `repair`
+- **What:** `world/material_registry.py`'s `cloth` lists its sinks without the
+  three commands that spend it (`commands/crafting_commands.py` — `inscribe`,
+  `scribe` — and `commands/repair_commands.py`), so the Source/Sink ledger,
+  rendered from the registry, cannot show them.
+- **Why deferred:** a line of data, a code change; HL-T14 changed documents only,
+  and the ledger is never hand-edited.
+- **Trigger:** the next task that touches the registry.
+- **Origin:** Healing HL-T5, STOPP 0, 2026-11-27; filed at HL-T14b.
+- **Status:** OPEN
+
 ---
 
 ## Professions & Chargen
@@ -1294,6 +1306,11 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   alpha's data or with this entry. Unlike the four combat skills, `first_aid`
   is read in play from HL's merge and improves by use, so points spent on it
   would not be the blind choice BD9 avoids.
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** the `treat` lines are written from `alpha-20261129`, lost
+  tests included, so OQ-HL2 can be answered from the alpha's data. At 21 % a
+  won treatment costs nearly five bandages and ten minutes on average, and at
+  11 % on oneself nine (Healing §14, 7); surgery at 20 % about five uses of a
+  kit. Trigger unchanged.
 - **Status:** BLOCKED (the four combat skills read in play / alpha data)
 
 ### Every knowledge-gated recipe has a profession grantor
@@ -1319,6 +1336,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Launch minimum decomposition LM9 (2026-11-01), the live recount
   against the 29-recipe catalogue; the BACKLOG's scroll-seed table was from the
   four-recipe slice.
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** the healer's kit is gated, with a scroll in the Old Temple
+  and no profession that grants it; its first reader is the only teacher until
+  she has made five, and `disassemble` teaches the recipe from any kit, a spent
+  one too (Healing HL-T6, §14, 8). The catalogue is 36 recipes; the entry's
+  *29-recipe* is LM9's count, and `tests/test_min_skill_ladder.py`'s docstring
+  still says 29 (below, *Two test docstrings…*). Trigger unchanged.
 - **Status:** BLOCKED (economy-milestone data)
 
 ### Cultural Background (Legend p.15–18)
@@ -1981,7 +2004,20 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the book asks for surgery before a Major Wound heals (pp. 60, 87), and with
   that reading surgery's work is *maimed* alone. The order stands: all of
   this before ML merges.
-- **Status:** SCHEDULED (Stage 5 slice HL — designed in Combat Design Rev 17, to be decomposed next)
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** **built, and DONE** — slice HL, merged as `d70b3b9` (PR #39), tagged
+  `alpha-20261129`. Stabilising is `treat`, with `tend` (First Aid's four rows,
+  one to three minutes and a bandage or cloth at −20 %); repair is `operate`
+  (Healing, learned with the healer's kit's recipe, one use of the kit per
+  operation). *What a failed surgery does* is built as departure D, taken at
+  HL-T12a's STOPP 0: a lost test, and a fumble is a lost test too and gives no
+  point, since at a Major Wound a point through the writer would start the clock
+  again — nothing is permanent, and the death-consequence policy is not touched
+  (Combat Design HL9, Rev 18). The Foraging note's RP9 and RP-L3 (`first_aid`
+  and `treat` on one pool) are answered on the locations; the note itself is
+  not annotated (Combat Design Rev 17). What no play reaches before ML — a
+  clock, a wound's unconsciousness and *maimed* — is proven by tests and by `py`
+  (Healing §14, 2).
+- **Status:** DONE (`d70b3b9`, PR #39, tagged `alpha-20261129`; Healing Decomposition Rev 4)
 
 ### Character panel: Legend combat state
 - **What:** The webclient's character panel gains what the style guide §6
@@ -2120,7 +2156,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   unread, and `db.heal_progress` freezes with the body. What a tester meets:
   wounds carried into the next session. Twelve is a guess for *Survival loop
   tuning* to test.
-- **Status:** SCHEDULED (Stage 5 slice HL — HL10; removed with the slice's code)
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** **built, and DONE** — Healing HL-T3 (`ecf552b`, merged in
+  `d70b3b9`): `_credit_time_away`, its call at login and the stamp
+  `turn_to_stone` wrote are removed; stamps already stored are left unread, and
+  `TestAwaySinceCensus` holds `away_since` at no production file. The table is
+  read twelve times faster at the keyboard instead (HL10).
+- **Status:** DONE (`ecf552b`, merged in `d70b3b9`; Healing Decomposition Rev 4)
 
 ### Natural healing: the row lost to strenuous activity
 - **What:** *Legend* core p. 87: a body that does *anything strenuous* heals
@@ -2163,6 +2204,11 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   needs; a Serious Wound with no state is still unseen. Such a reader must
   only read (`wounds.holds_body`'s form): `wounds.unconscious` wakes the body
   it is asked about.
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** HL is merged, and until ML the way to learn what hurts a
+  stranger is to type `treat` at them: the healer's line names the location and
+  its condition in words (HL12; Healing §14, 5). It is read as an examination.
+  The reader HL found for ML — the clock and the unconsciousness, never the bare
+  level — stands. Trigger unchanged.
 - **Status:** BLOCKED (Stage 5 slice ML)
 
 ### First Aid for a body felled by fatigue
@@ -2192,6 +2238,10 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** The economy milestone (roadmap, *No milestone measures the
   economy*), or the first service the alpha's report needs a price for.
 - **Origin:** HL's design session, 2026-11-27, at HL13.
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** surgery writes the same `treat` line as First Aid, with
+  `skill` `healing`, `row` `maimed` and `material` `healers_kit`, so an
+  operation's price — a tenth of a kit and the surgeon's minutes — is as
+  untied from any fee as a bandage's. Trigger unchanged.
 - **Status:** BLOCKED (the economy milestone)
 
 ---
@@ -2209,6 +2259,20 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   ML's at the latest, or the first species with the book's `natural_ap`
   (`AGENTS.md` §3.4).
 - **Origin:** Creatures Decomposition CE-T8's STOPP 0, 2026-11-26 (Rev 126).
+- **Status:** OPEN
+
+### A staff `#dbref` begins a treatment across rooms
+- **What:** a dbref is a global search for a Builder (Evennia Reference §28),
+  and `treat` and `operate` read the room only when the time is out
+  (`commands/healing_commands.py`, TR2), so staff can begin a treatment from
+  another room — from Limbo at HL-T13 — and the patient sees *kneels beside
+  you*. It fails at the end and costs nothing. A player types no dbref.
+- **Why deferred:** only staff reach it, in a protocol; the room read at the
+  start too is a choice for every command that acts on another body, which
+  close combat asks first.
+- **Trigger:** ML's STOPP 0, where an attack asks the same question, or the
+  first time it misleads a protocol.
+- **Origin:** Healing HL-T13, the protocol, 2026-11-29.
 - **Status:** OPEN
 
 ## Survival
@@ -2520,6 +2584,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   per condition) and against First Aid's 1D3 for a bandage, and it is a
   guess. The `treat` lines in the activity log (HL13) show how often the
   service is used in its place.
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** `healing.SPEED_FACTOR`, 12, is live in `alpha-20261129`,
+  which L6.1 deploys: a point an hour at the keyboard at Resilience 11–30, and
+  nothing for time away. On a database made before it, a stored
+  `heal_progress` is divided by the new interval, so the first tick after the
+  deploy can give a body up to eleven points once (Alpha Runbook §7). The
+  divisor is a guess until the alpha's data.
 - **Status:** OPEN
 
 ### Armour's warmth in the comfort bands
@@ -4243,6 +4313,25 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   127).
 - **Status:** OPEN
 
+### A multimatch lists every candidate as 1- and hides the caller
+- **What:** `caller.search` on a word several characters share lists them
+  numbered per display name (`at_search_result`, `evennia/utils/utils.py:2433`,
+  `:2436`; Evennia Reference §28), so candidates with different descriptions
+  each read `1-`; the caller, when among them, is listed under the description
+  others see and not as *you*, and is still counted in the narrowed list the
+  game's `N-name` reads. At HL-T12b `operate youth` offered the surgeon himself
+  as `1-a lean, grey-eyed youth`, and `2-…` reached the patient. Every command
+  that searches for a character shares it (`treat`, `operate`, `give`, `pay`,
+  `trade`). The answer is a design one: the caller left out of a search for
+  another, numbering across the whole list, or the caller marked.
+- **Why deferred:** It costs a second command and no harm; `treat me` and
+  `#dbref` reach the right body, and the rule for which numbers a player types
+  is Names' (NM-T1, `SEARCH_MULTIMATCH_REGEX`).
+- **Trigger:** ML's decomposition, whose attack searches the same way, or the
+  first report from a player.
+- **Origin:** Healing HL-T12b, the in-game check, 2026-11-28; the cause read at HL-T14b.
+- **Status:** OPEN
+
 ## Tooling & Process
 
 ### `PolishedWorld_System_Backlog.md` lives at the wrong altitude for its location
@@ -4590,6 +4679,10 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   Temple is a haven from the first day. A database made before the tag runs the
   bodies' line and then the flag's line (runbook §7, *The haven on a database
   made before* the tag).
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** the tag L6.1 deploys is `alpha-20261129` (`d70b3b9`,
+  PR #39), in place of `alpha-20261127`; a database made before it takes the
+  the runbook's §7 lines for HL — the listing before the reload,
+  `backfill_first_aid()` before the first login and `seed_world()`.
 - **Status:** OPEN — pending L6 (Launch Minimum §10)
 
 ### When the closed alpha opens — now, or after Stage 5
@@ -4625,6 +4718,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   before DR, a rabbit that bolts into the temple stays there for good (Haven
   OQ-HV2), and a staff line in the runbook is the answer if they gather. Still
   not decided.
+- **Annotation (2026-11-29, Healing Decomposition Rev 4):** nine of the fourteen slices are merged now — NM, SC,
+  BD, WN, HE, GR, CE, HV and HL (`d70b3b9`, PR #39, tagged `alpha-20261129`) —
+  and five remain: ML, DL, DR, PJ and CL. HL changes the first thing a tester
+  meets without having been hurt: a wound is still there next session, since
+  time away heals nothing (Healing §14, 1); and the first healing between
+  players, `treat` on a body that starved and ate again, is reached in play from
+  the merge. Still not decided.
 - **Status:** OPEN
 
 ### Two treasury tests assume the developer's settings match the shipped ones
@@ -5198,6 +5298,37 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   target that never acts keeps its handler. The findings, and what they mean
   against `ndb.timed_action`, are `docs/PolishedWorld_Combat_Design.md` §2.
 - **Status:** DONE (read 2026-11-14; `docs/PolishedWorld_Combat_Design.md` §2)
+
+### The runbook's older §7 lines carry `;`
+- **What:** the Alpha Runbook's §7 lines for the haven, the creatures, the gear
+  and the body are written with `;`, which a client may split into two
+  commands (Testing Reference §2); HL's lines (Rev 18) were written without it,
+  through `__import__(…, fromlist=[…])`, and tried through `CmdPy`.
+- **Why deferred:** each line ran as written where it was run; rewriting them is
+  a runbook task of its own, tried line by line.
+- **Trigger:** the next time one of them is run, or L6.1.
+- **Origin:** Healing HL-T13, STOPP 0, 2026-11-29.
+- **Status:** OPEN
+
+### `he_t5.toml`'s P1 matches nothing
+- **What:** `tools/mutants/he_t5.toml`'s P1 has an `old` that matches nothing in
+  `world/wounds.py` — so already at `a695d7d` — and the harness skips a mutant
+  whose string matches nothing, without failing.
+- **Why deferred:** HE is merged and the spec is a record; the mutant is
+  re-cut from today's source when the file is next under test for HE's rule.
+- **Trigger:** the next task that runs `he_t5.toml`, or one that changes
+  `world/hero_points.py`.
+- **Origin:** Healing HL-T12a, the build, 2026-11-28.
+- **Status:** OPEN
+
+### Two test docstrings count what the code no longer has
+- **What:** `tests/test_seeding.py`'s docstring says *fifteen stamped scrolls*
+  (twenty since HL-T6) and `tests/test_min_skill_ladder.py`'s says *locked
+  29-recipe table* (thirty-six since HL-T6). Both were wrong before HL.
+- **Why deferred:** HL-T14 changed documents only.
+- **Trigger:** the next task that touches either module.
+- **Origin:** Healing HL-T5 and HL-T6, the build, 2026-11-27.
+- **Status:** OPEN
 
 ---
 

@@ -1,5 +1,6 @@
 # PolishedWorld — Source / Sink Ledger
 
+> **Rev 4 · 2026-11-29** — **the material snapshot is regenerated whole after the healing merge** (Healing Decomposition HL-T14b; `d70b3b9`, PR #39, tagged `alpha-20261129`). The render differs from Rev 3's in one line: `bandage` is EXISTS (13), made two from a `cloth` and spent by `treat` and by the healer's kit's recipe. The **Finished-goods ledger** gains the healer's kit, whose sink is its wear: it cannot be mended, so every operation spends a tenth of a kit and a surgeon keeps buying them (Economic Philosophy, principle 3). **Found and not changed here:** the registry's sinks for `cloth` omit `inscribe`, `scribe` and `repair`, which the code has (BACKLOG — the snapshot is never hand-edited); and the `[SINK BLOCKED]` table still names swords and mail and plate as goods with no consumer, which Gear's `wield` and armour gave them in Stage 5 — not HL's, left for the slice that next reads it.
 > **Rev 3 · 2026-10-26** — **the material snapshot is regenerated whole, and tools join it.** Alpha Content epic close-out (Decomp AC6, Q8). `render_ledger()` now prints `TOOLS` in the same four status groups after the material orphans, so the snapshot names every tool for the first time; the paste is the command's full output, untrimmed, because trimming was a hand-edit the "never hand-edit" rule forbade. Rev 1's snapshot (EXISTS 7, three orphans, `leather` DECISION) was three months stale: today EXISTS 12, DATA 14, BLOCKED 12, DECISION 0, **no orphans**; tools EXISTS 3 (`axe`, `knife`, `needle`), DATA 3, BLOCKED 6. Two prose lines corrected against the code: the pillar-1 audit's orphan list (now none — `raw_hide` feeds `LeatherRecipe`, `feather` and `tusk` are DATA) and the **Book** row (`scribe` ships it: `[EXISTS]`, consumes 2 cloth + twine, worn by `learn` — not "no delete sink by design").
 > **Rev 2 · 2026-08-03** — Stage 4 currency shipped, so the currency row moves off `[BLOCKED]` — and reading it against the code found the row claiming a tighter guarantee than the code provides. **`MINT_SOURCES` has two tags, not one**: `admin_correction` sits beside `crypto_exchange` to repair the exchange path, ledgered and audited identically and never a grant mechanism, with `BURN_REASONS` carrying the matching pair. **The faucet transfers out of the Treasury rather than redistributing** (S4-1) — the distinction matters, because it is why an empty Treasury makes the faucet dry instead of inflationary. **The death-drop was stated in the present tense** and is not shipped: S4-3 keeps the wallet through death, and the drop waits on `CoinPile` in Stage 5 — flagged here rather than only in BACKLOG because it arrives as a *potential second sink*, which is exactly the class of bug this ledger exists to catch. Also added: **barter settlement is a transfer, not a sink** — do not file it as one — and the note that this is why it is deliberately unledgered (S4-4), the invariant `Σ(wallets) + Treasury == Σ(mint) − Σ(burn)` being the proof rather than a transaction history. Status split honestly: wallet, ledger and audit are `[EXISTS]`; the exchange itself remains `[BLOCKED: Stage 8]`.
 > **Rev 1 · 2026-07-19** — first version. Whole-economy source/sink roll-up (pillar 1). Materials delegate to `world/material_registry.py`; currency/goods sinks defer to the economy docs. Uses the `docs/crafting/` status vocabulary.
@@ -37,11 +38,12 @@ Regenerate (from repo root):
 python -m world.material_registry --ledger
 ```
 
-Snapshot @ Rev 3 (`main` after the Alpha Content merge) — the command's full
+Snapshot @ Rev 4 (`main` after the healing merge, `d70b3b9`) — the command's full
 output, pasted untrimmed:
 
 ```
-EXISTS (12) -- committed & live -- generators may reference
+EXISTS (13) -- committed & live -- generators may reference
+  bandage
   bone
   clay
   cloth
@@ -129,6 +131,7 @@ Items spawned as end products. The registry does not track these — this does.
 | Scroll | `inscribe` → `spawn("scroll")`, consumes 1 cloth | `learn` → `delete()` (one-shot read) | `[EXISTS]` |
 | Book | `scribe` → `spawn("book")`, consumes 2 cloth + 1 twine | `learn` wears it (G.3) → break (lingers), as crafted items | `[EXISTS]` |
 | Corpse | death → `create_object` | harvest-then-delete + tickerless decay → `delete()` | `[EXISTS]` |
+| Healer's kit *(Rev 4)* | the gated `HealersKitRecipe` (leather, 2 bandage, twine, bone; the needle as its tool), its start condition set by the quality | wear 10 per operation, won or lost → broken; **not mendable**; `disassemble` → `delete()` (which teaches the recipe, from a spent kit too) | `[EXISTS]` |
 
 *The **goods** sink is wear, not any coin cost — `resources → craft → use → wear →
 repair → destroyed` is the canonical lifecycle and the primary sink for goods
