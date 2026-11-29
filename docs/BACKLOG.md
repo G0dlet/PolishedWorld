@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 130 · 2026-11-29** — **six entries annotated, two added**, docs only, in the commit that holds Stage 5's slice ML's design session (Combat Design Rev 19, locks ML1–ML21; Combat Decomposition Rev 30, roadmap Rev 97, README Rev 109). BACKLOG was searched on the names of the slice's data before the first lock (lessons 238, 408): `attack`, `apply_health_damage`, `made`, `glancing`, `mark_combat`, `wear_weapon`, `damage_weapon`, `attack_refusal`, `ROUND_SECONDS`, *Strike Rank*, *Combat Action*, *manoeuvre*, *parry* and *Evade*; and on *second species* and *practice* before the two entries were added. **Annotated:** *Natural healing: the row lost to strenuous activity* (defined, ML20), *Others cannot tell a body lies senseless* (decided, ML16), *A staff `#dbref` begins a treatment across rooms* (decided, ML17), *A statue's name takes no article in a sentence* and *A multimatch lists every candidate as 1- and hides the caller* (both left to ML's decomposition), and *When the closed alpha opens* (what ML21 adds to it); each of those five of ML's was read whole before the lock that touches it (lesson 495), except the statue's, read whole only when this revision was written — which corrected what the session had said of it, that ML writes no line naming a statue: `attack` makes the guard's line reachable. **Not taken by the session, and the decomposition's:** *What a looker reads of a dressed and armed body*, *Armour's warmth in the comfort bands* and *`sheet` and `skills` give a skill's name 14 characters*, of which only the head of each was read. **Added:** *A second species worth fighting* (Ecology & Supply) and *A practice target players make and strike* (Crafting & Tools).
 > **Rev 129 · 2026-11-29** — **two entries DONE, seven annotated, six added**, docs only, in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`). BACKLOG was searched on the slice's names before an entry was proposed (lessons 238, 408): `first_aid`, `healing`, `bandage`, *healer*, `maimed`, `stop_clock`, `revive`, `away_since`, `sinew`, *multimatch*, `N-name`, `dbref`, `he_t5`, *pluralis* and *29-recipe*. **DONE:** *Two-stage healing — field stabilisation vs. repair* (built as HL; *what a failed surgery does* as departure D; the Foraging note's RP9 and RP-L3 answered on the locations) and *Time away heals vs the statue as a snapshot* (HL-T3). **Annotated:** *Others cannot tell a body lies senseless*, *What a treatment costs is not in the log*, *Free Skill Points*, *Every knowledge-gated recipe has a profession grantor*, *Survival loop tuning*, *Persistent alpha instance* and *When the closed alpha opens* (nine of fourteen slices). **New:** *A multimatch lists every candidate as 1- and hides the caller* (UX & Item Identity), *A staff `#dbref` begins a treatment across rooms* (Health & Injury), *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* (Crafting & Tools), and in Tooling & Process *The runbook's older §7 lines carry `;`*, *`he_t5.toml`'s P1 matches nothing* and *Two test docstrings count what the code no longer has*. Not touched, read and unchanged by HL: *Natural healing: the row lost to strenuous activity*, *First Aid for a body felled by fatigue*, *Character panel: Legend combat state* and the pluralisation entries.
 > **Rev 128 · 2026-11-27** — **six entries annotated, two added**, docs only, in the commit that holds Stage 5's slice HL's design session (Combat Design Rev 17, locks HL1–HL13; Combat Decomposition Rev 27, roadmap Rev 95, README Rev 104). The two entries the session answers were read whole before the first lock (lesson 495), and BACKLOG was searched on the names of the slice's data and not only for *heal* (lessons 238, 408): `stop_clock`, `revive`, `maimed`, `wound_states`, `unconscious`, `_credit_time_away`, *First Aid*, `first_aid`, *bandage*, *splint*, *Healing skill* and *healer*; eight entries name one — the two the session answers, two that are DONE, and *Character panel: Legend combat state*, *A collapsed body's instant commands*, *Weight and encumbrance* and *Disassemble yields parts and raw materials*, which HL changes nothing in (the last names rags as *a bandage for two-stage healing*; HL5's bandage is made of `cloth`, and rags are no material yet). **Annotated:** *Two-stage healing — field stabilisation vs. repair* (its four open points are locked; BLOCKED → SCHEDULED, slice HL's decomposition), *Time away heals vs the statue as a snapshot* (the replacement is chosen; SCHEDULED), *Natural healing: the row lost to strenuous activity* (HL set the pace and not the row; ML's alone now), *Others cannot tell a body lies senseless* (more pressing since HL, and a reading that answers part of OQ-WN3), *Free Skill Points* (two more Common-skill readers of the gap, and OQ-HL2) and *Survival loop tuning* (the divisor twelve joins what the alpha's data tunes). **New, both in *Health & Injury*:** ***First Aid for a body felled by fatigue*** (BLOCKED on the Rest note's next slice; core p. 89) and ***What a treatment costs is not in the log*** (BLOCKED on the economy milestone).
 > **Rev 127 · 2026-11-27** — **two entries added, four annotated**, docs only, in the commit that closes Stage 5's slice HV (`docs/PolishedWorld_Haven_Decomposition.md` Rev 9; merged as `0f25d51`, PR #38, tagged `alpha-20261127`). BACKLOG was searched first for the names of the slice's data and not only for *haven* (lessons 238, 408): `is_haven`, `attack_refusal`, `PVP_ENABLED`, `HAVEN_REFUSAL`, `grace_active` and `get_from_err_msg`, then *grace* and *Old Temple*; only `get_from_err_msg` hit, in *Death contract surfaces*, and no entry the other words found says anything HV made untrue. **Annotated:** *Death contract surfaces* — three of its surfaces read the body's room; *Survival loop tuning* and *Persistent alpha instance* with the tag `alpha-20261127` (lesson 490); *When the closed alpha opens* — eight of the fourteen slices merged, HV among them, and the quarry that stays (OQ-HV2) if the alpha opens before DR. **New:** in *Death & Corpses*, ***`typeclasses/objects.py` points at a corpse line that moved*** (OPEN), a comment wrong since before HV; in *UX & Item Identity*, ***A statue's name takes no article in a sentence*** (OPEN), first shown by the guard's line. *`typeclasses/creatures.py` still calls `natural_ap` reserved* is unchanged: HV did not touch the file, so its trigger has not fired.
@@ -1243,6 +1244,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Healing HL-T5, STOPP 0, 2026-11-27; filed at HL-T14b.
 - **Status:** OPEN
 
+### A practice target players make and strike
+- **What:** A post or a straw figure, crafted, that `attack` can be aimed at: a sink for wood, and a use for a Combat Style that has almost nothing to be used on between ML and DR.
+- **Why deferred:** It is an item with rules of its own — what it defends with, whether a blow at it teaches (ML20: a blow that rolls no die teaches nothing), what wears — and none of them is combat's. Not designed.
+- **Trigger:** a player asking for it, or the first review of what wood is spent on.
+- **Origin:** ML's design session, 2026-11-29 (Combat Design Rev 19, ML21, where it was rejected for the slice).
+- **Status:** OPEN
+
 ---
 
 ## Professions & Chargen
@@ -2176,6 +2184,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-11-27, Combat Design Rev 17, HL10):** HL's design
   session set the table's pace — its rows divided by twelve — and not this
   row. The Trigger's second half is spent: it is ML's.
+- **Annotation (2026-11-29, Combat Design Rev 19, ML20):** **defined.** Strenuous is having fought since the last time healing was read, from the fight's stamp through `gear.fought_since`; work and load are not counted. Both in an exchange are stamped (ML13), so whoever was only attacked heals a row lower too. The reader in `world/healing.py`, and what *since the last read* is in seconds, are ML's decomposition's. Status unchanged.
 - **Status:** BLOCKED (Stage 5 slice ML)
 
 ### Others cannot tell a body lies senseless
@@ -2209,6 +2218,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   its condition in words (HL12; Healing §14, 5). It is read as an examination.
   The reader HL found for ML — the clock and the unconsciousness, never the bare
   level — stands. Trigger unchanged.
+- **Annotation (2026-11-29, Combat Design Rev 19, ML16):** **decided.** The short description's wound word reads, in this order, a wound's unconsciousness, a running clock and a stored state on a location, through readers that only read, and never the bare level (OQ-WN3 closed). A fighter shows as a derived line in `look`. Built with ML; the words are its decomposition's. Still unseen: a Serious Wound whose test was won. Status unchanged.
 - **Status:** BLOCKED (Stage 5 slice ML)
 
 ### First Aid for a body felled by fatigue
@@ -2273,6 +2283,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** ML's STOPP 0, where an attack asks the same question, or the
   first time it misleads a protocol.
 - **Origin:** Healing HL-T13, the protocol, 2026-11-29.
+- **Annotation (2026-11-29, Combat Design Rev 19, ML17):** **decided:** a command that acts on another body reads the room when it begins as well as when it acts — `attack`, `treat` and `operate`, through one helper, in ML's slice. DONE when that task ships.
 - **Status:** OPEN
 
 ## Survival
@@ -3234,6 +3245,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   `damage_source` in `at_death`, before it is deleted. Nothing else changes.
 - **Status:** BLOCKED (economy milestone + two game-months of activity-log data);
   part (1) OPEN on a light week. Rough size 3–5 commits, lazy, additive.
+
+### A second species worth fighting
+- **What:** After ML the one creature is the rabbit, on the hawk's row (Combat Design ML2): Evade 90 %, so about one blow in eighteen lands, and it neither flees nor strikes. A species is a prototype with `con`, `evade` and `combat_actions`, a harvest template and its parts with their sinks (`docs/system_designs/PolishedWorld_Creature_Harvesting_Design.md`), a place in the spawn script, and its text.
+- **Why deferred:** ML21 — it is content and not combat, in the largest slice; and the book's nearest, the deer (*Monsters of Legend* p. 109), flees, which it cannot do before a creature has a turn.
+- **Trigger:** DR's design, which gives a creature its turn; or ML's merge, if the alpha is to open before DR (*When the closed alpha opens*).
+- **Origin:** ML's design session, 2026-11-29 (Combat Design Rev 19, ML21).
+- **Status:** OPEN
 
 ---
 
@@ -4311,6 +4329,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   or the next code commit that touches the statue's name.
 - **Origin:** Haven Decomposition HV-T7's STOPP 0, choice 8, 2026-11-27 (Rev
   127).
+- **Annotation (2026-11-29, Combat Design Rev 19):** ML's design session took no lock on it. `attack` is the first play to reach the guard's line about a player or a statue (PV1), so the Trigger stands: ML's decomposition, when the line that names a target is written.
 - **Status:** OPEN
 
 ### A multimatch lists every candidate as 1- and hides the caller
@@ -4330,6 +4349,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** ML's decomposition, whose attack searches the same way, or the
   first report from a player.
 - **Origin:** Healing HL-T12b, the in-game check, 2026-11-28; the cause read at HL-T14b.
+- **Annotation (2026-11-29, Combat Design Rev 19, ML17):** left to ML's decomposition, as the Trigger says, with a blow at oneself, which `attack` must refuse whichever answer is taken.
 - **Status:** OPEN
 
 ## Tooling & Process
@@ -4725,6 +4745,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   time away heals nothing (Healing §14, 1); and the first healing between
   players, `treat` on a body that starved and ate again, is reached in play from
   the merge. Still not decided.
+- **Annotation (2026-11-29, Combat Design Rev 19, ML21):** ML is designed and builds no second species, so from its merge to DR there is a combat system and one creature to use it on — a rabbit that about one blow in eighteen reaches, and that neither flees nor strikes (ML2). Nothing attacks a player before DR. That weighs for waiting for DR; the decision is still Adam's.
 - **Status:** OPEN
 
 ### Two treasury tests assume the developer's settings match the shipped ones
