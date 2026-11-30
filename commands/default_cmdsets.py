@@ -29,6 +29,7 @@ from commands.currency_commands import CmdWallet, CmdPay, CmdEconomy
 from commands.work_commands import CmdWork
 from commands.inventory_commands import CmdGet, CmdInventory, CmdPut
 from commands.gear_commands import CmdUnwield, CmdWield
+from commands.melee_commands import CmdStop
 from commands.crafting_commands import (
     CmdCraftGated,
     CmdRecipes,
@@ -186,6 +187,8 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         # It pays by TRANSFERRING out of the Treasury and never by minting
         # (S4-1). `add()` keeps exactly one production caller, CmdEconomy above.
         self.add(CmdWork())
+        # Leave off whatever the timed-action slot holds (ML19, ML-T5).
+        self.add(CmdStop())
 
         self.add(CmdPWTrade())
 

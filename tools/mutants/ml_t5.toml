@@ -1,0 +1,67 @@
+# ML-T5 -- `stop` (Close Combat decomposition §6; ML19, an addition to
+# Timed Actions D7).
+# Run: python3 tools/mutate.py tools/mutants/ml_t5.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM12 3 -- the three in TestStopACollapsedBody: the collapse's recovery
+#          is interrupted in silence, a slot a reload emptied reads
+#          NOTHING_TO_STOP, and a body knocked out has its chore broken off
+#          instead of OUT_COLD.
+#   MLM13 4 -- the four own lines: the chore's, the craft's, the rest's and
+#          the treatment's. The rest's room line survives: on_interrupt runs
+#          whatever the reason.
+#   MLM14 5 -- the four own lines, and the room's *gets up* (no on_interrupt).
+# Not killed by MLM14, by design: *pays nothing*, *uses nothing*, *the tick
+# after* and *the note no longer believed* -- an emptied slot refuses
+# `claim` and `is_current` too; those tests hold D7, not the way there.
+# No mutant on NOTHING_TO_STOP: the test reads the constant.
+
+modules = [
+    "tests.test_melee_stop",
+]
+
+[[mutant]]
+id = "MLM12"
+# The collapse's recovery interrupted: the refusal never asked.
+file = "commands/melee_commands.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE):
+'''
+new = '''        if False and caller.refuse_if_collapsed(fatigue.CANNOT_MOVE):
+'''
+expect = [
+    "test_a_collapsed_body_is_refused_and_its_recovery_runs_on",
+    "test_a_recovery_a_reload_emptied_is_armed_again",
+    "test_a_body_knocked_out_is_told_out_cold_and_its_slot_left",
+]
+
+[[mutant]]
+id = "MLM13"
+# A reason handed in that hides the action's line.
+file = "commands/melee_commands.py"
+old = '''        timed_actions.interrupt(caller)
+'''
+new = '''        timed_actions.interrupt(caller, "You stop.")
+'''
+expect = [
+    "test_the_chore_says_its_own_line",
+    "test_the_craft_says_its_own_line",
+    "test_the_rest_says_its_recorded_line",
+    "test_the_treatment_says_its_own_line",
+]
+
+[[mutant]]
+id = "MLM14"
+# The slot cleared without interrupt: no line, no on_interrupt.
+file = "commands/melee_commands.py"
+old = '''        timed_actions.interrupt(caller)
+'''
+new = '''        caller.ndb.timed_action = None
+'''
+expect = [
+    "test_the_chore_says_its_own_line",
+    "test_the_craft_says_its_own_line",
+    "test_the_rest_says_its_recorded_line",
+    "test_the_room_sees_the_rester_get_up",
+    "test_the_treatment_says_its_own_line",
+]

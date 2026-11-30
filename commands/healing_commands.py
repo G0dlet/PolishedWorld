@@ -382,9 +382,9 @@ class CmdTreat(Command):
 
     Kneel and bind a wound with a bandage, or with strips torn from a bolt of
     cloth, which serves worse. It takes a minute or three; only you are kept
-    busy, and if you move, or your patient leaves, the work comes to nothing
-    and nothing is used. When it is done the bandage is spent, whether or not
-    it helped.
+    busy, and if you move or |wstop|n, or your patient leaves, the work comes
+    to nothing and nothing is used. When it is done the bandage is spent,
+    whether or not it helped.
 
     Name a location -- head, chest, abdomen, left arm, right arm, left leg,
     right leg -- or leave it out, and you take the worst: a wound bleeding
@@ -592,9 +592,9 @@ class CmdOperate(Command):
     A maimed location keeps its use from the body however well it heals.
     Someone who knows the healer's art, and carries a healer's kit, can
     kneel and work on it for a few minutes, and only you are kept busy.
-    If you move, or your patient leaves, the work comes to nothing and the
-    kit is not worn. When it is done the kit is worn, whether or not the
-    work took.
+    If you move or |wstop|n, or your patient leaves, the work comes to
+    nothing and the kit is not worn. When it is done the kit is worn,
+    whether or not the work took.
 
     Name a location -- head, chest, abdomen, left arm, right arm, left leg,
     right leg -- or leave it out when only one is maimed. A wound still
