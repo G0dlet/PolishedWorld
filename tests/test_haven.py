@@ -243,7 +243,7 @@ class TestAttackRefusal(SecondSessionMixin, EvenniaTest):
         })
 
     def pvp_line(self, attacker, target):
-        return PVP_REFUSAL.format(name=target.get_display_name(attacker))
+        return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
 
     # The rooms: the haven is asked first, at either end.
 
@@ -296,7 +296,7 @@ class TestAttackRefusal(SecondSessionMixin, EvenniaTest):
     def test_a_statue_is_named_as_a_statue(self):
         self.assertEqual(
             attack_refusal(self.char1, self.statue),
-            "You will not raise a hand against |wstone statue of a freckled youth|n.",
+            "You will not raise a hand against the |wstone statue of a freckled youth|n.",
         )
 
     def test_the_haven_line_word_for_word(self):

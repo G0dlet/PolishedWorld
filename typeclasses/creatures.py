@@ -37,7 +37,7 @@ from evennia.objects.objects import DefaultObject
 from .objects import ObjectParent
 from evennia.utils.create import create_object
 
-from world import creature_wounds, gametime_utils
+from world import creature_wounds, gametime_utils, names
 from typeclasses.corpse import Corpse
 
 
@@ -89,6 +89,23 @@ class Creature(ObjectParent, DefaultObject):
         if not line:
             return base
         return f"{base}\n\n{line}" if base else line
+
+    def name_in_sentence(self, looker=None, **kwargs):
+        """
+        This creature's name inside a sentence, as `looker` reads it: *the
+        rabbit* (Close Combat MLD11). The definite article, because the body
+        is already in the scene the line tells of; not Evennia's
+        `get_numbered_name`, which gives *a rabbit*. A creature with a name
+        of its own would need an override; none exists. For a `mapping`,
+        hand `world.names.InSentence(self)`. Reads nothing else.
+
+        Args:
+            looker (Object, optional): who reads the sentence.
+
+        Returns:
+            str: the name with its article.
+        """
+        return f"the {self.get_display_name(looker, **kwargs)}"
 
     def apply_health_damage(self, amount, *, location, source=None, made=None):
         """
@@ -149,14 +166,18 @@ class Creature(ObjectParent, DefaultObject):
         location = self.location
         if location:
             if killer:
-                # The killer per reader (Names NM-T10); the creature by key,
-                # one name for every reader, as its corpse is.
+                # The killer per reader (Names NM-T10); the creature through
+                # `names.InSentence`, the rabbit with its article (MLD11). Its
+                # corpse keeps the key.
                 location.msg_contents(
-                    f"$You() fells {self.key}.", from_obj=killer, exclude=[killer]
+                    "$You() fells $you(creature).", from_obj=killer, exclude=[killer],
+                    mapping={"creature": names.InSentence(self)},
                 )
-                killer.msg(f"You fell {self.get_display_name(killer)}.")
+                killer.msg(f"You fell {self.name_in_sentence(killer)}.")
             else:
-                location.msg_contents(f"{self.key} dies.")
+                location.msg_contents(
+                    "$You(creature) dies.", mapping={"creature": names.InSentence(self)}
+                )
 
         # Spawn the harvestable corpse BEFORE deleting the creature, copying
             # the data H4 needs to compute yields. death_time uses the SAME

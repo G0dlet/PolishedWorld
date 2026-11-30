@@ -53,7 +53,8 @@ PVP_ENABLED = False
 _CHARACTER = "typeclasses.characters.Character"
 
 # The haven's line names nobody; PV1's names the target as the attacker sees
-# it (TR5): the recog or the short description, never the key.
+# it (TR5): the recog or the short description, never the key; a statue with
+# its article, through `name_in_sentence` (Close Combat MLD11).
 HAVEN_REFUSAL = "No hand is raised in a haven."
 PVP_REFUSAL = "You will not raise a hand against {name}."
 
@@ -98,5 +99,5 @@ def attack_refusal(attacker, target):
         return HAVEN_REFUSAL
     if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
-        return PVP_REFUSAL.format(name=target.get_display_name(attacker))
+        return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
     return None

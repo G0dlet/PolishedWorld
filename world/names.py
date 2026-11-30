@@ -6,6 +6,7 @@ Names a player reads and names a player types (Names, Task NM-T12).
     names.name_to_type(looker, char)  # "mia of the Ford", "weathered"
     names.name_to_type_here(looker, char)  # the same, or "a weathered woman"
     names.pronoun(char, "your")       # "her", "his", "their"
+    names.InSentence(body)            # "the rabbit", for a `mapping`
 
 A NAME TO TYPE IS NOT A NAME TO READ (UP15, K5)
 -----------------------------------------------
@@ -39,6 +40,21 @@ through `msg` and not the funcparser: the name as the reader knows it, the
 first character up and the rest as written (`capital`). It works for any
 object -- a thing's key gets its capital too. A statue's name starts with a
 colour code, and stays as `$You()` would write it: *stone statue of ...*.
+A sentence that names a body asks for the name below instead.
+
+A BODY IN A SENTENCE (Close Combat MLD11)
+-----------------------------------------
+A creature's key and a statue's row read well in a room's list and not
+inside a sentence: *You fell rabbit.*, *...against stone statue of Test.*
+Each body gives its own name for a sentence, `name_in_sentence(looker)` on
+`Character` and `Creature`: *the rabbit*, *the stone statue of ...*, a
+living character as `get_display_name` gives it. `get_display_name` itself
+is not touched, since every names command reads it.
+
+A line through the funcparser hands `InSentence(body)` in its `mapping`:
+`$You(creature)` then reads `name_in_sentence` per receiver, with its
+capital where the name opens the line, and `$you(creature)` without. A line
+to one reader through `msg` calls `name_in_sentence(looker)` itself.
 
 A PRONOUN OUTSIDE THE FUNCPARSER (NM-T15b)
 -----------------------------------------
@@ -61,6 +77,51 @@ from typeclasses.characters import capital
 from world import sdesc as sdesc_rules
 
 ARTICLES = frozenset({"a", "an", "the"})
+
+
+class InSentence:
+    """
+    A body as a sentence names it, for a line's `mapping` (MLD11).
+
+        location.msg_contents(
+            "$You(creature) dies.", mapping={"creature": InSentence(rabbit)})
+
+    The funcparser's `$You(key)` reads `get_display_name(looker=receiver)`
+    from what the mapping holds and passes no other kwargs
+    (funcparser.py:1260, :1349), so a flag on the call cannot ask for the
+    sentence's name -- the reason `_Sleeper` exists too
+    (typeclasses/characters.py). This answers with the body's
+    `name_in_sentence`, per receiver.
+
+    `gender` is the body's, and only if it has one: `$pron()` asks
+    `hasattr` (funcparser.py:1612), so a creature still reads *it*.
+
+    It equals its body, so the body reading a line about itself gets *you*
+    and `$conj()` conjugates for it (funcparser.py:1249, :1338). Only this
+    side answers: `body == InSentence(body)` is False, since Evennia's
+    objects compare by their own rules. The funcparser asks the mapping's
+    side first, which is all it needs; never put a wrapper in `exclude` or
+    hand it as `from_obj`.
+
+    Holds a reference and reads at the moment of the line; stores nothing.
+    """
+
+    def __init__(self, body):
+        self.body = body
+
+    def get_display_name(self, looker=None, **kwargs):
+        return self.body.name_in_sentence(looker, **kwargs)
+
+    @property
+    def gender(self):
+        # An AttributeError here makes `hasattr` False, as for the body.
+        return self.body.gender
+
+    def __eq__(self, other):
+        return self.body == (other.body if isinstance(other, InSentence) else other)
+
+    def __hash__(self):
+        return hash(self.body)
 
 
 def name_to_type(looker, char):

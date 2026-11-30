@@ -19,6 +19,7 @@ from unittest import mock
 from django.test import override_settings
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
+from evennia.utils.funcparser import ACTOR_STANCE_CALLABLES, FuncParser
 from evennia.utils.test_resources import EvenniaTest, EvenniaTestCase
 from evennia.utils.utils import class_from_module
 
@@ -306,7 +307,24 @@ WIN, LOSE = 15, 50
 # nothing, so a blow above the rating changes no state the test reads.
 DIE = "world.creature_wounds.randint"
 NOW = 1000.0
-FALL = "rabbit sags onto its side, breathing fast and shallow."
+FALL = "The rabbit sags onto its side, breathing fast and shallow."
+# ML-T4: char1, the killer, as char2 reads them -- a character's short
+# description by default (Names).
+KILLED = "A quiet traveller fells the rabbit."
+_PARSER = FuncParser(ACTOR_STANCE_CALLABLES)
+
+
+def _as_read(call, reader):
+    """
+    A recorded `msg_contents` call's text as `reader` reads it (ML-T4): the
+    funcparser's actor-stance callables, as `msg_contents` runs them, with
+    the call's own `from_obj` and `mapping`. A creature in the mapping is a
+    `names.InSentence`, so the template alone no longer names it.
+    """
+    room, text = call.args[0], call.args[1]
+    return _PARSER.parse(text, caller=call.kwargs.get("from_obj") or room,
+                         receiver=reader, mapping=call.kwargs.get("mapping") or {},
+                         return_string=True)
 
 
 class _AtZero(EvenniaTest):
@@ -314,6 +332,12 @@ class _AtZero(EvenniaTest):
     `world.creature_wounds._now` and `.delay` patched, and the die; every
     line to a room recorded as (room, text, from_obj). An alarm is fired by
     calling `cw._state_due` by hand, in the order the test writes.
+
+    ML-T4: the text is the line as char2, a bystander, reads it, not the
+    template handed to `msg_contents` (`_as_read`). The creature goes
+    through the mapping as `names.InSentence`, so a template reads
+    `$You(creature) ...` and only the read line holds *The rabbit*; a line
+    restored to the key fails here (MLM10, MLM11).
 
     CE-T5: the game clock is patched where the module reads it,
     `world.gametime_utils.get_absolute_gametime` (the module is imported
@@ -348,7 +372,7 @@ class _AtZero(EvenniaTest):
         self.game.return_value = seconds
 
     def lines(self):
-        return [(c.args[0], c.args[1], c.kwargs.get("from_obj"))
+        return [(c.args[0], _as_read(c, self.char2), c.kwargs.get("from_obj"))
                 for c in self.told.call_args_list]
 
 
@@ -414,7 +438,18 @@ class TestTheDoor(_AtZero):
         rabbit = _rabbit_in(self.room1)
         rabbit.apply_health_damage(6, location="chest", source=self.char1)
         self.assertEqual(self.lines(),
-                         [(self.room1, "$You() fells rabbit.", self.char1)])
+                         [(self.room1, KILLED, self.char1)])
+
+    def test_the_killer_reads_the_creature_with_its_article(self):
+        # ML-T4 (MLD11): the killer's own line goes through `msg`, not the
+        # room, and names the creature as a sentence does: not *You fell
+        # rabbit.*
+        rabbit = _rabbit_in(self.room1)
+        with mock.patch.object(self.char1, "msg") as told:
+            rabbit.apply_health_damage(6, location="chest", source=self.char1)
+        said = [c.args[0] for c in told.call_args_list
+                if c.args and isinstance(c.args[0], str) and c.args[0].startswith("You fell")]
+        self.assertEqual(said, ["You fell the rabbit."])
 
     def test_a_source_that_is_not_an_object_dies_without_a_killer(self):
         # A string, as the survival ticker gives a character: at_death would
@@ -424,7 +459,7 @@ class TestTheDoor(_AtZero):
                                             source="survival")
         self.assertEqual(
             (answer["dies"], self.lines(), len(_corpses(self.room1))),
-            (True, [(self.room1, "rabbit dies.", None)], 1),
+            (True, [(self.room1, "The rabbit dies.", None)], 1),
         )
 
     def test_the_latest_source_is_stored_and_none_clears_it(self):
@@ -597,8 +632,8 @@ class TestAtZero(_AtZero):
             cw._state_due(rabbit, "dying", NOW + 5)
             seen.append([line[1:] for line in self.lines()])
             self.at(0)
-        self.assertEqual(seen, [[("$You() fells rabbit.", self.char1)],
-                                [("rabbit dies.", None)]])
+        self.assertEqual(seen, [[(KILLED, self.char1)],
+                                [("The rabbit dies.", None)]])
 
     def test_nothing_or_a_deleted_creature_and_the_alarm_says_nothing(self):
         # P1: after a reload the creature's place holds None; in the same
@@ -659,8 +694,8 @@ BOOK = (
     ("Fatal Injury", ("fatal",), None),                             # 20
 )
 CRIT = {"result": "critical", "success": True, "roll": 3, "target": 60}
-OUT_LINE = "rabbit drops where it stands, its sides still rising and falling."
-WAKE = "rabbit twitches, then struggles back onto its feet."
+OUT_LINE = "The rabbit drops where it stands, its sides still rising and falling."
+WAKE = "The rabbit twitches, then struggles back onto its feet."
 
 
 class TestTheTable(EvenniaTestCase):
@@ -774,7 +809,7 @@ class TestTheRowsThatTest(_AtZero):
                 seen.append((number, answer["dies"],
                              answer["row_test"]["success"], bool(rabbit.pk),
                              [line[1:] for line in self.lines()]))
-        killed = [("$You() fells rabbit.", self.char1)]
+        killed = [(KILLED, self.char1)]
         self.assertEqual(seen, [
             (17, True, False, False, killed), (17, False, True, True, []),
             (18, True, False, False, killed), (18, False, True, True, []),
@@ -870,7 +905,7 @@ class TestTheRowsThatTest(_AtZero):
              bool(beast.pk)),
             ("out", -2, 7, None, None, "dying",
              {"kind": "dying", "due": NOW + 10 + 17.5},
-             ["testbeast drops where it stands, its sides still rising and falling."],
+             ["The testbeast drops where it stands, its sides still rising and falling."],
              0, True),
         )
 

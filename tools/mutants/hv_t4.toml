@@ -21,6 +21,10 @@
 #   HVM15b 1 -- the guard sends the line itself
 #
 # The guard has no caller before HV-T5, so the spec runs its own module.
+#
+# ML-T4 (2026-11-30, Close Combat MLD11): the line reads `name_in_sentence`;
+# HVM12's and HVM15's `old`, and HVM12's `new`, follow it. The predictions
+# stand: the statue's line with its article still holds no key.
 
 modules = ["tests.test_haven"]
 
@@ -56,11 +60,11 @@ old = '''    if is_haven(attacker.location) or is_haven(target.location):
         return HAVEN_REFUSAL
     if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
-        return PVP_REFUSAL.format(name=target.get_display_name(attacker))
+        return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
 '''
 new = '''    if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
-        return PVP_REFUSAL.format(name=target.get_display_name(attacker))
+        return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
     if is_haven(attacker.location) or is_haven(target.location):
         return HAVEN_REFUSAL
 '''
@@ -124,7 +128,7 @@ expect = ["test_player_against_player_is_switched_off"]
 id = "HVM15"
 # The key in the line, in place of the name the attacker knows (TR5).
 file = "world/haven.py"
-old = '''        return PVP_REFUSAL.format(name=target.get_display_name(attacker))
+old = '''        return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
 '''
 new = '''        return PVP_REFUSAL.format(name=target.key)
 '''

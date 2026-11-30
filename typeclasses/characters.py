@@ -881,6 +881,33 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return super().get_display_name(looker=looker, **kwargs)
 
+    def name_in_sentence(self, looker=None, **kwargs):
+        """
+        This character's name inside a sentence, as `looker` reads it (Close
+        Combat MLD11; BACKLOG *A statue's name takes no article in a
+        sentence*).
+
+        A statue is *the stone statue of ...*: `get_display_name`'s row with
+        the article in front. The article stands outside the colour code,
+        because `$You()` capitalises `name[:1]` (funcparser.py:1274) and a
+        statue's name opens with `|w`. A living character is named as
+        `get_display_name` gives it: a short description carries its own
+        article (*a weathered woman*) and a recog is a name.
+
+        Built on `get_display_name`, so the statue and the recog are written
+        in one place, and a room's list (which reads `get_display_name`) is
+        untouched. For a `mapping`, hand `world.names.InSentence(self)`.
+        Reads and writes nothing else.
+
+        Args:
+            looker (Object, optional): who reads the sentence.
+
+        Returns:
+            str: the name, with its colour codes.
+        """
+        name = self.get_display_name(looker, **kwargs)
+        return f"the {name}" if self.is_statue else name
+
     @property
     def gender(self):
         """
