@@ -1613,10 +1613,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def apply_health_damage(self, amount, *, location, source=None, made=None):
         """
         Single chokepoint for all HP loss. Puts `amount` on the body through
-        `wounds.damage` and fires at_character_death() if the call's outcome
+        `wounds.damage`, fires at_character_death() if the call's outcome
         says this blow kills (Wounds WN-T8, choice A: a won Resilience test
         at a vital Major Wound leaves the same damage as a lost one, so the
-        stored body cannot answer).
+        stored body cannot answer), and returns its answer, as a
+        creature's door does (Close Combat MLD8).
 
         Every damage source -- survival conditions now, combat later -- must
         route through here so death can never be bypassed, and so the future
@@ -1640,6 +1641,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 success, or a `made` with `wounds.ALL` -- before anything is
                 written and whatever the amount (Wounds WN-T4, choice C;
                 WN-T8, choice B).
+
+        Returns:
+            dict or None: the door's answer -- None if nothing was written,
+                else `wounds.damage`'s {"dies", "wounds"} -- returned last,
+                after the death or the wound's consequences and the push
+                (MLD8). At a death it tells of the blow, not of the body: a
+                wound in it may call for a clock that was never started, and
+                the body has been restored at respawn.
         """
         # The door writes nothing for an amount <= 0, a body with no health,
         # or a body whose death is in progress (`ndb._dying`). That last is
@@ -1647,7 +1656,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # in the ticker is the primary double-death guard.
         outcome = wounds.damage(self, amount, location, made)
         if not outcome:
-            return
+            return None
         if outcome["dies"]:
             # The blow's answer, not a read of the body: what WN-T9 and
             # WN-T10 carry out (unconsciousness, the clock) is in the same
@@ -1669,6 +1678,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # W4.2: after the death check, so a fatal blow sends the refilled
         # value (death also schedules all four).
         client_state.push(self, "char")
+        # MLD8: last, so whoever reads the answer reads it with the death
+        # or the wound already carried out.
+        return outcome
 
     def _get_respawn_location(self):
         """

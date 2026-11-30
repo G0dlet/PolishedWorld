@@ -465,9 +465,10 @@ def damage(char, amount, location, made=None):
     the wound it makes.
 
     The door behind `Character.apply_health_damage`, its one caller in
-    production; the writer runs the death and pushes (tests/test_client_state
-    holds both). The place and the roll are checked first, before the amount
-    is looked at, so a wrong call fails on every call.
+    production; the writer runs the death, pushes (tests/test_client_state
+    holds both) and returns this answer (Close Combat MLD8). The place and
+    the roll are checked first, before the amount is looked at, so a wrong
+    call fails on every call.
 
     `ALL` adds the amount to every location, a limb stopping at its maximum
     (Hit Points 0, WO7; a limb already past it from a blow keeps what it

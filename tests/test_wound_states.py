@@ -44,6 +44,11 @@ WHAT EACH TEST PUTS PRESSURE ON
   and stays while it is at 0; a heavier state replaces a lighter one and
   never the other way round; *severed* with `SEVERED_ENABLED` patched on
   replaces *maimed* on a limb and never on a vital location.
+- `TestTheWriterAnswers`: MLD8 (Close Combat Decomposition, ML-T2) -- the
+  writer returns the door's answer, as a creature's does: a blow that
+  wounds, one that only hurts, one of 0 (None: nothing was written) and one
+  that kills. The killing blow reads the answer and the death both, so an
+  answer returned before the death is carried out is seen.
 - `TestResilienceDoesNotTrainYet`: the wound module calls
   `attempt_skill_improvement` nowhere until ML (WN8).
 
@@ -100,9 +105,10 @@ class _Body(EvenniaTest):
             return wounds.damage(self.char1, amount, location, made)
 
     def writer(self, amount, location, roll, made=MADE):
-        """The writer, with the die fixed: what a source would call."""
+        """The writer, with the die fixed: what a source would call. Returns
+        its answer (ML-T2)."""
         with mock.patch(ROLL, return_value=roll):
-            self.char1.apply_health_damage(amount, location=location, made=made)
+            return self.char1.apply_health_damage(amount, location=location, made=made)
 
 
 class TestRespawn(_Body):
@@ -311,6 +317,33 @@ class TestStatesOverTime(_Body):
         self.assertFalse(wounds.SEVERED_ENABLED)
         self.blow(8, "left_leg", WIN)
         self.assertEqual(_states(self.char1), {"left_leg": "maimed"})
+
+
+class TestTheWriterAnswers(_Body):
+    def test_a_blow_that_wounds_answers_for_the_wound(self):
+        answer = self.writer(3, "right_arm", LOSE)     # arm 3: 0, Serious, lost
+        self.assertFalse(answer["dies"])
+        self.assertEqual(len(answer["wounds"]), 1)
+        wound = answer["wounds"][0]
+        self.assertEqual((wound["location"], wound["level"], wound["state"]),
+                         ("right_arm", wounds.SERIOUS, wounds.DISABLED))
+
+    def test_a_blow_that_only_hurts_answers_with_no_wound(self):
+        self.assertEqual(self.writer(1, "chest", LOSE), {"dies": False, "wounds": []})
+
+    def test_a_blow_of_0_answers_none_and_writes_nothing(self):
+        self.assertIsNone(self.writer(0, "chest", WIN))
+        self.assertIsNone(self.char1.db.body_damage)
+
+    def test_a_killing_blow_answers_after_the_death(self):
+        answer = self.writer(8, "head", LOSE)          # head 4: Major, lost
+        self.assertTrue(answer["dies"])
+        wound = answer["wounds"][0]
+        self.assertEqual((wound["location"], wound["level"]), ("head", wounds.MAJOR))
+        # The answer comes back with the death carried out: the body has
+        # risen elsewhere and left its corpse where it fell.
+        self.assertEqual(self.char1.location, self.room2)
+        self.assertEqual(len(_corpses(self.room1)), 1)
 
 
 class TestResilienceDoesNotTrainYet(SimpleTestCase):
