@@ -80,6 +80,12 @@ _STATE_WEIGHT = {DISABLED: 1, MAIMED: 2, SEVERED: 3}
 # Wound gives it in place of *maimed* (WO2); off, every Major Wound maims.
 SEVERED_ENABLED = False
 
+# ML15 (Combat Design §4.16): -20 % to every physical test for each maimed
+# head, chest or abdomen, until surgery -- the book's figure for a held
+# head or torso (*Entangle*, *Unarmed Combat*). The project's construction;
+# read in `Character.physical_modifier()`.
+VITAL_MAIMED_PENALTY = -20
+
 # A wound's unconsciousness (WN-T9; OQ-WN5's lines, Adam 2026-11-23). Room
 # lines name the body through `$You()`, as the collapse's do (world/fatigue.py).
 KNOCKED_OUT = "The pain closes over you, and the world goes dark."

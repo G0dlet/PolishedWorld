@@ -1011,9 +1011,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def physical_modifier(self):
         """
-        The modifier on this character's physical skill tests (W3.1, S3.2).
+        The modifier on this character's physical skill tests (W3.1, S3.2,
+        ML15).
 
-        Two terms, summed:
+        Three terms, summed:
 
         - Overload (W3.1). Legend core p.86: an overloaded character takes
           -20% on every test that requires a physical action. Past the limit
@@ -1022,11 +1023,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
           Fresh costs 10% more, down to -50% at Debilitated
           (`world.fatigue.penalty_for`, read on the gauge's value, which is
           what `status` prints). No fatigue gauge, no term.
+        - A maimed head, chest or abdomen (ML15): -20% for each, read from
+          `wounds.states_of`, until surgery takes it (`wounds.cure_maimed`).
+          A limb gives nothing: a maimed arm is already useless (GR22), and
+          a leg waits for DR (OQ-ML1). *Severed* never lands on a vital
+          location.
 
-        The two add (Rest NP2), so an overloaded, debilitated character rolls
-        at -70. Read live at the moment of each roll and never stored, so the
-        modifier follows the load and the gauge (a timed craft reads it when
-        it completes, not when it starts).
+        The three add (Rest NP2), so an overloaded, debilitated character
+        rolls at -70, and each maimed vital location takes 20 more. Read live
+        at the moment of each roll and never stored, so the modifier follows
+        the load, the gauge and the body (a timed craft reads it when it
+        completes, not when it starts).
+
+        The third term reaches the wound's Resilience test too, on purpose
+        (ML15): a body with a maimed head stands worse against its next wound.
 
         The ten physical rolls add this to their own modifiers: craft
         (`MongooseCraftRecipe.do_craft`), `disassemble`, `scribe`, `repair`,
@@ -1040,9 +1050,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         never change.
 
         Returns:
-            int: 0 when free and Fresh; otherwise the sum of
-                `encumbrance.OVERLOAD_PENALTY` (if past the limit) and minus
-                the fatigue level's penalty.
+            int: 0 when free, Fresh and unmaimed; otherwise the sum of
+                `encumbrance.OVERLOAD_PENALTY` (if past the limit), minus
+                the fatigue level's penalty, and
+                `wounds.VITAL_MAIMED_PENALTY` for each maimed vital location.
         """
         modifier = 0
         if self.encumbrance_state != encumbrance.FREE:
@@ -1050,6 +1061,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         fatigue = self.traits.get("fatigue")
         if fatigue is not None:
             modifier -= fatigue_rules.penalty_for(fatigue.value)
+        states = wounds.states_of(self)
+        maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
+        modifier += wounds.VITAL_MAIMED_PENALTY * maimed
         return modifier
 
     def snapshot_skill_baseline(self):

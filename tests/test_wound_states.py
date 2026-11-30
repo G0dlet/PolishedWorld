@@ -26,8 +26,9 @@ WHAT EACH TEST PUTS PRESSURE ON
   once on a loss -- through the writer, so a corpse is the receipt -- and
   unconsciousness and a clock on a win. A head that won takes the next blow
   and its test can kill: the door's guard is a death in progress, not a
-  vital Major Wound (choice A). A blow that leaves the location above 0
-  calls for nothing.
+  vital Major Wound (choice A). The won head's second blow is made on an
+  unmarked head; a maimed one would lose it (ML15, below). A blow that
+  leaves the location above 0 calls for nothing.
 - `TestTheTest`: the modifier handed to `opposed_against` is the whole of
   `physical_modifier()`, read for an overloaded, Wearied body (-50, WN7);
   the skill is Resilience's value. A second blow on a location already
@@ -49,6 +50,13 @@ WHAT EACH TEST PUTS PRESSURE ON
   wounds, one that only hurts, one of 0 (None: nothing was written) and one
   that kills. The killing blow reads the answer and the death both, so an
   answer returned before the death is carried out is seen.
+- `TestAMaimedVitalLocation`: ML15 (Close Combat Decomposition, ML-T3) --
+  `physical_modifier()` is -20 for each maimed head, chest or abdomen: none,
+  one, two and three; a maimed arm and leg give nothing; the term adds to
+  overload and fatigue; `wounds.cure_maimed` takes it away. A *disabled*
+  head gives nothing: play never writes one, so that test guards the
+  comparison. The last test is the term reaching the wound's own test on
+  purpose: a survived head struck there again tests at -20, and loses.
 - `TestResilienceDoesNotTrainYet`: the wound module calls
   `attempt_skill_improvement` nowhere until ML (WN8).
 
@@ -184,7 +192,11 @@ class TestTheTable(_Body):
         self.assertEqual(self.char1.location, self.room1)
         self.assertEqual(self.char1.db.body_damage["head"], 8)
         self.assertEqual(_states(self.char1), {"head": "maimed"})
+        # The head again, unmarked: a maimed head would be -20 on the test
+        # (ML15) and lose it at Resilience 20; TestAMaimedVitalLocation's
+        # last test shows that.
         self.char1.attributes.remove("body_damage")
+        self.char1.attributes.remove("wound_states")
         outcome = self.blow(8, "head", WIN)
         self.assertEqual(
             (outcome["dies"], outcome["wounds"][0]["unconscious"], outcome["wounds"][0]["clock"]),
@@ -344,6 +356,64 @@ class TestTheWriterAnswers(_Body):
         # risen elsewhere and left its corpse where it fell.
         self.assertEqual(self.char1.location, self.room2)
         self.assertEqual(len(_corpses(self.room1)), 1)
+
+
+class TestAMaimedVitalLocation(_Body):
+    def maim(self, *keys):
+        """The states written by hand, with no damage and so no clock."""
+        self.char1.db.wound_states = {key: wounds.MAIMED for key in keys}
+
+    def test_an_unmarked_body_is_zero(self):
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_a_maimed_head_is_minus_twenty(self):
+        self.maim("head")
+        self.assertEqual(self.char1.physical_modifier(), -20)
+
+    def test_two_are_minus_forty(self):
+        self.maim("head", "chest")
+        self.assertEqual(self.char1.physical_modifier(), -40)
+
+    def test_three_are_minus_sixty(self):
+        self.maim("head", "chest", "abdomen")
+        self.assertEqual(self.char1.physical_modifier(), -60)
+
+    def test_a_maimed_arm_and_a_maimed_leg_are_nothing(self):
+        # A maimed arm is already useless (GR22); a leg waits for DR (OQ-ML1).
+        self.maim("left_arm", "right_leg")
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_the_term_adds_to_overload_and_fatigue(self):
+        self.char1.traits.fatigue.current = 40                       # Wearied: -30
+        load = create_object("typeclasses.objects.Object", key="load", location=self.char1)
+        load.db.enc = 21                                             # past the limit: -20
+        self.maim("head")                                            # ML15: -20
+        self.assertEqual(self.char1.physical_modifier(), -70)
+
+    def test_surgery_takes_it_away(self):
+        self.maim("head")
+        self.assertEqual(self.char1.physical_modifier(), -20)
+        self.assertTrue(wounds.cure_maimed(self.char1, "head"))
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_a_disabled_vital_location_is_nothing(self):
+        # Never written by play -- WN stores *disabled* for limbs only -- so
+        # this guards the term's comparison, not a state the game reaches.
+        self.char1.db.wound_states = {"head": wounds.DISABLED}
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_a_maimed_head_reaches_the_wound_test(self):
+        # ML15, on purpose: the head that survived its Major Wound is struck
+        # there again, and its test is at -20 -- a loss at Resilience 20.
+        self.writer(8, "head", WIN)
+        self.assertEqual(_states(self.char1), {"head": "maimed"})
+        self.char1.attributes.remove("body_damage")
+        spy = mock.patch("world.wounds.opposed_against", wraps=skillcheck.opposed_against)
+        with spy as test:
+            outcome = self.blow(8, "head", WIN)
+        test.assert_called_once_with(
+            MADE, skill_base.value_of(self.char1, "resilience"), -20)
+        self.assertTrue(outcome["dies"])
 
 
 class TestResilienceDoesNotTrainYet(SimpleTestCase):

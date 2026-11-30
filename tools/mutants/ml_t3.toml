@@ -1,0 +1,61 @@
+# ML-T3 -- A maimed head, chest or abdomen (Close Combat decomposition §6;
+# ML15).
+# Run: python3 tools/mutate.py tools/mutants/ml_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM5 1 -- test_a_maimed_arm_and_a_maimed_leg_are_nothing (-40, not 0).
+#          No other test in the module maims a limb and then reads a test
+#          whose die the term could turn: TestRespawn's maimed leg is
+#          followed by the arm's LOSE, test_a_heavier_state_... strikes the
+#          maimed leg again with LOSE, the severed leg is not MAIMED, and the
+#          blow that maims reads its test before the state is written.
+#   MLM6 2 -- test_two_are_minus_forty and test_three_are_minus_sixty; every
+#          other test has one maimed vital location at most.
+#   MLM7 1 -- test_a_disabled_vital_location_is_nothing. Play never writes
+#          *disabled* on a vital location (WN stores it for limbs only).
+# No mutant on the constant's value: the tests read -20, -40, -60 and -70 as
+# literals. Not run: test_surgery and test_operate_command (the surgeon's
+# modifier is 0 in their fixture, and the patient's is never read); their
+# counts were not worked through test by test.
+#
+# Run 2026-11-30 (sandbox; baseline 42 tests OK, 22 s): all three killed by
+# exactly the predicted tests, 1, 2 and 1, with --parallel 2, as expected.
+
+modules = [
+    "tests.test_wound_states",
+]
+
+[[mutant]]
+id = "MLM5"
+# A maimed limb counted: every location, not the three vital ones.
+file = "typeclasses/characters.py"
+old = '''        maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
+'''
+new = '''        maimed = sum(1 for key in wounds.LOCATIONS if states.get(key) == wounds.MAIMED)
+'''
+expect = "test_a_maimed_arm_and_a_maimed_leg_are_nothing"
+
+[[mutant]]
+id = "MLM6"
+# One penalty however many locations are maimed.
+file = "typeclasses/characters.py"
+old = '''        modifier += wounds.VITAL_MAIMED_PENALTY * maimed
+'''
+new = '''        modifier += wounds.VITAL_MAIMED_PENALTY * min(maimed, 1)
+'''
+expect = [
+    "test_two_are_minus_forty",
+    "test_three_are_minus_sixty",
+]
+
+[[mutant]]
+id = "MLM7"
+# DISABLED counted beside MAIMED.
+file = "typeclasses/characters.py"
+old = '''        maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
+'''
+new = '''        maimed = sum(1 for key in wounds.VITAL
+                     if states.get(key) in (wounds.MAIMED, wounds.DISABLED))
+'''
+expect = "test_a_disabled_vital_location_is_nothing"
