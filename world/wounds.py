@@ -877,21 +877,20 @@ def _unconscious_record(char):
     return dict(stored)
 
 
-def unconscious(char):
+def lies_senseless(char):
     """
-    True while a wound keeps the body out (WN-T9).
+    True while a wound keeps the body out: the stored time has not passed,
+    or it has and a clock is due (Close Combat ML-T6; ML16, MLD10).
 
-    Answered from the stored time, so nothing depends on the alarm having
-    fired: a time that has passed is cleared here, and the body comes to
-    (`_come_to`) -- the first reader after the time is the one that wakes it.
+    Only reads, in `holds_body`'s form: it is the short description's
+    question (`world.sdesc._wounds`), asked whenever anyone looks, and it
+    wakes and kills no one. A time that has passed with no clock due is
+    False here and the record is left for `unconscious`, the reader that
+    wakes. `holds_body` is not this question: it is True for a body awake
+    with a running clock, and False for one whose time has passed while a
+    clock is due.
 
-    Except while a clock is due: a body whose clock has run out is dying,
-    and it stays out until the clock's own alarm (`_clock_due`) kills it. A
-    survived vital Major Wound is out until its deadline (WN-T10, choice A),
-    so the waking and the death fall due together, and two alarms due
-    together fire in either order -- WN-T10's in-game check heard the body
-    come to before it died. Any location's clock counts, not only the one
-    that knocked the body out. Nothing is woken and nothing is killed here.
+    The one place the condition lives; `unconscious` asks it.
     """
     record = _unconscious_record(char)
     if record is None:
@@ -899,9 +898,31 @@ def unconscious(char):
     now = _now()
     if now < record["until"]:
         return True
-    if any(deadline <= now for deadline in clocks_of(char).values()):
+    return any(deadline <= now for deadline in clocks_of(char).values())
+
+
+def unconscious(char):
+    """
+    True while a wound keeps the body out (WN-T9); the one reader that wakes.
+
+    Whether the body is out is `lies_senseless`'s answer, from the stored
+    time, so nothing depends on the alarm having fired. When it is not and
+    a record is still stored, the time has passed: the record is cleared
+    here and the body comes to (`_come_to`) -- the first reader after the
+    time is the one that wakes it.
+
+    A clock that is due keeps the body out: a body whose clock has run out
+    is dying, and it stays out until the clock's own alarm (`_clock_due`)
+    kills it. A survived vital Major Wound is out until its deadline
+    (WN-T10, choice A), so the waking and the death fall due together, and
+    two alarms due together fire in either order -- WN-T10's in-game check
+    heard the body come to before it died. Any location's clock counts, not
+    only the one that knocked the body out. Nothing is killed here.
+    """
+    if lies_senseless(char):
         return True
-    _come_to(char)
+    if _unconscious_record(char) is not None:
+        _come_to(char)
     return False
 
 
@@ -966,7 +987,8 @@ def holds_body(char):
     True while a wound holds the body in the world: a running clock, or a
     wound's unconsciousness whose time has not passed (WN4; OQ-WN6). Only
     reads -- it is `is_statue`'s question, asked while others look, and it
-    wakes and kills no one (Wounds WN-T10, choice C).
+    wakes and kills no one (Wounds WN-T10, choice C). What others see of
+    the body is `lies_senseless`'s question, not this one.
     """
     if clocks_of(char):
         return True
