@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 132 · 2026-11-30** — **one entry added**, docs only, with Close Combat Decomposition Rev 2 (ML-T1's *Shipped* line) and README Rev 111: *A stabilised limb is refused as tended, not as maimed* (Health & Injury), found at ML-T1's STOPP 0 and run in the sandbox. BACKLOG was searched on `tended` and `surgeon` before it was added; no entry held it.
 > **Rev 131 · 2026-11-29** — **nine entries annotated, one added**, docs only, in the commit that decomposes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 1, choices MLD1–MLD12; Combat Design Rev 20, Combat Decomposition Rev 31, README Rev 110). The five entries the handoff named were read whole before the first choice, and BACKLOG was searched on the names the decomposition gives (lessons 238, 408, 524): `melee`, `tactics`, `stop`, `MLD`, `name_in_sentence`, *Knife and Shield*, *senseless* and `refuse_if_collapsed`. **Annotated:** *Armour's warmth in the comfort bands* (the trigger fired and is re-armed for DR), *What a looker reads of a dressed and armed body* (not taken; ML-T25 adds a third line), *`sheet` and `skills` give a skill's name 14 characters* (SCHEDULED, ML-T10), *A statue's name takes no article in a sentence* (decided by a method on the body; SCHEDULED, ML-T4), *A multimatch lists every candidate as 1- and hides the caller* (the caller left out for three commands; the numbering stays), *Natural healing: the row lost to strenuous activity* (BLOCKED → SCHEDULED, ML-T7), *Others cannot tell a body lies senseless* (the word and its reader, ML-T6; fatigue's half stays) *A collapsed body's instant commands* (`hunt` is still let through, and ML-T23 refuses it) and *A staff `#dbref` begins a treatment across rooms* (built in ML-T16). **New, in the section of *A practice target players make and strike*:** ***A knife beside a shield is a style with no second hand***.
 > **Rev 130 · 2026-11-29** — **six entries annotated, two added**, docs only, in the commit that holds Stage 5's slice ML's design session (Combat Design Rev 19, locks ML1–ML21; Combat Decomposition Rev 30, roadmap Rev 97, README Rev 109). BACKLOG was searched on the names of the slice's data before the first lock (lessons 238, 408): `attack`, `apply_health_damage`, `made`, `glancing`, `mark_combat`, `wear_weapon`, `damage_weapon`, `attack_refusal`, `ROUND_SECONDS`, *Strike Rank*, *Combat Action*, *manoeuvre*, *parry* and *Evade*; and on *second species* and *practice* before the two entries were added. **Annotated:** *Natural healing: the row lost to strenuous activity* (defined, ML20), *Others cannot tell a body lies senseless* (decided, ML16), *A staff `#dbref` begins a treatment across rooms* (decided, ML17), *A statue's name takes no article in a sentence* and *A multimatch lists every candidate as 1- and hides the caller* (both left to ML's decomposition), and *When the closed alpha opens* (what ML21 adds to it); each of those five of ML's was read whole before the lock that touches it (lesson 495), except the statue's, read whole only when this revision was written — which corrected what the session had said of it, that ML writes no line naming a statue: `attack` makes the guard's line reachable. **Not taken by the session, and the decomposition's:** *What a looker reads of a dressed and armed body*, *Armour's warmth in the comfort bands* and *`sheet` and `skills` give a skill's name 14 characters*, of which only the head of each was read. **Added:** *A second species worth fighting* (Ecology & Supply) and *A practice target players make and strike* (Crafting & Tools).
 > **Rev 129 · 2026-11-29** — **two entries DONE, seven annotated, six added**, docs only, in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`). BACKLOG was searched on the slice's names before an entry was proposed (lessons 238, 408): `first_aid`, `healing`, `bandage`, *healer*, `maimed`, `stop_clock`, `revive`, `away_since`, `sinew`, *multimatch*, `N-name`, `dbref`, `he_t5`, *pluralis* and *29-recipe*. **DONE:** *Two-stage healing — field stabilisation vs. repair* (built as HL; *what a failed surgery does* as departure D; the Foraging note's RP9 and RP-L3 answered on the locations) and *Time away heals vs the statue as a snapshot* (HL-T3). **Annotated:** *Others cannot tell a body lies senseless*, *What a treatment costs is not in the log*, *Free Skill Points*, *Every knowledge-gated recipe has a profession grantor*, *Survival loop tuning*, *Persistent alpha instance* and *When the closed alpha opens* (nine of fourteen slices). **New:** *A multimatch lists every candidate as 1- and hides the caller* (UX & Item Identity), *A staff `#dbref` begins a treatment across rooms* (Health & Injury), *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* (Crafting & Tools), and in Tooling & Process *The runbook's older §7 lines carry `;`*, *`he_t5.toml`'s P1 matches nothing* and *Two test docstrings count what the code no longer has*. Not touched, read and unchanged by HL: *Natural healing: the row lost to strenuous activity*, *First Aid for a body felled by fatigue*, *Character panel: Legend combat state* and the pluralisation entries.
@@ -2297,6 +2298,30 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Healing HL-T13, the protocol, 2026-11-29.
 - **Annotation (2026-11-29, Combat Design Rev 19, ML17):** **decided:** a command that acts on another body reads the room when it begins as well as when it acts — `attack`, `treat` and `operate`, through one helper, in ML's slice. DONE when that task ships.
 - **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD11):** the check ML17 gave `treat` and `operate` is built in ML-T16, in the one helper that finds another body in the caller's room; whether a `#dbref` is already narrowed by the candidates is read in Evennia's manager there.
+- **Status:** OPEN
+
+### A stabilised limb is refused as tended, not as maimed
+- **What:** A won Major row stops a limb's clock and marks the location
+  (HL7, ML7); the limb stays *maimed* or *severed*. `treatment.row_for` reads
+  the mark before the state, so `treat` refuses it with
+  `REFUSALS[TENDED]` — *"…has been tended already; it needs time now, not
+  another bandage"* — and never with `REFUSALS[MAIMED]` — *"…is maimed; that
+  is past bandages, and wants a surgeon"*. Time mends the Hit Points
+  (`wounds.heal`), never the state, which only surgery cures (HL9). `operate`
+  does not read the mark, so a surgeon can still work: what is wrong is what
+  `treat` tells the player. Run in the sandbox on 2026-11-29 (a throwaway
+  test: `row_for` `(None, 'tended')`, `why_not` `('left_arm', 'tended')`);
+  at home on 2026-11-30 `status` showed the stabilised arm *maimed, tended*,
+  and the refusal itself was not run.
+- **Why deferred:** It is on `main` since HL's merge (`d70b3b9`) and not
+  ML7's: ML-T1 moves the clock's read and nothing else. The likely fix — the
+  state read before the mark in `row_for`, both refusals — changes which line
+  HL12 gives, and `hl_t9.toml`'s and `hl_t12a.toml`'s mutants are read against
+  it first.
+- **Trigger:** A task of its own with its own STOPP 0, or the first player
+  told to wait out an arm that only a surgeon mends.
+- **Origin:** Close Combat Decomposition ML-T1's STOPP 0, choice 4,
+  2026-11-29.
 - **Status:** OPEN
 
 ## Survival
