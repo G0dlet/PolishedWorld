@@ -5,14 +5,17 @@ Locks: A1 (`healing.accrue` writes health and pushes `char`), B1 (the table is
 keyed on Resilience -- RP-L4; a trait since BD-T4, CON x 2 stood in before),
 C1 (`at_post_puppet` clears the tick's stamp), D1 (one line per tick in which
 a point lands), HL10 (the book's table read twelve times faster, Healing
-HL-T2; a statue heals nothing and nothing names its old stamp, HL-T3).
+HL-T2; a statue heals nothing and nothing names its old stamp, HL-T3), ML20
+and MLD9 (a body that fought within the span a call adds heals it a row
+lower, Close Combat ML-T7).
 
 Only the book's table is typed in hours: it is printed and never moves. The
 interval a character heals by is read from `interval_for`, except in the one
-test that pins its six values (Testing Reference §27.2).
+test that pins its six values (Testing Reference §27.2); the seconds a fight
+leaves of one tick are pinned the same way, once, per row.
 
 Mutations each class is meant to kill are named in its docstring (SL-M13..M17,
-SL-M42, SL-M43, HLM5, HLM6, HLM8..HLM10).
+SL-M42, SL-M43, HLM5, HLM6, HLM8..HLM10, MLM20..MLM23).
 """
 
 import ast
@@ -25,7 +28,7 @@ from django.test import SimpleTestCase
 from evennia.utils.test_resources import EvenniaTest
 
 from server.conf.at_server_startstop import SURVIVAL_TICK_INTERVAL
-from world import client_state, healing, survival_ticker, wounds
+from world import client_state, gear, healing, survival_ticker, wounds
 from world.survival_buffs import Dehydrated, Starving
 
 
@@ -115,6 +118,42 @@ class TestTwelveTimesFaster(SimpleTestCase):
         # than a point a tick.
         tick = SURVIVAL_TICK_INTERVAL * settings.TIME_FACTOR
         self.assertGreater(healing.interval_for(10**6), tick)
+
+
+class TestTheRowBelow(SimpleTestCase):
+    """
+    Pressures MLD9's table: `book_interval_below` gives the book's interval
+    on the row under a Resilience value's own, by position, and None on the
+    lowest row, which has none under it. The second test holds every row's
+    interval over the row below it to whole game seconds for one survival
+    tick, as the test above holds `SPEED_FACTOR` to whole seconds.
+    """
+
+    def test_each_row_and_the_row_below_it(self):
+        # Both edges of every row; the fastest row's is the last printed one.
+        cases = {
+            0: None, 10: None,
+            11: 72, 30: 72,
+            31: 48, 50: 48,
+            51: 36, 70: 36,
+            71: 24, 90: 24,
+            91: 18, 200: 18,
+        }
+        for value, hours in cases.items():
+            with self.subTest(resilience=value):
+                expected = None if hours is None else hours * H
+                self.assertEqual(healing.book_interval_below(value), expected)
+
+    def test_one_tick_scales_to_whole_seconds_on_every_row(self):
+        # `seconds * own // below` would round a tick down without a word
+        # for a row whose ratio does not divide it.
+        tick = SURVIVAL_TICK_INTERVAL * settings.TIME_FACTOR
+        values = [top for top, _ in healing.ROWS[1:]] + [healing.ROWS[-1][0] + 1]
+        for value in values:
+            with self.subTest(resilience=value):
+                own = healing.book_interval_for(value)
+                below = healing.book_interval_below(value)
+                self.assertEqual(tick * own % below, 0)
 
 
 class HealingTestBase(EvenniaTest):
@@ -246,6 +285,89 @@ class TestAccrue(HealingTestBase):
     def test_no_body_to_read_is_nothing(self):
         self.char1.stats.remove("siz")
         self.assertEqual(healing.accrue(self.char1, self.interval), 0)
+
+
+TICK = SURVIVAL_TICK_INTERVAL * settings.TIME_FACTOR   # one tick's game seconds
+STRENUOUS = TICK * 48 // 72   # Resilience 20: 48 hours a point, 72 on the row below
+REAL = 5000.0                 # the real clock `gear.fought_since` reads
+
+
+class TestAFightHealsARowLower(HealingTestBase):
+    """
+    Pressures ML20 and MLD9: a body stamped by `gear.mark_combat` within the
+    real seconds a call adds (its game seconds over `TIME_FACTOR`) heals them
+    a row lower, scaled by the two rows' book intervals before they join the
+    counter, so what the counter holds is never valued by another row. The
+    real clock is held at `REAL`.
+
+    MLM20 (the window in game seconds) fails the stamp older than the span;
+    MLM21 (the scaling turned over) and MLM23 (the interval changed and the
+    seconds left alone) fail the body beside the unstamped one, every row and
+    the carried remainder; MLM22 (the lowest row scaled) fails the lowest row.
+    """
+
+    def stamp(self, char, ago=0):
+        with mock.patch.object(gear.time, "time", return_value=REAL - ago):
+            gear.mark_combat(char)
+
+    def accrue(self, char, seconds):
+        with mock.patch.object(gear.time, "time", return_value=REAL):
+            return healing.accrue(char, seconds)
+
+    def test_a_stamped_body_beside_an_unstamped_one(self):
+        # The red: without the fight both bodies add the tick's 2400.
+        self.char2.stats.con.base = 10
+        self.char2.apply_health_damage(3, location=wounds.ALL)
+        self.char2.db.heal_progress = 0
+        self.assertEqual(healing.resilience(self.char2), 20)
+        self.stamp(self.char1)
+        self.assertEqual((self.accrue(self.char1, TICK), self.accrue(self.char2, TICK)), (0, 0))
+        self.assertEqual((self.char1.db.heal_progress, self.char2.db.heal_progress),
+                         (STRENUOUS, TICK))
+
+    def test_one_tick_on_every_row_with_one_below(self):
+        # A third or a quarter slower, by row: 48/72, 36/48, 24/36, 18/24, 12/18.
+        for value, added in ((20, 1600), (40, 1800), (60, 1600), (80, 1800), (100, 1600)):
+            with self.subTest(resilience=value):
+                self.char1.skills.resilience.current = value
+                self.char1.db.heal_progress = 0
+                self.stamp(self.char1)
+                self.assertEqual(self.accrue(self.char1, TICK), 0)
+                self.assertEqual(self.char1.db.heal_progress, added)
+
+    def test_the_lowest_row_heals_as_it_does(self):
+        self.char1.skills.resilience.current = 10
+        self.stamp(self.char1)
+        self.assertEqual(self.accrue(self.char1, TICK), 0)
+        self.assertEqual(self.char1.db.heal_progress, TICK)
+
+    def test_a_stamp_older_than_the_span_is_a_rest(self):
+        # The span is 600 real seconds; a window in game seconds would be 2400.
+        window = TICK / settings.TIME_FACTOR
+        for ago, added in ((window - 1, STRENUOUS), (window + 1, TICK)):
+            with self.subTest(ago=ago):
+                self.char1.db.heal_progress = 0
+                self.stamp(self.char1, ago)
+                self.assertEqual(self.accrue(self.char1, TICK), 0)
+                self.assertEqual(self.char1.db.heal_progress, added)
+
+    def test_a_span_of_nothing_adds_nothing(self):
+        # The first tick after a reload or a login: a window of 0 holds no stamp.
+        self.char1.db.heal_progress = 500
+        self.stamp(self.char1)
+        self.assertEqual(self.accrue(self.char1, 0), 0)
+        self.assertEqual(self.char1.db.heal_progress, 500)
+
+    def test_a_rested_remainder_keeps_its_value(self):
+        # 400 seconds short of a point from a rested span; the strenuous
+        # tick's 1600 lands it and 1200 is carried. Valued again at the row
+        # below, the 14 000 already earned would land nothing.
+        self.assertEqual(self.accrue(self.char1, self.interval - 400), 0)
+        start = self.hurt()
+        self.stamp(self.char1)
+        self.assertEqual(self.accrue(self.char1, TICK), 1)
+        self.assertEqual(self.hurt(), start - 1)
+        self.assertEqual(self.char1.db.heal_progress, STRENUOUS - 400)
 
 
 class TestConditionsBlock(HealingTestBase):

@@ -25,6 +25,7 @@ from evennia.utils.utils import class_from_module
 
 from typeclasses.creatures import Creature
 from world import creature_wounds as cw
+from world import gear
 from world import prototypes as world_prototypes
 from world import wounds
 
@@ -925,7 +926,8 @@ class TestHealing(_AtZero):
     no damage left or no anchor, else on by whole intervals -- and on by the
     time a creature lies senseless when the door knocks it out. Nothing heals
     under a state. CE10: `is_hurt`. TIME_FACTOR is held at 4: the knock-out's
-    real minutes become game seconds by it.
+    real minutes become game seconds by it. A fight's stamp is not read: a
+    creature is not slowed by one (MLD9; Close Combat ML-T7).
     """
 
     def _hit(self, creature, amount, seconds):
@@ -950,6 +952,15 @@ class TestHealing(_AtZero):
         rabbit = _rabbit_in(self.room1)
         self._hit(rabbit, 3, 0)
         self.assertEqual(self._read(rabbit, 48 * H - 1, 48 * H), [3, 2])
+
+    def test_a_stamped_rabbit_heals_as_an_unstamped_one(self):
+        # ML20 is a character's: a creature heals by its anchor (CE11), and a
+        # stamp -- which no play writes on one (ML13) -- is not read (MLD9).
+        rabbit = _rabbit_in(self.room1)
+        self._hit(rabbit, 3, 0)
+        with mock.patch.object(gear.time, "time", return_value=5000.0):
+            gear.mark_combat(rabbit)
+            self.assertEqual(self._read(rabbit, 48 * H - 1, 48 * H), [3, 2])
 
     def test_it_never_reads_below_nothing(self):
         # Without the floor, 144 hours would read 0 and 1000 hours -17, and

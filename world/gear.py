@@ -60,6 +60,10 @@ and that an armour piece without a word is passed over (GR7, OQ-GR5).
 `typeclasses.clothing` asks `layer_conflict` before a garment goes on (AR3,
 GR6). `world.body.derived` reads `armour_total` for Strike Rank (GR18).
 `world.garment_wear` asks `fought_since` at each tick (GR20).
+`world.healing.accrue` asks it with the span it adds, in real seconds, and
+heals that span a row lower when it answers yes (ML20, MLD9), importing this
+module inside the function: the survival tick loads `healing` while Evennia
+is still starting, before the clothing contrib this module imports can load.
 `typeclasses.durable` asks `describe` for the line `look` shows between an
 item's description and its condition (GR23), importing this module inside
 the method, since this module imports it. The hands are read by the
@@ -101,7 +105,7 @@ is, what a fight is, and which damage reaches a weapon are ML's (GR19, GR20).
     wear_weapon(obj)          -> the new condition, after one use
     damage_weapon(obj, dmg)   -> the new condition, after a blow it took
     usable(obj)               -> True for a weapon above condition 0
-    mark_combat(char)         -> stamps a fight, for the garment wear tick
+    mark_combat(char)         -> stamps a fight, for the garment wear tick and healing
 
 A use takes `WEAPON_WEAR_PER_USE`. A blow takes nothing at or below the
 row's `ap` and otherwise `ceil(100 * (damage - ap) / hp)` (IS3): the book's
@@ -403,8 +407,9 @@ def fought_since(char, seconds):
 
     Args:
         char (Object): the character.
-        seconds (float): the window, in real seconds -- the wear tick's
-            interval, handed in by its caller.
+        seconds (float): the window, in real seconds, handed in by the
+            caller -- the wear tick's interval (GR20), or the span natural
+            healing adds (ML20, MLD9).
 
     Returns:
         bool: False with no stamp.

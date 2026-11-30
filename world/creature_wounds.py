@@ -55,7 +55,9 @@ creature hurt before CE-T5 heals from its next blow, never from the
 epoch -- else on by the whole intervals it counted in, as a resource node
 keeps its part interval; and, when it knocks a creature out, on by the
 time it will lie senseless, so that time is never counted. Nothing heals
-under a state, nor without CON: the stored figure is the answer.
+under a state, nor without CON: the stored figure is the answer. A fight
+does not slow it: a creature is not stamped (ML13), and no stamp is read
+here (MLD9; a character's healing reads one, `healing.accrue`).
 
 The state at 0 (CE6) is `hurt_state`, one row holding {"kind", "due"} so
 the two are never read half-changed. The kind names what happens at `due`,
