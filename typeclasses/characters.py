@@ -21,6 +21,7 @@ from world.survival_buffs import DeathWeakness
 from world.death_contract import death_message
 from world.improvement import improvement_roll, tier_for
 from world.currency import CurrencyHandler
+from world import body
 from world import encumbrance
 from world import gear
 from world import fatigue as fatigue_rules
@@ -148,6 +149,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     (`sdesc` and `mask` are not player commands, NM3), names carry no colour
     (NM11), and the search is the project's (`get_search_result`, NM9/NM10).
     tests/test_names_character.py asserts the order by name.
+
+    Close combat (Close Combat MLD8): the fight asks a body `armour_at`,
+    `evade_value`, `combat_actions_max`, `is_helpless`,
+    `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
+    and `Creature` answers the same questions by the same names, so
+    `world/melee.py` never asks for the class (tests/test_melee_census.py).
     """
 
     @lazy_property
@@ -1092,6 +1099,78 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
         modifier += wounds.VITAL_MAIMED_PENALTY * maimed
         return modifier
+
+    # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
+    # `Creature` answers the same questions by the same names, so
+    # `world/melee.py` never asks which kind of body it holds (the census in
+    # tests/test_melee_census.py). `physical_modifier` above is one of them;
+    # the improvement's call is `attempt_skill_improvement` below.
+
+    def armour_at(self, location):
+        """
+        The Armour Points that protect one Hit Location now: what is worn
+        there, through `gear.armour_at` (AR1, GR18; MLD8).
+
+        Args:
+            location (str): a key of `body.LOCATIONS`.
+
+        Returns:
+            int: 0 or more.
+
+        Raises:
+            ValueError: for a location the body does not have.
+        """
+        return gear.armour_at(self, location)
+
+    def evade_value(self):
+        """
+        Evade, the defence that is not a parry: the trait's value, or its
+        base where the character has no trait yet (`skill_base.value_of`;
+        MLD8). Read live; the penalties are the roll's, through
+        `physical_modifier`, not the value's.
+
+        Returns:
+            int or float
+        """
+        return skill_base.value_of(self, "evade")
+
+    def combat_actions_max(self):
+        """
+        The size of this body's own pool: Combat Actions from DEX, INT and
+        the fatigue word, read through `body.derived` as `sheet` reads them,
+        so the fight and the sheet never differ (core p. 10, p. 90; MLD8).
+        A shield's or a second weapon's one more is not here: the pool adds
+        it from what is held (ML11, ML-T11).
+
+        Returns:
+            int: at least 1; 0 for a body without the five characteristics,
+                which does not defend.
+        """
+        numbers = body.derived(self)
+        return numbers["combat_actions"] if numbers else 0
+
+    def is_helpless(self):
+        """
+        Whether a blow at this body is a critical with no roll (HB1; MLD8):
+        it has collapsed (`db.collapsed`, S3.4), or a wound keeps it out
+        (`wounds.lies_senseless`, ML-T6). It only reads -- the fight asks it
+        at every blow, and it must wake no one: `wounds.unconscious` would.
+        A body awake with a running clock is not helpless; it bleeds and
+        defends.
+
+        Returns:
+            bool
+        """
+        return bool(self.attributes.get("collapsed")) or wounds.lies_senseless(self)
+
+    def note_fought(self):
+        """
+        Stamp this body as having fought now (ML13; MLD8), through
+        `gear.mark_combat`: the garment wear tick (GR20) and natural healing
+        (ML20, MLD9) read the stamp. The exchange stamps both bodies
+        (ML-T13); nothing calls this before it.
+        """
+        gear.mark_combat(self)
 
     def snapshot_skill_baseline(self):
         """

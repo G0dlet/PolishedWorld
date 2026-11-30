@@ -1,0 +1,87 @@
+# ML-T9 -- the body answers for itself (Close Combat decomposition §7;
+# MLD8).
+# Run: python3 tools/mutate.py tools/mutants/ml_t9.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM26 1 -- the creature with `natural_ap` 2: worn armour, which it has
+#          none of, answers 0. A plain rabbit has 0 natural armour too and
+#          would let the mutant live. The wrong location still fails.
+#   MLM27 1 -- the character whose time has passed: `unconscious` clears the
+#          record and says COME_TO. Before the time, and with no record, it
+#          answers as `lies_senseless` does.
+#   MLM28 1 -- the creature STANDING at 0. OUT, DYING and no state answer
+#          as before.
+#   MLM29 1 -- the creature with Evade and no Combat Actions gets a pool of
+#          1. Without Evade it is still 0; the rabbit's field is 4.
+#   MLM30 1 -- the creature's stamp row. The character's stamp is the same.
+# Run (2026-11-30): MLM26-MLM30 1 each, as predicted; baseline 22 OK.
+
+modules = [
+    "tests.test_melee_body",
+]
+
+[[mutant]]
+id = "MLM26"
+file = "typeclasses/creatures.py"
+old = '''        return creature_wounds.armour_points_of(self)
+'''
+new = '''        from world import gear
+        return gear.armour_at(self, location)
+'''
+expect = [
+    "test_a_creature_has_its_natural_armour_at_every_location",
+]
+
+[[mutant]]
+id = "MLM27"
+file = "typeclasses/characters.py"
+old = '''        return bool(self.attributes.get("collapsed")) or wounds.lies_senseless(self)
+'''
+new = '''        return bool(self.attributes.get("collapsed")) or wounds.unconscious(self)
+'''
+expect = [
+    "test_a_character_whose_time_has_passed_is_not_and_is_not_woken",
+]
+
+[[mutant]]
+id = "MLM28"
+file = "typeclasses/creatures.py"
+old = '''            creature_wounds.OUT, creature_wounds.DYING
+'''
+new = '''            creature_wounds.OUT, creature_wounds.DYING, creature_wounds.STANDING
+'''
+expect = [
+    "test_a_creature_standing_at_zero_is_not",
+]
+
+[[mutant]]
+id = "MLM29"
+file = "typeclasses/creatures.py"
+old = '''        if self.evade is None or self.combat_actions is None:
+            return 0
+        return self.combat_actions
+'''
+new = '''        if self.evade is None:
+            return 0
+        return self.combat_actions or 1
+'''
+expect = [
+    "test_a_creature_without_combat_actions_has_no_pool",
+]
+
+[[mutant]]
+id = "MLM30"
+file = "typeclasses/creatures.py"
+old = '''        (CE11), and nothing reads a stamp on it (MLD9).
+        """
+        return None
+'''
+new = '''        (CE11), and nothing reads a stamp on it (MLD9).
+        """
+        from world import gear
+        gear.mark_combat(self)
+'''
+expect = [
+    "test_a_creature_is_not_stamped",
+]
