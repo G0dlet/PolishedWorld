@@ -492,6 +492,13 @@ RABBIT = {
     # of its size. With siz 4: 4 General Hit Points, a Critical Wound rating
     # of 2 and Resilience 22 (Creatures CE2, CE7; world/creature_wounds.py).
     "con": 4,
+    # Evade 90 % and 4 Combat Actions are the hawk's row too (Monsters of
+    # Legend p. 113), printed and not worked out: the core rule (DEX 29,
+    # INT 4) would give 3. The rabbit dodges seventeen blows in eighteen
+    # (Close Combat ML2). The fight reads them (ML-T9); the hunt does not,
+    # and rolls against `flee_skill`.
+    "evade": 90,
+    "combat_actions": 4,
     # Explicit even though it matches the default -- the rabbit is the canonical
     # owner of the "rabbit" harvest table (meat + a small hide, H4.2).
     "harvest_template": "rabbit",

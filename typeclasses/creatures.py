@@ -18,6 +18,11 @@ A Creature carries the data the downstream tasks read:
                         creature that has none and cannot be hurt (CE3, CE13).
     resilience       -- set only where the book's row leaves CON x 3 + 10
                         (CE7). Both are read through world.creature_wounds.
+    evade            -- Evade %, the creature's defence in close combat.
+    combat_actions   -- Combat Actions, the size of its pool. Both are set
+                        by the prototype and None for a creature that does
+                        not defend (Close Combat ML2); the fight reads them
+                        (ML-T9), the hunt never does.
 
 What the creature's hurt stores -- `general_damage` and `damage_source` --
 is not declared here: world.creature_wounds owns it, writes it only in its
@@ -67,6 +72,14 @@ class Creature(ObjectParent, DefaultObject):
     # one. Only the prototype writes them.
     con = AttributeProperty(default=None, autocreate=False)
     resilience = AttributeProperty(default=None, autocreate=False)
+
+    # --- Close combat (Close Combat ML2) -------------------------------------
+    # autocreate=False for the reason `con` has it: None is the answer -- a
+    # creature without them does not defend (ML-T9) -- so a read must not
+    # write a row. Only the prototype writes them. `flee_skill` is the
+    # hunt's and stays apart (CE10).
+    evade = AttributeProperty(default=None, autocreate=False)
+    combat_actions = AttributeProperty(default=None, autocreate=False)
 
     def at_object_creation(self):
         """Lock the creature so it cannot be picked up, given, or traded."""
