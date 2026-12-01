@@ -56,9 +56,39 @@ in the order they are read:
 A creature holds nothing and is Unarmed. No trait is made here: the caller
 that rolls calls `skill_base.ensure_style`.
 
+THE POOL (CT4, ML8 (3), ML11, MLD7)
+-----------------------------------
+    ROUND_SECONDS          CT2's dial, 5 to start (core p. 125)
+    pool_size(body)        -> combat_actions_max(), one more for a second hand
+    beat_seconds(body)     -> the round over the size; None for no pool
+    actions_left(body)     -> the count now
+    spend(body)            -> True, or False when none is left
+    forfeit(body, count)   -> Lose Balance, Stunned; never below 0
+
+A body's Combat Actions are `ndb.melee_pool`, a tuple `(count, stamp)`. A
+full pool has no record, so a body nothing has touched is full and a full
+pool never carries an old stamp. The read refills the whole beats since the
+stamp and moves the stamp by them, so the part of a beat is kept; at the
+ceiling it takes the record away, and a read that changes nothing writes
+nothing. The beats are counted as `elapsed * size // ROUND_SECONDS`,
+multiplied and not divided by the beat: 5 / 3 is a float a hair high, and
+three beats of it floored to two. `spend` from a full pool stamps now.
+
+No timer runs for it (ML6; CT7): the pool is refilled at the read, and a
+reload empties `ndb`, so every pool is full when every fight ends.
+
+The clock is `_now()`, the server's runtime, as the wound clocks' is (HL11):
+the fight's own, which the tests patch, not `wounds._now`.
+
+The size is the body's own and one more when `fighting_with` gives a second
+hand (ML11), read at every call, so a shield taken up or put down counts at
+the next read (ML6). A shield alone has no second hand and gives none: the
+book ties the bonus to the off hand beside a main weapon (core p. 124,
+*Missing Weapons*) and gives one-handed styles none. A body whose own is 0
+does not defend (MLD8): no pool and no beat, with a shield or without.
+
 NOT HERE YET
 ------------
-    the pool        Combat Actions as a count and a stamp (ML-T11)
     modifiers       the blow's situational rows (ML-T12)
     exchange        one blow between two bodies (ML-T13)
 
@@ -67,9 +97,18 @@ Each task takes its line out when it lands.
 
 from typing import NamedTuple
 
+from evennia.utils import gametime
+
 from world import combat_styles, gear, skill_base
 
 _SHIELD = "shield"
+
+# CT2: the book's five-second round (core p. 125), a calibration constant
+# that starts at 5 and is set by playtest. The beat is this over the pool's
+# size. The wound modules' round constants are not it (WN3's reason).
+ROUND_SECONDS = 5
+
+_POOL = "melee_pool"
 
 
 class FightingWith(NamedTuple):
@@ -151,3 +190,113 @@ def fighting_with(body):
 
     outside = tuple(obj for obj in items if obj is not main and obj is not second)
     return FightingWith(style, main, second, outside)
+
+
+def _now():
+    """
+    The server's runtime, `gametime.runtime()`: the fight's one reader of
+    *now*, for the pool's stamp. It stands still while the server is down,
+    as the wound clocks' does (HL11). Tests patch this function.
+    """
+    return gametime.runtime()
+
+
+def pool_size(body):
+    """
+    The pool's ceiling: the body's own Combat Actions, and one more when
+    `fighting_with` gives a second hand (ML11). Read at every call (ML6).
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        int: 0 for a body whose own is 0, which does not defend (MLD8).
+    """
+    own = body.combat_actions_max()
+    if own == 0:
+        return 0
+    return own + (1 if fighting_with(body).second is not None else 0)
+
+
+def beat_seconds(body):
+    """
+    The beat: the round over the pool's size (CT2).
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        float or None: None for a body with no pool, which has no beat.
+    """
+    size = pool_size(body)
+    return ROUND_SECONDS / size if size else None
+
+
+def actions_left(body):
+    """
+    The Combat Actions left now: the stored count and one for every whole
+    beat since the stamp, never above the size (CT4, ML8 (3)). The stamp
+    moves by the beats counted; at the ceiling the record is taken away; a
+    read that changes nothing writes nothing.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        int: the size for a body with no record; 0 for a body with no pool.
+    """
+    size = pool_size(body)
+    if size == 0:
+        return 0
+    record = body.ndb.melee_pool
+    if record is None:
+        return size
+    count, stamp = record
+    beats = int((_now() - stamp) * size // ROUND_SECONDS)
+    if count + beats >= size:
+        body.nattributes.remove(_POOL)
+        return size
+    if beats > 0:
+        count += beats
+        body.ndb.melee_pool = (count, stamp + beats * ROUND_SECONDS / size)
+    return count
+
+
+def _take(body, left, count):
+    """Write `left - count`, keeping the stamp, or now from a full pool."""
+    record = body.ndb.melee_pool
+    stamp = _now() if record is None else record[1]
+    body.ndb.melee_pool = (left - count, stamp)
+
+
+def spend(body):
+    """
+    Take one Combat Action, for an attack or a parry (CT4).
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        bool: True when one was taken; False when none was left, and
+            nothing changes.
+    """
+    left = actions_left(body)
+    if left == 0:
+        return False
+    _take(body, left, 1)
+    return True
+
+
+def forfeit(body, count):
+    """
+    Take `count` Combat Actions, never below 0: *Lose Balance* and a
+    creature's *Stunned* (MLD7). What is left is not said.
+
+    Args:
+        body (Object): a character or a creature.
+        count (int): how many the rule takes.
+    """
+    left = actions_left(body)
+    taken = min(count, left)
+    if taken > 0:
+        _take(body, left, taken)

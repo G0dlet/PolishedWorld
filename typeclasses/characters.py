@@ -1140,7 +1140,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         the fatigue word, read through `body.derived` as `sheet` reads them,
         so the fight and the sheet never differ (core p. 10, p. 90; MLD8).
         A shield's or a second weapon's one more is not here: the pool adds
-        it from what is held (ML11, ML-T11).
+        it from what is held (ML11): `world.melee.pool_size`.
 
         Returns:
             int: at least 1; 0 for a body without the five characteristics,

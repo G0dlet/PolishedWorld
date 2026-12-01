@@ -1,0 +1,87 @@
+# ML-T11 -- the Combat Action pool (Close Combat decomposition §7; CT4,
+# ML8 (3), ML11, MLD7).
+# Run: python3 tools/mutate.py tools/mutants/ml_t11.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 54):
+#   MLM36 1 -- the refill above the size: only many beats from an empty pool
+#          reach the ceiling with a record. A round from empty at 3 sums to
+#          exactly the size, and every other read is below it.
+#   MLM37 2 -- the stamp not moved at a read: one beat's record keeps the old
+#          stamp, and a beat and a half then two and a half count the first
+#          beat twice.
+#   MLM38 2 -- the shield's one given for a held shield, not the style's
+#          second: the knife and the shield, and the shield alone. The club
+#          and the shield give it either way; a body of no pool stays 0.
+#   MLM39 2 -- the whole pool refilled at a read below the ceiling: one beat,
+#          and a beat and a half.
+#   MLM40 1 -- a forfeit below 0: three from one. Every other forfeit takes
+#          no more than is left.
+# Run (2026-12-01): MLM36-MLM40 1, 2, 2, 2 and 1, as predicted; baseline 17 OK.
+
+modules = [
+    "tests.test_melee_pool",
+]
+
+[[mutant]]
+id = "MLM36"
+file = "world/melee.py"
+old = '''        body.nattributes.remove(_POOL)
+        return size
+'''
+new = '''        body.nattributes.remove(_POOL)
+        return count + beats
+'''
+expect = [
+    "test_many_beats_stop_at_the_ceiling",
+]
+
+[[mutant]]
+id = "MLM37"
+file = "world/melee.py"
+old = '''        body.ndb.melee_pool = (count, stamp + beats * ROUND_SECONDS / size)
+'''
+new = '''        body.ndb.melee_pool = (count, stamp)
+'''
+expect = [
+    "test_one_beat_gives_one",
+    "test_the_part_of_a_beat_is_kept",
+]
+
+[[mutant]]
+id = "MLM38"
+file = "world/melee.py"
+old = '''    return own + (1 if fighting_with(body).second is not None else 0)
+'''
+new = '''    return own + (1 if any(
+        obj is not None and (gear.weapon(obj) or {}).get("weapon_type") == _SHIELD
+        for obj in gear.held(body).values()) else 0)
+'''
+expect = [
+    "test_a_knife_and_a_shield_give_none",
+    "test_a_shield_alone_gives_none",
+]
+
+[[mutant]]
+id = "MLM39"
+file = "world/melee.py"
+old = '''        count += beats
+'''
+new = '''        count = size
+'''
+expect = [
+    "test_one_beat_gives_one",
+    "test_the_part_of_a_beat_is_kept",
+]
+
+[[mutant]]
+id = "MLM40"
+file = "world/melee.py"
+old = '''    taken = min(count, left)
+'''
+new = '''    taken = count
+'''
+expect = [
+    "test_a_forfeit_stops_at_zero",
+]
