@@ -87,9 +87,42 @@ book ties the bonus to the off hand beside a main weapon (core p. 124,
 *Missing Weapons*) and gives one-handed styles none. A body whose own is 0
 does not defend (MLD8): no pool and no beat, with a shield or without.
 
+THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3)
+-------------------------------------------
+    modifiers(attacker, defender, weapon, parry=None)
+                           -> Modifiers(attack, defence, helpless)
+
+One function sums the situational rows that apply to a blow (ML10). A row
+is a function of the same four arguments answering `(attack, defence)`,
+and `_ROWS` sums them in order; DR adds *prone* as a row (OQ-ML1). What is
+not a number is not a row: prone's *no Evade* belongs to the choice of
+defence. Three rows:
+
+1. `_physical` -- each body's `physical_modifier()` on its own side (ML13).
+2. `_minimum` -- MINIMUM_PENALTY, -5, a point of STR and of DEX under the
+   item's row, when attacking and parrying with it (core p. 101): the
+   attacker's for `weapon`, the defender's for `parry`. A characteristic is
+   read as `gear._meets` and `body.derived` read it, `int(stat.value)`; a
+   minimum of None, no item, no row or no `stats` is 0.
+3. `_surprised` -- SURPRISED_BONUS, +20, to the attack while the
+   defender's `ndb.melee_surprised_until` is after `_now()` (HB3; core
+   p. 135, *Target surprised*). ML-T24 writes the stamp, a round long;
+   until then this row reads a stamp nobody sets. It only reads: an old
+   stamp is harmless, and expires by being read (MLD7's form).
+
+`helpless` is the defender's `is_helpless()`, read once: a critical with
+no roll (HB1), not a number. The sums are counted all the same, and it
+changes neither. The attacker's own state is the command's bar (HB2,
+MLD2), not the blow's.
+
+`weapon` and `parry` are the caller's -- what strikes from `fighting_with`,
+what parries from the choice of defence (ML12) -- so this function never
+chooses the defence. A creature asks no question of its own: its 0 comes
+from its readers (MLD8) and, for the minimum, from having no `stats`, not
+from a rule; a creature given characteristics and an item would pay it.
+
 NOT HERE YET
 ------------
-    modifiers       the blow's situational rows (ML-T12)
     exchange        one blow between two bodies (ML-T13)
 
 Each task takes its line out when it lands.
@@ -300,3 +333,101 @@ def forfeit(body, count):
     taken = min(count, left)
     if taken > 0:
         _take(body, left, taken)
+
+
+# -- the blow's modifiers (ML10, ML13, HB1, HB3) ----------------------------------
+
+# Core p. 101: -5% a point of STR and of DEX under the weapon's row, when
+# attacking and parrying with it (ML13).
+MINIMUM_PENALTY = -5
+
+# Core p. 135, *Close Combat Situational Modifiers*: *Target surprised* (HB3).
+SURPRISED_BONUS = 20
+
+# HB3's stamp: a time on `_now()`'s clock. ML-T24 writes it, a round long.
+_SURPRISED = "melee_surprised_until"
+
+_MINIMA = (("str", "str_min"), ("dex", "dex_min"))
+
+
+class Modifiers(NamedTuple):
+    """A blow's situational modifiers (ML10): see the module docstring."""
+
+    attack: int
+    defence: int
+    helpless: bool
+
+
+def _under_minimum(body, item):
+    """
+    The points of STR and DEX `body` lacks for `item`'s weapon row, summed.
+
+    Read as `gear._meets` and `body.derived` read a characteristic,
+    `int(stat.value)`. Nothing to compare -- no item, no row, a minimum of
+    None, no `stats` (a creature) or no such characteristic -- is 0.
+    """
+    row = gear.weapon(item) if item is not None else None
+    if row is None:
+        return 0
+    stats = getattr(body, "stats", None)
+    if stats is None:
+        return 0
+    points = 0
+    for key, field in _MINIMA:
+        need = row[field]
+        stat = stats.get(key) if need is not None else None
+        if stat is not None:
+            points += max(0, need - int(stat.value))
+    return points
+
+
+def _physical(attacker, defender, weapon, parry):
+    """Each body's `physical_modifier()` (ML13): a creature's is 0 (MLD8)."""
+    return attacker.physical_modifier(), defender.physical_modifier()
+
+
+def _minimum(attacker, defender, weapon, parry):
+    """
+    -5 a point under the item's STR and DEX (core p. 101; ML13): the
+    attacker's for `weapon`, the defender's for `parry`, each on its own side.
+    """
+    return (MINIMUM_PENALTY * _under_minimum(attacker, weapon),
+            MINIMUM_PENALTY * _under_minimum(defender, parry))
+
+
+def _surprised(attacker, defender, weapon, parry):
+    """
+    +20 to the attack on a surprised target (HB3), read from the defender's
+    stamp while `_now()` is before it. The row only reads: nothing writes the
+    stamp before ML-T24, so until then it reads a stamp nobody sets.
+    """
+    until = getattr(defender.ndb, _SURPRISED, None)
+    return (SURPRISED_BONUS if until is not None and _now() < until else 0), 0
+
+
+# The rows that apply to a blow, summed in this order (ML10). DR adds *prone*
+# as a row (OQ-ML1).
+_ROWS = (_physical, _minimum, _surprised)
+
+
+def modifiers(attacker, defender, weapon, parry=None):
+    """
+    The blow's situational modifiers (ML10, ML13, HB1, HB3).
+
+    Args:
+        attacker (Object): who strikes.
+        defender (Object): who is struck.
+        weapon (Object or None): what the attacker strikes with; None unarmed.
+        parry (Object or None): what the defender parries with; None for
+            Evade, no defence, or a helpless defender.
+
+    Returns:
+        Modifiers: `attack` and `defence`, the sums of the rows; `helpless`,
+            True when the blow is a critical with no roll (HB1).
+    """
+    attack = defence = 0
+    for row in _ROWS:
+        a, d = row(attacker, defender, weapon, parry)
+        attack += a
+        defence += d
+    return Modifiers(attack, defence, bool(defender.is_helpless()))
