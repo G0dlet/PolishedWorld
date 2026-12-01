@@ -1002,6 +1002,12 @@ ROLL_SITES = {
     # physical_modifier() and nothing of its own (HL9); pinned in
     # tests/test_surgery.py.
     "world/treatment.py": 2,
+    # The exchange (Close Combat ML-T13a; MLD3): `opposed_check` against
+    # Evade, and `skill_check` for the attack and for the parry. All three
+    # physical, each side's whole physical_modifier() through the blow's
+    # modifiers (`melee._physical`, ML13); pinned in
+    # tests/test_melee_modifiers.py.
+    "world/melee.py": 3,
 }
 ROLL_NAMES = ("skill_check", "opposed_check", "opposed_against")
 # The public forms of world/skillcheck.py that roll nothing, so a call to one

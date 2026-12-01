@@ -1,6 +1,7 @@
 """
 The fight never asks for the class (Close Combat Decomposition ML-T9;
-MLD8: the fourth guard beside ML6's three).
+MLD8: the fourth guard beside ML6's three), and it runs in one thread
+(ML-T13a; ML6's census (1)).
 
 A body answers for itself (`Character` and `Creature` carry the same
 readers, tests/test_melee_body.py), so the fight's modules have no reason
@@ -18,15 +19,24 @@ In their syntax trees it flags `isinstance`, `inherits_from` and
 comments, and a docstring is a string, so prose that names the three --
 `world/melee.py`'s own -- is never flagged.
 
+In the same two files and the same way, `thread_breaks` flags ML6's census
+(1): `yield` and `yield from`, which would cut the exchange in two calls,
+and `repeat` and `TICKER_HANDLER`, as a name, an attribute or an import --
+EvAdventure's road, which CT7 turned down.
+
 WHAT IT DOES NOT READ
 ---------------------
 - `type(x) is ...`, `x.__class__` and `hasattr(target, "natural_ap")` --
   the last is MLD8's own rejected path. The lock names three; a fourth is
   added by saying so.
 - Any other module. The fight's commands are in the one module.
-- ML6's three guards (no `yield`, `repeat` or `TICKER_HANDLER`; `web/`
-  does not import the module; every beat reads everything again): ML-T13
-  writes them here, as a class of their own.
+- `await` and `async def`: ML6 names three, and a fourth is added by saying
+  so; the project has no asynchronous code.
+- `delay`: ML-T14's beat schedules with it between exchanges. Inside one,
+  `exchange` being one function is what holds ML6 (1).
+- ML6's census (2), `web/` does not import the module: ML-T14's. Its guard
+  (3), every beat reads everything again, is behaviour, held by the beat's
+  tests.
 
     evennia test --settings settings.py tests.test_melee_census
 """
@@ -38,6 +48,7 @@ from unittest import TestCase
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIGHT = ("world/melee.py", "commands/melee_commands.py")
 CLASS_QUESTIONS = frozenset({"isinstance", "inherits_from", "is_typeclass"})
+THREAD_NAMES = frozenset({"repeat", "TICKER_HANDLER"})
 
 
 def class_questions(source):
@@ -72,3 +83,42 @@ class TestNoClassAsked(TestCase):
         for source, expected in planted.items():
             with self.subTest(source=source):
                 self.assertEqual(class_questions(source), expected)
+
+
+def thread_breaks(source):
+    """Every place `source` yields or names one of THREAD_NAMES, as 'line: text'."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            found.append(f"{node.lineno}: {type(node).__name__.lower()}")
+        elif isinstance(node, ast.Name) and node.id in THREAD_NAMES:
+            found.append(f"{node.lineno}: {node.id}")
+        elif isinstance(node, ast.Attribute) and node.attr in THREAD_NAMES:
+            found.append(f"{node.lineno}: {ast.unparse(node)}")
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                if alias.name.rsplit(".", 1)[-1] in THREAD_NAMES:
+                    found.append(f"{node.lineno}: import {alias.name}")
+    return sorted(found)
+
+
+class TestOneThread(TestCase):
+    def test_the_fight_neither_yields_nor_repeats(self):
+        self.assertEqual(
+            {rel: thread_breaks((ROOT / rel).read_text(encoding="utf-8"))
+             for rel in FIGHT},
+            {rel: [] for rel in FIGHT},
+            "ML6 (1): the exchange is one synchronous call, and no timer runs "
+            "the fight (CT7)",
+        )
+
+    def test_a_planted_line_is_found(self):
+        planted = {
+            "def beat():\n    yield 1\n": ["2: yield"],
+            "def beat():\n    yield from steps\n": ["2: yieldfrom"],
+            "utils.repeat(5, beat)\n": ["1: utils.repeat"],
+            "from evennia import TICKER_HANDLER\n": ["1: import TICKER_HANDLER"],
+        }
+        for source, expected in planted.items():
+            with self.subTest(source=source):
+                self.assertEqual(thread_breaks(source), expected)

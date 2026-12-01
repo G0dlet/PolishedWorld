@@ -4,7 +4,7 @@ world/melee.py
 Close combat (Combat Design §4.16, ML1-ML21; the Close Combat
 Decomposition, slice ML). Born at ML-T9 with no code: the questions the
 fight asks a body are answered by the body itself. Its first reader,
-`fighting_with`, came with ML-T10.
+`fighting_with`, came with ML-T10; the exchange with ML-T13a.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -23,7 +23,7 @@ CE9 gave them `apply_health_damage`:
 This module never asks for the class. A census,
 tests/test_melee_census.py, holds it and commands/melee_commands.py free
 of `isinstance`, `inherits_from` and `is_typeclass`: the fourth guard
-beside ML6's three, which ML-T13 writes there.
+beside ML6's three, of which ML-T13a writes the first there.
 
 WHAT IS FOUGHT WITH (MLD6, ML11, ML13)
 --------------------------------------
@@ -121,18 +121,86 @@ chooses the defence. A creature asks no question of its own: its 0 comes
 from its readers (MLD8) and, for the minimum, from having no `stats`, not
 from a rule; a creature given characteristics and an item would pay it.
 
+THE EXCHANGE (ML1, ML6, ML13, ML18, MLD3, MLD8)
+-----------------------------------------------
+    exchange(attacker, defender) -> Exchange or None
+
+One blow between two bodies, in one synchronous call: no `yield` and no
+`delay` between the attack roll and the last write (ML6 (1); the census in
+tests/test_melee_census.py). In this order:
+
+1. What the attacker fights with, `fighting_with`: the style, or None for
+   Unarmed, and the weapon, or None.
+2. The attacker's Combat Action, `spend`. None left: the answer is None and
+   nothing is written. Who checks a pool before striking is the caller's.
+3. The defence, chosen before the die (ML12): HELPLESS for a body
+   `is_helpless()` says is, which spends nothing; NONE when the defender's
+   `spend` finds nothing; PARRY with `fighting_with(defender).main`; else
+   EVADE. PARRY and EVADE have spent one. This choice is ML-T13a's and
+   ML-T17 replaces it with ML12's: here any main item parries, so a knife
+   parries a shield and stops nothing.
+4. `modifiers(attacker, defender, weapon, parry)`, now that the parry is
+   known. `is_helpless` is read again inside it, at the same moment, by a
+   reader that writes nothing; the defence is chosen from the first read.
+5. The rolls (MLD3). A style is made a trait at its first use (BD3,
+   `skill_base.ensure_style`) and read by `value_of`; Unarmed is `unarmed`;
+   Evade is the defender's `evade_value()`. HELPLESS rolls nothing: a hit,
+   the attacker's, two levels (critical over failure). EVADE is
+   `opposed_check`, which takes the over-100 excess off both; its winner
+   hits, and its levels are `compare_levels` on the two results, so a win
+   at the same level gives none. PARRY rolls `skill_check` for each side,
+   NONE for the attack alone against an automatic FAILURE (p. 131); the
+   attack's success hits, and `compare_levels` gives the winner and the
+   levels. The attack is rolled once. A fumble is a plain failure (MLD12).
+6. On a hit, the damage, worked out and not yet written (ML13, ML18): the
+   weapon's dice or Unarmed's 1D3 (`UNARMED_DAMAGE`) and the attacker's
+   Damage Modifier, rolled through the Dice contrib
+   (`evennia.contrib.rpg.dice.roll`), never below 0; a parry made takes
+   off all of it at the attacker's size or above, half rounded up one size
+   under, none two or more under (core p. 129, `SIZES`; Unarmed is Small,
+   p. 128); the location is rolled here on the 1D20 and named to the door
+   (MLD8); the defender's `armour_at` there is taken off.
+7. The writes, the door last (ML6): a use of the attacker's weapon on a hit
+   and of the parrying item on a parry made against a hit
+   (`gear.wear_weapon`; a miss, a dodge and a parry against a miss wear
+   nothing, ML13); both bodies' `note_fought()`; then, only for damage left
+   above 0, the defender's `apply_health_damage` with the location, the
+   attacker as `source` and the attack roll as `made`. A helpless body's
+   door is handed a critical built at the top of the band for the attack's
+   target (`_automatic_critical`), since HB1 rolls no die and ML18 hands
+   the door a roll; the record's `attack` stays None.
+
+`Exchange` is the record the lines are written from (ML-T15): the style,
+the weapon, the defence and the parrying item, the modifiers, the attack
+and defence rolls, the winner and the levels, whether it hit, the location,
+the damage rolled, parried, stopped by armour and let through, and the
+door's answer.
+
 NOT HERE YET
 ------------
-    exchange        one blow between two bodies (ML-T13)
+    improvement     the exchange teaches nothing yet (ML20, WN8; ML-T13b)
+    defence         ML12's choice: the largest usable item, Evade below
+                    it, and Evade's price (ML-T17)
+    manoeuvres      the levels are counted and not spent (ML-T18)
+    fumbles         the fumble table and its time (ML-T20, ML-T21)
+    wound effects   *Stunned* and the wound's 1D3 (ML-T23)
+    a creature's attack
+                    DR's (ML1): a creature holding a weapon would reach
+                    `ensure_style` with no `skills`, and its Unarmed reads
+                    None. DR gives the body its own reader, as MLD8 does.
 
 Each task takes its line out when it lands.
 """
 
+from math import ceil
+from random import randint
 from typing import NamedTuple
 
+from evennia.contrib.rpg.dice import roll
 from evennia.utils import gametime
 
-from world import combat_styles, gear, skill_base
+from world import combat_styles, gear, skill_base, skillcheck, wounds
+from world.body import derived
 
 _SHIELD = "shield"
 
@@ -431,3 +499,186 @@ def modifiers(attacker, defender, weapon, parry=None):
         attack += a
         defence += d
     return Modifiers(attack, defence, bool(defender.is_helpless()))
+
+
+# -- the exchange (ML1, ML6, ML13, ML18, MLD3, MLD8) --------------------------------
+
+# The defences a blow meets (ML-T13a; ML-T17 replaces the choice with ML12's).
+NONE = "none"
+EVADE = "evade"
+PARRY = "parry"
+HELPLESS = "helpless"
+
+# ML13, *Unarmed Combat*: empty hands, or a broken weapon alone, strike for
+# 1D3, and count as Small when parried (core p. 128, *Human unarmed combat*).
+UNARMED_DAMAGE = "1D3"
+UNARMED_SIZE = "S"
+
+# Core p. 128: the size categories, smallest first. A parry stops all of a
+# blow at the attacker's size or above, half one size under, none below that.
+SIZES = ("S", "M", "L", "H", "E")
+
+_UNARMED = "unarmed"
+
+
+class Exchange(NamedTuple):
+    """One blow between two bodies (ML-T13a): see the module docstring."""
+
+    style: str | None
+    weapon: object
+    defence: str
+    parry: object
+    modifiers: Modifiers
+    attack: dict | None
+    defended: dict | None
+    winner: str | None
+    levels: int
+    hit: bool
+    location: str | None
+    rolled: int
+    parried: int
+    armour: int
+    through: int
+    outcome: dict | None
+
+
+def _skill_value(body, style):
+    """
+    The value a body rolls with a style, or Unarmed for None. A style is made
+    a trait at its first use (BD3); `value_of` then reads it.
+    """
+    if style is None:
+        return skill_base.value_of(body, _UNARMED)
+    skill_base.ensure_style(body, style)
+    return skill_base.value_of(body, style)
+
+
+def _defence(defender):
+    """
+    The defence a blow meets, chosen before the die (ML12, MLD3), as
+    `(defence, parry, style)`: HELPLESS, which spends nothing; NONE when no
+    Combat Action is left; PARRY with the main item `fighting_with` gives;
+    else EVADE. PARRY and EVADE have spent their Combat Action.
+    """
+    if defender.is_helpless():
+        return HELPLESS, None, None
+    if not spend(defender):
+        return NONE, None, None
+    held = fighting_with(defender)
+    if held.main is not None:
+        return PARRY, held.main, held.style
+    return EVADE, None, None
+
+
+def _automatic_critical(target):
+    """
+    The made roll a helpless body's door is handed (HB1, ML18): a critical at
+    the top of the band for `target`, in `skill_check`'s keys. No die is rolled.
+    """
+    made = max(1, ceil(target / 10))
+    return {"result": skillcheck.CRITICAL, "success": True, "roll": made,
+            "target": target, "margin": target - made, "crit_score": max(0, target // 10)}
+
+
+def _weapon_damage(weapon):
+    """The weapon's damage dice rolled, or Unarmed's 1D3 (ML13)."""
+    return roll(UNARMED_DAMAGE if weapon is None else gear.weapon(weapon)["damage"])
+
+
+def _damage_modifier(body):
+    """
+    The body's Damage Modifier rolled (core pp. 10-11), negative when its sign
+    is; 0 for +0 or a body without the characteristics.
+    """
+    numbers = derived(body)
+    if numbers is None:
+        return 0
+    sign, dice, sides = numbers["damage_modifier"]
+    if dice == 0:
+        return 0
+    return sign * roll(dice, sides)
+
+
+def _parried(rolled, weapon, parry):
+    """
+    What a parry made takes off the damage, by the two sizes (core p. 129):
+    all at the attacker's size or above, half (rounded up) one under, none
+    two or more under.
+    """
+    attacking = UNARMED_SIZE if weapon is None else gear.weapon(weapon)["size"]
+    steps = SIZES.index(attacking) - SIZES.index(gear.weapon(parry)["size"])
+    if steps <= 0:
+        return rolled
+    if steps == 1:
+        return -(-rolled // 2)
+    return 0
+
+
+def exchange(attacker, defender):
+    """
+    One blow between two bodies, resolved in one synchronous call (ML1, ML6).
+
+    Args:
+        attacker (Object): who strikes.
+        defender (Object): who is struck.
+
+    Returns:
+        Exchange or None: None, and nothing written, when the attacker has no
+            Combat Action left; else the record the lines are written from.
+    """
+    held = fighting_with(attacker)
+    style, weapon = held.style, held.main
+    if not spend(attacker):
+        return None
+    defence, parry, parry_style = _defence(defender)
+    mods = modifiers(attacker, defender, weapon, parry)
+    value = _skill_value(attacker, style)
+
+    attack = defended = made = None
+    if defence == HELPLESS:
+        made = _automatic_critical(int(value) + mods.attack)
+        hit, winner = True, skillcheck.ATTACKER
+        levels = skillcheck.compare_levels(skillcheck.CRITICAL, skillcheck.FAILURE)["levels"]
+    elif defence == EVADE:
+        contest = skillcheck.opposed_check(
+            value, defender.evade_value(), mods.attack, mods.defence)
+        attack, defended = contest["attacker"], contest["defender"]
+        hit = contest["winner"] == skillcheck.ATTACKER
+        winner = None if contest["winner"] == skillcheck.STALEMATE else contest["winner"]
+        levels = skillcheck.compare_levels(attack["result"], defended["result"])["levels"]
+    else:
+        attack = skillcheck.skill_check(value, mods.attack)
+        if defence == PARRY:
+            defended = skillcheck.skill_check(
+                _skill_value(defender, parry_style), mods.defence)
+        compared = skillcheck.compare_levels(
+            attack["result"], defended["result"] if defended else skillcheck.FAILURE)
+        hit, winner, levels = attack["success"], compared["winner"], compared["levels"]
+    if made is None:
+        made = attack
+
+    parry_made = defence == PARRY and defended["success"]
+    rolled = parried = armour = through = 0
+    location = outcome = None
+    if hit:
+        rolled = max(0, _weapon_damage(weapon) + _damage_modifier(attacker))
+        if parry_made:
+            parried = _parried(rolled, weapon, parry)
+        location = wounds.location_for(randint(1, 20))
+        armour = defender.armour_at(location)
+        through = max(0, rolled - parried - armour)
+
+    # ML6: everything the exchange writes is written before the door, whose
+    # death runs hooks that may start another exchange.
+    if hit and weapon is not None:
+        gear.wear_weapon(weapon)
+    if hit and parry_made:
+        gear.wear_weapon(parry)
+    attacker.note_fought()
+    defender.note_fought()
+    if through > 0:
+        outcome = defender.apply_health_damage(
+            through, location=location, source=attacker, made=made)
+
+    return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
+                    levels, hit, location, rolled, parried, armour, through, outcome)
