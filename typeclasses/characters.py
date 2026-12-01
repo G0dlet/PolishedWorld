@@ -33,6 +33,7 @@ from world import activity_log
 from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
+from world import combat_styles
 from world.progression import (
     level_for_xp,
     progress_within_level,
@@ -1421,20 +1422,27 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # joined with its test (HL6; Healing HL-T9): the label and the call move
     # together; Healing joined with surgery's test (HL6, HL9; Healing
     # HL-T12a), an Advanced skill whose trait a character has only once she
-    # knows the healer's kit's recipe (HL2, HL3). Perception,
-    # stealth and athletics have no call-site at all, and Resilience, Evade,
-    # Unarmed and Brawn none until Stage 5's WN and ML slices (BD8); an empty
-    # bar beside them reads as broken, and hiding the rows would hide the fact
-    # that seven of nine skills are untrained content.
+    # knows the healer's kit's recipe (HL2, HL3). Evade, Unarmed and the
+    # close-combat styles joined with the exchange's two calls, Resilience
+    # with the wound test's (ML20, WN8; Close Combat ML-T13b). The styles are
+    # BD8's "own rule": read from the table, not listed, since a style is a
+    # trait only once used (BD3) and a row that has not been used is not
+    # shown; the ranged styles wait for the slice that rolls them. Brawn waits
+    # too (ML20: nothing rolls it yet), and perception, stealth and athletics
+    # have no call-site at all; an empty bar beside them reads as broken, and
+    # hiding the rows would hide the fact that they are untrained content.
     #
     # ⚠️ NOT A GATE. The policy of which uses teach is "which call-sites exist"
-    # (P-6, six of them), and this set must never be read to decide whether a
+    # (P-6, eleven of them), and this set must never be read to decide whether a
     # tick may fire -- that would be two knobs for one job, and the second one
     # would be the wrong one. It is a label, so drift costs a wrong caption and
     # nothing else. tests/test_improvement_engine.py::TestImprovableSkillsSet
     # holds it against the call-sites and the harvest table so the drift is
     # caught rather than trusted.
-    improvable_skills = frozenset({"craft", "hunting", "first_aid", "healing"})
+    improvable_skills = frozenset(
+        {"craft", "hunting", "first_aid", "healing", "evade", "unarmed", "resilience"}
+        | {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
+    )
 
     # C.3: per-login baseline of every skill's permanent level, captured in
     # at_post_puppet and diffed on demand by the `progress` command to show
@@ -1456,11 +1464,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
              "experience check on success" and stops failure from paying.
           2. Real difficulty: `meaningful` must be True. A call site passes
              meaningful=False when the task is too easy to teach, so AFK-farmable
-             work does not reward. Eight call sites: craft (do_craft) and
+             work does not reward. Eleven call sites: craft (do_craft) and
              disassemble pass meaningful= from world.knowledge.routine_for (the
              E.2 trivial-work gate); repair, hunt-attack, hunt-harvest, scribe,
-             First Aid (`treatment.first_aid`, HL6) and surgery
-             (`treatment.surgery`, HL9) pass the default -- each site says why.
+             First Aid (`treatment.first_aid`, HL6), surgery
+             (`treatment.surgery`, HL9), the exchange's attack and defence
+             (`melee.exchange`, ML20) and the wound's Resilience test
+             (`wounds.resilience_test`, WN8) pass the default -- each site
+             says why.
           3. Cooldown: at most one tick per skill per `improvement_cooldown` real
              seconds (Cooldowns contrib). The direct anti-spam rate-limiter -- a
              hunter firing many checks still banks only one improvement per window.
@@ -1524,13 +1535,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Presentation layer for on-use skill growth: the improvement primitive
         (world/improvement.py) stays pure and silent; every call site that fires
         a tick routes its result dict through here and messages the return. One
-        place for the copy across all EIGHT call sites (craft, repair, hunt-attack,
+        place for the copy across all ELEVEN call sites (craft, repair, hunt-attack,
         hunt-harvest, disassemble, scribe -- P-6 -- First Aid, whose rule
         returns the result and whose command, `treat`, messages it: Healing
-        HL-T9, HL-T10 -- and surgery, whose rule returns it for `operate`:
-        HL-T12), and the single seam the threshold celebration composes onto.
-        The count has been wrong here twice; if you add a ninth, this line is
-        part of the change.
+        HL-T9, HL-T10 -- surgery, whose rule returns it for `operate`:
+        HL-T12 -- and the exchange's two and the wound test's one, whose
+        answers wait in `melee.Exchange` and the door's answer for ML-T15's
+        lines: ML20, WN8, ML-T13b), and the single seam the threshold
+        celebration composes onto. The count has been wrong here twice; if
+        you add a twelfth, this line is part of the change.
 
         THREE OUTCOMES, ONE SIGNAL EACH (Stage 4.5, C.2 then D.1)
         ---------------------------------------------------------

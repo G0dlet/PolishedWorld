@@ -303,8 +303,12 @@ class TestAStyleAmongTheSkills(EvenniaTest):
         backfill_skill_ladders()
         self.assertEqual(sorted(self.char1.skills.all()), TEN)
 
-    def test_no_style_is_declared_improvable(self):
-        # BD8: styles get their own rule in ML; the fixed set stays as it is.
-        self.assertEqual(
-            set(self.char1.improvable_skills) & set(combat_styles.STYLES), set()
-        )
+    def test_the_close_styles_are_improvable_and_the_ranged_not(self):
+        # BD8's own rule, in ML (ML20; ML-T13b): every close style is read
+        # from the table, since the exchange teaches it; the ranged ones wait
+        # for the slice that rolls them, which turns the second half round.
+        close = {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
+        ranged = set(combat_styles.STYLES) - close
+        self.assertTrue(ranged)                                  # receipt
+        self.assertLessEqual(close, set(self.char1.improvable_skills))
+        self.assertEqual(set(self.char1.improvable_skills) & ranged, set())

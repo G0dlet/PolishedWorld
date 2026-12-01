@@ -799,14 +799,18 @@ class TestImprovableSkillsSet(EvenniaTest):
 
     character_typeclass = CHARACTER
 
-    #: The modules holding the eight call-sites (P-6, First Aid's, HL6, and
-    #: surgery's, HL9).
+    #: The modules holding the eleven call-sites (P-6, First Aid's, HL6,
+    #: surgery's, HL9, the exchange's two, ML20, and the wound test's, WN8).
+    #: The exchange's keys are names, not literals -- the style, Unarmed,
+    #: Evade -- so they are held as data by the test after the harvest's.
     CALL_SITE_MODULES = (
         "world/crafting_base.py",
         "commands/crafting_commands.py",
         "commands/repair_commands.py",
         "commands/hunting_commands.py",
         "world/treatment.py",
+        "world/melee.py",
+        "world/wounds.py",
     )
 
     def _literal_skill_keys(self, path):
@@ -857,6 +861,18 @@ class TestImprovableSkillsSet(EvenniaTest):
         self.assertTrue(found, "no harvest skills found -- the table shape changed")
         self.assertLessEqual(found, set(self.char1.improvable_skills))
 
+    def test_every_lesson_the_exchange_teaches_is_declared_improvable(self):
+        # The exchange's keys are names the AST cannot resolve, as the
+        # harvest's are, so they are checked as data (ML20; ML-T13b): Unarmed,
+        # Evade, and every style a blow can be struck or parried with -- the
+        # close ones, which `fighting_with` alone hands out.
+        from world import combat_styles, melee
+
+        close = {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
+        self.assertTrue(close, "no close styles found -- the table shape changed")
+        self.assertLessEqual(
+            {melee._UNARMED, melee._EVADE} | close, set(self.char1.improvable_skills))
+
     def test_every_declared_skill_actually_exists_on_a_character(self):
         # Drift in the other direction: a renamed skill would leave a dead key
         # here, and the row it was meant to caption would fall through to the
@@ -864,29 +880,40 @@ class TestImprovableSkillsSet(EvenniaTest):
         # skill: no character has its trait until she knows the healer's
         # kit's recipe (HL2, HL3), so its key is held against the table it is
         # made from (Healing HL-T12a, the fourth choice).
+        # The close styles likewise: a style is a trait only from its first
+        # use (BD3), so its key is held against the table (BD8; ML-T13b).
+        from world.combat_styles import STYLES
         from world.skill_base import HEALING_TRAITS
 
         self.assertNotIn("healing", self.char1.skills.all())   # receipt
+        self.assertFalse(set(STYLES) & set(self.char1.skills.all()))   # receipt
         self.assertLessEqual(
             set(self.char1.improvable_skills),
-            set(self.char1.skills.all()) | set(HEALING_TRAITS),
+            set(self.char1.skills.all()) | set(HEALING_TRAITS) | set(STYLES),
         )
 
 
 class TestImprovementCallSiteCensus(EvenniaTest):
     """
-    E.2 (T2.1): `attempt_skill_improvement` has exactly eight call sites.
+    E.2 (T2.1): `attempt_skill_improvement` has exactly eleven call sites.
     The seventh is First Aid's (Healing HL-T9, HL6), which passes the
     default `meaningful`: the test is at +0, costs a bandage and minutes, and
     a location takes one won test until it is whole -- never routine. The
     eighth is surgery's (Healing HL-T12a, HL9), which passes it too: a use
-    of the kit and minutes for every test, won or lost.
+    of the kit and minutes for every test, won or lost. The ninth and tenth
+    are the exchange's, the attack and the defence (Close Combat ML-T13b,
+    ML20), which pass it too: no floor makes a blow routine, as a recipe's
+    does, and with PVP_ENABLED False only creatures are struck; CS4's
+    30-second gate per skill is the rate. The eleventh is the wound's
+    Resilience test (WN8), which passes it: each test costs a Serious or
+    Major Wound. When PvP opens, two players could teach each other at that
+    rate -- PV's question, not this census's.
 
     The docstring once said "both live call sites" while there were six
     (lesson 191: count the calls, do not trust the prose). Two shapes are
     counted, by ast rather than grep: a direct `.attempt_skill_improvement(`
     call, and do_craft's `getattr(crafter, "attempt_skill_improvement", ...)`
-    lookup. A ninth site must be added here on purpose, with a decision about
+    lookup. A twelfth site must be added here on purpose, with a decision about
     `meaningful` (Skill Progression decomp section 7 E.3, Trivial Work TD5).
     """
 
@@ -896,6 +923,8 @@ class TestImprovementCallSiteCensus(EvenniaTest):
         "commands/repair_commands.py": 1,     # repair
         "world/crafting_base.py": 1,          # craft (do_craft)
         "world/treatment.py": 2,              # first_aid (HL-T9), surgery (HL-T12a)
+        "world/melee.py": 2,                  # the attack, the defence (ML20; ML-T13b)
+        "world/wounds.py": 1,                 # resilience_test (WN8; ML-T13b)
     }
 
     @staticmethod
@@ -916,7 +945,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 count += 1
         return count
 
-    def test_eight_call_sites_in_the_game_code(self):
+    def test_eleven_call_sites_in_the_game_code(self):
         root = Path(__file__).resolve().parent.parent
         found = {}
         for package in ("commands", "server", "typeclasses", "web", "world"):
@@ -925,7 +954,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 if n:
                     found[path.relative_to(root).as_posix()] = n
         self.assertEqual(found, self.EXPECTED)
-        self.assertEqual(sum(found.values()), 8)
+        self.assertEqual(sum(found.values()), 11)
 
 
 class TestImproveIsLogged(ActivityLogMixin, EvenniaTest):

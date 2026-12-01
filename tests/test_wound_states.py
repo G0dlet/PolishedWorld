@@ -57,8 +57,12 @@ WHAT EACH TEST PUTS PRESSURE ON
   head gives nothing: play never writes one, so that test guards the
   comparison. The last test is the term reaching the wound's own test on
   purpose: a survived head struck there again tests at -20, and loses.
-- `TestResilienceDoesNotTrainYet`: the wound module calls
-  `attempt_skill_improvement` nowhere until ML (WN8).
+- `TestResilienceTeaches`: WN8, landed with ML (Close Combat ML-T13b) --
+  a won test teaches Resilience with its own `resisting` dict, and the
+  engine's answer comes back as the test's `improved`; a lost test and a
+  wound with no attack roll call nothing.
+- `TestResilienceTrainsInItsTest`: the wound module calls
+  `attempt_skill_improvement` exactly once, inside `resilience_test` (WN8).
 
 HOW TO RUN
 ----------
@@ -74,6 +78,7 @@ from evennia import create_object
 from evennia.utils.test_resources import EvenniaTest
 
 from tests import test_improvement_engine
+from typeclasses.characters import Character
 from typeclasses.corpse import PlayerCorpse
 from world import hero_points, skill_base, skillcheck, wounds
 
@@ -416,13 +421,48 @@ class TestAMaimedVitalLocation(_Body):
         self.assertTrue(outcome["dies"])
 
 
-class TestResilienceDoesNotTrainYet(SimpleTestCase):
-    def test_the_wound_module_calls_no_improvement(self):
+class TestResilienceTeaches(_Body):
+    """
+    WN8 (Close Combat ML-T13b): only a won test teaches, the winner's own
+    `skill_check` dict -- `resisting` -- being what is passed. The spy runs
+    the real gate, so `improved` is the engine's answer.
+    """
+
+    def setUp(self):
+        super().setUp()
+        teach = mock.patch.object(Character, "attempt_skill_improvement", autospec=True,
+                                  side_effect=Character.attempt_skill_improvement)
+        self.teach = teach.start()
+        self.addCleanup(teach.stop)
+
+    def test_a_won_test_teaches_resilience_with_its_own_dict(self):
+        test = self.blow(4, "left_leg", WIN)["wounds"][0]["test"]
+        self.assertTrue(test["resisted"])                            # premise
+        self.teach.assert_called_once_with(self.char1, "resilience", test["resisting"])
+        self.assertIs(self.teach.call_args.args[2], test["resisting"])
+        self.assertTrue(test["improved"]["rolled"])
+
+    def test_a_lost_test_calls_nothing(self):
+        test = self.blow(4, "left_leg", LOSE)["wounds"][0]["test"]
+        self.assertFalse(test["resisted"])                           # premise
+        self.teach.assert_not_called()
+        self.assertIsNone(test["improved"])
+
+    def test_a_wound_with_no_attack_roll_calls_nothing(self):
+        wound = self.blow(4, "left_leg", WIN, made=None)["wounds"][0]
+        self.assertIsNone(wound["test"])
+        self.teach.assert_not_called()
+
+
+class TestResilienceTrainsInItsTest(SimpleTestCase):
+    def test_the_call_is_one_and_in_resilience_test(self):
         path = Path(__file__).resolve().parent.parent / "world" / "wounds.py"
-        self.assertEqual(
-            # Through the module: a TestCase imported by name would run here too.
-            test_improvement_engine.TestImprovementCallSiteCensus._sites(
-                ast.parse(path.read_text())), 0,
-            "WN8: Resilience's improvement call lands with ML, in "
-            "wounds.resilience_test, with the winner's own skill_check dict.",
-        )
+        tree = ast.parse(path.read_text())
+        # Through the module: a TestCase imported by name would run here too.
+        sites = test_improvement_engine.TestImprovementCallSiteCensus._sites
+        (test,) = [node for node in tree.body
+                   if isinstance(node, ast.FunctionDef) and node.name == "resilience_test"]
+        message = ("WN8: Resilience's improvement call lives in "
+                   "wounds.resilience_test, once, with the winner's own skill_check dict.")
+        self.assertEqual(sites(tree), 1, message)
+        self.assertEqual(sites(test), 1, message)

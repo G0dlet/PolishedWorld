@@ -393,14 +393,23 @@ def resilience_test(char, made):
     that made the wound (p. 145), the resisting side's modifier the whole of
     `char.physical_modifier()` read now (WN7, closing OQ-SC1).
 
-    Returns `opposed_against`'s dict whole, `resisting` included: that is
-    the winner's own `skill_check` dict WN8's improvement call will take
-    when it lands with ML. No improvement call is made here yet, and nothing
-    is pushed (the doors push nothing; WN-T4, choice A).
+    Returns `opposed_against`'s dict whole, `resisting` included, and one
+    key more, `improved`: Resilience's improvement call (WN8, landed with
+    ML-T13b). It lives here, so every later source of a wound gets it; only
+    a won test teaches, the winner's own `skill_check` dict -- `resisting`
+    -- being what is passed; `meaningful` stays True, each test costing a
+    Serious or Major Wound. `improved` is the engine's answer, or None for
+    a test lost or gated out. Nothing is pushed (the doors push nothing;
+    WN-T4, choice A): ML-T15's lines read it from the door's answer.
     """
-    return opposed_against(
+    test = opposed_against(
         made, skill_base.value_of(char, "resilience"), char.physical_modifier()
     )
+    test["improved"] = (
+        char.attempt_skill_improvement("resilience", test["resisting"])
+        if test["resisted"] else None
+    )
+    return test
 
 
 def _wound(char, key, maximum, damage_now, amount, made, *, glancing):

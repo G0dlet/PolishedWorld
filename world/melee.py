@@ -4,7 +4,8 @@ world/melee.py
 Close combat (Combat Design §4.16, ML1-ML21; the Close Combat
 Decomposition, slice ML). Born at ML-T9 with no code: the questions the
 fight asks a body are answered by the body itself. Its first reader,
-`fighting_with`, came with ML-T10; the exchange with ML-T13a.
+`fighting_with`, came with ML-T10; the exchange with ML-T13a, and what it
+teaches with ML-T13b.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -163,7 +164,15 @@ tests/test_melee_census.py). In this order:
 7. The writes, the door last (ML6): a use of the attacker's weapon on a hit
    and of the parrying item on a parry made against a hit
    (`gear.wear_weapon`; a miss, a dodge and a parry against a miss wear
-   nothing, ML13); both bodies' `note_fought()`; then, only for damage left
+   nothing, ML13); both bodies' `note_fought()`; the lessons (ML20), each
+   body's own roll through its own `attempt_skill_improvement`, whose
+   30-second gate per skill is CS4's: the attack teaches the style, or
+   Unarmed, on a hit; the defence teaches Evade on an Evade won, the
+   winner's own dict (`opposed_check`'s contract), and the parry's style on
+   a parry made, against a hit or a miss alike, since the book rolls it for
+   the levels either way (p. 129); a helpless body's critical rolls no die
+   and teaches nothing (HB1), and a creature's gate answers None (MLD8);
+   `meaningful` is the default, as the hunt's is; then, only for damage left
    above 0, the defender's `apply_health_damage` with the location, the
    attacker as `source` and the attack roll as `made`. A helpless body's
    door is handed a critical built at the top of the band for the attack's
@@ -173,12 +182,14 @@ tests/test_melee_census.py). In this order:
 `Exchange` is the record the lines are written from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
 and defence rolls, the winner and the levels, whether it hit, the location,
-the damage rolled, parried, stopped by armour and let through, and the
-door's answer.
+the damage rolled, parried, stopped by armour and let through, the door's
+answer, and each body's lesson: the improvement engine's answer or None,
+which ML-T15's lines hand to `_improvement_feedback`. Resilience's lesson
+is the wound module's (WN8), in the door's answer, under each wound's
+`test` as `improved`.
 
 NOT HERE YET
 ------------
-    improvement     the exchange teaches nothing yet (ML20, WN8; ML-T13b)
     defence         ML12's choice: the largest usable item, Evade below
                     it, and Evade's price (ML-T17)
     manoeuvres      the levels are counted and not spent (ML-T18)
@@ -520,9 +531,16 @@ SIZES = ("S", "M", "L", "H", "E")
 
 _UNARMED = "unarmed"
 
+# The skill an Evade won teaches (ML20). Its own name, not EVADE's value:
+# the defence and the trait share a word, not a meaning.
+_EVADE = "evade"
+
 
 class Exchange(NamedTuple):
-    """One blow between two bodies (ML-T13a): see the module docstring."""
+    """
+    One blow between two bodies (ML-T13a), and what it taught each (ML-T13b):
+    see the module docstring.
+    """
 
     style: str | None
     weapon: object
@@ -540,6 +558,8 @@ class Exchange(NamedTuple):
     armour: int
     through: int
     outcome: dict | None
+    attacker_improved: dict | None
+    defender_improved: dict | None
 
 
 def _skill_value(body, style):
@@ -676,9 +696,19 @@ def exchange(attacker, defender):
         gear.wear_weapon(parry)
     attacker.note_fought()
     defender.note_fought()
+    # ML20: each body's own roll, and only one that won. `meaningful` is the
+    # default: no floor makes a blow routine, as a recipe's does, and CS4's
+    # 30-second gate per skill keeps a blow a second from teaching a second.
+    attacker_improved = defender_improved = None
+    if hit and attack is not None:
+        attacker_improved = attacker.attempt_skill_improvement(style or _UNARMED, attack)
+    if (defence == EVADE and winner == skillcheck.DEFENDER) or parry_made:
+        defender_improved = defender.attempt_skill_improvement(
+            _EVADE if defence == EVADE else parry_style, defended)
     if through > 0:
         outcome = defender.apply_health_damage(
             through, location=location, source=attacker, made=made)
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
-                    levels, hit, location, rolled, parried, armour, through, outcome)
+                    levels, hit, location, rolled, parried, armour, through, outcome,
+                    attacker_improved, defender_improved)
