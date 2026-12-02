@@ -4,8 +4,8 @@ world/melee.py
 Close combat (Combat Design §4.16, ML1-ML21; the Close Combat
 Decomposition, slice ML). Born at ML-T9 with no code: the questions the
 fight asks a body are answered by the body itself. Its first reader,
-`fighting_with`, came with ML-T10; the exchange with ML-T13a, and what it
-teaches with ML-T13b.
+`fighting_with`, came with ML-T10; the exchange with ML-T13a, what it
+teaches with ML-T13b, and the beat with ML-T14a.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -188,29 +188,81 @@ which ML-T15's lines hand to `_improvement_feedback`. Resilience's lesson
 is the wound module's (WN8), in the door's answer, under each wound's
 `test` as `improved`.
 
+THE FIGHT (CT1-CT7, ML3, ML8, ML19, MLD2, MLD7)
+-----------------------------------------------
+    begin(attacker, target)  -> the slot's marker, or None
+    opening_wait(body)       -> seconds before the first blow
+    intent_of(body)          -> Intent(marker, target), or None
+    attackers_of(target)     -> who attacks it, read from the room
+
+A fight is the attacker's timed action (CT6): the slot's key is "attack",
+its label "attacking", so `rest`, `work` and `craft` are refused while it
+runs and a walk interrupts it. Beside the slot lies the intent,
+`ndb.melee`, the marker and the target; it counts only while the slot holds
+the same marker (MLD7), so an old one is never cleaned. Who attacks a
+target is read from the room through it (ML8 (2)): nothing is stored on the
+target.
+
+`begin` asks nothing -- the bars are the command's and the beat's -- and in
+one call: rolls the Initiative, 1D10 + Strike Rank, for the wait
+`ROUND_SECONDS x (INITIATIVE_TOP - initiative) / INITIATIVE_TOP`, never under
+`OPENING_FLOOR` and never before the body's hold (ML3); takes the slot with
+the wait; then writes the intent, the attacker's stamp and the room's line
+(MLD2). When `start` refuses, the die is thrown away and nothing is
+written. The target is stamped by an exchange, which meets it (ML13).
+
+`_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
+form; each beat reads everything again (ML6 (3)), in this order:
+`is_current`; the intent; the target's `pk` and room (TR2); the guard,
+`haven.attack_refusal` (MLD2); the attacker's own `is_helpless`, which
+wakes no one; the hold, `ndb.melee_hold_until`, which strikes nothing and
+calls again at its time (MLD7); one `exchange`; `is_current` again, since
+a door runs hooks; a death; the next call at `beat_seconds`. An empty pool
+is no end: the next beat is a beat away. An end clears the slot with
+`claim` before any line.
+
+The lines, plain until ML-T15 (ML5, ML19): `BEGUN` to the whole room, the
+target reading *you* (CT3); `BROKEN_OFF`, the slot's `interrupt_msg`, for a
+walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted or in
+another room; the guard's own line for a haven; and the room's `STOPPED`
+at every end but a death, whose lines are the body's (ML18). A beat that
+finds the attacker helpless, logged out or with an old marker ends without
+a line: what put it there has already spoken, or nobody is there. An
+exchange that raises is logged and ends the fight with `BROKEN_OFF`, so a
+fault never leaves a body *already attacking*. A reload ends every fight
+(CT7): `ndb` and the `delay` die with the process.
+
 NOT HERE YET
 ------------
     defence         ML12's choice: the largest usable item, Evade below
                     it, and Evade's price (ML-T17)
     manoeuvres      the levels are counted and not spent (ML-T18)
     fumbles         the fumble table and its time (ML-T20, ML-T21)
-    wound effects   *Stunned* and the wound's 1D3 (ML-T23)
+    wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat reads
+                    no ML14 clock until ML-T23 gives its reader
+    the hold        read by `opening_wait` and the beat; nothing writes
+                    it until ML-T17 (Evade's price)
+    `attack`        the command and MLD2's order (ML-T14b)
     a creature's attack
                     DR's (ML1): a creature holding a weapon would reach
                     `ensure_style` with no `skills`, and its Unarmed reads
-                    None. DR gives the body its own reader, as MLD8 does.
+                    None, and `opening_wait` reads Strike Rank from
+                    `derived`, which a creature has not. DR gives the body
+                    its own reader, as MLD8 does.
 
 Each task takes its line out when it lands.
 """
 
+from dataclasses import dataclass
 from math import ceil
 from random import randint
 from typing import NamedTuple
 
 from evennia.contrib.rpg.dice import roll
-from evennia.utils import gametime
+from evennia.utils import gametime, logger
+from evennia.utils.utils import delay
 
-from world import combat_styles, gear, skill_base, skillcheck, wounds
+from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
 from world.body import derived
 
 _SHIELD = "shield"
@@ -712,3 +764,191 @@ def exchange(attacker, defender):
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved)
+
+
+# -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
+
+# ML3: the Initiative's scale and the opening wait's floor, calibration
+# constants. Thirty is the top: a human's highest Strike Rank is 18, the die
+# adds 10, and the hawk reaches 29. Half a second is the floor.
+INITIATIVE_TOP = 30
+OPENING_FLOOR = 0.5
+
+# The slot's key and label (`timed_actions.start`): *You are already attacking.*
+_KEY = "attack"
+_LABEL = "attacking"
+
+# MLD7: the intent beside the slot, and the stamp that puts a blow off.
+_INTENT = "melee"
+_HOLD = "melee_hold_until"
+
+# The lines of a fight's start and end, plain until ML-T15 (ML5, ML19).
+BEGUN = "$You() $conj(go) for $you(target)."
+BROKEN_OFF = "You break off the fight."
+GONE = "What you were fighting is no longer here."
+STOPPED = "$You() $conj(stop) fighting."
+
+
+@dataclass(slots=True, eq=False)
+class Intent:
+    """
+    The attacker's intent (ML8, MLD7): the slot's marker and the target. It
+    counts only while the slot holds the same marker; `intent_of` reads it.
+    A change of target writes `target` and nothing else (ML-T16).
+    """
+
+    marker: object
+    target: object
+
+
+def intent_of(body):
+    """
+    The body's intent, while it holds (MLD7).
+
+    Args:
+        body (Object): a character, or anything in a room.
+
+    Returns:
+        Intent or None: None when there is no record, or when the slot no
+            longer holds its marker; an old record is never cleaned.
+    """
+    intent = getattr(body.ndb, _INTENT, None)
+    if intent is None:
+        return None
+    record = timed_actions.is_busy(body)
+    if record is None or record.marker is not intent.marker:
+        return None
+    return intent
+
+
+def attackers_of(target):
+    """
+    Who attacks `target`, read from the room (ML8 (2), MLD7): those present,
+    puppeted, whose intent names it, in the room's order.
+
+    Args:
+        target (Object): the body asked about.
+
+    Returns:
+        list: the attackers; empty for a target with no room.
+    """
+    room = target.location
+    if room is None:
+        return []
+    found = []
+    for obj in room.contents:
+        if obj is target or not obj.has_account:
+            continue
+        intent = intent_of(obj)
+        if intent is not None and intent.target is target:
+            found.append(obj)
+    return found
+
+
+def opening_wait(body):
+    """
+    The wait before the first blow (ML3, CT3): 1D10 + Strike Rank as the
+    Initiative, `ROUND_SECONDS x (INITIATIVE_TOP - initiative) / INITIATIVE_TOP`,
+    never under `OPENING_FLOOR` and never before the body's hold (MLD7).
+
+    Args:
+        body (Object): a character; a body without the five
+            characteristics does not attack before DR (ML1).
+
+    Returns:
+        float: seconds.
+    """
+    initiative = randint(1, 10) + derived(body)["strike_rank"]
+    wait = max(OPENING_FLOOR, ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP)
+    until = getattr(body.ndb, _HOLD, None)
+    if until is not None:
+        wait = max(wait, until - _now())
+    return wait
+
+
+def _announce_stopping(char):
+    """The room's half of a fight's end: `on_interrupt` for "attack"."""
+    if char.location:
+        char.location.msg_contents(STOPPED, from_obj=char, exclude=char)
+
+
+def begin(attacker, target):
+    """
+    Begin a fight (CT1, CT3, MLD2): roll the Initiative, take the slot, and
+    then write the intent, the attacker's stamp and the room's line. Asks
+    nothing: the bars are the command's and the beat's.
+
+    Args:
+        attacker (Object): a character.
+        target (Object): what it attacks.
+
+    Returns:
+        object or None: the slot's marker; None when `start` refused, and
+            nothing written (the Initiative's die is thrown away).
+    """
+    wait = opening_wait(attacker)
+    marker = timed_actions.start(
+        attacker, _KEY, wait, _beat,
+        label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
+    if marker is None:
+        return None
+    setattr(attacker.ndb, _INTENT, Intent(marker, target))
+    attacker.note_fought()
+    if attacker.location:
+        attacker.location.msg_contents(
+            BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+    return marker
+
+
+def _end(char, marker, line=None):
+    """Clear the slot first, then the attacker's line and the room's."""
+    timed_actions.claim(char, marker)
+    if line:
+        char.msg(line)
+    _announce_stopping(char)
+
+
+def _beat(char, marker):
+    """
+    One beat of a fight (CT1, CT2, TR2, ML6 (3), MLD2, MLD7): everything is
+    read again, then one exchange, then the next call. Module level, in
+    `_rest_tick`'s form; `timed_actions.start` calls it first, and each
+    beat sets the next with `delay`.
+    """
+    if not timed_actions.is_current(char, marker):
+        return
+    intent = intent_of(char)
+    if intent is None:
+        timed_actions.claim(char, marker)
+        return
+    target = intent.target
+    if not target.pk or char.location is None or target.location != char.location:
+        _end(char, marker, GONE)
+        return
+    refusal = haven.attack_refusal(char, target)
+    if refusal:
+        _end(char, marker, refusal)
+        return
+    if char.is_helpless():
+        timed_actions.claim(char, marker)
+        return
+    until = getattr(char.ndb, _HOLD, None)
+    if until is not None and until > _now():
+        delay(until - _now(), _beat, char, marker)
+        return
+    try:
+        result = exchange(char, target)
+    except Exception:
+        logger.log_trace(f"melee: the exchange failed for {char.dbref}")
+        _end(char, marker, BROKEN_OFF)
+        return
+    if not timed_actions.is_current(char, marker):
+        return
+    if result is not None and result.outcome and result.outcome.get("dies"):
+        timed_actions.claim(char, marker)
+        return
+    seconds = beat_seconds(char)
+    if seconds is None:
+        timed_actions.claim(char, marker)
+        return
+    delay(seconds, _beat, char, marker)

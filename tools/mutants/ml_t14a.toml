@@ -1,0 +1,110 @@
+# ML-T14a -- the beat (Close Combat decomposition §8; CT1-CT7, ML3, ML8, ML19,
+# MLD2, MLD7). MLM55-MLM62: the seven of the beat that §8 lists for ML-T14,
+# and *the stamp before the slot*, which ML-T14a's STOPP 0 moved here from
+# ML-T14b, since the stamp is `begin`'s. ML-T14b's start at MLM63.
+# Run: python3 tools/mutate.py tools/mutants/ml_t14a.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 74). No mutant hands a choice to an unpatched die
+# (candidate 65): the Initiative's die is patched wherever a beat runs, at 1,
+# so a wait rolled at a beat is 3.17 s and never char1's beat of 2.5 s.
+#   MLM55 2 -- the Initiative rolled again at each beat: the next call at
+#         `opening_wait`. The die's own test, and the next call's time.
+#   MLM56 1 -- the wait without its floor. Only the floor's test.
+#   MLM57 2 -- the beat not re-reading the target: no `pk` and no room asked.
+#         The deleted target and the target in another room.
+#   MLM58 1 -- the guard asked at the start alone. Only the haven set under
+#         the fight; every other target is a rabbit.
+#   MLM59 1 -- the next call set after a fight has ended: no second
+#         `is_current`. Only the fight ended during the exchange.
+#   MLM60 3 -- `interrupt` and `start` in the beat: a new slot each beat. The
+#         next call's test, the senseless target and the empty pool, which
+#         read `world.melee.delay` or the marker.
+#   MLM61 1 -- the beat striking a target in another room: a target anywhere
+#         counts. Only the other room's test; a deleted target is `pk`'s.
+#   MLM62 1 -- the stamp before the slot. Only the busy slot's test.
+# Run (2026-12-02): baseline 33 OK; MLM55-MLM62 killed by 2, 1, 2, 1, 1, 3, 1
+# and 1, each as predicted.
+
+modules = [
+    "tests.test_melee_beat",
+]
+
+[[mutant]]
+id = "MLM55"
+file = "world/melee.py"
+old = '''    delay(seconds, _beat, char, marker)
+'''
+new = '''    delay(opening_wait(char), _beat, char, marker)
+'''
+expect = ["test_no_initiative_at_a_beat", "test_one_exchange_and_the_next_call_at_the_beat"]
+
+[[mutant]]
+id = "MLM56"
+file = "world/melee.py"
+old = '''    wait = max(OPENING_FLOOR, ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP)
+'''
+new = '''    wait = ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP
+'''
+expect = ["test_the_floor"]
+
+[[mutant]]
+id = "MLM57"
+file = "world/melee.py"
+old = '''    if not target.pk or char.location is None or target.location != char.location:
+'''
+new = '''    if char.location is None:
+'''
+expect = ["test_a_target_deleted", "test_a_target_in_another_room_is_not_struck"]
+
+[[mutant]]
+id = "MLM58"
+file = "world/melee.py"
+old = '''    refusal = haven.attack_refusal(char, target)
+'''
+new = '''    refusal = None
+'''
+expect = ["test_a_haven_set_under_the_fight"]
+
+[[mutant]]
+id = "MLM59"
+file = "world/melee.py"
+old = '''        return
+    if not timed_actions.is_current(char, marker):
+        return
+    if result is not None'''
+new = '''        return
+    if result is not None'''
+expect = ["test_a_fight_ended_during_the_exchange_calls_no_more"]
+
+[[mutant]]
+id = "MLM60"
+file = "world/melee.py"
+old = '''    delay(seconds, _beat, char, marker)
+'''
+new = '''    timed_actions.interrupt(char)
+    timed_actions.start(char, _KEY, seconds, _beat, label=_LABEL,
+                        interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
+'''
+expect = ["test_one_exchange_and_the_next_call_at_the_beat",
+          "test_a_senseless_target_is_struck_on", "test_an_empty_pool_goes_on"]
+
+[[mutant]]
+id = "MLM61"
+file = "world/melee.py"
+old = '''    if not target.pk or char.location is None or target.location != char.location:
+'''
+new = '''    if not target.pk or char.location is None or target.location is None:
+'''
+expect = ["test_a_target_in_another_room_is_not_struck"]
+
+[[mutant]]
+id = "MLM62"
+file = "world/melee.py"
+old = '''    wait = opening_wait(attacker)
+    marker = timed_actions.start('''
+new = '''    wait = opening_wait(attacker)
+    attacker.note_fought()
+    marker = timed_actions.start('''
+expect = ["test_a_busy_slot_writes_nothing"]

@@ -1,7 +1,8 @@
 """
 The fight never asks for the class (Close Combat Decomposition ML-T9;
 MLD8: the fourth guard beside ML6's three), and it runs in one thread
-(ML-T13a; ML6's census (1)).
+(ML-T13a; ML6's census (1)), and `web/` does not import it (ML-T14a; ML6's
+census (2)).
 
 A body answers for itself (`Character` and `Creature` carry the same
 readers, tests/test_melee_body.py), so the fight's modules have no reason
@@ -24,6 +25,13 @@ In the same two files and the same way, `thread_breaks` flags ML6's census
 and `repeat` and `TICKER_HANDLER`, as a name, an attribute or an import --
 EvAdventure's road, which CT7 turned down.
 
+`fight_imports` reads every `.py` under `web/` for an import of
+`world.melee` -- `import world.melee`, `from world.melee import ...` and
+`from world import melee` -- since the webclient's code runs in the Portal
+and the Server alike, and the fight is the Server's (ML6 (2)). A `web/` with
+no Python at all is a failure, so a move cannot leave the census reading
+nothing.
+
 WHAT IT DOES NOT READ
 ---------------------
 - `type(x) is ...`, `x.__class__` and `hasattr(target, "natural_ap")` --
@@ -34,9 +42,8 @@ WHAT IT DOES NOT READ
   so; the project has no asynchronous code.
 - `delay`: ML-T14's beat schedules with it between exchanges. Inside one,
   `exchange` being one function is what holds ML6 (1).
-- ML6's census (2), `web/` does not import the module: ML-T14's. Its guard
-  (3), every beat reads everything again, is behaviour, held by the beat's
-  tests.
+- Guard (3) of ML6, every beat reads everything again: behaviour, held by
+  tests/test_melee_beat.py.
 
     evennia test --settings settings.py tests.test_melee_census
 """
@@ -122,3 +129,47 @@ class TestOneThread(TestCase):
         for source, expected in planted.items():
             with self.subTest(source=source):
                 self.assertEqual(thread_breaks(source), expected)
+
+
+WEB = ROOT / "web"
+FIGHT_MODULE = "world.melee"
+
+
+def fight_imports(source):
+    """Every import in `source` that reaches `world.melee`, as 'line: text'."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == FIGHT_MODULE or alias.name.startswith(FIGHT_MODULE + "."):
+                    found.append(f"{node.lineno}: import {alias.name}")
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            if node.module == FIGHT_MODULE or node.module.startswith(FIGHT_MODULE + "."):
+                found.append(f"{node.lineno}: from {node.module}")
+            elif node.module == "world":
+                for alias in node.names:
+                    if alias.name == "melee":
+                        found.append(f"{node.lineno}: from world import melee")
+    return sorted(found)
+
+
+class TestTheWebDoesNotImport(TestCase):
+    def test_the_web_imports_no_fight(self):
+        found = {}
+        for path in sorted(WEB.rglob("*.py")):
+            hits = fight_imports(path.read_text(encoding="utf-8"))
+            if hits:
+                found[str(path.relative_to(ROOT))] = hits
+        self.assertTrue(any(WEB.rglob("*.py")), "web/ holds no Python: the census reads nothing")
+        self.assertEqual(found, {}, "ML6 (2): the webclient does not import the fight")
+
+    def test_a_planted_line_is_found(self):
+        planted = {
+            "import world.melee\n": ["1: import world.melee"],
+            "from world.melee import begin\n": ["1: from world.melee"],
+            "from world import gear, melee\n": ["1: from world import melee"],
+            "from world import gear\n": [],
+        }
+        for source, expected in planted.items():
+            with self.subTest(source=source):
+                self.assertEqual(fight_imports(source), expected)
