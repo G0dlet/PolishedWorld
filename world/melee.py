@@ -137,10 +137,16 @@ tests/test_melee_census.py). In this order:
    nothing is written. Who checks a pool before striking is the caller's.
 3. The defence, chosen before the die (ML12): HELPLESS for a body
    `is_helpless()` says is, which spends nothing; NONE when the defender's
-   `spend` finds nothing; PARRY with `fighting_with(defender).main`; else
-   EVADE. PARRY and EVADE have spent one. This choice is ML-T13a's and
-   ML-T17 replaces it with ML12's: here any main item parries, so a knife
-   parries a shield and stops nothing.
+   `spend` finds nothing; PARRY with the larger of the style's main item
+   and its second hand (`fighting_with`; the main one at the same size),
+   unless the hands hold nothing the style covers or that item is two
+   sizes or more under the attacking weapon, which is EVADE (core pp. 129,
+   136). A parry that stops half is a parry. PARRY and EVADE have spent
+   one, and a parry spends it even against a miss (p. 128; p. 129's choice
+   to withhold it is a player's). A creature holds nothing and Evades
+   (ML1). An EVADE, won, lost or a stalemate, puts the defender's next
+   attack off a beat (`_put_off`, the hold; p. 136, MLD7). No body is
+   prone before DR (ML10), so nothing here forbids an Evade.
 4. `modifiers(attacker, defender, weapon, parry)`, now that the parry is
    known. `is_helpless` is read again inside it, at the same moment, by a
    reader that writes nothing; the defence is chosen from the first read.
@@ -189,11 +195,12 @@ which `_say` hands to `_improvement_feedback`. Resilience's lesson
 is the wound module's (WN8), in the door's answer, under each wound's
 `test` as `improved`.
 
-THE FIGHT (CT1-CT7, ML3, ML8, ML19, MLD2, MLD7)
------------------------------------------------
+THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
+-----------------------------------------------------
     begin(attacker, target)    -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
     opening_wait(body)         -> seconds before the first blow
+    tactics_of(body)           -> GUARDED or AGGRESSIVE
     intent_of(body)            -> Intent(marker, target), or None
     attackers_of(target)       -> who attacks it, read from the room
 
@@ -226,10 +233,14 @@ form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's `pk` and room (TR2); the guard,
 `haven.attack_refusal` (MLD2); the attacker's own `is_helpless`, which
 wakes no one; the hold, `ndb.melee_hold_until`, which strikes nothing and
-calls again at its time (MLD7); one `exchange` and its lines (`_say`);
-`is_current` again, since a door runs hooks; a death; the next call at
-`beat_seconds`. An empty pool is no end: the next beat is a beat away. An
-end clears the slot with `claim` before any line.
+calls again at its time (MLD7); the setting, `tactics_of` (CT5, ML12):
+under GUARDED the beat attacks only when a Combat Action is left after it
+(for a pool of one, when it is full), under AGGRESSIVE whenever one is
+there, and a beat that does not attack says nothing; one `exchange` and
+its lines (`_say`); `is_current` again, since a door runs hooks; a death;
+the next call at `beat_seconds`. An empty pool is no end: the next beat
+is a beat away. An end clears the slot with `claim` before any line. The
+setting is `db.tactics`, GUARDED when missing; its command is ML-T19's.
 
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
 the target reading *you* (CT3); `TURNED` at a change of target, to the
@@ -284,15 +295,15 @@ in that order; a creature's gate answers None and says nothing. ML5's
 
 NOT HERE YET
 ------------
-    defence         ML12's choice: the largest usable item, Evade below
-                    it, and Evade's price (ML-T17)
     manoeuvres      the levels are counted and not spent (ML-T18)
     fumbles         the fumble table and its time (ML-T20, ML-T21)
     wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
                     `attack` read no ML14 clock until ML-T23 gives its
                     reader
-    the hold        read by `opening_wait` and the beat; nothing writes
-                    it until ML-T17 (Evade's price)
+    a player's defence
+                    no caller in play before DR (§12 of the
+                    decomposition): ML12's choice for a character, and
+                    the setting's pace under attack, are held by tests
     a creature's attack
                     DR's (ML1): a creature holding a weapon would reach
                     `ensure_style` with no `skills`, and its Unarmed reads
@@ -616,7 +627,7 @@ def modifiers(attacker, defender, weapon, parry=None):
 
 # -- the exchange (ML1, ML6, ML13, ML18, MLD3, MLD8) --------------------------------
 
-# The defences a blow meets (ML-T13a; ML-T17 replaces the choice with ML12's).
+# The defences a blow meets (ML-T13a; ML12's choice since ML-T17).
 NONE = "none"
 EVADE = "evade"
 PARRY = "parry"
@@ -675,20 +686,46 @@ def _skill_value(body, style):
     return skill_base.value_of(body, style)
 
 
-def _defence(defender):
+def _size(item):
+    """The index in `SIZES` of an item's row, or of Unarmed for None (ML13)."""
+    return SIZES.index(UNARMED_SIZE if item is None else gear.weapon(item)["size"])
+
+
+def _parry_with(held, weapon):
     """
-    The defence a blow meets, chosen before the die (ML12, MLD3), as
+    What parries `weapon` (ML12): the larger of the style's main item and
+    its second hand, the main one when they are the same size; None, for
+    an Evade, when the hands hold nothing the style covers or that item is
+    two sizes or more under the attacking weapon (core pp. 129, 136). A
+    parry that stops half is a parry. Reads nothing but its arguments.
+    """
+    items = [obj for obj in (held.main, held.second) if obj is not None]
+    if not items:
+        return None
+    item = max(items, key=_size)
+    if _size(weapon) - _size(item) >= 2:
+        return None
+    return item
+
+
+def _defence(defender, weapon):
+    """
+    The defence `weapon` meets, chosen before the die (ML12, MLD3), as
     `(defence, parry, style)`: HELPLESS, which spends nothing; NONE when no
-    Combat Action is left; PARRY with the main item `fighting_with` gives;
-    else EVADE. PARRY and EVADE have spent their Combat Action.
+    Combat Action is left; PARRY with the item `_parry_with` gives; else
+    EVADE. PARRY and EVADE have spent their Combat Action, and a parry
+    spends it whether or not the blow misses (core p. 128: a parry declared
+    ahead *cannot be converted back*; p. 129's choice to withhold one is a
+    player's, and the defence here has no player).
     """
     if defender.is_helpless():
         return HELPLESS, None, None
     if not spend(defender):
         return NONE, None, None
     held = fighting_with(defender)
-    if held.main is not None:
-        return PARRY, held.main, held.style
+    item = _parry_with(held, weapon)
+    if item is not None:
+        return PARRY, item, held.style
     return EVADE, None, None
 
 
@@ -727,8 +764,7 @@ def _parried(rolled, weapon, parry):
     all at the attacker's size or above, half (rounded up) one under, none
     two or more under.
     """
-    attacking = UNARMED_SIZE if weapon is None else gear.weapon(weapon)["size"]
-    steps = SIZES.index(attacking) - SIZES.index(gear.weapon(parry)["size"])
+    steps = _size(weapon) - _size(parry)
     if steps <= 0:
         return rolled
     if steps == 1:
@@ -752,7 +788,7 @@ def exchange(attacker, defender):
     style, weapon = held.style, held.main
     if not spend(attacker):
         return None
-    defence, parry, parry_style = _defence(defender)
+    defence, parry, parry_style = _defence(defender, weapon)
     mods = modifiers(attacker, defender, weapon, parry)
     value = _skill_value(attacker, style)
 
@@ -798,6 +834,9 @@ def exchange(attacker, defender):
         gear.wear_weapon(parry)
     attacker.note_fought()
     defender.note_fought()
+    # Evade's price, won, lost or a stalemate (core p. 136; ML12, MLD7).
+    if defence == EVADE:
+        _put_off(defender, 1)
     # ML20: each body's own roll, and only one that won. `meaningful` is the
     # default: no floor makes a blow routine, as a recipe's does, and CS4's
     # 30-second gate per skill keeps a blow a second from teaching a second.
@@ -831,6 +870,11 @@ _LABEL = "attacking"
 # MLD7: the intent beside the slot, and the stamp that puts a blow off.
 _INTENT = "melee"
 _HOLD = "melee_hold_until"
+
+# CT5, ML12: the setting's two words, at `db.tactics`; guarded by default.
+GUARDED = "guarded"
+AGGRESSIVE = "aggressive"
+_TACTICS = "tactics"
 
 # The lines of a fight's start and end (ML5, ML19).
 BEGUN = "$You() $conj(go) for $you(target)."
@@ -929,6 +973,43 @@ def opening_wait(body):
     if until is not None:
         wait = max(wait, until - _now())
     return wait
+
+
+def _put_off(body, beats):
+    """
+    Put off a body's next attack by `beats` of its own beat (MLD7): the
+    hold becomes now plus that, unless it already stands later. Evade's
+    price writes it (ML12), and *Falter* and a wound's 1D3 will.
+    """
+    until = _now() + beats * beat_seconds(body)
+    current = getattr(body.ndb, _HOLD, None)
+    if current is None or until > current:
+        setattr(body.ndb, _HOLD, until)
+
+
+def tactics_of(body):
+    """
+    The body's setting (CT5, ML12): AGGRESSIVE only for that word in
+    `db.tactics`; GUARDED for anything else, a missing word among them.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        str: GUARDED or AGGRESSIVE.
+    """
+    return AGGRESSIVE if body.attributes.get(_TACTICS) == AGGRESSIVE else GUARDED
+
+
+def _may_attack(body):
+    """
+    Whether the beat attacks now (ML12): under AGGRESSIVE when one Combat
+    Action is left; under GUARDED when one is left after it, or, for a pool
+    of one, when it is full -- a fight at one that never struck would beat
+    in silence.
+    """
+    needed = 1 if tactics_of(body) == AGGRESSIVE else min(2, pool_size(body))
+    return actions_left(body) >= needed
 
 
 def _announce_stopping(char):
@@ -1110,14 +1191,16 @@ def _beat(char, marker):
     if until is not None and until > _now():
         delay(until - _now(), _beat, char, marker)
         return
-    try:
-        result = exchange(char, target)
-        if result is not None:
-            _say(char, target, result)
-    except Exception:
-        logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
-        _end(char, marker, BROKEN_OFF)
-        return
+    result = None
+    if _may_attack(char):
+        try:
+            result = exchange(char, target)
+            if result is not None:
+                _say(char, target, result)
+        except Exception:
+            logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
+            _end(char, marker, BROKEN_OFF)
+            return
     if not timed_actions.is_current(char, marker):
         return
     if result is not None and result.outcome and result.outcome.get("dies"):

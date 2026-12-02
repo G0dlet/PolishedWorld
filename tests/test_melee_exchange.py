@@ -224,10 +224,11 @@ class TestTheParry(_Exchange):
         self.assertEqual((record.parried, record.through), (3, 2))
 
     def test_two_sizes_under_stop_nothing(self):
-        self.hold(self.char1, "target_shield")
-        self.hold(self.char2, "stone_knife", value=DODGE)
-        record = self.strike(d100=(30, 20), dice=(5,))
-        self.assertEqual((record.parried, record.through), (0, 5))
+        # Since ML-T17 no exchange parries two sizes under (it Evades), so
+        # p. 129's third rule is held where it lives.
+        shield = self.hold(self.char1, "target_shield")
+        knife = self.hold(self.char2, "stone_knife", value=DODGE)
+        self.assertEqual(melee._parried(5, shield, knife), 0)
 
     def test_a_failed_parry_stops_nothing(self):
         self.hold(self.char1, "club")
