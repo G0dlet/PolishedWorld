@@ -400,7 +400,7 @@ def resilience_test(char, made):
     -- being what is passed; `meaningful` stays True, each test costing a
     Serious or Major Wound. `improved` is the engine's answer, or None for
     a test lost or gated out. Nothing is pushed (the doors push nothing;
-    WN-T4, choice A): ML-T15's lines read it from the door's answer.
+    WN-T4, choice A): `melee._say` reads it from the door's answer (ML-T15).
     """
     test = opposed_against(
         made, skill_base.value_of(char, "resilience"), char.physical_modifier()

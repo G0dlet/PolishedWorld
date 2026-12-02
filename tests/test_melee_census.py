@@ -2,7 +2,7 @@
 The fight never asks for the class (Close Combat Decomposition ML-T9;
 MLD8: the fourth guard beside ML6's three), and it runs in one thread
 (ML-T13a; ML6's census (1)), and `web/` does not import it (ML-T14a; ML6's
-census (2)).
+census (2)), and it names no body by its key (ML-T15; TR3, TR4).
 
 A body answers for itself (`Character` and `Creature` carry the same
 readers, tests/test_melee_body.py), so the fight's modules have no reason
@@ -32,6 +32,14 @@ and the Server alike, and the fight is the Server's (ML6 (2)). A `web/` with
 no Python at all is a failure, so a move cannot leave the census reading
 nothing.
 
+`key_reads` flags TR4's census in the same two files: every read of
+`.key`, `.name` or `db_key`, wherever it stands -- in an f-string, a
+`format`, a `%`, or as the mapping's key, which TR3 forbids as well
+(EvAdventure's `combat_base.py:334`). Wider than *no f-string or `format`
+takes `.key` or `.name`* by saying so at ML-T15's STOPP 0: the two modules
+read neither, and a line names a body through `$You()` and
+`names.InSentence`.
+
 WHAT IT DOES NOT READ
 ---------------------
 - `type(x) is ...`, `x.__class__` and `hasattr(target, "natural_ap")` --
@@ -44,6 +52,9 @@ WHAT IT DOES NOT READ
   `exchange` being one function is what holds ML6 (1).
 - Guard (3) of ML6, every beat reads everything again: behaviour, held by
   tests/test_melee_beat.py.
+- `get_display_name`, `name_in_sentence` and `sdesc`: other names, each
+  the reader's own. And any other module: `Creature.at_death`'s f-string
+  takes `name_in_sentence`, and `hunt`'s lines are HQ2's.
 
     evennia test --settings settings.py tests.test_melee_census
 """
@@ -173,3 +184,37 @@ class TestTheWebDoesNotImport(TestCase):
         for source, expected in planted.items():
             with self.subTest(source=source):
                 self.assertEqual(fight_imports(source), expected)
+
+
+KEY_NAMES = frozenset({"key", "name", "db_key"})
+
+
+def key_reads(source):
+    """Every read of an attribute in KEY_NAMES in `source`, as 'line: text'."""
+    return sorted(
+        f"{node.lineno}: {ast.unparse(node)}"
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute) and node.attr in KEY_NAMES
+    )
+
+
+class TestNoBodyByKey(TestCase):
+    def test_the_fight_reads_no_key_or_name(self):
+        self.assertEqual(
+            {rel: key_reads((ROOT / rel).read_text(encoding="utf-8")) for rel in FIGHT},
+            {rel: [] for rel in FIGHT},
+            "TR3: a line names a body through `$You()` and `names.InSentence`, "
+            "never by its key, in the text or as the mapping's key",
+        )
+
+    def test_a_planted_line_is_found(self):
+        planted = {
+            'line = f"You strike {target.key}."\n': ["1: target.key"],
+            'line = HURT.format(name=defender.name)\n': ["1: defender.name"],
+            "mapping = {attacker.key: attacker}\n": ["1: attacker.key"],
+            'line = "%s falls" % body.db_key\n': ["1: body.db_key"],
+            "text = target.get_display_name(caller)\n": [],
+        }
+        for source, expected in planted.items():
+            with self.subTest(source=source):
+                self.assertEqual(key_reads(source), expected)

@@ -26,6 +26,8 @@ ML3, ML8, ML19, MLD2, MLD7).
 beat is called by hand (§3: nothing is driven through the reactor).
 `world.melee.randint` is the Initiative's 1D10 here, and the exchange is
 patched in the beat's tests: its own tests are tests/test_melee_exchange.py.
+The patched answer, `_record()`, is a real `Exchange` (ML-T15), since the
+beat says its line from it: a miss, or a death, whose line is the body's.
 
 A reload is not tested: `ndb` and a `delay` that is not persistent (`start`'s
 default) die with the process, which is CT7, and a test could not show it.
@@ -67,8 +69,18 @@ def heard(*bodies):
 
 
 def _record(dies=False):
-    """An exchange's answer, as far as the beat reads it."""
-    return mock.Mock(outcome={"dies": True} if dies else None)
+    """
+    An exchange's answer, a real `Exchange`, since the beat says its line
+    from it (ML-T15): a miss, or a hit whose door answers a death -- whose
+    line is the body's, so the beat adds none.
+    """
+    return melee.Exchange(
+        style=None, weapon=None, defence=melee.EVADE, parry=None,
+        modifiers=melee.Modifiers(0, 0, False), attack=None, defended=None,
+        winner=None, levels=0, hit=dies, location=None, rolled=3 if dies else 0,
+        parried=0, armour=0, through=3 if dies else 0,
+        outcome={"dies": True} if dies else None,
+        attacker_improved=None, defender_improved=None)
 
 
 class _Beat(_Exchange):

@@ -1553,8 +1553,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         returns the result and whose command, `treat`, messages it: Healing
         HL-T9, HL-T10 -- surgery, whose rule returns it for `operate`:
         HL-T12 -- and the exchange's two and the wound test's one, whose
-        answers wait in `melee.Exchange` and the door's answer for ML-T15's
-        lines: ML20, WN8, ML-T13b), and the single seam the threshold
+        answers wait in `melee.Exchange` and the door's answer until
+        `melee._say` messages them: ML20, WN8, ML-T13b, ML-T15), and the single seam the threshold
         celebration composes onto. The count has been wrong here twice; if
         you add a twelfth, this line is part of the change.
 

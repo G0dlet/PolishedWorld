@@ -5,7 +5,8 @@ Close combat (Combat Design §4.16, ML1-ML21; the Close Combat
 Decomposition, slice ML). Born at ML-T9 with no code: the questions the
 fight asks a body are answered by the body itself. Its first reader,
 `fighting_with`, came with ML-T10; the exchange with ML-T13a, what it
-teaches with ML-T13b, and the beat with ML-T14a.
+teaches with ML-T13b, the beat with ML-T14a, and what is said of a blow
+with ML-T15.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -179,12 +180,12 @@ tests/test_melee_census.py). In this order:
    target (`_automatic_critical`), since HB1 rolls no die and ML18 hands
    the door a roll; the record's `attack` stays None.
 
-`Exchange` is the record the lines are written from (ML-T15): the style,
+`Exchange` is the record the lines are chosen from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
 and defence rolls, the winner and the levels, whether it hit, the location,
 the damage rolled, parried, stopped by armour and let through, the door's
 answer, and each body's lesson: the improvement engine's answer or None,
-which ML-T15's lines hand to `_improvement_feedback`. Resilience's lesson
+which `_say` hands to `_improvement_feedback`. Resilience's lesson
 is the wound module's (WN8), in the door's answer, under each wound's
 `test` as `improved`.
 
@@ -216,21 +217,59 @@ form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's `pk` and room (TR2); the guard,
 `haven.attack_refusal` (MLD2); the attacker's own `is_helpless`, which
 wakes no one; the hold, `ndb.melee_hold_until`, which strikes nothing and
-calls again at its time (MLD7); one `exchange`; `is_current` again, since
-a door runs hooks; a death; the next call at `beat_seconds`. An empty pool
-is no end: the next beat is a beat away. An end clears the slot with
-`claim` before any line.
+calls again at its time (MLD7); one `exchange` and its lines (`_say`);
+`is_current` again, since a door runs hooks; a death; the next call at
+`beat_seconds`. An empty pool is no end: the next beat is a beat away. An
+end clears the slot with `claim` before any line.
 
-The lines, plain until ML-T15 (ML5, ML19): `BEGUN` to the whole room, the
-target reading *you* (CT3); `BROKEN_OFF`, the slot's `interrupt_msg`, for a
-walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted or in
-another room; the guard's own line for a haven; and the room's `STOPPED`
-at every end but a death, whose lines are the body's (ML18). A beat that
-finds the attacker helpless, logged out or with an old marker ends without
-a line: what put it there has already spoken, or nobody is there. An
-exchange that raises is logged and ends the fight with `BROKEN_OFF`, so a
-fault never leaves a body *already attacking*. A reload ends every fight
-(CT7): `ndb` and the `delay` die with the process.
+The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
+the target reading *you* (CT3); `BROKEN_OFF`, the slot's `interrupt_msg`,
+for a walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted
+or in another room; the guard's own line for a haven; and the room's
+`STOPPED` at every end but a death, whose lines are the body's (ML18). A
+beat that finds the attacker helpless, logged out or with an old marker
+ends without a line: what put it there has already spoken, or nobody is
+there. An exchange that raises, or its lines, is logged and ends the fight
+with `BROKEN_OFF`, so a fault never leaves a body *already attacking*. A
+reload ends every fight (CT7): `ndb` and the `delay` die with the process.
+
+THE LINES (ML5, TR3, MLD11; ML-T15)
+-----------------------------------
+    _say(attacker, defender, record)   the exchange's line, then the lessons
+
+The beat says an exchange's line after `exchange` has answered, so it is
+chosen from the whole record, the door's answer with it. One sentence a
+receiver: attack, defence and outcome together, never two (ML5). Three
+outcomes are whole lines, to the two alone: `MISS` (a stalemate, a miss,
+a parry made against a miss), `DODGED` (an Evade won) and `PARRIED` (a
+parry that takes all of a blow). A hit is an opening and an ending:
+`STRIKE` (an Evade lost, no defence, a helpless body) or `THROUGH` (a parry
+that takes half or nothing), then `NO_WEIGHT` (nothing rolled, the Damage
+Modifier having eaten it), `GLANCES` (the parry and the armour took the
+rest), `HURT` or `WOUNDED`. Only `HURT` and `WOUNDED` reach the room: it
+is not told of a miss, a parry or a dodge.
+
+`WOUNDED` is read from the door's answer, never from the class (MLD8): a
+character's `wounds`, a creature's table `row` or stored `state`. When the
+answer says the body has spoken -- `dies`, a creature's test at 0 or
+table test lost, a character's wound that knocks it out -- ML says nothing:
+the body's line is the exchange's (MLD11's reading of ML18). The cost: at
+a fall or a death the attacker does not read how the blow went in; and a
+character's clock line, to the wounded alone, comes before the exchange's,
+which only DR's bodies reach.
+
+Every line goes through `$You()` with role keys, `mapping={"attacker":
+..., "defender": ...}`, each a `names.InSentence`, so each receiver reads
+their own name for each body and a statue or a creature takes its article
+(TR3, MLD11); no number is in any (Tone Guide §7). The census in
+tests/test_melee_census.py holds both modules free of `.key`, `.name` and
+`db_key` (TR4).
+
+Then the lessons, each to its learner as a message of its own, as every
+call site of the improvement sends it (ML20; `_improvement_feedback`):
+the attacker's, the defender's, and each wound's Resilience test's (WN8),
+in that order; a creature's gate answers None and says nothing. ML5's
+*never two* is the exchange's telling, not the learner's progress.
 
 NOT HERE YET
 ------------
@@ -782,11 +821,25 @@ _LABEL = "attacking"
 _INTENT = "melee"
 _HOLD = "melee_hold_until"
 
-# The lines of a fight's start and end, plain until ML-T15 (ML5, ML19).
+# The lines of a fight's start and end (ML5, ML19).
 BEGUN = "$You() $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
 STOPPED = "$You() $conj(stop) fighting."
+
+# The exchange's lines (ML5, TR3; ML-T15's STOPP 0): three whole lines to
+# the two, and a hit as an opening and an ending. No number, no game word,
+# no weapon and no place (Tone Guide §5, §7).
+MISS = "$You(attacker) $conj(strike) at $you(defender) and $conj(miss)."
+DODGED = "$You(defender) $conj(twist, defender) aside from $your(attacker) blow."
+PARRIED = ("$You(defender) $conj(catch, defender) $your(attacker) blow "
+           "and $conj(turn, defender) it aside.")
+STRIKE = "$You(attacker) $conj(strike) $you(defender)"
+THROUGH = "$You(attacker) $conj(beat) down $your(defender) guard"
+NO_WEIGHT = ", but there is no weight behind it."
+GLANCES = ", but the blow glances off."
+HURT = ", and the blow goes home."
+WOUNDED = ", and the blow goes deep."
 
 
 @dataclass(slots=True, eq=False)
@@ -900,6 +953,85 @@ def begin(attacker, target):
     return marker
 
 
+def _spoken(outcome):
+    """
+    Whether the door's answer says the body has spoken of this blow: a
+    death, a creature's test at 0 or table test lost (its fall or its
+    knock-out), a character's wound that knocks it out (MLD11, ML18).
+    """
+    if not outcome:
+        return False
+    if outcome.get("dies"):
+        return True
+    for key in ("test", "row_test"):
+        test = outcome.get(key)
+        if test is not None and not test["success"]:
+            return True
+    return any(wound["unconscious"] for wound in outcome.get("wounds", ()))
+
+
+def _wounded(outcome):
+    """A blow that wounds: a character's wound, a creature's table row or state."""
+    if not outcome:
+        return False
+    return bool(outcome.get("wounds")) or outcome.get("row") is not None \
+        or outcome.get("state") is not None
+
+
+def _line(record):
+    """
+    The exchange's line and whether the room reads it, `(text, to_room)`,
+    chosen from the record alone; None when the body's own line is the
+    exchange's (ML5, ML18).
+    """
+    if not record.hit:
+        if record.defence == EVADE and record.winner == skillcheck.DEFENDER:
+            return DODGED, False
+        return MISS, False
+    parry_made = record.defence == PARRY and record.defended["success"]
+    if record.rolled and record.parried == record.rolled:
+        return PARRIED, False
+    opening = THROUGH if parry_made else STRIKE
+    if record.rolled == 0:
+        return opening + NO_WEIGHT, False
+    if record.through == 0:
+        return opening + GLANCES, False
+    if _spoken(record.outcome):
+        return None
+    return opening + (WOUNDED if _wounded(record.outcome) else HURT), True
+
+
+def _lesson(body, result):
+    """One lesson's own line to its learner (ML20); nothing for None."""
+    if result:
+        text = body._improvement_feedback(result)
+        if text:
+            body.msg(text)
+
+
+def _say(attacker, defender, record):
+    """
+    The exchange's line, to the two or to the room (ML5, TR3), then each
+    lesson to its learner: the attacker's, the defender's, each wound's
+    Resilience test's (ML20, WN8).
+    """
+    chosen = _line(record)
+    room = attacker.location
+    if chosen is not None and room is not None:
+        text, to_room = chosen
+        others = None if to_room else [
+            obj for obj in room.contents if obj != attacker and obj != defender]
+        room.msg_contents(
+            text, from_obj=attacker, exclude=others,
+            mapping={"attacker": names.InSentence(attacker),
+                     "defender": names.InSentence(defender)})
+    _lesson(attacker, record.attacker_improved)
+    _lesson(defender, record.defender_improved)
+    for wound in (record.outcome or {}).get("wounds", ()):
+        if wound["test"] is not None:
+            _lesson(defender, wound["test"].get("improved"))
+
+
 def _end(char, marker, line=None):
     """Clear the slot first, then the attacker's line and the room's."""
     timed_actions.claim(char, marker)
@@ -911,9 +1043,9 @@ def _end(char, marker, line=None):
 def _beat(char, marker):
     """
     One beat of a fight (CT1, CT2, TR2, ML6 (3), MLD2, MLD7): everything is
-    read again, then one exchange, then the next call. Module level, in
-    `_rest_tick`'s form; `timed_actions.start` calls it first, and each
-    beat sets the next with `delay`.
+    read again, then one exchange and its lines (`_say`), then the next
+    call. Module level, in `_rest_tick`'s form; `timed_actions.start`
+    calls it first, and each beat sets the next with `delay`.
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -938,8 +1070,10 @@ def _beat(char, marker):
         return
     try:
         result = exchange(char, target)
+        if result is not None:
+            _say(char, target, result)
     except Exception:
-        logger.log_trace(f"melee: the exchange failed for {char.dbref}")
+        logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
         _end(char, marker, BROKEN_OFF)
         return
     if not timed_actions.is_current(char, marker):
