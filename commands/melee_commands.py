@@ -1,12 +1,41 @@
 """
 commands/melee_commands.py
 
-Close combat's commands (Combat Design §4.16; the Close Combat Decomposition).
-The first is not a blow:
+Close combat's commands (Combat Design §4.16; the Close Combat Decomposition):
 
-    stop    leave off whatever keeps you busy (ML19; ML-T5)
+    attack <target>   begin a fight (CT1, ML17, MLD2; ML-T14b)
+    stop              leave off whatever keeps you busy (ML19; ML-T5)
 
-`attack` joins this module at ML-T14.
+WHAT `attack` ASKS, AND IN WHAT ORDER (MLD2, MLD11, ML17)
+--------------------------------------------------------
+A refused attacker has spent nothing: no die, no stamp, no line to the
+room. So everything that costs lies in `melee.begin`, after the slot is
+taken, and `attack` asks first, in this order:
+
+1. The body's own bars: `refuse_if_collapsed` (HB2). ML14's clock is not
+   read until ML-T23 gives its reader (`world/melee.py`, NOT HERE YET).
+2. A target named at all.
+3. The search, `caller.search` over the room's contents, the caller among
+   them, so Evennia answers `me` and `self` (6.1.0 `objects.py:559`) and
+   a name that is the caller's own finds the caller. ML-T16's helper
+   replaces it. Only a Builder's `#dbref` reaches past the room: Evennia
+   searches every `#dbref` globally (`objects.py:585`).
+4. Oneself, a line of its own (MLD11).
+5. A body: the target's `is_body()`, True for a character or a creature
+   and False on `ObjectParent`, so the class is never asked (MLD8's
+   census). An addition to MLD2's list, said at ML-T14b's STOPP 0.
+6. The room (TR2): the `#dbref` from elsewhere.
+7. The guard, `haven.attack_refusal` (PV1, PV3).
+8. A fight already running: on the same target it changes nothing and
+   says so (ML8); on another it is refused the same way until ML-T16
+   gives the change of target.
+9. The slot, through `melee.begin`; a refusal there is `start`'s own line
+   (*You are already resting.*, D3), and the Initiative's die is thrown
+   away.
+
+Then, once the fight has begun, a line for each thing held that is no part
+of it (`fighting_with(...).outside`): a broken weapon (ML13), or anything
+else (MLD6), which is how a knife beside a shield shows its trap.
 
 WHY `stop` IS GENERAL
 ---------------------
@@ -40,10 +69,77 @@ and a body a wound has knocked out is told `wounds.OUT_COLD`
 """
 
 from commands.command import Command
-from world import fatigue, timed_actions
+from world import fatigue, gear, haven, melee, timed_actions
 
 # ML-T5's STOPP 0, val 3: the slot is empty.
 NOTHING_TO_STOP = "You aren't doing anything."
+
+# ML-T14b's STOPP 0, val 4: `attack`'s own lines, to the attacker alone.
+WHAT = "Attack what?"
+ONESELF = "You will not raise a hand against yourself."
+NOT_A_BODY = "You cannot fight {target}."
+NOT_HERE = "That is not here."
+ALREADY = "You are already fighting {target}."
+BROKEN = "Your {item} is broken: you fight without it."
+NO_PART = "Your {item} plays no part in how you fight."
+
+
+class CmdAttack(Command):
+    """
+    go for something, and keep at it
+
+    Usage:
+      attack <target>
+
+    Goes for a creature here and keeps striking, blow after blow, until it
+    falls or is gone, until you walk away, or until you |wstop|n. The
+    first blow comes after a moment's wait, which a good Strike Rank
+    shortens. While you fight you cannot rest, work or craft.
+    No hand is raised in a haven.
+    """
+
+    key = "attack"
+    locks = "cmd:all()"
+    help_category = "Combat"
+
+    def func(self):
+        """
+        Ask MLD2's questions in order, each refusal spending nothing; then
+        begin, and tell the attacker what in their hands takes no part.
+        """
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        text = self.args.strip()
+        if not text:
+            caller.msg(WHAT)
+            return
+        target = caller.search(text, candidates=caller.location.contents)
+        if not target:
+            return   # search() has told the caller
+        if target is caller:
+            caller.msg(ONESELF)
+            return
+        if not target.is_body():
+            caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
+            return
+        if target.location != caller.location:
+            caller.msg(NOT_HERE)
+            return
+        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+        intent = melee.intent_of(caller)
+        if intent is not None:
+            caller.msg(ALREADY.format(target=intent.target.name_in_sentence(caller)))
+            return
+        if melee.begin(caller, target) is None:
+            return   # start() has told the caller
+        for item in melee.fighting_with(caller).outside:
+            broken = gear.weapon(item) is not None and not gear.usable(item)
+            line = BROKEN if broken else NO_PART
+            caller.msg(line.format(item=item.get_display_name(caller)))
 
 
 class CmdStop(Command):
@@ -53,8 +149,8 @@ class CmdStop(Command):
     Usage:
       stop
 
-    Leaves off whatever keeps you busy: a chore, a craft, a rest, the
-    tending of a wound. A chore stopped pays nothing and a craft uses
+    Leaves off whatever keeps you busy: a fight, a chore, a craft, a rest,
+    the tending of a wound. A chore stopped pays nothing and a craft uses
     nothing; a wound is left as it was. The time you spent is gone.
     A body that has fallen where it stood cannot stop lying there.
     """

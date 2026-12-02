@@ -15,8 +15,9 @@ names what it pressures:
 - **TestStopACollapsedBody** -- the refusal comes first, as in `at_pre_move`:
   a collapse's recovery carries no line, and interrupted it would leave
   `db.collapsed` with no clock to clear it.
-- **TestStopIsEveryones** -- the cmdset answers to `stop`, and the help that
-  lists how an action ends names it.
+- **TestStopIsEveryones** -- the cmdset answers to `stop`, and to `attack`
+  (ML-T14b), and the help that lists how an action ends names it, `attack`'s
+  among them.
 
 `delay` is patched where `start()` consumes it, or the callback is fired by
 hand, as in `tests/test_rest.py`.
@@ -35,7 +36,7 @@ from commands import healing_commands as heal
 from commands.consumption_commands import CmdRest
 from commands.default_cmdsets import CharacterCmdSet
 from commands.healing_commands import CmdOperate, CmdTreat
-from commands.melee_commands import NOTHING_TO_STOP, CmdStop
+from commands.melee_commands import NOTHING_TO_STOP, CmdAttack, CmdStop
 from commands.work_commands import CmdWork, _finish_task
 from typeclasses.characters import _rest_tick
 from world import fatigue, timed_actions, wounds
@@ -189,10 +190,20 @@ class TestStopIsEveryones(EvenniaCommandTest):
         self.assertIs(commands["stop"], CmdStop)
         self.assertEqual(CmdStop.locks, "cmd:all()")
 
+    def test_the_cmdset_answers_to_attack(self):
+        # ML-T14b: `attack` beside `stop`, for everyone.
+        commands = {}
+        for cmd in CharacterCmdSet().commands:
+            for name in [cmd.key, *cmd.aliases]:
+                commands[name] = type(cmd)
+        self.assertIn("inventory", commands)   # receipt: the cmdset was built
+        self.assertIs(commands["attack"], CmdAttack)
+        self.assertEqual(CmdAttack.locks, "cmd:all()")
+
     def test_the_help_that_lists_how_an_action_ends_names_it(self):
         # Evennia lowers the category when the class is made (6.1.0
         # `commands/command.py:104`, `_init_command`): "General" reads "general".
         self.assertEqual(CmdStop.help_category, "general")
-        for cmd in (CmdRest, CmdTreat, CmdOperate):
+        for cmd in (CmdRest, CmdTreat, CmdOperate, CmdAttack):
             with self.subTest(cmd=cmd.key):
                 self.assertIn("|wstop|n", cmd.__doc__)

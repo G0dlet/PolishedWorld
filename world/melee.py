@@ -238,11 +238,11 @@ NOT HERE YET
                     it, and Evade's price (ML-T17)
     manoeuvres      the levels are counted and not spent (ML-T18)
     fumbles         the fumble table and its time (ML-T20, ML-T21)
-    wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat reads
-                    no ML14 clock until ML-T23 gives its reader
+    wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
+                    `attack` read no ML14 clock until ML-T23 gives its
+                    reader
     the hold        read by `opening_wait` and the beat; nothing writes
                     it until ML-T17 (Evade's price)
-    `attack`        the command and MLD2's order (ML-T14b)
     a creature's attack
                     DR's (ML1): a creature holding a weapon would reach
                     `ensure_style` with no `skills`, and its Unarmed reads

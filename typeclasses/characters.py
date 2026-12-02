@@ -156,6 +156,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
     and `Creature` answers the same questions by the same names, so
     `world/melee.py` never asks for the class (tests/test_melee_census.py).
+    `attack` asks `is_body` first, which both answer True and
+    `ObjectParent` False (ML-T14b).
     """
 
     @lazy_property
@@ -1163,6 +1165,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             bool
         """
         return bool(self.attributes.get("collapsed")) or wounds.lies_senseless(self)
+
+    def is_body(self):
+        """
+        Whether a fight can meet this: a character is a body, a statue too
+        (Close Combat ML-T14b). `attack` asks the target, never its class;
+        `ObjectParent` answers False for everything else.
+
+        Returns:
+            bool: True.
+        """
+        return True
 
     def note_fought(self):
         """

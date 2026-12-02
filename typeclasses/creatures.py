@@ -32,7 +32,8 @@ character's names: `armour_at`, `evade_value`, `combat_actions_max`,
 `is_helpless` (OUT or DYING), `physical_modifier` (0), and `note_fought`
 and `attempt_skill_improvement`, which do nothing here -- a creature is
 not stamped and has no skills to improve. `world/melee.py` never asks for
-the class (tests/test_melee_census.py).
+the class (tests/test_melee_census.py). `attack` asks `is_body` first,
+True here and on a character, False on everything else (ML-T14b).
 
 What the creature's hurt stores -- `general_damage` and `damage_source` --
 is not declared here: world.creature_wounds owns it, writes it only in its
@@ -197,6 +198,17 @@ class Creature(ObjectParent, DefaultObject):
         return state is not None and state["kind"] in (
             creature_wounds.OUT, creature_wounds.DYING
         )
+
+    def is_body(self):
+        """
+        Whether a fight can meet this: a creature is a body (Close Combat
+        ML-T14b). `attack` asks the target, never its class; `ObjectParent`
+        answers False for everything else.
+
+        Returns:
+            bool: True.
+        """
+        return True
 
     def physical_modifier(self):
         """
