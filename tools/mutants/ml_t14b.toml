@@ -30,6 +30,19 @@
 # tests by method alone, and `test_an_item` and `test_an_exit` are in both
 # `TestRefusals` and `TestIsBody`; the mutant run by hand failed 5 (3 FAIL,
 # 2 ERROR).
+#
+# ML-T16 (2026-12-02): `attack` finds through `names.find_other`, and a fight
+# already running on another target is turned (`melee.turn_to`). MLM63's and
+# MLM63h's `old` and `new` follow the code, and their predictions with it:
+# MLM63 6 (the change refused by PV1 and the shared word, both answered by
+# the guard), MLM63h 2 (`test_ones_own_name` is gone). MLM63c is 6:
+# `test_here` reads the room as no body. MLM63e's `expect` follows the tests,
+# and it is 4: the same target and the change's three that turn the fight.
+# MLM63b and MLM63d are retired: MLM63b's mutation, the caller left out of
+# the candidates, is now the code, and its opposite is MLM68; MLM63d's room
+# check moved into the helper and is MLM70 (`ml_t16.toml`).
+# Run (2026-12-02): baseline 53 OK; MLM63, MLM63c and MLM63e-MLM63i killed
+# by 6, 6, 4, 3, 1, 2 and 1, each as predicted (MLM63c named as 4, as before).
 
 modules = [
     "tests.test_melee_attack",
@@ -45,14 +58,20 @@ old = '''        refusal = haven.attack_refusal(caller, target)
             return
         intent = melee.intent_of(caller)
         if intent is not None:
-            caller.msg(ALREADY.format(target=intent.target.name_in_sentence(caller)))
+            if intent.target is target:
+                caller.msg(ALREADY.format(target=target.name_in_sentence(caller)))
+            else:
+                melee.turn_to(caller, target)
             return
         if melee.begin(caller, target) is None:
             return   # start() has told the caller
 '''
 new = '''        intent = melee.intent_of(caller)
         if intent is not None:
-            caller.msg(ALREADY.format(target=intent.target.name_in_sentence(caller)))
+            if intent.target is target:
+                caller.msg(ALREADY.format(target=target.name_in_sentence(caller)))
+            else:
+                melee.turn_to(caller, target)
             return
         if melee.begin(caller, target) is None:
             return   # start() has told the caller
@@ -63,17 +82,8 @@ new = '''        intent = melee.intent_of(caller)
 '''
 expect = ["test_a_haven", "test_another_player_character",
           "test_the_guard_before_the_slot",
-          "test_the_guard_before_a_fight_already_running"]
-
-[[mutant]]
-id = "MLM63b"
-file = "commands/melee_commands.py"
-old = '''        target = caller.search(text, candidates=caller.location.contents)
-'''
-new = '''        target = caller.search(
-            text, candidates=[obj for obj in caller.location.contents if obj is not caller])
-'''
-expect = ["test_me", "test_ones_own_name", "test_oneself_before_the_guard"]
+          "test_the_guard_before_a_fight_already_running",
+          "test_a_change_the_guard_refuses_leaves_the_old_fight"]
 
 [[mutant]]
 id = "MLM63c"
@@ -89,17 +99,6 @@ new = '''            bool: False.
 expect = ["test_an_item", "test_an_exit", "test_a_body_before_the_guard"]
 
 [[mutant]]
-id = "MLM63d"
-file = "commands/melee_commands.py"
-old = '''        if target.location != caller.location:
-            caller.msg(NOT_HERE)
-            return
-'''
-new = '''
-'''
-expect = ["test_a_dbref_in_another_room"]
-
-[[mutant]]
 id = "MLM63e"
 file = "commands/melee_commands.py"
 old = '''        intent = melee.intent_of(caller)
@@ -109,7 +108,7 @@ new = '''        intent = melee.intent_of(caller)
         if False:
 '''
 expect = ["test_the_same_target_changes_nothing_and_says_so",
-          "test_another_target_is_refused_and_named_the_first"]
+          "test_another_target_turns_the_fight"]
 
 [[mutant]]
 id = "MLM63f"
@@ -141,9 +140,6 @@ old = '''        if target is caller:
         if not target.is_body():
             caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
             return
-        if target.location != caller.location:
-            caller.msg(NOT_HERE)
-            return
         refusal = haven.attack_refusal(caller, target)
         if refusal:
             caller.msg(refusal)
@@ -151,9 +147,6 @@ old = '''        if target is caller:
 '''
 new = '''        if not target.is_body():
             caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
-            return
-        if target.location != caller.location:
-            caller.msg(NOT_HERE)
             return
         refusal = haven.attack_refusal(caller, target)
         if refusal:
@@ -163,7 +156,7 @@ new = '''        if not target.is_body():
             caller.msg(ONESELF)
             return
 '''
-expect = ["test_me", "test_ones_own_name", "test_oneself_before_the_guard"]
+expect = ["test_me", "test_oneself_before_the_guard"]
 
 [[mutant]]
 id = "MLM63i"

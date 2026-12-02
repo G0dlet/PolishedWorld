@@ -1,7 +1,7 @@
 """
 `attack`: MLD2's order, and what the attacker is told once the fight has
-begun (Close Combat Decomposition ML-T14b; CT1, ML8, ML13, ML17, HB2, MLD2,
-MLD6, MLD11).
+begun (Close Combat Decomposition ML-T14b, ML-T16; CT1, ML8, ML13, ML17,
+HB2, MLD2, MLD6, MLD7, MLD11).
 
 - **TestRefusals** -- one test for each of MLD2's steps, each refusal
   spending nothing: no slot, no stamp, no die, no line to the room.
@@ -9,7 +9,12 @@ MLD6, MLD11).
   a resting body in a haven hears the haven, not the slot (MLD2's
   rejected order).
 - **TestAlreadyFighting** -- `attack` on the same target changes nothing
-  and says so (ML8); on another it is refused the same way until ML-T16.
+  and says so (ML8).
+- **TestTheChange** (ML-T16) -- `attack` on another turns the fight: the
+  intent's target and nothing else, so the beat already called falls on
+  the new target with no Initiative rolled; `TURNED` to the room, or
+  `BEGUN` when the old target is gone; a change the guard or the room
+  refuses leaves the old fight as it was.
 - **TestBegins** -- the fight begun: the slot, the intent, the stamp and
   `BEGUN`; the guard read and not assumed.
 - **TestWhatIsHeld** -- after `BEGUN`, a line for each thing held outside
@@ -24,6 +29,8 @@ and a bystander's lines are each read; `world.melee.delay` and
 
 Red before green: against `009074a` the module does not import --
 `CmdAttack` does not exist -- so it is one import error, not red tests.
+Against `d4e14fe` (ML-T16) `test_a_shared_word_finds_the_other` is red: the
+caller is among the candidates and `youth` is a multimatch.
 """
 
 from unittest import mock
@@ -33,7 +40,7 @@ from evennia.prototypes.spawner import spawn
 
 from commands import melee_commands as cmds
 from commands.melee_commands import CmdAttack
-from world import fatigue, gear, haven, melee, timed_actions, wounds
+from world import fatigue, gear, haven, melee, names, timed_actions, wounds
 from tests.test_melee_beat import DIE, _Beat, heard
 
 
@@ -101,13 +108,26 @@ class TestRefusals(_Attack):
     def test_me(self):
         self.refused("me", cmds.ONESELF)
 
-    def test_ones_own_name(self):
-        self.refused(self.char1.key, cmds.ONESELF)
+    def test_a_shared_word_finds_the_other(self):
+        # ML-T16 (MLD11): the caller is not among the candidates, so a word
+        # both share is char2's, and PV1 answers, not ONESELF. One's own key
+        # is not read here: a Builder's search falls back to the key
+        # (rpsystem.py:1346), and `Char` begins `Char2`.
+        self.char1.sdesc.add("a lean, grey-eyed youth")
+        self.char2.sdesc.add("a lean, grey-eyed youth")
+        self.refused("youth", haven.PVP_REFUSAL.format(
+            name=self.char2.name_in_sentence(self.char1)))
 
     def test_an_item(self):
         stone = self.item("stone", self.room1)
         self.refused("stone", cmds.NOT_A_BODY.format(
             target=stone.get_display_name(self.char1)))
+
+    def test_here(self):
+        # ML-T16: against `d4e14fe` a TypeError -- Evennia hands the room on
+        # as the search's text, which rpsystem cannot read.
+        self.refused("here", cmds.NOT_A_BODY.format(
+            target=self.room1.get_display_name(self.char1)))
 
     def test_an_exit(self):
         self.refused(self.exit.key, cmds.NOT_A_BODY.format(
@@ -117,7 +137,7 @@ class TestRefusals(_Attack):
         # char1 is a Developer, and Evennia searches a #dbref globally
         # (6.1.0 objects.py:585): only the room check stands in the way.
         self.target.location = self.room2
-        self.refused(self.target.dbref, cmds.NOT_HERE)
+        self.refused(self.target.dbref, names.NOT_HERE)
 
     def test_a_haven(self):
         # Red before green (ML-T14's line): no `fought_at` in the Old Temple.
@@ -181,15 +201,78 @@ class TestAlreadyFighting(_Attack):
         self.assertIs(timed_actions.is_busy(self.char1).marker, marker)
         self.die.assert_not_called()
 
-    def test_another_target_is_refused_and_named_the_first(self):
-        self.begin()
+
+class TestTheChange(_Attack):
+    """A change of target between two beats (ML8, MLD7; ML-T16)."""
+
+    def hare(self):
         other = self.rabbit()
         other.key = "hare"
-        seen = self.attack("hare")
-        self.assertEqual(seen[self.char1], [cmds.ALREADY.format(
-            target=self.target.name_in_sentence(self.char1))])
-        self.assertIs(melee.intent_of(self.char1).target, self.target)
+        return other
+
+    def unchanged(self, marker):
+        intent = melee.intent_of(self.char1)
+        self.assertIs(intent.target, self.target)
+        self.assertIs(intent.marker, marker)
+
+    def test_another_target_turns_the_fight(self):
+        marker = self.begin()
+        other = self.hare()
+        with mock.patch("world.timed_actions.delay") as slot:
+            seen = self.attack("hare")
+        intent = melee.intent_of(self.char1)
+        self.assertIs(intent.target, other)
+        self.assertIs(intent.marker, marker)
+        self.assertIs(timed_actions.is_busy(self.char1).marker, marker)
         self.die.assert_not_called()
+        slot.assert_not_called()
+        self.delay.assert_not_called()
+        self.assertEqual(seen[self.char1], ["You leave the rabbit and go for the hare."])
+        self.assertEqual(len(seen[self.target]), 1)
+        self.assertIn("leaves you and goes for the hare.", seen[self.target][0])
+        self.assertEqual(len(seen[self.char2]), 1)
+        self.assertIn("leaves the rabbit and goes for the hare.", seen[self.char2][0])
+
+    def test_the_beat_already_called_strikes_the_new_target(self):
+        with mock.patch("world.timed_actions.delay") as slot:
+            marker = self.begin()
+            other = self.hare()
+            self.attack("hare")
+        slot.assert_called_once()                     # begin's call, and no other
+        self.beat(marker)
+        self.exchange.assert_called_once_with(self.char1, other)
+
+    def test_a_change_the_guard_refuses_leaves_the_old_fight(self):
+        marker = self.begin()
+        seen = self.attack(self.char2.key)
+        self.assertEqual(seen[self.char1], [haven.PVP_REFUSAL.format(
+            name=self.char2.name_in_sentence(self.char1))])
+        self.assertEqual(seen[self.char2], [])
+        self.unchanged(marker)
+
+    def test_a_change_to_another_room_leaves_the_old_fight(self):
+        marker = self.begin()
+        other = self.hare()
+        other.location = self.room2
+        seen = self.attack(other.dbref)
+        self.assertEqual(seen[self.char1], [names.NOT_HERE])
+        self.assertEqual(seen[self.char2], [])
+        self.unchanged(marker)
+
+    def test_an_old_target_gone_reads_begun(self):
+        self.begin()
+        self.target.location = self.room2
+        other = self.hare()
+        seen = self.attack("hare")
+        self.assertEqual(seen[self.char1], ["You go for the hare."])
+        self.assertIs(melee.intent_of(self.char1).target, other)
+
+    def test_turn_to_without_a_fight_writes_nothing(self):
+        other = self.hare()
+        with heard(self.char1, self.char2) as seen:
+            self.assertFalse(melee.turn_to(self.char1, other))
+        self.assertIsNone(melee.intent_of(self.char1))
+        self.assertEqual(seen, {self.char1: [], self.char2: []})
 
 
 class TestBegins(_Attack):

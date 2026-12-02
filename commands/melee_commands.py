@@ -3,7 +3,8 @@ commands/melee_commands.py
 
 Close combat's commands (Combat Design §4.16; the Close Combat Decomposition):
 
-    attack <target>   begin a fight (CT1, ML17, MLD2; ML-T14b)
+    attack <target>   begin a fight, or turn a running one on another
+                      (CT1, ML8, ML17, MLD2; ML-T14b, ML-T16)
     stop              leave off whatever keeps you busy (ML19; ML-T5)
 
 WHAT `attack` ASKS, AND IN WHAT ORDER (MLD2, MLD11, ML17)
@@ -15,21 +16,24 @@ taken, and `attack` asks first, in this order:
 1. The body's own bars: `refuse_if_collapsed` (HB2). ML14's clock is not
    read until ML-T23 gives its reader (`world/melee.py`, NOT HERE YET).
 2. A target named at all.
-3. The search, `caller.search` over the room's contents, the caller among
-   them, so Evennia answers `me` and `self` (6.1.0 `objects.py:559`) and
-   a name that is the caller's own finds the caller. ML-T16's helper
-   replaces it. Only a Builder's `#dbref` reaches past the room: Evennia
-   searches every `#dbref` globally (`objects.py:585`).
-4. Oneself, a line of its own (MLD11).
+3. The search and the room, `names.find_other` (MLD11, ML17; ML-T16):
+   `me` and `self`, then the room's contents without the caller, then
+   *That is not here.* for a Builder's `#dbref` from elsewhere. A word the
+   caller shares with another finds the other, and one's own name alone
+   finds nobody. The room comes before the body now, since it is the
+   helper's (said at ML-T16's STOPP 0).
+4. Oneself, a line of its own (MLD11): `me`, `self`, one's own `#dbref`.
 5. A body: the target's `is_body()`, True for a character or a creature
    and False on `ObjectParent`, so the class is never asked (MLD8's
    census). An addition to MLD2's list, said at ML-T14b's STOPP 0.
-6. The room (TR2): the `#dbref` from elsewhere.
-7. The guard, `haven.attack_refusal` (PV1, PV3).
-8. A fight already running: on the same target it changes nothing and
-   says so (ML8); on another it is refused the same way until ML-T16
-   gives the change of target.
-9. The slot, through `melee.begin`; a refusal there is `start`'s own line
+6. The guard, `haven.attack_refusal` (PV1, PV3), for the target named --
+   at a change of target too, so a refusal leaves the old fight as it was
+   (MLD2).
+7. A fight already running: on the same target it changes nothing and
+   says so (ML8), so a macro cannot roll the Initiative again; on another,
+   `melee.turn_to` writes the intent's target and the room's line, and the
+   next blow falls at its time, on the new target (MLD7).
+8. The slot, through `melee.begin`; a refusal there is `start`'s own line
    (*You are already resting.*, D3), and the Initiative's die is thrown
    away.
 
@@ -69,7 +73,7 @@ and a body a wound has knocked out is told `wounds.OUT_COLD`
 """
 
 from commands.command import Command
-from world import fatigue, gear, haven, melee, timed_actions
+from world import fatigue, gear, haven, melee, names, timed_actions
 
 # ML-T5's STOPP 0, val 3: the slot is empty.
 NOTHING_TO_STOP = "You aren't doing anything."
@@ -78,7 +82,6 @@ NOTHING_TO_STOP = "You aren't doing anything."
 WHAT = "Attack what?"
 ONESELF = "You will not raise a hand against yourself."
 NOT_A_BODY = "You cannot fight {target}."
-NOT_HERE = "That is not here."
 ALREADY = "You are already fighting {target}."
 BROKEN = "Your {item} is broken: you fight without it."
 NO_PART = "Your {item} plays no part in how you fight."
@@ -95,6 +98,7 @@ class CmdAttack(Command):
     falls or is gone, until you walk away, or until you |wstop|n. The
     first blow comes after a moment's wait, which a good Strike Rank
     shortens. While you fight you cannot rest, work or craft.
+    Name another while you fight and your next blow falls on it instead.
     No hand is raised in a haven.
     """
 
@@ -105,7 +109,8 @@ class CmdAttack(Command):
     def func(self):
         """
         Ask MLD2's questions in order, each refusal spending nothing; then
-        begin, and tell the attacker what in their hands takes no part.
+        turn a running fight on the new target, or begin, and tell the
+        attacker what in their hands takes no part.
         """
         caller = self.caller
         if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
@@ -114,17 +119,14 @@ class CmdAttack(Command):
         if not text:
             caller.msg(WHAT)
             return
-        target = caller.search(text, candidates=caller.location.contents)
+        target = names.find_other(caller, text)
         if not target:
-            return   # search() has told the caller
+            return   # find_other() has told the caller
         if target is caller:
             caller.msg(ONESELF)
             return
         if not target.is_body():
             caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
-            return
-        if target.location != caller.location:
-            caller.msg(NOT_HERE)
             return
         refusal = haven.attack_refusal(caller, target)
         if refusal:
@@ -132,7 +134,10 @@ class CmdAttack(Command):
             return
         intent = melee.intent_of(caller)
         if intent is not None:
-            caller.msg(ALREADY.format(target=intent.target.name_in_sentence(caller)))
+            if intent.target is target:
+                caller.msg(ALREADY.format(target=target.name_in_sentence(caller)))
+            else:
+                melee.turn_to(caller, target)
             return
         if melee.begin(caller, target) is None:
             return   # start() has told the caller

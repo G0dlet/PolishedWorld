@@ -19,7 +19,8 @@ WHAT EACH TEST PUTS PRESSURE ON
 - `TestRefusals` (HL9, HL12; a line apiece, nothing started and nothing
   worn): a thing, a creature, a statue, oneself, a healer who does not know
   the recipe, a clock running, not maimed, no kit, only a spent kit; a whole
-  kit taken before a spent one; a busy healer. No refusal holds a figure,
+  kit taken before a spent one; a busy healer; a patient in another room,
+  at the start (ML17; Close Combat ML-T16). No refusal holds a figure,
   and every reason of the rule has a line.
 - `TestTheTime` (HL9, 5; HL8, 2; TR2): 150, 300 or 450 seconds in the
   HEALER's slot (**HLM52**, **HLM52b**) and no note on the patient; nothing
@@ -251,6 +252,12 @@ class TestRefusals(_Operate):
     def test_a_thing_is_refused(self):
         self.refused(f"#{self.obj1.id}", "You cannot operate on ")
 
+    def test_a_patient_in_another_room_is_refused_at_the_start(self):
+        # ML17 (Close Combat ML-T16). Red before green: against `d4e14fe` a
+        # Builder's #dbref began a treatment across rooms (BACKLOG).
+        self.char2.location = self.room2
+        self.refused(self.who, names.NOT_HERE)
+
     def test_a_creature_is_refused(self):
         rabbit = create_object("typeclasses.creatures.Creature", key="rabbit",
                                location=self.room1)
@@ -332,6 +339,16 @@ class TestTheTime(_Operate):
             self.assertIsNone(self.char2.ndb.timed_action, die)
             self.assertIsNone(self.char2.ndb.wound_treatment, die)
             timed_actions.interrupt(self.char1)
+
+    def test_a_shared_word_finds_the_other(self):
+        # Close Combat ML-T16 (MLD11). Red before green: against `d4e14fe`
+        # the healer is among the candidates and `youth` is a multimatch.
+        self.char1.sdesc.add("a lean, grey-eyed youth")
+        self.char2.sdesc.add("a lean, grey-eyed youth")
+        self.begin("youth")
+        (_seconds, _callback, *args), _ = self.slot.call_args
+        self.assertEqual(args[:3], [self.char1, self.char2, "right_arm"])
+        timed_actions.interrupt(self.char1)
 
     def test_nothing_is_worn_at_the_start(self):
         self.begin()

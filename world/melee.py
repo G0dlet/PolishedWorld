@@ -191,10 +191,11 @@ is the wound module's (WN8), in the door's answer, under each wound's
 
 THE FIGHT (CT1-CT7, ML3, ML8, ML19, MLD2, MLD7)
 -----------------------------------------------
-    begin(attacker, target)  -> the slot's marker, or None
-    opening_wait(body)       -> seconds before the first blow
-    intent_of(body)          -> Intent(marker, target), or None
-    attackers_of(target)     -> who attacks it, read from the room
+    begin(attacker, target)    -> the slot's marker, or None
+    turn_to(attacker, target)  -> a running fight's new target
+    opening_wait(body)         -> seconds before the first blow
+    intent_of(body)            -> Intent(marker, target), or None
+    attackers_of(target)       -> who attacks it, read from the room
 
 A fight is the attacker's timed action (CT6): the slot's key is "attack",
 its label "attacking", so `rest`, `work` and `craft` are refused while it
@@ -212,6 +213,14 @@ the wait; then writes the intent, the attacker's stamp and the room's line
 (MLD2). When `start` refuses, the die is thrown away and nothing is
 written. The target is stamped by an exchange, which meets it (ML13).
 
+`turn_to` is a change of target while the fight runs (ML8, MLD7; ML-T16):
+it writes the intent's `target` and nothing else -- not the slot, not the
+pending `delay`, no Initiative and no stamp -- so the next blow falls when
+it would have, on the new target, and an exchange stamps it. `attack` asks
+the room and the guard for the new target first, and a refusal leaves the
+old fight as it was. On the same target `attack` changes nothing (ML8), so
+a macro cannot roll the Initiative again.
+
 `_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
 form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's `pk` and room (TR2); the guard,
@@ -223,7 +232,9 @@ calls again at its time (MLD7); one `exchange` and its lines (`_say`);
 end clears the slot with `claim` before any line.
 
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
-the target reading *you* (CT3); `BROKEN_OFF`, the slot's `interrupt_msg`,
+the target reading *you* (CT3); `TURNED` at a change of target, to the
+whole room, naming the old target and the new (`BEGUN` when the old is
+deleted or gone from the room, since it cannot be named); `BROKEN_OFF`, the slot's `interrupt_msg`,
 for a walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted
 or in another room; the guard's own line for a haven; and the room's
 `STOPPED` at every end but a death, whose lines are the body's (ML18). A
@@ -823,6 +834,7 @@ _HOLD = "melee_hold_until"
 
 # The lines of a fight's start and end (ML5, ML19).
 BEGUN = "$You() $conj(go) for $you(target)."
+TURNED = "$You() $conj(leave) $you(old) and $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
 STOPPED = "$You() $conj(stop) fighting."
@@ -847,7 +859,7 @@ class Intent:
     """
     The attacker's intent (ML8, MLD7): the slot's marker and the target. It
     counts only while the slot holds the same marker; `intent_of` reads it.
-    A change of target writes `target` and nothing else (ML-T16).
+    A change of target writes `target` and nothing else (`turn_to`).
     """
 
     marker: object
@@ -951,6 +963,36 @@ def begin(attacker, target):
         attacker.location.msg_contents(
             BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
     return marker
+
+
+def turn_to(attacker, target):
+    """
+    Change a running fight's target (ML8, MLD7): write the intent's `target`
+    and say so to the room. Asks nothing -- the room and the guard are the
+    command's -- and touches neither the slot nor the pending call, so the
+    next blow falls at its time, on `target`, with no new Initiative.
+
+    Args:
+        attacker (Object): a character whose fight runs (`intent_of`).
+        target (Object): the new target, not the old.
+
+    Returns:
+        bool: False, and nothing written or said, when no fight runs.
+    """
+    intent = intent_of(attacker)
+    if intent is None:
+        return False
+    old = intent.target
+    intent.target = target
+    room = attacker.location
+    if room is not None:
+        if old.pk and old.location == room:
+            room.msg_contents(TURNED, from_obj=attacker, mapping={
+                "old": names.InSentence(old), "target": names.InSentence(target)})
+        else:
+            room.msg_contents(
+                BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+    return True
 
 
 def _spoken(outcome):
