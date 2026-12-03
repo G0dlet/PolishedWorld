@@ -6,8 +6,8 @@ Decomposition, slice ML). Born at ML-T9 with no code: the questions the
 fight asks a body are answered by the body itself. Its first reader,
 `fighting_with`, came with ML-T10; the exchange with ML-T13a, what it
 teaches with ML-T13b, the beat with ML-T14a, what is said of a blow
-with ML-T15, the automatic defence with ML-T17 and the manoeuvres with
-ML-T18.
+with ML-T15, the automatic defence with ML-T17, the manoeuvres with
+ML-T18 and the lists a player orders with ML-T19.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -203,6 +203,8 @@ THE MANOEUVRES (ML4, CM1, MLD4, MLD5; ML-T18)
 ---------------------------------------------
     MANOEUVRES                     the five rows, `Manoeuvre`
     ATTACK_ORDER, DEFENCE_ORDER    MLD5's default orders
+    standing_words(body, side)     -> a body's list, the book's words
+    set_standing(body, side, words)   the words a body named (ML-T19)
 
 Each row is data -- its word, its side, whether it needs the winner's
 critical and whether it stacks (core p. 132's table, read in the book,
@@ -215,8 +217,11 @@ first row allowed is applied (`_choose`): the winner's own roll a critical
 where the row asks it (a helpless body's built critical counts), the
 weapon's key where the row names one, not already taken unless it stacks,
 and changing something (MLD4). A level with nothing allowed is lost, and
-no line says so (ML4). The standing list is the default order for every
-body until ML-T19 (`_standing_list`).
+no line says so (ML4). The standing list is the body's own
+(`standing_words`, MLD5): the words it named through `tactics`, stored at
+`db.tactics_attack` and `db.tactics_defence`, then the rest of the default
+order, worked out at every read; a body that named nothing, a creature
+among them, fights by the default.
 
     Bypass Parry      the parrying item a size less, a step each; while
                       the parry made still stops something
@@ -246,6 +251,7 @@ THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
     turn_to(attacker, target)  -> a running fight's new target
     opening_wait(body)         -> seconds before the first blow
     tactics_of(body)           -> GUARDED or AGGRESSIVE
+    set_tactics(body, word)    -> whether the setting changed (ML-T19)
     intent_of(body)            -> Intent(marker, target), or None
     attackers_of(target)       -> who attacks it, read from the room
 
@@ -285,7 +291,8 @@ there, and a beat that does not attack says nothing; one `exchange` and
 its lines (`_say`); `is_current` again, since a door runs hooks; a death;
 the next call at `beat_seconds`. An empty pool is no end: the next beat
 is a beat away. An end clears the slot with `claim` before any line. The
-setting is `db.tactics`, GUARDED when missing; its command is ML-T19's.
+setting is `db.tactics`, GUARDED when missing; `tactics` sets it through
+`set_tactics`, which removes the Attribute for GUARDED.
 
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
 the target reading *you* (CT3); `TURNED` at a change of target, to the
@@ -698,8 +705,9 @@ _EVADE = "evade"
 ATTACK = "attack"
 DEFENCE = "defence"
 
-# The book's words in lower case (core pp. 132-135); the record keeps them
-# and ML-T19 matches a player's words against them.
+# The book's words in lower case (core pp. 132-135); the record keeps them,
+# a standing list stores them, and `tactics` matches a player's words
+# against them (commands/melee_commands.py).
 BYPASS_PARRY = "bypass parry"
 ENHANCE_PARRY = "enhance parry"
 MAXIMISE_DAMAGE = "maximise damage"
@@ -802,13 +810,51 @@ _MANOEUVRE = {row.word: row for row in MANOEUVRES}
 ATTACK_ORDER = (BYPASS_PARRY, BYPASS_ARMOUR, MAXIMISE_DAMAGE, IMPALE)
 DEFENCE_ORDER = (ENHANCE_PARRY,)
 
+# MLD5: the words a player named for each list, at `db.tactics_attack` and
+# `db.tactics_defence`; missing is the default order.
+_STANDING = {ATTACK: "tactics_attack", DEFENCE: "tactics_defence"}
+
+
+def standing_words(body, side):
+    """
+    A body's standing list for one side, as the book's words in order
+    (CM1, MLD5): the words it named first, then the rest of the default
+    order. The full order is worked out here, at the read, so a row added
+    later falls in where the default has it. A stored word that is no row
+    of this side is passed over, so a renamed or removed row never breaks
+    an exchange.
+
+    Args:
+        body (Object): a character or a creature.
+        side (str): ATTACK or DEFENCE.
+
+    Returns:
+        tuple[str]: every word of the side, each once.
+    """
+    order = ATTACK_ORDER if side == ATTACK else DEFENCE_ORDER
+    named = [word for word in (body.attributes.get(_STANDING[side]) or ())
+             if word in order]
+    return tuple(named) + tuple(word for word in order if word not in named)
+
+
+def set_standing(body, side, words):
+    """
+    Store the words a body named for one list (MLD5), in the order named.
+    The caller has matched them to the book's words and refused unknown
+    words, the other list's and the same word twice: `tactics` does, and
+    is the one caller. A change is read at the next exchange (ML6).
+
+    Args:
+        body (Object): the body.
+        side (str): ATTACK or DEFENCE.
+        words (iterable[str]): the book's words, in the order named.
+    """
+    body.attributes.add(_STANDING[side], tuple(words))
+
 
 def _standing_list(body, side):
-    """
-    The rows a body's standing list gives, in order (CM1): today the
-    default order for every body; ML-T19 reads the body's own.
-    """
-    return tuple(_MANOEUVRE[word] for word in (ATTACK_ORDER if side == ATTACK else DEFENCE_ORDER))
+    """The rows a body's standing list gives, in order (CM1, MLD5)."""
+    return tuple(_MANOEUVRE[word] for word in standing_words(body, side))
 
 
 def _allowed(row, blow, taken):
@@ -1231,6 +1277,30 @@ def tactics_of(body):
         str: GUARDED or AGGRESSIVE.
     """
     return AGGRESSIVE if body.attributes.get(_TACTICS) == AGGRESSIVE else GUARDED
+
+
+def set_tactics(body, word):
+    """
+    Set the body's setting (CT5, MLD5): AGGRESSIVE is stored, GUARDED is
+    the Attribute removed, so the default has one form, missing (HE3). The
+    decision is made on what `tactics_of` reads, and a setting already
+    where it is asked to be writes nothing. A choice and not an act:
+    nothing here asks whether the body can act.
+
+    Args:
+        body (Object): the body.
+        word (str): GUARDED or AGGRESSIVE.
+
+    Returns:
+        bool: True when the setting changed, False when it already stood.
+    """
+    if tactics_of(body) == word:
+        return False
+    if word == AGGRESSIVE:
+        body.attributes.add(_TACTICS, AGGRESSIVE)
+    else:
+        body.attributes.remove(_TACTICS)
+    return True
 
 
 def _may_attack(body):

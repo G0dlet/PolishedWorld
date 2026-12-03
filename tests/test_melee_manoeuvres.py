@@ -45,7 +45,7 @@ class _Items(_Exchange):
 
     def choose(self, blow, levels):
         """The default attack list read for `levels` levels."""
-        return melee._choose(melee._standing_list(None, melee.ATTACK), blow, levels)
+        return melee._choose(melee._standing_list(self.char1, melee.ATTACK), blow, levels)
 
     def blow(self, weapon, parry=None, critical=False, armoured=False):
         """A hit, its parry made when there is one."""
