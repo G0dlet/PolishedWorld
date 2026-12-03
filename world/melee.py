@@ -5,8 +5,9 @@ Close combat (Combat Design §4.16, ML1-ML21; the Close Combat
 Decomposition, slice ML). Born at ML-T9 with no code: the questions the
 fight asks a body are answered by the body itself. Its first reader,
 `fighting_with`, came with ML-T10; the exchange with ML-T13a, what it
-teaches with ML-T13b, the beat with ML-T14a, and what is said of a blow
-with ML-T15.
+teaches with ML-T13b, the beat with ML-T14a, what is said of a blow
+with ML-T15, the automatic defence with ML-T17 and the manoeuvres with
+ML-T18.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -160,6 +161,8 @@ tests/test_melee_census.py). In this order:
    NONE for the attack alone against an automatic FAILURE (p. 131); the
    attack's success hits, and `compare_levels` gives the winner and the
    levels. The attack is rolled once. A fumble is a plain failure (MLD12).
+   Then the manoeuvres, before the damage and the location (p. 132): see
+   THE MANOEUVRES.
 6. On a hit, the damage, worked out and not yet written (ML13, ML18): the
    weapon's dice or Unarmed's 1D3 (`UNARMED_DAMAGE`) and the attacker's
    Damage Modifier, rolled through the Dice contrib
@@ -193,7 +196,49 @@ the damage rolled, parried, stopped by armour and let through, the door's
 answer, and each body's lesson: the improvement engine's answer or None,
 which `_say` hands to `_improvement_feedback`. Resilience's lesson
 is the wound module's (WN8), in the door's answer, under each wound's
-`test` as `improved`.
+`test` as `improved`. Last, `manoeuvres`: the words of those applied, in
+the order taken, `()` by default.
+
+THE MANOEUVRES (ML4, CM1, MLD4, MLD5; ML-T18)
+---------------------------------------------
+    MANOEUVRES                     the five rows, `Manoeuvre`
+    ATTACK_ORDER, DEFENCE_ORDER    MLD5's default orders
+
+Each row is data -- its word, its side, whether it needs the winner's
+critical and whether it stacks (core p. 132's table, read in the book,
+MLD4), the key the weapon's row must carry -- and two functions on a
+`_Blow`: whether it would change this blow, and the blow with it applied.
+`_Blow` is built after the rolls and before the damage and the location,
+since the book has the choice made first (p. 132). For every level the
+winner gained, the winner's standing list is read from the top and the
+first row allowed is applied (`_choose`): the winner's own roll a critical
+where the row asks it (a helpless body's built critical counts), the
+weapon's key where the row names one, not already taken unless it stacks,
+and changing something (MLD4). A level with nothing allowed is lost, and
+no line says so (ML4). The standing list is the default order for every
+body until ML-T19 (`_standing_list`).
+
+    Bypass Parry      the parrying item a size less, a step each; while
+                      the parry made still stops something
+    Enhance Parry     the defender's: a size more; while it stops less
+                      than all
+    Maximise Damage   critical: one die at its top, each die once; the
+                      Dice contrib still rolls every die, and `_dice` reads
+                      the sides from the row's string
+    Impale            the weapon's `gear.IMPALE`: its dice rolled twice,
+                      the higher taken; nothing stays in the wound, and
+                      the Damage Modifier is rolled once, apart
+    Bypass Armour     critical: no armour where the blow lands; allowed
+                      when the target has armour at any location, asked
+                      before the location (MLD5)
+
+A parry lowered to two sizes under is still a parry made, the item worn
+by it, and stops nothing: `_parried`'s last branch, which ML-T17's choice
+of defence alone no longer reaches. The lines are ML-T15's, unchanged:
+the outcome a manoeuvre makes is said by the line it already has. The
+weapon rows' other keys, `stun_location` and `bleed`, are read by nothing
+here: their states are not built. A body with both natural and worn armour
+(p. 133: the attacker chooses) does not exist yet.
 
 THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
 -----------------------------------------------------
@@ -295,7 +340,6 @@ in that order; a creature's gate answers None and says nothing. ML5's
 
 NOT HERE YET
 ------------
-    manoeuvres      the levels are counted and not spent (ML-T18)
     fumbles         the fumble table and its time (ML-T20, ML-T21)
     wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
                     `attack` read no ML14 clock until ML-T23 gives its
@@ -314,6 +358,7 @@ NOT HERE YET
 Each task takes its line out when it lands.
 """
 
+import re
 from dataclasses import dataclass
 from math import ceil
 from random import randint
@@ -324,7 +369,7 @@ from evennia.utils import gametime, logger
 from evennia.utils.utils import delay
 
 from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
-from world.body import derived
+from world.body import LOCATIONS, derived
 
 _SHIELD = "shield"
 
@@ -648,6 +693,151 @@ _UNARMED = "unarmed"
 # the defence and the trait share a word, not a meaning.
 _EVADE = "evade"
 
+# -- the manoeuvres (ML4, CM1, MLD4, MLD5; ML-T18) --
+
+ATTACK = "attack"
+DEFENCE = "defence"
+
+# The book's words in lower case (core pp. 132-135); the record keeps them
+# and ML-T19 matches a player's words against them.
+BYPASS_PARRY = "bypass parry"
+ENHANCE_PARRY = "enhance parry"
+MAXIMISE_DAMAGE = "maximise damage"
+IMPALE = "impale"
+BYPASS_ARMOUR = "bypass armour"
+
+
+class _Blow(NamedTuple):
+    """
+    What the manoeuvres may change, worked out after the rolls and before
+    the damage and the location (core p. 132). `shift` moves the parrying
+    item's size, up for *Enhance Parry* and down for *Bypass Parry*;
+    `maximised` counts the weapon's dice at their top.
+    """
+
+    weapon: object
+    parry: object
+    parry_made: bool
+    hit: bool
+    critical: bool
+    armoured: bool
+    shift: int = 0
+    maximised: int = 0
+    impale: bool = False
+    bypass_armour: bool = False
+
+
+class Manoeuvre(NamedTuple):
+    """
+    One manoeuvre (ML4): its word, the list it stands in, whether it needs
+    the winner's critical and stacks (core p. 132's table, read in the book,
+    MLD4), the key the weapon's row must carry (`gear.IMPALE`) or None,
+    whether it would change this blow, and the blow with it applied.
+    """
+
+    word: str
+    side: str
+    critical: bool
+    stacks: bool
+    needs: str | None
+    changes: object
+    apply: object
+
+
+_DICE = re.compile(r"(\d+)D(\d+)([+-]\d+)?", re.IGNORECASE)
+
+
+def _dice(text):
+    """
+    A damage string's dice as `(count, sides)`: "1D8+1" is (1, 8). Reads
+    the form the Dice contrib rolls; raises ValueError for any other.
+    """
+    match = _DICE.fullmatch(text)
+    if match is None:
+        raise ValueError(f"not a damage roll: {text!r}")
+    return int(match.group(1)), int(match.group(2))
+
+
+def _damage_text(weapon):
+    """The weapon's damage string, or Unarmed's (ML13)."""
+    return UNARMED_DAMAGE if weapon is None else gear.weapon(weapon)["damage"]
+
+
+def _steps(blow):
+    """How many sizes the parrying item stands under the weapon, shifted."""
+    return _size(blow.weapon) - _size(blow.parry) - blow.shift
+
+
+def _parry_stops(blow):
+    """A parry made that still stops something: not two steps under."""
+    return blow.hit and blow.parry_made and _steps(blow) < 2
+
+
+def _dice_left(blow):
+    """A weapon die not yet at its top."""
+    return blow.hit and blow.maximised < _dice(_damage_text(blow.weapon))[0]
+
+
+MANOEUVRES = (
+    Manoeuvre(BYPASS_PARRY, ATTACK, False, True, None,
+              _parry_stops,
+              lambda blow: blow._replace(shift=blow.shift - 1)),
+    Manoeuvre(BYPASS_ARMOUR, ATTACK, True, False, None,
+              lambda blow: blow.hit and blow.armoured,
+              lambda blow: blow._replace(bypass_armour=True)),
+    Manoeuvre(MAXIMISE_DAMAGE, ATTACK, True, True, None,
+              _dice_left,
+              lambda blow: blow._replace(maximised=blow.maximised + 1)),
+    Manoeuvre(IMPALE, ATTACK, False, False, gear.IMPALE,
+              _dice_left,
+              lambda blow: blow._replace(impale=True)),
+    Manoeuvre(ENHANCE_PARRY, DEFENCE, False, True, None,
+              lambda blow: blow.hit and blow.parry_made and _steps(blow) > 0,
+              lambda blow: blow._replace(shift=blow.shift + 1)),
+)
+_MANOEUVRE = {row.word: row for row in MANOEUVRES}
+
+# MLD5's default orders: what removes the target's protection before what
+# raises the damage; a row that changes nothing is passed over (MLD4).
+ATTACK_ORDER = (BYPASS_PARRY, BYPASS_ARMOUR, MAXIMISE_DAMAGE, IMPALE)
+DEFENCE_ORDER = (ENHANCE_PARRY,)
+
+
+def _standing_list(body, side):
+    """
+    The rows a body's standing list gives, in order (CM1): today the
+    default order for every body; ML-T19 reads the body's own.
+    """
+    return tuple(_MANOEUVRE[word] for word in (ATTACK_ORDER if side == ATTACK else DEFENCE_ORDER))
+
+
+def _allowed(row, blow, taken):
+    """Whether `row` may be taken on this blow, with `taken` already taken."""
+    if row.critical and not blow.critical:
+        return False
+    if row.needs is not None and (
+            blow.weapon is None or row.needs not in gear.weapon(blow.weapon)["manoeuvres"]):
+        return False
+    if row.word in taken and not row.stacks:
+        return False
+    return bool(row.changes(blow))
+
+
+def _choose(rows, blow, levels):
+    """
+    MLD4's selection: for every level won, the list read from the top and
+    the first row allowed applied. A level with nothing allowed is lost,
+    with no line (ML4). Answers `(blow, taken)`, the words in order.
+    """
+    taken = []
+    for _ in range(levels):
+        for row in rows:
+            if _allowed(row, blow, taken):
+                blow = row.apply(blow)
+                taken.append(row.word)
+                break
+    return blow, tuple(taken)
+
 
 class Exchange(NamedTuple):
     """
@@ -673,6 +863,7 @@ class Exchange(NamedTuple):
     outcome: dict | None
     attacker_improved: dict | None
     defender_improved: dict | None
+    manoeuvres: tuple = ()
 
 
 def _skill_value(body, style):
@@ -739,9 +930,29 @@ def _automatic_critical(target):
             "target": target, "margin": target - made, "crit_score": max(0, target // 10)}
 
 
-def _weapon_damage(weapon):
-    """The weapon's damage dice rolled, or Unarmed's 1D3 (ML13)."""
-    return roll(UNARMED_DAMAGE if weapon is None else gear.weapon(weapon)["damage"])
+def _one_roll(text, maximised):
+    """
+    One roll of `text` through the Dice contrib, every die rolled, the
+    first `maximised` of them then taken at their top (core p. 134).
+    """
+    count, sides = _dice(text)
+    result, _, _, rolls = roll(text, return_tuple=True)
+    top = min(maximised, count)
+    return result - sum(rolls[:top]) + top * sides
+
+
+def _weapon_damage(weapon, maximised=0, impale=False):
+    """
+    The weapon's damage dice rolled, or Unarmed's 1D3 (ML13); with
+    *Maximise Damage* that many dice at their top, with *Impale* rolled
+    twice and the higher taken (core p. 134). The Damage Modifier is not
+    here: it is rolled once, apart.
+    """
+    text = _damage_text(weapon)
+    damage = _one_roll(text, maximised)
+    if impale:
+        damage = max(damage, _one_roll(text, maximised))
+    return damage
 
 
 def _damage_modifier(body):
@@ -758,13 +969,14 @@ def _damage_modifier(body):
     return sign * roll(dice, sides)
 
 
-def _parried(rolled, weapon, parry):
+def _parried(rolled, weapon, parry, shift=0):
     """
     What a parry made takes off the damage, by the two sizes (core p. 129):
     all at the attacker's size or above, half (rounded up) one under, none
-    two or more under.
+    two or more under. `shift` moves the parrying item's size: up for
+    *Enhance Parry*, down for *Bypass Parry* (core pp. 133, 135).
     """
-    steps = _size(weapon) - _size(parry)
+    steps = _size(weapon) - _size(parry) - shift
     if steps <= 0:
         return rolled
     if steps == 1:
@@ -816,14 +1028,34 @@ def exchange(attacker, defender):
         made = attack
 
     parry_made = defence == PARRY and defended["success"]
+    # The manoeuvres, before the damage and the location (core p. 132; ML4,
+    # MLD4): the winner's own roll says whether it is a critical, and
+    # whether the target carries armour is asked before the location (MLD5).
+    blow = _Blow(weapon, parry, parry_made, hit, False, False)
+    taken = ()
+    if winner is not None and levels:
+        if winner == skillcheck.ATTACKER:
+            critical = made["result"] == skillcheck.CRITICAL
+            # Asked only where Bypass Armour, a critical's, could read it.
+            armoured = critical and hit and any(
+                defender.armour_at(where) for where in LOCATIONS)
+            rows = _standing_list(attacker, ATTACK)
+        else:
+            critical = defended["result"] == skillcheck.CRITICAL
+            armoured = False
+            rows = _standing_list(defender, DEFENCE)
+        blow, taken = _choose(
+            rows, blow._replace(critical=critical, armoured=armoured), levels)
+
     rolled = parried = armour = through = 0
     location = outcome = None
     if hit:
-        rolled = max(0, _weapon_damage(weapon) + _damage_modifier(attacker))
+        rolled = max(0, _weapon_damage(weapon, blow.maximised, blow.impale)
+                     + _damage_modifier(attacker))
         if parry_made:
-            parried = _parried(rolled, weapon, parry)
+            parried = _parried(rolled, weapon, parry, blow.shift)
         location = wounds.location_for(randint(1, 20))
-        armour = defender.armour_at(location)
+        armour = 0 if blow.bypass_armour else defender.armour_at(location)
         through = max(0, rolled - parried - armour)
 
     # ML6: everything the exchange writes is written before the door, whose
@@ -852,7 +1084,7 @@ def exchange(attacker, defender):
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
-                    attacker_improved, defender_improved)
+                    attacker_improved, defender_improved, taken)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --

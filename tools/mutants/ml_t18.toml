@@ -1,0 +1,154 @@
+# ML-T18 -- the first five manoeuvres (Close Combat decomposition §9; CM1,
+# ML4, MLD4, MLD5). MLM79-MLM85 are §9's seven: Maximise Damage without a
+# critical; a manoeuvre that does not stack taken twice; the list read on from
+# where the last level stopped; Bypass Armour decided at the location; Impale
+# for a club; the damage worked out without the manoeuvres, so the door is
+# handed the plain blow; the defender's list read for the attacker.
+# Run: python3 tools/mutate.py tools/mutants/ml_t18.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_manoeuvres after it was written (candidate 96). Every name
+# is unique to the module (candidate 81).
+#   MLM79  7 -- the table; a plain spear's one and two levels take Maximise
+#          before Impale (the choice's two, the arithmetic's two); a plain
+#          club's level, lost, and its two levels against armour, take it.
+#   MLM80  4 -- Impale twice; Bypass Armour twice, so Maximise is not
+#          reached: the two-row choice, armour taken off, the helmet.
+#   MLM81  2 -- the list read on after the row taken: two Bypass Parry
+#          become Bypass Parry and Bypass Armour, and three against a
+#          shield become Bypass Parry and Maximise Damage.
+#   MLM82  1 -- the helmet alone: armour at the chest is none, so Bypass
+#          Armour is not taken. Armour everywhere is taken either way.
+#   MLM83  3 -- the table; a plain club's level and its two levels against
+#          armour impale. After Maximise no die is left, so a critical
+#          club's second level is lost either way.
+#   MLM84  6 -- Maximise at the top, the spear's higher second roll, armour
+#          taken off (6 through, not 2), the door's damage, the red spear,
+#          the helpless critical. The spear's higher first roll is 8 either
+#          way.
+#   MLM85 10 -- every exchange the attacker wins with a hit: the attacker
+#          reads Enhance Parry, which changes nothing without a parry and,
+#          against a knife's parry, stops all; the pure `_choose` tests read
+#          the attack list themselves and hold.
+# Run (2026-12-03): baseline 26 OK; MLM79-MLM85 killed by 7, 4, 2, 1, 3, 6
+# and 10, each as predicted.
+
+modules = ["tests.test_melee_manoeuvres"]
+
+[[mutant]]
+id = "MLM79"
+file = "world/melee.py"
+old = '''    Manoeuvre(MAXIMISE_DAMAGE, ATTACK, True, True, None,
+'''
+new = '''    Manoeuvre(MAXIMISE_DAMAGE, ATTACK, False, True, None,
+'''
+expect = [
+    "test_the_table",
+    "test_one_level_impales_with_a_spear",
+    "test_impale_does_not_stack",
+    "test_a_level_with_nothing_allowed_is_lost",
+    "test_no_critical_rows_without_a_critical",
+    "test_impale_takes_the_higher_second",
+    "test_impale_takes_the_higher_first",
+]
+
+[[mutant]]
+id = "MLM80"
+file = "world/melee.py"
+old = '''    if row.word in taken and not row.stacks:
+'''
+new = '''    if row.word in taken and False:
+'''
+expect = [
+    "test_impale_does_not_stack",
+    "test_two_levels_take_two_rows",
+    "test_bypass_armour_takes_none_off",
+    "test_armour_is_asked_before_the_location",
+]
+
+[[mutant]]
+id = "MLM81"
+file = "world/melee.py"
+old = '''    taken = []
+    for _ in range(levels):
+        for row in rows:
+            if _allowed(row, blow, taken):
+                blow = row.apply(blow)
+                taken.append(row.word)
+                break
+'''
+new = '''    taken = []
+    start = 0
+    for _ in range(levels):
+        for index in range(start, len(rows)):
+            row = rows[index]
+            if _allowed(row, blow, taken):
+                blow = row.apply(blow)
+                taken.append(row.word)
+                start = index + 1
+                break
+'''
+expect = [
+    "test_the_list_is_read_from_the_top_for_every_level",
+    "test_three_levels_bypass_a_shield_three_times",
+]
+
+[[mutant]]
+id = "MLM82"
+file = "world/melee.py"
+old = '''            armoured = critical and hit and any(
+                defender.armour_at(where) for where in LOCATIONS)
+'''
+new = '''            armoured = critical and hit and defender.armour_at(
+                wounds.location_for(randint(1, 20))) > 0
+'''
+expect = ["test_armour_is_asked_before_the_location"]
+
+[[mutant]]
+id = "MLM83"
+file = "world/melee.py"
+old = '''    Manoeuvre(IMPALE, ATTACK, False, False, gear.IMPALE,
+'''
+new = '''    Manoeuvre(IMPALE, ATTACK, False, False, None,
+'''
+expect = [
+    "test_the_table",
+    "test_a_level_with_nothing_allowed_is_lost",
+    "test_no_critical_rows_without_a_critical",
+]
+
+[[mutant]]
+id = "MLM84"
+file = "world/melee.py"
+old = '''        rolled = max(0, _weapon_damage(weapon, blow.maximised, blow.impale)
+'''
+new = '''        rolled = max(0, _weapon_damage(weapon)
+'''
+expect = [
+    "test_maximise_takes_the_die_at_its_top",
+    "test_impale_takes_the_higher_second",
+    "test_bypass_armour_takes_none_off",
+    "test_the_door_is_handed_what_the_manoeuvre_made",
+    "test_a_critical_spear_against_no_defence",
+    "test_the_built_critical_is_a_critical",
+]
+
+[[mutant]]
+id = "MLM85"
+file = "world/melee.py"
+old = '''            rows = _standing_list(attacker, ATTACK)
+'''
+new = '''            rows = _standing_list(defender, DEFENCE)
+'''
+expect = [
+    "test_maximise_takes_the_die_at_its_top",
+    "test_impale_takes_the_higher_second",
+    "test_impale_takes_the_higher_first",
+    "test_bypass_parry_leaves_a_knife_nothing",
+    "test_bypass_armour_takes_none_off",
+    "test_armour_is_asked_before_the_location",
+    "test_the_door_is_handed_what_the_manoeuvre_made",
+    "test_a_critical_spear_against_no_defence",
+    "test_the_built_critical_is_a_critical",
+    "test_a_parry_bypassed_to_nothing_lets_the_blow_through",
+]
