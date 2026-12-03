@@ -1,0 +1,89 @@
+# ML-T25 -- a fighter in `look` (Close Combat decomposition §9; ML16, MLD10).
+# MLM114-MLM115 are §9's two: the line read from the bare `ndb` record; the
+# target's key formatted. MLM115b-MLM115e are four more, said at ML-T25's
+# STOPP 0, each holding a choice neither of the two touches: the room test,
+# the attacker in no room, *you* to the target, and the line after the held
+# line.
+# Run: python3 tools/mutate.py tools/mutants/ml_t25.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_look after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM114  1 -- the record read past `intent_of`: after the slot moved on
+#           the old record still names the rabbit. The gone and deleted
+#           targets read no line either way, by the room test.
+#   MLM115  5 -- the target's key: *rabbit* for *the rabbit* (the stranger,
+#           the recog, the attacker's own line, the order's last line) and
+#           *Char2* for a broad-shouldered man (the third). The target
+#           itself still reads *you*.
+#   MLM115b 2 -- the room test gone: the target gone from the room and the
+#           deleted target are named. Both nowhere still reads nothing.
+#   MLM115c 1 -- the attacker in no room unasked: with the target in none
+#           too, `None != None` is False and the line is said.
+#   MLM115d 1 -- *you* gone: the target reads its own key.
+#   MLM115e 1 -- the fight's line before the held line: the order.
+
+modules = ["tests.test_melee_look"]
+
+[[mutant]]
+id = "MLM114"
+file = "typeclasses/characters.py"
+old = '''        intent = melee.intent_of(self)
+'''
+new = '''        intent = getattr(self.ndb, melee._INTENT, None)
+'''
+expect = ["test_a_record_whose_slot_moved_on_shows_nothing"]
+
+[[mutant]]
+id = "MLM115"
+file = "typeclasses/characters.py"
+old = '''        whom = "you" if looker == target else target.name_in_sentence(looker)
+'''
+new = '''        whom = "you" if looker == target else target.key
+'''
+expect = [
+    "test_a_stranger_reads_the_attacker_and_the_rabbit",
+    "test_a_looker_who_knows_the_attacker_reads_the_name",
+    "test_a_third_reads_a_character_target_as_it_knows_it",
+    "test_the_attacker_reads_its_own_line",
+    "test_the_line_comes_after_the_clothes_and_the_held_line",
+]
+
+[[mutant]]
+id = "MLM115b"
+file = "typeclasses/characters.py"
+old = '''        if self.location is None or target.location != self.location:
+'''
+new = '''        if self.location is None:
+'''
+expect = [
+    "test_a_target_gone_from_the_room_is_not_named",
+    "test_a_deleted_target_is_not_named",
+]
+
+[[mutant]]
+id = "MLM115c"
+file = "typeclasses/characters.py"
+old = '''        if self.location is None or target.location != self.location:
+'''
+new = '''        if target.location != self.location:
+'''
+expect = ["test_an_attacker_and_a_target_in_no_room"]
+
+[[mutant]]
+id = "MLM115d"
+file = "typeclasses/characters.py"
+old = '''        whom = "you" if looker == target else target.name_in_sentence(looker)
+'''
+new = '''        whom = target.name_in_sentence(looker)
+'''
+expect = ["test_the_target_reads_you"]
+
+[[mutant]]
+id = "MLM115e"
+file = "typeclasses/characters.py"
+old = '''        return "\n".join([desc] + [text for text in (line, fight) if text])
+'''
+new = '''        return "\n".join([desc] + [text for text in (fight, line) if text])
+'''
+expect = ["test_the_line_comes_after_the_clothes_and_the_held_line"]

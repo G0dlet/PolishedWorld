@@ -954,15 +954,18 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def get_display_desc(self, looker, **kwargs):
         """
         The contrib's description and its line of clothes, then one line of
-        what the hands hold (Gear GR-T9, GR5), every name the looker's.
+        what the hands hold (Gear GR-T9, GR5), then one line of whom this
+        body is attacking (Close Combat ML-T25, ML16, MLD10), every name the
+        looker's.
 
         A statue never reaches this: `return_appearance` answers for it
-        first, so a statue shows nothing held. A useless hand shows nothing
-        (GR22): `gear.held` reads it as empty.
+        first, so a statue shows nothing held and no fight. A useless hand
+        shows nothing (GR22): `gear.held` reads it as empty.
         """
         desc = super().get_display_desc(looker, **kwargs)
         line = self._held_line(looker)
-        return f"{desc}\n{line}" if line else desc
+        fight = self._attacking_line(looker)
+        return "\n".join([desc] + [text for text in (line, fight) if text])
 
     def _held_line(self, looker):
         """*X is holding a in the right hand and b in the left hand.*, or ""."""
@@ -979,6 +982,36 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             ]
         name = self.get_display_name(looker)
         return f"{name[:1].upper()}{name[1:]} is holding {' and '.join(parts)}."
+
+    def _attacking_line(self, looker):
+        """
+        *X is attacking Y.*, or "" (Close Combat ML-T25, ML16, MLD10).
+
+        Read from this body's own intent through `melee.intent_of`, so a
+        record whose slot moved on -- a `stop`, a walk, a collapse, a
+        knock-out -- shows nothing, and a body that only defends has no line.
+        The target must still be there, by the beat's test (`_beat`, TR2):
+        a target dead, deleted or gone from the room is not named, though the
+        record holds until the next beat ends it. A deleted target reads no
+        room, so its `pk` is not asked; an attacker in no room shows nothing,
+        since `None != None` is False. Y is the
+        target's `name_in_sentence` as the looker reads it, and *you* to the
+        target itself, as every line of the fight names it. Reads and writes
+        nothing else.
+        """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module's `capital`, so a module-level import is a cycle whenever
+        # this module loads first (the server's order).
+        from world import melee
+
+        intent = melee.intent_of(self)
+        if intent is None:
+            return ""
+        target = intent.target
+        if self.location is None or target.location != self.location:
+            return ""
+        whom = "you" if looker == target else target.name_in_sentence(looker)
+        return f"{capital(self.get_display_name(looker))} is attacking {whom}."
 
     def get_display_things(self, looker, **kwargs):
         """
