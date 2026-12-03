@@ -1,7 +1,7 @@
 """
 The fumble table, and what a fumble costs in time (Close Combat
-Decomposition ML-T20; ML9, MLD7, ML5), and what it does to gear (ML-T21;
-MLD1, OQ-ML6).
+Decomposition ML-T20; ML9, MLD7, ML5), what it does to gear (ML-T21;
+MLD1, OQ-ML6), and *Hit Ally*, a blow on oneself while PV1 stands (ML-T22).
 
 - **TestTheTable** -- the nine rows of core p. 130, row for row; every face
   of the 1D20 falls on one row; which rows are built.
@@ -28,6 +28,14 @@ MLD1, OQ-ML6).
   armour rolls again.
 - **TestTheGearLines** -- only *Drop Weapon* reaches the room; `GIVES_WAY`
   after *Damage Weapon* and after a use that breaks the weapon (ML13, ML19).
+- **TestHitAlly** -- the blow and the door's arguments, `made` None; the
+  Damage Modifier; Unarmed after a drop or a break; armour that stops it
+  opens no door; a vital Major Wound as the door answers it, with no test;
+  *Glancing Blow* the door's own; no lesson; rolled again while player
+  against player is open; the target's door first; a body the target's
+  door moved is not struck.
+- **TestTheSelfBlowLines** -- one line to the room, in each reader's form;
+  the glance; none when the body has spoken; the room the beat hands in.
 
 The table's die is the fumble's own, `world.melee._fumble_die`, given by
 the test through `strike`'s `fumble` or `roll`'s faces; a list too short
@@ -44,10 +52,11 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from world import gear, melee
+from world import gear, haven, hero_points, melee, wounds
 from world.body import LOCATIONS
 from tests.test_melee_beat import heard
-from tests.test_melee_exchange import CHARACTER, DICE, DODGE, START, _Exchange
+from tests.test_melee_exchange import (
+    CHARACTER, CHEST, DICE, DODGE, HEAD, RIGHT_ARM, START, _Exchange)
 
 FUMBLE_DIE = "world.melee._fumble_die"
 ROLL = "world.melee._roll_fumble"
@@ -65,9 +74,10 @@ BOOK = [
     ("unlucky", 19, 19),
     ("doomed", 20, 20),
 ]
-# Stumble (OQ-ML1) and Hit Ally (ML-T22). Drop Weapon, Damage Weapon and Lose
-# Armour are built (ML-T21); with no item and no armour they cannot apply.
-NOT_BUILT = (13, 14, 17, 18)
+# Stumble (OQ-ML1). Drop Weapon, Damage Weapon and Lose Armour are built
+# (ML-T21); with no item and no armour they cannot apply. Hit Ally is built
+# (ML-T22) and always applies while PV1 stands.
+NOT_BUILT = (13, 14)
 
 
 def cap(text):
@@ -78,10 +88,14 @@ class _Fumbles(_Exchange):
     """char1 and char2 Fresh."""
 
     def roll(self, *faces, body=None, item=None, against=None):
-        """One fumble of `body` (char1) on the table, with the faces given."""
+        """
+        One fumble of `body` (char1) on the table, with the faces given: the
+        words, and the blows on itself kept in `self.blows` (ML-T22).
+        """
         with mock.patch(FUMBLE_DIE, side_effect=list(faces)) as self.die:
-            return melee._roll_fumble(melee._Fumbled(
+            words, self.blows = melee._roll_fumble(melee._Fumbled(
                 body or self.char1, self.char2, melee.ATTACK, item, against))
+        return words
 
     def wear(self, prototype_key, char=None):
         """Spawn a piece of armour and put it on char1."""
@@ -108,7 +122,7 @@ class TestTheTable(_Fumbles):
         self.assertEqual(built, {
             "falter": (0, True), "drop weapon": (0, True), "lose balance": (0, True),
             "damage weapon": (0, True), "stumble": (0, False), "lose armour": (0, True),
-            "hit ally": (0, False), "unlucky": (2, False), "doomed": (3, False)})
+            "hit ally": (0, True), "unlucky": (2, False), "doomed": (3, False)})
 
 
 class TestTheRoll(_Fumbles):
@@ -245,7 +259,7 @@ class _Lines(_Fumbles):
 
     def say(self, record):
         with heard(self.char1, self.char2, self.char3) as seen:
-            melee._say(self.char1, self.char2, record)
+            melee._say(self.char1, self.char2, record, self.room1)
         return seen
 
     def name(self, body, reader):
@@ -440,3 +454,175 @@ class TestTheGearLines(_Lines):
         self.assertIn(line, seen[c1])
         self.assertIn(line, seen[c2])
         self.assertNotIn(line, seen[self.char3])
+
+
+class _SelfBlows(_Fumbles):
+    """A blow on oneself, the door's helpers (ML-T22)."""
+
+    def hurt(self, location, short_of):
+        """Damage on char1's `location`, `short_of` points before a Major Wound."""
+        maximum = wounds.maxima_of(self.char1)[location]
+        self.char1.db.body_damage = {location: 2 * maximum - short_of}
+
+    def no_glancing(self):
+        """The switch off, as `hero glancing off` stores it (HE3)."""
+        self.char1.db.hero_glancing_off = True
+
+
+class TestHitAlly(_SelfBlows):
+
+    def test_the_blow_and_the_doors_arguments(self):
+        # MLM100: a `made` handed to the door. MLM102: the blow on the target.
+        self.hold(self.char1, "club")
+        self.drain(self.char2)
+        own, theirs = self.door(self.char1), self.door(self.char2)
+        record = self.strike(d100=(99,), fumble=(17, CHEST), dice=(4,))
+        self.assertEqual(record.attacker_fumbles, (melee.HIT_ALLY,))
+        own.assert_called_once_with(4, location="chest", source=self.char1, made=None)
+        theirs.assert_not_called()
+        (blow,) = record.attacker_blows
+        self.assertEqual((blow.location, blow.rolled, blow.armour, blow.through),
+                         ("chest", 4, 0, 4))
+        self.assertEqual((blow.outcome, self.dice.call_args_list),
+                         ({"dies": False, "wounds": []}, [mock.call(1, 6)]))
+
+    def test_the_damage_modifier_is_added(self):
+        self.set_stats(self.char1, strength=13, siz=13)       # 26: +1D2
+        club = self.hold(self.char1, "club")
+        with mock.patch(DICE, side_effect=[4, 2]) as dice:
+            self.roll(17, CHEST, item=club)
+        self.assertEqual(dice.call_args_list, [mock.call(1, 6), mock.call(1, 2)])
+        self.assertEqual(self.blows[0].rolled, 6)
+
+    def test_a_dropped_club_strikes_unarmed(self):
+        club = self.hold(self.char1, "club")
+        with mock.patch(DICE, side_effect=[3]) as dice:
+            taken = self.roll(20, 5, 17, CHEST, 2, item=club)
+        self.assertEqual(taken, (melee.DOOMED, melee.DROP_WEAPON,
+                                 melee.HIT_ALLY, melee.FALTER))
+        self.assertEqual((dice.call_args_list, self.blows[0].rolled),
+                         ([mock.call(1, 3)], 3))
+
+    def test_a_broken_club_strikes_unarmed(self):
+        club = self.hold(self.char1, "club")
+        club.condition = 0
+        with mock.patch(DICE, side_effect=[2]) as dice:
+            self.roll(17, CHEST, item=club)
+        self.assertEqual(dice.call_args_list, [mock.call(1, 3)])
+
+    def test_armour_that_stops_it_opens_no_door(self):
+        # MLM101: the armour not read.
+        self.hold(self.char1, "club")
+        self.wear("bone_helm")
+        helm = gear.armour_at(self.char1, "head")
+        self.drain(self.char2)
+        door = self.door(self.char1)
+        record = self.strike(d100=(99,), fumble=(17, HEAD), dice=(helm,))
+        door.assert_not_called()
+        self.assertEqual(record.attacker_blows,
+                         (melee.SelfBlow("head", helm, helm, 0, None),))
+
+    def test_a_vital_major_wound_as_the_door_answers_it(self):
+        # No `made`, no test (OQ-WN1): knocked out with the clock, no death at once.
+        self.no_glancing()
+        self.hurt("head", 1)
+        self.drain(self.char2)
+        record = self.strike(d100=(99,), fumble=(17, HEAD), dice=(1,))
+        outcome = record.attacker_blows[0].outcome
+        (wound,) = outcome["wounds"]
+        self.assertEqual((outcome["dies"], wound["level"], wound["unconscious"], wound["clock"]),
+                         (False, wounds.MAJOR, True, True))
+        self.assertEqual(self.char1.location, self.room1)
+
+    def test_glancing_blow_is_the_doors_own(self):
+        self.hurt("right_arm", 1)
+        self.drain(self.char2)
+        record = self.strike(d100=(99,), fumble=(17, RIGHT_ARM), dice=(1,))
+        (wound,) = record.attacker_blows[0].outcome["wounds"]
+        self.assertEqual((wound["glancing"], hero_points.points(self.char1)),
+                         (True, hero_points.START - 1))
+
+    def test_no_test_and_no_lesson(self):
+        self.hurt("right_arm", 3)
+        self.drain(self.char2)
+        with mock.patch.object(self.char1, "attempt_skill_improvement") as improve:
+            record = self.strike(d100=(99,), fumble=(17, RIGHT_ARM), dice=(1,))
+        (wound,) = record.attacker_blows[0].outcome["wounds"]
+        self.assertEqual((wound["level"], wound["test"], wound["state"]),
+                         (wounds.SERIOUS, None, None))
+        improve.assert_not_called()
+
+    def test_rolled_again_while_player_against_player_is_open(self):
+        with mock.patch.object(haven, "PVP_ENABLED", True):
+            self.assertEqual(self.roll(17, 2), (melee.FALTER,))
+        self.assertEqual((self.die.call_count, self.blows), (2, ()))
+
+    def test_the_targets_door_first(self):
+        self.hold(self.char1, "club")
+        self.hold(self.char2, "stone_knife", value=DODGE)
+        door = self.door(self.char2)
+        record = self.strike(d100=(30, 99), fumble=(17, CHEST), dice=(1, 2))
+        self.assertEqual(record.defender_fumbles, (melee.HIT_ALLY,))
+        self.assertEqual([(call.kwargs["source"], call.kwargs["made"]) for call in door.call_args_list],
+                         [(self.char1, record.attack), (self.char2, None)])
+
+    def test_a_body_the_targets_door_moved_is_not_struck(self):
+        self.hold(self.char1, "club")
+        self.hold(self.char2, "stone_knife", value=DODGE)
+        real = self.char2.apply_health_damage
+
+        def moved(*args, **kwargs):
+            answer = real(*args, **kwargs)
+            self.char2.location = self.room2
+            return answer
+
+        with mock.patch.object(self.char2, "apply_health_damage", side_effect=moved) as door:
+            record = self.strike(d100=(30, 99), fumble=(17, CHEST), dice=(1, 2))
+        self.assertEqual(door.call_count, 1)
+        self.assertIsNone(record.defender_blows[0].outcome)
+
+
+class TestTheSelfBlowLines(_Lines, _SelfBlows):
+
+    def heard_self(self, record):
+        """What each of the three reads after the exchange's own line."""
+        seen = self.say(record)
+        return {who: seen[who][1:] for who in (self.char1, self.char2)} | {
+            self.char3: seen[self.char3]}
+
+    def test_one_line_to_the_room(self):
+        c1, c2, c3 = self.char1, self.char2, self.char3
+        self.drain(c2)
+        seen = self.heard_self(self.strike(d100=(99,), fumble=(17, CHEST), dice=(1,)))
+        self.assertEqual(seen[c1], ["You catch yourself with a wild stroke."])
+        self.assertEqual(seen[c2], [f"{cap(self.name(c1, c2))} catches themselves "
+                                    "with a wild stroke."])
+        self.assertEqual(seen[c3], [f"{cap(self.name(c1, c3))} catches themselves "
+                                    "with a wild stroke."])
+
+    def test_the_glance(self):
+        c1 = self.char1
+        self.wear("bone_helm")
+        self.drain(self.char2)
+        seen = self.heard_self(self.strike(d100=(99,), fumble=(17, HEAD), dice=(1,)))
+        self.assertEqual(seen[c1], ["You catch yourself with a wild stroke, "
+                                    "but the blow glances off."])
+        self.assertEqual(len(seen[self.char3]), 1)
+
+    def test_none_when_the_body_has_spoken(self):
+        self.no_glancing()
+        self.hurt("head", 1)
+        self.drain(self.char2)
+        record = self.strike(d100=(99,), fumble=(17, HEAD), dice=(1,))
+        seen = self.say(record)
+        for who in (self.char1, self.char2, self.char3):
+            self.assertFalse([line for line in seen[who] if "wild stroke" in line], who)
+
+    def test_the_room_the_beat_hands_in(self):
+        c1, c3 = self.char1, self.char3
+        self.drain(self.char2)
+        record = self.strike(d100=(99,), fumble=(17, CHEST), dice=(1,))
+        c1.location = self.room2
+        seen = self.say(record)
+        self.assertEqual(seen[c3], [f"{cap(self.name(c1, c3))} catches themselves "
+                                    "with a wild stroke."])

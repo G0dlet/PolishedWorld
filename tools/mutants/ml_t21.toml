@@ -25,6 +25,9 @@
 #          and GIVES_WAY after Damage Weapon. The room's line and the wear's
 #          GIVES_WAY hold.
 
+# ML-T22 (2026-12-03): run again; MLM95 killed by five, ML-T22's dropped
+# club striking unarmed the fifth; the rest as predicted.
+
 modules = ["tests.test_melee_fumbles"]
 
 [[mutant]]

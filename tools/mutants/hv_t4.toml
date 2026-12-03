@@ -25,6 +25,9 @@
 # ML-T4 (2026-11-30, Close Combat MLD11): the line reads `name_in_sentence`;
 # HVM12's and HVM15's `old`, and HVM12's `new`, follow it. The predictions
 # stand: the statue's line with its article still holds no key.
+#
+# ML-T22 (2026-12-03, Close Combat): the switch is read through `pvp_open()`;
+# HVM12's and HVM13's `old` and `new` follow it, the same faults.
 
 modules = ["tests.test_haven"]
 
@@ -58,11 +61,11 @@ id = "HVM12"
 file = "world/haven.py"
 old = '''    if is_haven(attacker.location) or is_haven(target.location):
         return HAVEN_REFUSAL
-    if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
+    if (not pvp_open() and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
         return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
 '''
-new = '''    if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
+new = '''    if (not pvp_open() and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
         return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
     if is_haven(attacker.location) or is_haven(target.location):
@@ -78,10 +81,10 @@ expect = [
 id = "HVM13"
 # `or` for `and` between the two classes: a creature is refused as a player is.
 file = "world/haven.py"
-old = '''    if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
+old = '''    if (not pvp_open() and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
 '''
-new = '''    if (not PVP_ENABLED and (inherits_from(attacker, _CHARACTER)
+new = '''    if (not pvp_open() and (inherits_from(attacker, _CHARACTER)
             or inherits_from(target, _CHARACTER))):
 '''
 expect = [

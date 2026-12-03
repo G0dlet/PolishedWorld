@@ -30,6 +30,8 @@
 # and 1, each as predicted but MLM65, said as 16: the statue's test reads
 # only the line's opening, `$You(defender)`, which the mutant leaves whole;
 # run by hand, the same 15 tests (19 lines with subTests).
+# ML-T22: `_say` takes the exchange's room from the beat; MLM67d's `old`
+# and `new` follow it, the same fault (the attacker's lesson before the line).
 
 modules = [
     "tests.test_melee_lines",
@@ -100,10 +102,10 @@ expect = ["test_a_table_row_or_a_state_wounds"]
 id = "MLM67d"
 file = "world/melee.py"
 old = '''    chosen = _line(record)
-    room = attacker.location
+    if chosen is not None and room is not None:
 '''
 new = '''    _lesson(attacker, record.attacker_improved)
     chosen = _line(record)
-    room = attacker.location
+    if chosen is not None and room is not None:
 '''
 expect = ["test_the_attackers_lesson_after_the_line"]

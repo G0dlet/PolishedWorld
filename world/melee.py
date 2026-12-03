@@ -192,7 +192,9 @@ tests/test_melee_census.py). In this order:
    attacker as `source` and the attack roll as `made`. A helpless body's
    door is handed a critical built at the top of the band for the attack's
    target (`_automatic_critical`), since HB1 rolls no die and ML18 hands
-   the door a roll; the record's `attack` stays None.
+   the door a roll; the record's `attack` stays None. Last, the doors of
+   the fumblers' blows on themselves, the attacker's then the defender's
+   (*Hit Ally*, see THE FUMBLE TABLE).
 
 `Exchange` is the record the lines are chosen from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
@@ -203,7 +205,9 @@ which `_say` hands to `_improvement_feedback`. Resilience's lesson
 is the wound module's (WN8), in the door's answer, under each wound's
 `test` as `improved`. Last, `manoeuvres`: the words of those applied, in
 the order taken, `()` by default; then `attacker_fumbles` and
-`defender_fumbles`, the words each body's table gave, `()` by default.
+`defender_fumbles`, the words each body's table gave, `()` by default;
+then `attacker_blows` and `defender_blows`, each body's `SelfBlow`s, one
+for each *Hit Ally* in its words, `()` by default.
 
 THE MANOEUVRES (ML4, CM1, MLD4, MLD5; ML-T18)
 ---------------------------------------------
@@ -315,10 +319,12 @@ reload ends every fight (CT7): `ndb` and the `delay` die with the process.
 
 THE LINES (ML5, TR3, MLD11; ML-T15)
 -----------------------------------
-    _say(attacker, defender, record)   the exchange's line, then the lessons
+    _say(attacker, defender, record, room)   the exchange's line, then the lessons
 
 The beat says an exchange's line after `exchange` has answered, so it is
-chosen from the whole record, the door's answer with it. One sentence a
+chosen from the whole record, the door's answer with it, in the room the
+beat read before the exchange: a fumbler its own blow killed is elsewhere
+by then (ML-T22). One sentence a
 receiver: attack, defence and outcome together, never two (ML5). Three
 outcomes are whole lines, to the two alone: `MISS` (a stalemate, a miss,
 a parry made against a miss), `DODGED` (an Evade won) and `PARRIED` (a
@@ -388,7 +394,19 @@ rest is dropped and logged.
                       while no piece is there; the outermost piece
                       (`gear.armour_piece_at`) taken off by its own
                       `remove`, quietly, and kept by its bearer (MLD1)
-    Hit Ally          not built (ML-T22): rolled again
+    Hit Ally          a blow on oneself while player against player is shut
+                      (`haven.pvp_open()`, PV1): the book's *if no ally
+                      within reach, hit self instead*. The item that
+                      fumbled if still in the hand and usable, else
+                      Unarmed's 1D3, and the Damage Modifier; a location on
+                      the fumble's own die and the body's `armour_at` there.
+                      Rolled in the row, as a `SelfBlow`; its door opened by
+                      `exchange` after the target's (ML6), `made` None, so
+                      no Resilience test (OQ-WN1); *Glancing Blow* is the
+                      door's own (HE2). Only while the body stands in the
+                      exchange's room. No manoeuvre, parry or wear. The day
+                      PV1 opens, the row needs its ally, which is not
+                      built: it is rolled again
     Stumble           not built until the prone state is (OQ-ML1, ML10)
 
 Drop Weapon and Damage Weapon ask for the item still in the hand and
@@ -398,7 +416,10 @@ dropped twice; Evade and empty hands have no item, and roll again.
 Each row carried out that has a line says it to the two (ML5): one line a
 row, after the exchange's own and before the lessons -- ML5's *never two*
 is the exchange's telling, as the lessons' are their own. Only *Drop
-Weapon* reaches the room: a weapon on the ground is anyone's to see. The
+Weapon* and *Hit Ally* reach the room: a weapon on the ground is anyone's
+to see, and so is a body that wounds itself. *Hit Ally*'s line is
+`HIT_SELF`, or `HIT_SELF_GLANCES` when the armour took it all, and none
+when the door's answer says the body has spoken (ML18, MLD11). The
 item is named to each reader (`{item}`); the piece of armour is not.
 *Unlucky* and *Doomed* have no line: the rows they give speak. Then a
 weapon or a parrying item the exchange broke, by a use or by *Damage
@@ -407,7 +428,6 @@ Unarmed. A fumble teaches nothing.
 
 NOT HERE YET
 ------------
-    a fumble's blow *Hit Ally* (ML-T22)
     wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
                     `attack` read no ML14 clock until ML-T23 gives its
                     reader
@@ -968,6 +988,12 @@ DROPPED = ("$You(fumbler) $conj(lose, fumbler) hold of the {item}, "
            "and it falls to the ground.")
 JARRED = "The {item} jars hard in $your(fumbler) grip."
 LOOSENED = "A strap gives, and $you(fumbler) $conj(lose, fumbler) a piece of armour."
+# *Hit Ally* on oneself (ML-T22), to the room; the glance when the armour
+# took it all. The reflexive through `$pron`, never the name twice.
+HIT_SELF = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
+            "with a wild stroke.")
+HIT_SELF_GLANCES = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
+                    "with a wild stroke, but the blow glances off.")
 # A weapon or a parrying item the exchange broke (ML13, ML19), to the two.
 GIVES_WAY = "The {item} cracks and gives way."
 
@@ -1011,6 +1037,22 @@ class FumbleRow(NamedTuple):
     apply: object
     line: str | None
     to_room: bool
+
+
+class SelfBlow(NamedTuple):
+    """
+    *Hit Ally*'s blow on the fumbler while PV1 stands (ML9, ML-T22): rolled
+    when the row is taken, its door opened by `exchange` after the target's
+    (ML6). The location, the damage rolled, the armour there and what got
+    through; `outcome`, the door's answer, None until it is opened or when
+    nothing got through.
+    """
+
+    location: str
+    rolled: int
+    armour: int
+    through: int
+    outcome: dict | None = None
 
 
 def _fumble_die(sides):
@@ -1083,6 +1125,32 @@ def _lose_armour(fumbled):
                    f"rolls for {fumbled.body.dbref}")
 
 
+def _hits_self(fumbled):
+    """
+    *Hit Ally* applies while player against player is shut (PV1): the book's
+    *if no ally within reach, hit self instead* (ML9). The day PV1 opens the
+    row needs its ally, which is not built, so it is rolled again.
+    """
+    return not haven.pvp_open()
+
+
+def _hit_self(fumbled):
+    """
+    *Hit Ally* on oneself (core p. 130; ML9): a blow's damage -- the item
+    that fumbled if it is still in the hand and usable, else Unarmed's 1D3,
+    and the Damage Modifier, never below 0 -- on a Hit Location rolled on
+    the fumble's own die, less the body's armour there. No manoeuvre, no
+    parry, no wear. Rolled now, in the table's order; the door is
+    `exchange`'s, after the target's (ML6).
+    """
+    body = fumbled.body
+    striking = fumbled.item if _in_hand(fumbled) else None
+    rolled = max(0, _weapon_damage(striking) + _damage_modifier(body))
+    location = wounds.location_for(_fumble_die(20))
+    armour = body.armour_at(location)
+    return SelfBlow(location, rolled, armour, max(0, rolled - armour))
+
+
 FUMBLES = (
     FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
     FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
@@ -1090,7 +1158,7 @@ FUMBLES = (
     FumbleRow(DAMAGE_WEAPON, 10, 12, 0, _in_hand, _damage_weapon, JARRED, False),
     FumbleRow(STUMBLE, 13, 14, 0, None, None, None, False),
     FumbleRow(LOSE_ARMOUR, 15, 16, 0, _wears_armour, _lose_armour, LOOSENED, False),
-    FumbleRow(HIT_ALLY, 17, 18, 0, None, None, None, False),
+    FumbleRow(HIT_ALLY, 17, 18, 0, _hits_self, _hit_self, HIT_SELF, True),
     FumbleRow(UNLUCKY, 19, 19, 2, None, None, None, False),
     FumbleRow(DOOMED, 20, 20, 3, None, None, None, False),
 )
@@ -1115,12 +1183,14 @@ def _roll_fumble(fumbled):
     logged: the fumble keeps what it did.
 
     Returns:
-        tuple[str]: the words rolled and carried out, in order, *unlucky*
-            and *doomed* among them.
+        tuple: `(words, blows)` -- the words rolled and carried out, in
+            order, *unlucky* and *doomed* among them; and what the rows
+            carried out answered, in order: a `SelfBlow` for each *Hit
+            Ally*, whose door is the caller's (ML6).
     """
     if not fumbled.body.rolls_fumble_table():
-        return ()
-    taken = []
+        return (), ()
+    taken, blows = [], []
     owed, inside = 1, False
     for _ in range(FUMBLE_ROLLS):
         if not owed:
@@ -1133,14 +1203,33 @@ def _roll_fumble(fumbled):
             continue
         if row.apply is None or not row.applies(fumbled):
             continue
-        row.apply(fumbled)
+        done = row.apply(fumbled)
+        if done is not None:
+            blows.append(done)
         taken.append(row.word)
         owed -= 1
     else:
         if owed:
             logger.log_err(f"melee: the fumble table gave no row in {FUMBLE_ROLLS} "
                            f"rolls for {fumbled.body.dbref}")
-    return tuple(taken)
+    return tuple(taken), tuple(blows)
+
+
+def _land(body, room, blows):
+    """
+    Open the fumbler's door for each blow on itself that got through (ML-T22),
+    `made` None: a fumble is no successful roll, so no Resilience test
+    (OQ-WN1). Only while the body stands in the exchange's room: a death
+    moves it, and a second blow would wound a new life. Answers the blows
+    with each door's answer in `outcome`.
+    """
+    landed = []
+    for blow in blows:
+        if blow.through > 0 and body.location == room:
+            blow = blow._replace(outcome=body.apply_health_damage(
+                blow.through, location=blow.location, source=body, made=None))
+        landed.append(blow)
+    return tuple(landed)
 
 
 class Exchange(NamedTuple):
@@ -1170,6 +1259,8 @@ class Exchange(NamedTuple):
     manoeuvres: tuple = ()
     attacker_fumbles: tuple = ()
     defender_fumbles: tuple = ()
+    attacker_blows: tuple = ()
+    defender_blows: tuple = ()
 
 
 def _skill_value(body, style):
@@ -1306,6 +1397,7 @@ def exchange(attacker, defender):
     style, weapon = held.style, held.main
     if not spend(attacker):
         return None
+    room = attacker.location
     defence, parry, parry_style = _defence(defender, weapon)
     mods = modifiers(attacker, defender, weapon, parry)
     value = _skill_value(attacker, style)
@@ -1377,12 +1469,13 @@ def exchange(attacker, defender):
         _put_off(defender, 1)
     # ML9: a fumbled roll rolls the table, the attacker's first; its rows
     # write the hold and the pool, before the door (ML6).
-    attacker_fumbles = defender_fumbles = ()
+    attacker_fumbles = defender_fumbles = attacker_blows = defender_blows = ()
     if attack is not None and attack["result"] == skillcheck.FUMBLE:
-        attacker_fumbles = _roll_fumble(_Fumbled(
+        attacker_fumbles, attacker_blows = _roll_fumble(_Fumbled(
             attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
     if defended is not None and defended["result"] == skillcheck.FUMBLE:
-        defender_fumbles = _roll_fumble(_Fumbled(defender, attacker, defence, parry))
+        defender_fumbles, defender_blows = _roll_fumble(
+            _Fumbled(defender, attacker, defence, parry))
     # ML20: each body's own roll, and only one that won. `meaningful` is the
     # default: no floor makes a blow routine, as a recipe's does, and CS4's
     # 30-second gate per skill keeps a blow a second from teaching a second.
@@ -1395,11 +1488,15 @@ def exchange(attacker, defender):
     if through > 0:
         outcome = defender.apply_health_damage(
             through, location=location, source=attacker, made=made)
+    # ML-T22: a fumbler's blow on itself, after the target's door, the
+    # attacker's first; each door may run a death's hooks (ML6).
+    attacker_blows = _land(attacker, room, attacker_blows)
+    defender_blows = _land(defender, room, defender_blows)
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
-                    attacker_fumbles, defender_fumbles)
+                    attacker_fumbles, defender_fumbles, attacker_blows, defender_blows)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
@@ -1703,20 +1800,31 @@ def _lesson(body, result):
             body.msg(text)
 
 
-def _fumble_lines(room, fumbler, other, words, item):
+def _fumble_lines(room, fumbler, other, words, item, blows=()):
     """
     One line for each row carried out that has one (ML9), to the two
     alone unless the row changes something the room should read (ML5).
     `item` is what fumbled, named to each reader where a line asks.
+    `blows` are the fumbler's blows on itself, one for each *Hit Ally* in
+    order: the glance when the armour took it all, and no line when the
+    door's answer says the body has spoken (ML18, MLD11).
     """
+    blows = iter(blows)
     for word in words:
         row = _FUMBLE[word]
         if row.line is None:
             continue
+        line = row.line
+        if word == HIT_ALLY:
+            blow = next(blows)
+            if _spoken(blow.outcome):
+                continue
+            if blow.through == 0:
+                line = HIT_SELF_GLANCES
         others = None if row.to_room else [
             obj for obj in room.contents if obj != fumbler and obj != other]
         room.msg_contents(
-            row.line, from_obj=fumbler, exclude=others,
+            line, from_obj=fumbler, exclude=others,
             mapping={"fumbler": names.InSentence(fumbler), "item": item})
 
 
@@ -1732,16 +1840,16 @@ def _gave_way(room, holder, other, item):
         exclude=[obj for obj in room.contents if obj != holder and obj != other])
 
 
-def _say(attacker, defender, record):
+def _say(attacker, defender, record, room):
     """
     The exchange's line, to the two or to the room (ML5, TR3), then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
-    Resilience test's (ML20, WN8).
+    Resilience test's (ML20, WN8). `room` is the exchange's, read before
+    it: a fumbler its own blow killed stands elsewhere now (ML-T22).
     """
     chosen = _line(record)
-    room = attacker.location
     if chosen is not None and room is not None:
         text, to_room = chosen
         others = None if to_room else [
@@ -1751,8 +1859,10 @@ def _say(attacker, defender, record):
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
     if room is not None:
-        _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon)
-        _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry)
+        _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
+                      record.attacker_blows)
+        _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry,
+                      record.defender_blows)
         _gave_way(room, attacker, defender, record.weapon)
         _gave_way(room, defender, attacker, record.parry)
     _lesson(attacker, record.attacker_improved)
@@ -1801,9 +1911,10 @@ def _beat(char, marker):
     result = None
     if _may_attack(char):
         try:
+            room = char.location
             result = exchange(char, target)
             if result is not None:
-                _say(char, target, result)
+                _say(char, target, result, room)
         except Exception:
             logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
             _end(char, marker, BROKEN_OFF)

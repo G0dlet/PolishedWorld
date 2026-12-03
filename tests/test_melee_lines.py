@@ -111,7 +111,7 @@ class _Lines(_Beat):
         """`_say` for one record; each reader's lines, in order."""
         defender = defender or self.char2
         with heard(self.char1, defender, self.char3, self.char4) as seen:
-            melee._say(self.char1, defender, rec)
+            melee._say(self.char1, defender, rec, self.room1)
         return seen
 
     def name(self, body, reader):

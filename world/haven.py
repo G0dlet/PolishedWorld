@@ -28,8 +28,10 @@ is to be told. It asks the haven first -- the attacker's room or the
 target's, so a shot into a haven and out of one are both refused -- and
 player against player second, while `PVP_ENABLED` is False (PV1). It sends
 nothing and writes nothing: the caller sends the line, and a creature that
-attacks has nobody to tell. `PVP_ENABLED` is read here and nowhere else;
-`tests/test_haven.py`'s census holds that, and another test that it is False.
+attacks has nobody to tell. `PVP_ENABLED` is read here and nowhere else,
+by `pvp_open()` alone, which the guard and a fumble's *Hit Ally* ask
+(Close Combat ML-T22); `tests/test_haven.py`'s census holds that, and
+another test that it is False.
 
 This module imports nothing of the game's, so that `typeclasses/corpse.py`
 (HV-T2) and anything else can import it without a cycle. A player character
@@ -41,7 +43,7 @@ from evennia.utils.utils import inherits_from
 
 # PV1: a player character cannot attack another, anywhere. Built and switched
 # off, the form SEVERED_ENABLED has (world/wounds.py:72; HV5): only
-# `attack_refusal` reads it, and tests patch this module's attribute. PV6:
+# `pvp_open` reads it, and tests patch this module's attribute. PV6:
 # opening player against player is a decision of its own, later. It needs
 # the haven in service, the series note *law/crime/bounties* written, and the
 # statue question answered (Combat Design §4.2). True never opens a haven.
@@ -79,6 +81,20 @@ def is_haven(room):
     return bool(room.db.is_haven)
 
 
+def pvp_open():
+    """
+    Whether player against player is open (PV1): the switch's one reader.
+
+    Returns:
+        bool: `PVP_ENABLED`, read at the call, so a patched value counts
+        at once.
+
+    The guard asks it, and a fumble's *Hit Ally* (Close Combat ML-T22),
+    which lands on the fumbler while this answers False.
+    """
+    return bool(PVP_ENABLED)
+
+
 def attack_refusal(attacker, target):
     """
     Whether `attacker` may begin an attack on `target` (HV1, HV7).
@@ -97,7 +113,7 @@ def attack_refusal(attacker, target):
     """
     if is_haven(attacker.location) or is_haven(target.location):
         return HAVEN_REFUSAL
-    if (not PVP_ENABLED and inherits_from(attacker, _CHARACTER)
+    if (not pvp_open() and inherits_from(attacker, _CHARACTER)
             and inherits_from(target, _CHARACTER)):
         return PVP_REFUSAL.format(name=target.name_in_sentence(attacker))
     return None

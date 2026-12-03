@@ -25,6 +25,13 @@
 # faces and the guard's test rolls Stumble's 13, not Damage Weapon's 12; MLM89
 # is killed by the same three. MLM92 is killed by two more, ML-T21's Doomed.
 
+# ML-T22: Hit Ally is built, so `NOT_BUILT` is Stumble's faces alone, and
+# `_roll_fumble` keeps what a row answers (`done = row.apply(fumbled)`);
+# MLM89's `old` and `new` are rewritten for that line, the same fault.
+# Run again (2026-12-03): MLM89 still killed by the same three (candidate
+# 120); MLM92 by seven, ML-T22's Doomed (a dropped club strikes unarmed) and
+# ML-T21's two among them; the rest as before.
+
 modules = ["tests.test_melee_fumbles"]
 
 [[mutant]]
@@ -32,11 +39,11 @@ id = "MLM89"
 file = "world/melee.py"
 old = '''        if row.apply is None or not row.applies(fumbled):
             continue
-        row.apply(fumbled)
+        done = row.apply(fumbled)
 '''
 new = '''        if row.apply is not None and not row.applies(fumbled):
             continue
-        row.apply and row.apply(fumbled)
+        done = row.apply and row.apply(fumbled)
 '''
 expect = [
     "test_stumble_is_rolled_again",

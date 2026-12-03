@@ -39,8 +39,9 @@ WHAT IS WORTH TESTING HERE
    stranger's case would read the statue's name. Both lines are written out
    by hand once, so a reword is a decision.
 7. **The guard sends nothing** (HV7): the caller sends the line.
-8. **`PVP_ENABLED` is read in `world/haven.py` alone, and is False**
-   (`TestPvpCensus`, HV5, PV6), with fixtures for the census's walk.
+8. **`PVP_ENABLED` is read in `world/haven.py` alone, by `pvp_open()`,
+   and is False** (`TestPvpCensus`, HV5, PV6; Close Combat ML-T22), with
+   fixtures for the census's walk; `pvp_open()` follows the switch.
 
 What the seed writes is `tests/test_seeding.py`'s: each seeded room through
 `is_haven`, the Attribute on the haven alone, and a re-seed that leaves the
@@ -345,9 +346,10 @@ class TestPvpCensus(TestCase):
     def test_only_the_guard_reads_the_constant(self):
         self.assertEqual(
             pvp_census(), {"world/haven.py"},
-            "HV5: PVP_ENABLED is read by world.haven.attack_refusal alone; "
-            "whoever wants to know whether an attack may begin asks "
-            "attack_refusal, or says why here.",
+            "HV5: PVP_ENABLED is read by world.haven.pvp_open alone, which "
+            "attack_refusal and a fumble's Hit Ally ask (ML-T22); whoever "
+            "wants to know whether an attack may begin asks attack_refusal, "
+            "or says why here.",
         )
 
     def test_player_against_player_is_switched_off(self):
@@ -358,6 +360,11 @@ class TestPvpCensus(TestCase):
             "written, and the statue question answered (Combat Design §4.2). "
             "The commit that opens it changes this test and says so.",
         )
+
+    def test_pvp_open_follows_the_switch(self):
+        self.assertIs(haven.pvp_open(), False)
+        with mock.patch.object(haven, "PVP_ENABLED", True):
+            self.assertIs(haven.pvp_open(), True)
 
     def test_each_form_of_the_constant_is_found(self):
         self.assertEqual(pvp_reaches(ast.parse(textwrap.dedent('''

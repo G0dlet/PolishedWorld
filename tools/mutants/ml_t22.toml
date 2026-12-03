@@ -1,0 +1,70 @@
+# ML-T22 -- a fumble's Hit Ally, a blow on oneself while PV1 stands (Close
+# Combat decomposition §9; ML9, PV1, OQ-WN1). MLM100-MLM102 are §9's three:
+# a `made` handed to the door; the armour not read; the blow on the target.
+# Run: python3 tools/mutate.py tools/mutants/ml_t22.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_fumbles after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM100 6 -- the door handed a critical built as a helpless body's is: the
+#          door's arguments; the target's door first (the second call's
+#          `made`); and four that reach a wound, whose Resilience test asks
+#          the d100 for a face the test did not give -- the vital Major
+#          Wound, Glancing Blow, no test and no lesson, and no line when
+#          the body has spoken. A blow that leaves the location above 0
+#          makes no test, so the lines' tests hold.
+#   MLM101 2 -- the armour that stops it now opens the door, and the glance
+#          is said as a blow.
+#   MLM102 5 -- the attacker's blow on the defender: the door's arguments;
+#          the vital Major Wound, Glancing Blow and no test find no wound on
+#          a defender with none; and the line is said, the defender not
+#          having spoken. The defender's own blows are untouched, so the
+#          target's door first and the moved body hold.
+
+modules = ["tests.test_melee_fumbles"]
+
+[[mutant]]
+id = "MLM100"
+file = "world/melee.py"
+old = '''                blow.through, location=blow.location, source=body, made=None))
+'''
+new = '''                blow.through, location=blow.location, source=body,
+                made=_automatic_critical(50)))
+'''
+expect = [
+    "test_the_blow_and_the_doors_arguments",
+    "test_the_targets_door_first",
+    "test_a_vital_major_wound_as_the_door_answers_it",
+    "test_glancing_blow_is_the_doors_own",
+    "test_no_test_and_no_lesson",
+    "test_none_when_the_body_has_spoken",
+]
+
+[[mutant]]
+id = "MLM101"
+file = "world/melee.py"
+old = '''    armour = body.armour_at(location)
+    return SelfBlow(location, rolled, armour, max(0, rolled - armour))
+'''
+new = '''    armour = 0
+    return SelfBlow(location, rolled, armour, max(0, rolled - armour))
+'''
+expect = [
+    "test_armour_that_stops_it_opens_no_door",
+    "test_the_glance",
+]
+
+[[mutant]]
+id = "MLM102"
+file = "world/melee.py"
+old = '''    attacker_blows = _land(attacker, room, attacker_blows)
+'''
+new = '''    attacker_blows = _land(defender, room, attacker_blows)
+'''
+expect = [
+    "test_the_blow_and_the_doors_arguments",
+    "test_a_vital_major_wound_as_the_door_answers_it",
+    "test_glancing_blow_is_the_doors_own",
+    "test_no_test_and_no_lesson",
+    "test_none_when_the_body_has_spoken",
+]
