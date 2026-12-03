@@ -262,6 +262,12 @@ class CmdCraftGated(CmdCraft):
         # the room what was being made. A craft stopped with `stop` ends in
         # place and the room is told nothing; that gap is left as it is
         # (ML-T5's STOPP 0, val 5), and rest alone has an on_interrupt.
+        #
+        # A running Major Wound's clock forbids a craft (ML14; Close Combat
+        # ML-T23), asked here, before the slot, after the courtesy checks:
+        # what a recipe needs stays readable, since reading is not crafting.
+        if caller.refuse_if_out_of_the_fight():
+            return
         if timed_actions.start(
             caller,
             "craft",

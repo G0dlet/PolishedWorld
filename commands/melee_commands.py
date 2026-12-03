@@ -15,8 +15,8 @@ A refused attacker has spent nothing: no die, no stamp, no line to the
 room. So everything that costs lies in `melee.begin`, after the slot is
 taken, and `attack` asks first, in this order:
 
-1. The body's own bars: `refuse_if_collapsed` (HB2). ML14's clock is not
-   read until ML-T23 gives its reader (`world/melee.py`, NOT HERE YET).
+1. The body's own bars: `refuse_if_collapsed` (HB2), then a running Major
+   Wound's clock, `refuse_if_out_of_the_fight` (ML14; ML-T23).
 2. A target named at all.
 3. The search and the room, `names.find_other` (MLD11, ML17; ML-T16):
    `me` and `self`, then the room's contents without the caller, then
@@ -157,6 +157,8 @@ class CmdAttack(Command):
         """
         caller = self.caller
         if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
             return
         text = self.args.strip()
         if not text:

@@ -2174,6 +2174,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.arm_collapse()
         return True
 
+    def refuse_if_out_of_the_fight(self):
+        """
+        Refuse what a running Major Wound's clock forbids (ML14; Close
+        Combat ML-T23): `attack`, `hunt`, `work` and `craft` ask it, after
+        `refuse_if_collapsed`, so a body a wound keeps out hears
+        `wounds.OUT_COLD` instead. `treat`, the walk and speech do not ask
+        it (HL8). Arms nothing and leaves the slot as it was.
+
+        Returns:
+            bool: True when refused (the caller returns), False otherwise.
+        """
+        if not wounds.out_of_the_fight(self):
+            return False
+        self.msg(wounds.BLEEDING_TOO_FAST)
+        return True
+
     def at_pre_move(self, destination, move_type="move", **kwargs):
         """
         Refuse a collapsed body's walk (S3.4); otherwise interrupt whatever

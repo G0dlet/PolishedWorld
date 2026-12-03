@@ -192,9 +192,17 @@ tests/test_melee_census.py). In this order:
    attacker as `source` and the attack roll as `made`. A helpless body's
    door is handed a critical built at the top of the band for the attack's
    target (`_automatic_critical`), since HB1 rolls no die and ML18 hands
-   the door a roll; the record's `attack` stays None. Last, the doors of
+   the door a roll; the record's `attack` stays None. Then the doors of
    the fumblers' blows on themselves, the attacker's then the defender's
    (*Hit Ally*, see THE FUMBLE TABLE).
+8. After every door, what each answered does to its own body (`_shaken`;
+   ML14, ML18; ML-T23), the target's first, then each blow on oneself:
+   *Stunned* among a creature's `effects` forfeits 1D3 Combat Actions
+   (`forfeit`), and each Serious Wound among a character's `wounds` puts
+   its next blow off 1D3 beats (`_put_off`), defence untouched -- a
+   Serious Wound from a fumble too, since the book's rule is the wound's.
+   The die is the wound's own, `_wound_die`. Nothing for a blow that
+   kills or a body gone from the room. The other keys wait for DR.
 
 `Exchange` is the record the lines are chosen from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
@@ -293,8 +301,10 @@ a macro cannot roll the Initiative again.
 form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's `pk` and room (TR2); the guard,
 `haven.attack_refusal` (MLD2); the attacker's own `is_helpless`, which
-wakes no one; the hold, `ndb.melee_hold_until`, which strikes nothing and
-calls again at its time (MLD7); the setting, `tactics_of` (CT5, ML12):
+wakes no one; a running Major Wound's clock, `wounds.out_of_the_fight`,
+which ends the fight with `wounds.BLEEDING_TOO_FAST` (ML14; ML-T23); the
+hold, `ndb.melee_hold_until`, which strikes nothing and calls again at its
+time (MLD7); the setting, `tactics_of` (CT5, ML12):
 under GUARDED the beat attacks only when a Combat Action is left after it
 (for a pool of one, when it is full), under AGGRESSIVE whenever one is
 there, and a beat that does not attack says nothing; one `exchange` and
@@ -309,7 +319,8 @@ the target reading *you* (CT3); `TURNED` at a change of target, to the
 whole room, naming the old target and the new (`BEGUN` when the old is
 deleted or gone from the room, since it cannot be named); `BROKEN_OFF`, the slot's `interrupt_msg`,
 for a walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted
-or in another room; the guard's own line for a haven; and the room's
+or in another room; the guard's own line for a haven;
+`wounds.BLEEDING_TOO_FAST` for a clock that runs (ML14); and the room's
 `STOPPED` at every end but a death, whose lines are the body's (ML18). A
 beat that finds the attacker helpless, logged out or with an old marker
 ends without a line: what put it there has already spoken, or nobody is
@@ -428,9 +439,6 @@ Unarmed. A fumble teaches nothing.
 
 NOT HERE YET
 ------------
-    wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
-                    `attack` read no ML14 clock until ML-T23 gives its
-                    reader
     a player's defence
                     no caller in play before DR (§12 of the
                     decomposition): ML12's choice for a character, and
@@ -457,6 +465,7 @@ from evennia.utils.utils import delay
 
 from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
 from world.body import LOCATIONS, derived
+from world.creature_wounds import STUNNED
 
 _SHIELD = "shield"
 
@@ -1060,6 +1069,11 @@ def _fumble_die(sides):
     return randint(1, sides)
 
 
+def _wound_die(sides):
+    """A wound's own die, *Stunned*'s 1D3 and a Serious Wound's (ML14, ML18). Tests patch this."""
+    return randint(1, sides)
+
+
 def _has_pool(fumbled):
     """A body with a pool, and so a beat (`beat_seconds` is None without one)."""
     return pool_size(fumbled.body) > 0
@@ -1230,6 +1244,25 @@ def _land(body, room, blows):
                 blow.through, location=blow.location, source=body, made=None))
         landed.append(blow)
     return tuple(landed)
+
+
+def _shaken(body, room, outcome):
+    """
+    What one door's answer does to its body's next blows (ML-T23):
+    *Stunned* among a creature's `effects` forfeits 1D3 Combat Actions, the
+    pool and the defence with it (ML18, MLD7); each Serious Wound among a
+    character's `wounds` puts its next blow off 1D3 beats, defence
+    untouched (ML14), whatever made it -- a blow on oneself too. The other
+    keys wait for DR. Nothing for no answer, a blow that kills, or a body
+    no longer in the exchange's room: a death moves it, as in `_land`.
+    """
+    if outcome is None or outcome.get("dies") or not body.pk or body.location != room:
+        return
+    if STUNNED in outcome.get("effects", ()):
+        forfeit(body, _wound_die(3))
+    for wound in outcome.get("wounds", ()):
+        if wound["level"] == wounds.SERIOUS:
+            _put_off(body, _wound_die(3))
 
 
 class Exchange(NamedTuple):
@@ -1492,6 +1525,13 @@ def exchange(attacker, defender):
     # attacker's first; each door may run a death's hooks (ML6).
     attacker_blows = _land(attacker, room, attacker_blows)
     defender_blows = _land(defender, room, defender_blows)
+    # ML-T23: what each door answered does to its body's next blows, read
+    # after every door, the target's first: no write between two doors (ML6).
+    _shaken(defender, room, outcome)
+    for blow in attacker_blows:
+        _shaken(attacker, room, blow.outcome)
+    for blow in defender_blows:
+        _shaken(defender, room, blow.outcome)
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
@@ -1623,9 +1663,13 @@ def _put_off(body, beats):
     """
     Put off a body's next attack by `beats` of its own beat (MLD7): the
     hold becomes now plus that, unless it already stands later. Evade's
-    price writes it (ML12), and *Falter* and a wound's 1D3 will.
+    price writes it (ML12), *Falter* (ML9) and a Serious Wound's 1D3
+    (ML14, ML-T23). A body with no pool has no beat, and so no hold.
     """
-    until = _now() + beats * beat_seconds(body)
+    seconds = beat_seconds(body)
+    if seconds is None:
+        return
+    until = _now() + beats * seconds
     current = getattr(body.ndb, _HOLD, None)
     if current is None or until > current:
         setattr(body.ndb, _HOLD, until)
@@ -1903,6 +1947,9 @@ def _beat(char, marker):
         return
     if char.is_helpless():
         timed_actions.claim(char, marker)
+        return
+    if wounds.out_of_the_fight(char):
+        _end(char, marker, wounds.BLEEDING_TOO_FAST)
         return
     until = getattr(char.ndb, _HOLD, None)
     if until is not None and until > _now():

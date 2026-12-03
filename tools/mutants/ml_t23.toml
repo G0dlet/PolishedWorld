@@ -1,0 +1,154 @@
+# ML-T23 -- what a wound does to a fight (Close Combat decomposition §9;
+# ML14, ML18, OQ-HL3, HB2). MLM103-MLM108 are §9's six: Stunned on the
+# attacker; the 1D3 from the pool for a character; the ban read from the
+# state and not the clock; `treat` banned; the walk banned; a fixed 1 for the
+# 1D3. MLM108b-MLM108e are four more, said at ML-T23's STOPP 0, each holding
+# a choice none of the six touches: the hold's guard for a body with no pool,
+# a blow that kills, `hunt`'s collapse (HB2) and the beat's ban.
+# Run: python3 tools/mutate.py tools/mutants/ml_t23.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_wounds after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM103  4 -- the target's answer read on the attacker: Stunned's pool,
+#           the attacker's pool, the Serious Wound's hold and the pool left
+#           as the Evade left it. A Major Wound, a blow on oneself (no hit)
+#           and `_shaken` called by hand hold.
+#   MLM104  4 -- a Serious Wound's 1D3 forfeited from the pool: no hold on
+#           the target, the pool lower, no hold on the fumbler, none for two
+#           wounds. A body with no pool keeps no hold either way.
+#   MLM105  9 -- the stored states read: the four of TestOutOfTheFight, the
+#           four commands (a clock with no state) and the beat's clock. The
+#           blow on oneself stores *maimed* with its clock, so its fight
+#           ends either way; `treat`, the walk and a senseless body hold.
+#   MLM106  1 -- `treat me` refused.
+#   MLM107  1 -- the walk refused.
+#   MLM108  4 -- a fixed 1 for the Serious Wound's 1D3: the die unasked and
+#           one beat, against three, three, two and three.
+#   MLM108b 1 -- the guard gone: a body with no pool raises TypeError.
+#   MLM108c 1 -- `dies` unread: a killing Stunned asks the die.
+#   MLM108d 1 -- `hunt` asks no collapse: the collapsed hunter rolls.
+#   MLM108e 2 -- the beat's ban gone: the clock and the blow on oneself both
+#           strike on.
+
+modules = ["tests.test_melee_wounds"]
+
+[[mutant]]
+id = "MLM103"
+file = "world/melee.py"
+old = '''    _shaken(defender, room, outcome)
+'''
+new = '''    _shaken(attacker, room, outcome)
+'''
+expect = ["test_stunned_forfeits_the_wounds_die", "test_the_attackers_pool_stands",
+          "test_a_serious_wound_puts_the_next_blow_off",
+          "test_the_pool_and_the_defence_are_untouched"]
+
+[[mutant]]
+id = "MLM104"
+file = "world/melee.py"
+old = '''            _put_off(body, _wound_die(3))
+'''
+new = '''            forfeit(body, _wound_die(3))
+'''
+expect = ["test_a_serious_wound_puts_the_next_blow_off",
+          "test_the_pool_and_the_defence_are_untouched",
+          "test_a_serious_wound_on_oneself_puts_the_fumbler_off",
+          "test_two_wounds_two_dice_the_later_time"]
+
+[[mutant]]
+id = "MLM105"
+file = "world/wounds.py"
+old = '''    return bool(clocks_of(char))
+'''
+new = '''    return bool(states_of(char))
+'''
+expect = ["test_a_clock_puts_the_body_out", "test_a_maimed_location_with_no_clock_does_not",
+          "test_a_vital_clock_stopped_leaves_ml15s_penalty",
+          "test_an_arms_clock_stopped_leaves_its_hand_empty",
+          "test_attack_is_refused", "test_hunt_is_refused", "test_work_is_refused",
+          "test_craft_is_refused", "test_a_clock_ends_the_fight_at_the_next_beat"]
+
+[[mutant]]
+id = "MLM106"
+file = "commands/healing_commands.py"
+old = '''        caller = self.caller
+        text, location, line = parse_target(self.args)
+        if line is None and not text:
+'''
+new = '''        caller = self.caller
+        if caller.refuse_if_out_of_the_fight():
+            return
+        text, location, line = parse_target(self.args)
+        if line is None and not text:
+'''
+expect = ["test_treat_me_begins"]
+
+[[mutant]]
+id = "MLM107"
+file = "typeclasses/characters.py"
+old = '''        if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+'''
+new = '''        if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+        if move_type == "traverse" and self.refuse_if_out_of_the_fight():
+            return False
+'''
+expect = ["test_the_walk_is_taken"]
+
+[[mutant]]
+id = "MLM108"
+file = "world/melee.py"
+old = '''            _put_off(body, _wound_die(3))
+'''
+new = '''            _put_off(body, 1)
+'''
+expect = ["test_a_serious_wound_puts_the_next_blow_off",
+          "test_the_pool_and_the_defence_are_untouched",
+          "test_a_serious_wound_on_oneself_puts_the_fumbler_off",
+          "test_two_wounds_two_dice_the_later_time"]
+
+[[mutant]]
+id = "MLM108b"
+file = "world/melee.py"
+old = '''    seconds = beat_seconds(body)
+    if seconds is None:
+        return
+    until = _now() + beats * seconds
+'''
+new = '''    seconds = beat_seconds(body)
+    until = _now() + beats * seconds
+'''
+expect = ["test_a_body_with_no_pool_has_no_hold"]
+
+[[mutant]]
+id = "MLM108c"
+file = "world/melee.py"
+old = '''    if outcome is None or outcome.get("dies") or not body.pk or body.location != room:
+'''
+new = '''    if outcome is None or not body.pk or body.location != room:
+'''
+expect = ["test_a_blow_that_kills_writes_nothing"]
+
+[[mutant]]
+id = "MLM108d"
+file = "commands/hunting_commands.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+'''
+new = '''        if caller.refuse_if_out_of_the_fight():
+'''
+expect = ["test_a_collapsed_body_is_refused_and_its_recovery_runs_on"]
+
+[[mutant]]
+id = "MLM108e"
+file = "world/melee.py"
+old = '''    if wounds.out_of_the_fight(char):
+        _end(char, marker, wounds.BLEEDING_TOO_FAST)
+        return
+'''
+new = ''''''
+expect = ["test_a_clock_ends_the_fight_at_the_next_beat",
+          "test_a_blow_on_oneself_that_starts_a_clock_ends_the_fumblers_fight"]

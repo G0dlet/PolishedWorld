@@ -113,11 +113,13 @@ expect = ["test_the_same_target_changes_nothing_and_says_so",
 [[mutant]]
 id = "MLM63f"
 file = "commands/melee_commands.py"
+# ML-T23: the clock's refusal now follows the collapse's, so `old` ends on it;
+# the fault is the same, the collapse unread.
 old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
             return
-        text = self.args.strip()
+        if caller.refuse_if_out_of_the_fight():
 '''
-new = '''        text = self.args.strip()
+new = '''        if caller.refuse_if_out_of_the_fight():
 '''
 expect = ["test_a_collapsed_body", "test_a_body_knocked_out",
           "test_a_collapse_before_the_text"]

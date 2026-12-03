@@ -591,6 +591,12 @@ class CmdWork(Command):
         # persistent=False is the default and is relied on: the marker is an
         # in-memory object, so a task that survived a reload would wake holding
         # a reference to nothing. ndb and the delay die together.
+        #
+        # A running Major Wound's clock forbids work (ML14; Close Combat
+        # ML-T23), asked here, before the slot: the board and the chore's name
+        # stay readable, since reading is not working.
+        if caller.refuse_if_out_of_the_fight():
+            return
         if timed_actions.start(
             caller,
             "work",

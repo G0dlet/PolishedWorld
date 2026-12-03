@@ -22,6 +22,7 @@ from world.skillcheck import (
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
+from world import fatigue
 from world import haven
 
 HUNT_COOLDOWN = 30      # real seconds between hunt attempts, per character
@@ -50,6 +51,14 @@ class CmdHunt(Command):
 
     def func(self):
         caller = self.caller
+
+        # 0. The body's own bars, first, before anything is read (HB2, ML14;
+        #    Close Combat ML-T23): a collapsed or senseless body, then a
+        #    running Major Wound's clock. A refusal costs nothing.
+        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
 
         # 1. Per-character real-time rate limit.
         if not caller.cooldowns.ready("hunt"):

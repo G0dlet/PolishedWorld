@@ -102,6 +102,10 @@ OUT_COLD = "You lie senseless where you fell."
 CLOCK_START = "Blood comes fast, and it will not stop on its own."
 CLOCK_OUT = "The cold spreads from the wound, and you stop fighting it."
 CLOCK_OUT_ROOM = "$You() gives a last shudder and is still."
+# What a running clock forbids (ML14; Close Combat ML-T23): `attack`, `hunt`,
+# `work` and `craft` are refused with it, and an attack under way ends with
+# it. To the body alone; `status` already says *bleeding out*.
+BLEEDING_TOO_FAST = "You are bleeding too fast for that."
 
 # WN3: a minute is 60 real seconds. Not twelve combat rounds of CT2's
 # ROUND_SECONDS: that constant is the dial for a fight's text volume, and
@@ -1016,6 +1020,28 @@ def clocks_of(char):
     if not isinstance(stored, Mapping):
         return {}
     return {key: float(value) for key, value in stored.items() if value is not None}
+
+
+def out_of_the_fight(char):
+    """
+    True while any location's clock runs: the body may not attack, hunt,
+    work or craft, and an attack under way ends (ML14, closing OQ-HL3;
+    Close Combat ML-T23). It still defends, walks, speaks and treats
+    itself (HL8). The ban follows the clock and not the state: once the
+    clock is stopped the location is *maimed*, and its own rule stands
+    (ML15, GR22).
+
+    Only reads, in `lies_senseless`'s form, and wakes no one. *A conscious
+    body* is the callers' order, not a question here: the commands ask
+    `refuse_if_collapsed` first, and the beat `is_helpless()`, so a body a
+    wound keeps out is told it lies senseless, or its fight ends in
+    silence, before this is asked. A clock past its deadline and held by a
+    treatment (HL4) still runs.
+
+    Returns:
+        bool
+    """
+    return bool(clocks_of(char))
 
 
 def start_clock(char, location):
