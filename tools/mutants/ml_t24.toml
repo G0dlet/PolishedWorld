@@ -1,0 +1,137 @@
+# ML-T24 -- leaving under attack, and being caught at a chore (Close Combat
+# decomposition §9; SR3, HB3, CT6, ML19). MLM109-MLM113 are §9's five: the
+# free attack moving the attacker's next beat; one costing no Combat Action;
+# the move allowed for a senseless body; the stamp never expiring; the
+# surprise for a body that was attacking. MLM113b-MLM113f are five more, said
+# at ML-T24's STOPP 0, each holding a choice none of the five touches: the
+# loop stopping at the first fall, the guard, the hold, the creature's hook
+# and the exit's silence.
+# Run: python3 tools/mutate.py tools/mutants/ml_t24.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_leave after it was written (candidate 96). Every name is
+# unique to the module (candidate 81). `disengage` catches what an exchange
+# raises, so a die list run dry is a die asked, not an error.
+#   MLM109  1 -- a `delay` for the attacker after its free exchange: only
+#           test_it_spends_a_combat_action_and_moves_no_call reads `delay`;
+#           the exchange is replaced in TestTheLeaverFalls.
+#   MLM110  1 -- the pool put back after the exchange: the full pool's
+#           attacker keeps its Combat Action; the drained second attacker
+#           is put back to 0 and reads the same.
+#   MLM111  1 -- the senseless leaver goes on: char3 strikes too and the
+#           walk is taken. The death and the clock read the same.
+#   MLM112  1 -- the stamp read with no time: +20 at the round's end. The
+#           second blow, a second in, reads +20 either way.
+#   MLM113  1 -- the attacking body surprised: its stamp written and its
+#           attack broken off. No other defender holds an attack.
+#   MLM113b 2 -- the fall asked once, after the loop: the dead and the
+#           senseless leaver each take char3's blow too; the move is still
+#           refused, so only the calls tell.
+#   MLM113c 1 -- the guard unasked: the refused attacker strikes.
+#   MLM113d 1 -- the hold unread: the held attacker strikes.
+#   MLM113e 4 -- the creature has no hook: no free exchange for the rabbit
+#           in the four tests that expect one; the teleport, the hold and
+#           the guard expect none either way.
+#   MLM113f 1 -- the exit speaks to a body its death moved.
+
+modules = ["tests.test_melee_leave"]
+
+[[mutant]]
+id = "MLM109"
+file = "world/melee.py"
+old = '''            result = exchange(attacker, body)
+'''
+new = '''            result = exchange(attacker, body)
+            delay(beat_seconds(attacker), _beat, attacker, intent_of(attacker).marker)
+'''
+expect = ["test_it_spends_a_combat_action_and_moves_no_call"]
+
+[[mutant]]
+id = "MLM110"
+file = "world/melee.py"
+old = '''            result = exchange(attacker, body)
+'''
+new = '''            saved = getattr(attacker.ndb, _POOL, None)
+            result = exchange(attacker, body)
+            setattr(attacker.ndb, _POOL, saved)
+'''
+expect = ["test_it_spends_a_combat_action_and_moves_no_call"]
+
+[[mutant]]
+id = "MLM111"
+file = "world/melee.py"
+old = '''        if not body.pk or body.location != room or body.is_helpless():
+'''
+new = '''        if not body.pk or body.location != room:
+'''
+expect = ["test_a_senseless_body_does_not_go"]
+
+[[mutant]]
+id = "MLM112"
+file = "world/melee.py"
+old = '''    return (SURPRISED_BONUS if until is not None and _now() < until else 0), 0
+'''
+new = '''    return (SURPRISED_BONUS if until is not None else 0), 0
+'''
+expect = ["test_the_stamp_expires_at_the_rounds_end"]
+
+[[mutant]]
+id = "MLM113"
+file = "world/melee.py"
+old = '''    if (defence == HELPLESS or timed_actions.is_busy(defender) is None
+            or intent_of(defender) is not None):
+'''
+new = '''    if defence == HELPLESS or timed_actions.is_busy(defender) is None:
+'''
+expect = ["test_a_body_attacking_is_not_surprised"]
+
+[[mutant]]
+id = "MLM113b"
+file = "world/melee.py"
+old = '''        if not body.pk or body.location != room or body.is_helpless():
+            return False
+    return True
+'''
+new = '''    return bool(body.pk) and body.location == room and not body.is_helpless()
+'''
+expect = ["test_killed_by_the_first_the_second_does_not_strike",
+          "test_a_senseless_body_does_not_go"]
+
+[[mutant]]
+id = "MLM113c"
+file = "world/melee.py"
+old = '''    if haven.attack_refusal(attacker, target):
+        return False
+'''
+new = ''''''
+expect = ["test_the_guard_refuses_and_ends_nothing"]
+
+[[mutant]]
+id = "MLM113d"
+file = "world/melee.py"
+old = '''    return until is None or until <= _now()
+'''
+new = '''    return True
+'''
+expect = ["test_a_held_attacker_does_not_strike"]
+
+[[mutant]]
+id = "MLM113e"
+file = "typeclasses/creatures.py"
+old = '''        if move_type == "traverse" and not melee.disengage(self):
+            return False
+'''
+new = ''''''
+expect = ["test_a_walk_out_takes_a_free_exchange",
+          "test_it_spends_a_combat_action_and_moves_no_call",
+          "test_its_line_is_said",
+          "test_two_attackers_one_with_an_empty_pool"]
+
+[[mutant]]
+id = "MLM113f"
+file = "typeclasses/exits.py"
+old = '''        if not traversing_object.pk or traversing_object.location != self.location:
+            return
+'''
+new = ''''''
+expect = ["test_a_death_through_an_exit_is_told_nothing_more"]

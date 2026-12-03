@@ -677,7 +677,7 @@ MINIMUM_PENALTY = -5
 # Core p. 135, *Close Combat Situational Modifiers*: *Target surprised* (HB3).
 SURPRISED_BONUS = 20
 
-# HB3's stamp: a time on `_now()`'s clock. ML-T24 writes it, a round long.
+# HB3's stamp: a time on `_now()`'s clock, a round long; `_surprise` writes it.
 _SURPRISED = "melee_surprised_until"
 
 _MINIMA = (("str", "str_min"), ("dex", "dex_min"))
@@ -731,8 +731,8 @@ def _minimum(attacker, defender, weapon, parry):
 def _surprised(attacker, defender, weapon, parry):
     """
     +20 to the attack on a surprised target (HB3), read from the defender's
-    stamp while `_now()` is before it. The row only reads: nothing writes the
-    stamp before ML-T24, so until then it reads a stamp nobody sets.
+    stamp while `_now()` is before it. The row only reads; `_surprise` writes
+    the stamp, a round long, and it expires by being read (ML8 (4)).
     """
     until = getattr(defender.ndb, _SURPRISED, None)
     return (SURPRISED_BONUS if until is not None and _now() < until else 0), 0
@@ -1350,6 +1350,28 @@ def _defence(defender, weapon):
     return EVADE, None, None
 
 
+def _surprise(defender, defence):
+    """
+    HB3 and CT6 (ML-T24): a body whose slot holds anything but an attack,
+    met by an exchange that is not a helpless body's critical, is surprised
+    for a round -- `_SURPRISED`, which `_surprised` reads as +20 to its
+    attacker, and a hold to the same time, so it only defends (MLD7) --
+    and its chore is broken off with the chore's own line (D7, ML19). An
+    empty slot is a body that sees the blow coming; a body attacking has
+    an intent (`intent_of`, the one reader of an attack in the slot); a
+    collapse's recovery is HELPLESS and runs on. The slot is empty after,
+    so a second blow in the round writes nothing and the round is never
+    stretched.
+    """
+    if (defence == HELPLESS or timed_actions.is_busy(defender) is None
+            or intent_of(defender) is not None):
+        return
+    until = _now() + ROUND_SECONDS
+    setattr(defender.ndb, _SURPRISED, until)
+    _hold_until(defender, until)
+    timed_actions.interrupt(defender)
+
+
 def _automatic_critical(target):
     """
     The made roll a helpless body's door is handed (HB1, ML18): a critical at
@@ -1432,6 +1454,9 @@ def exchange(attacker, defender):
         return None
     room = attacker.location
     defence, parry, parry_style = _defence(defender, weapon)
+    # HB3, CT6: a body caught at a chore, before the modifiers, so this
+    # blow has the +20 too, and before the door (ML6).
+    _surprise(defender, defence)
     mods = modifiers(attacker, defender, weapon, parry)
     value = _skill_value(attacker, style)
 
@@ -1638,6 +1663,55 @@ def attackers_of(target):
     return found
 
 
+def _may_strike_free(attacker, target):
+    """
+    What the beat asks before a blow, asked of one attacker before a free
+    exchange (SR3, ML6 (3)): the guard, helpless, a running clock, the
+    hold. A no is only no blow: it ends nothing and says nothing -- the
+    attacker's own beat ends its fight with its line. The tactics are not
+    asked: SR3 says *a Combat Action*, and `exchange` asks for one.
+    """
+    if haven.attack_refusal(attacker, target):
+        return False
+    if attacker.is_helpless() or wounds.out_of_the_fight(attacker):
+        return False
+    until = getattr(attacker.ndb, _HOLD, None)
+    return until is None or until <= _now()
+
+
+def disengage(body):
+    """
+    Leaving a room under attack (SR3, ML19): every attacker of `body`, in
+    the room's order, has one free exchange, which spends its Combat Action
+    and does not move its pending call; what the exchange writes stands
+    (Evade's price, *Falter*, a blow on oneself), and its lines are said.
+    The leaver's fall -- no `pk`, no longer in the room (a death moves it),
+    or helpless (senseless, collapsed) -- calls the move off, and those who
+    have not struck keep their Combat Action. A conscious body with a
+    running clock goes on (ML14, HL8). Each exchange has said its lines
+    before the next begins (ML6). `at_pre_move` asks it for a traverse.
+
+    Args:
+        body (Object): a character or a creature about to walk out.
+
+    Returns:
+        bool: True when the body may go, False when it fell.
+    """
+    room = body.location
+    for attacker in attackers_of(body):
+        if not _may_strike_free(attacker, body):
+            continue
+        try:
+            result = exchange(attacker, body)
+            if result is not None:
+                _say(attacker, body, result, room)
+        except Exception:
+            logger.log_trace(f"melee: a free exchange failed for {attacker.dbref}")
+        if not body.pk or body.location != room or body.is_helpless():
+            return False
+    return True
+
+
 def opening_wait(body):
     """
     The wait before the first blow (ML3, CT3): 1D10 + Strike Rank as the
@@ -1659,20 +1733,30 @@ def opening_wait(body):
     return wait
 
 
+def _hold_until(body, until):
+    """
+    No attack by `body` before `until` (MLD7): the hold's one writer, the
+    later time winning. A body with no pool has no beat, and so no hold.
+    `_put_off` writes through it, and HB3's surprise (ML-T24).
+    """
+    if beat_seconds(body) is None:
+        return
+    current = getattr(body.ndb, _HOLD, None)
+    if current is None or until > current:
+        setattr(body.ndb, _HOLD, until)
+
+
 def _put_off(body, beats):
     """
     Put off a body's next attack by `beats` of its own beat (MLD7): the
     hold becomes now plus that, unless it already stands later. Evade's
     price writes it (ML12), *Falter* (ML9) and a Serious Wound's 1D3
-    (ML14, ML-T23). A body with no pool has no beat, and so no hold.
+    (ML14, ML-T23).
     """
     seconds = beat_seconds(body)
     if seconds is None:
         return
-    until = _now() + beats * seconds
-    current = getattr(body.ndb, _HOLD, None)
-    if current is None or until > current:
-        setattr(body.ndb, _HOLD, until)
+    _hold_until(body, _now() + beats * seconds)
 
 
 def tactics_of(body):

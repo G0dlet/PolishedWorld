@@ -53,7 +53,7 @@ from evennia.objects.objects import DefaultObject
 from .objects import ObjectParent
 from evennia.utils.create import create_object
 
-from world import body, creature_wounds, gametime_utils, names
+from world import body, creature_wounds, gametime_utils, melee, names
 from typeclasses.corpse import Corpse
 
 
@@ -182,6 +182,17 @@ class Creature(ObjectParent, DefaultObject):
         if self.evade is None or self.combat_actions is None:
             return 0
         return self.combat_actions
+
+    def at_pre_move(self, destination, move_type="move", **kwargs):
+        """
+        A creature that walks out under attack takes every attacker's free
+        exchange (SR3, Close Combat ML-T24), as a character does; one that
+        falls stays. Only a traverse: the hunt's flight moves with
+        `move_hooks=False` and never reaches this, and a teleport is free.
+        """
+        if move_type == "traverse" and not melee.disengage(self):
+            return False
+        return super().at_pre_move(destination, move_type=move_type, **kwargs)
 
     def is_helpless(self):
         """

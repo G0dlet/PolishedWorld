@@ -2222,8 +2222,21 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         *You cannot go there.* is silenced for a collapsed body
         (`Exit.at_failed_traverse`, lock B1). A body a wound has knocked out
         is refused the same walk through the same refusal (Wounds WN-T9).
+
+        Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
+        refusal and before the interrupt, a traverse gives every attacker
+        one free exchange (`melee.disengage`); a body they fell -- dead,
+        senseless, collapsed -- does not go, and says nothing more. A body
+        whose clock runs walks (ML14, HL8), so no refusal is added.
         """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module's `capital`, so a module-level import is a cycle whenever
+        # this module loads first (the server's order).
+        from world import melee
+
         if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+        if move_type == "traverse" and not melee.disengage(self):
             return False
         timed_actions.interrupt(self)
         return super().at_pre_move(destination, move_type=move_type, **kwargs)

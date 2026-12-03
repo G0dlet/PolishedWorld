@@ -112,13 +112,15 @@ expect = ["test_a_serious_wound_puts_the_next_blow_off",
 [[mutant]]
 id = "MLM108b"
 file = "world/melee.py"
+# ML-T24 split `_put_off` around `_hold_until`, the hold's one writer; the
+# old now ends on the call, and the fault is the same: no guard, TypeError.
 old = '''    seconds = beat_seconds(body)
     if seconds is None:
         return
-    until = _now() + beats * seconds
+    _hold_until(body, _now() + beats * seconds)
 '''
 new = '''    seconds = beat_seconds(body)
-    until = _now() + beats * seconds
+    _hold_until(body, _now() + beats * seconds)
 '''
 expect = ["test_a_body_with_no_pool_has_no_hold"]
 
