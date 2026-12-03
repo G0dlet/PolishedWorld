@@ -375,22 +375,39 @@ rest is dropped and logged.
                       whose price is the same beat, it adds nothing
     Lose Balance      1D3 Combat Actions taken by `forfeit` (MLD7), never
                       below 0: only what is left now, not what refills
-    Drop Weapon, Damage Weapon, Lose Armour
-                      not built (ML-T21): rolled again
+    Drop Weapon       the item that fumbled to the ground of the room,
+                      `move_to(room, quiet=True)`, for anyone to take up
+                      (MLD1, PV4); `gear` clears the hand at its next read.
+                      Not a shield, an empty hand or with no room
+    Damage Weapon     the item that fumbled takes the dice of the other's
+                      parrying item when the other parried, its own
+                      otherwise, through `gear.damage_weapon(...,
+                      ignore_ap=True)` (core p. 130; OQ-ML6). No Damage
+                      Modifier: it is the bearer's, not the item's
+    Lose Armour       a Hit Location rolled on the fumble's own die, again
+                      while no piece is there; the outermost piece
+                      (`gear.armour_piece_at`) taken off by its own
+                      `remove`, quietly, and kept by its bearer (MLD1)
     Hit Ally          not built (ML-T22): rolled again
     Stumble           not built until the prone state is (OQ-ML1, ML10)
 
+Drop Weapon and Damage Weapon ask for the item still in the hand and
+usable, so in a *Doomed* a dropped item is not struck and a broken one not
+dropped twice; Evade and empty hands have no item, and roll again.
+
 Each row carried out that has a line says it to the two (ML5): one line a
 row, after the exchange's own and before the lessons -- ML5's *never two*
-is the exchange's telling, as the lessons' are their own. Neither built
-row reaches the room. *Unlucky* and *Doomed* have no line: the rows they
-give speak. A fumble teaches nothing.
+is the exchange's telling, as the lessons' are their own. Only *Drop
+Weapon* reaches the room: a weapon on the ground is anyone's to see. The
+item is named to each reader (`{item}`); the piece of armour is not.
+*Unlucky* and *Doomed* have no line: the rows they give speak. Then a
+weapon or a parrying item the exchange broke, by a use or by *Damage
+Weapon*, says `GIVES_WAY` to the two (ML13, ML19): the next blow is
+Unarmed. A fumble teaches nothing.
 
 NOT HERE YET
 ------------
-    a fumble's gear and blow
-                    *Drop Weapon*, *Damage Weapon* and *Lose Armour*
-                    (ML-T21), *Hit Ally* (ML-T22)
+    a fumble's blow *Hit Ally* (ML-T22)
     wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
                     `attack` read no ML14 clock until ML-T23 gives its
                     reader
@@ -941,10 +958,18 @@ HIT_ALLY = "hit ally"
 UNLUCKY = "unlucky"
 DOOMED = "doomed"
 
-# A row's line, to the two in the exchange (ML5): no number in either.
-# No possessive: `$your()` gives the others the fumbler's name a second time.
+# A row's line, to the two in the exchange (ML5) unless the row says the room:
+# no number in any. No line opens with `$You(fumbler)` and has `$your(fumbler)`:
+# the others would read the fumbler's name twice. `{item}` is named to each
+# reader.
 FALTERED = "$You(fumbler) $conj(falter, fumbler) and $conj(lose, fumbler) the moment."
 OFF_BALANCE = "$You(fumbler) $conj(stumble, fumbler), off balance."
+DROPPED = ("$You(fumbler) $conj(lose, fumbler) hold of the {item}, "
+           "and it falls to the ground.")
+JARRED = "The {item} jars hard in $your(fumbler) grip."
+LOOSENED = "A strap gives, and $you(fumbler) $conj(lose, fumbler) a piece of armour."
+# A weapon or a parrying item the exchange broke (ML13, ML19), to the two.
+GIVES_WAY = "The {item} cracks and gives way."
 
 # A guard, not a rule: the most dice one fumble may roll on the table, every
 # roll again and every roll inside *Unlucky* and *Doomed* counted. Twelve
@@ -958,13 +983,15 @@ class _Fumbled(NamedTuple):
     Who fumbled and with what (ML9): the body, the other in the exchange,
     the action (ATTACK, PARRY or EVADE), and the item that fumbled -- the
     weapon for an attack, the parrying item for a parry, None for an
-    Evade or empty hands.
+    Evade or empty hands -- and the other's parrying item when the other
+    parried this body's attack, else None (*Damage Weapon*, ML-T21).
     """
 
     body: object
     other: object
     action: str
     item: object
+    against: object = None
 
 
 class FumbleRow(NamedTuple):
@@ -1006,13 +1033,63 @@ def _lose_balance(fumbled):
     forfeit(fumbled.body, _fumble_die(3))
 
 
+def _in_hand(fumbled):
+    """The item that fumbled, still held and usable (MLD1, ML-T21)."""
+    item = fumbled.item
+    return (item is not None and gear.usable(item)
+            and item in gear.held(fumbled.body).values())
+
+
+def _drops(fumbled):
+    """*Drop Weapon* applies: an item in the hand, not a shield, and a room (MLD1)."""
+    return (fumbled.body.location is not None and _in_hand(fumbled)
+            and not _is_type(fumbled.item, _SHIELD))
+
+
+def _drop_weapon(fumbled):
+    """*Drop Weapon*: the item to the ground of the room, for anyone (MLD1, PV4)."""
+    if not fumbled.item.move_to(fumbled.body.location, quiet=True):
+        logger.log_err(f"melee: a dropped weapon stayed with {fumbled.body.dbref}")
+
+
+def _damage_weapon(fumbled):
+    """
+    *Damage Weapon*: the dice of the other's parrying item when it parried,
+    the item's own otherwise, to its Hit Points past its Armour Points
+    (core p. 130; OQ-ML6). No Damage Modifier and no manoeuvre.
+    """
+    striking = fumbled.against if fumbled.against is not None else fumbled.item
+    gear.damage_weapon(fumbled.item, _weapon_damage(striking), ignore_ap=True)
+
+
+def _wears_armour(fumbled):
+    """*Lose Armour* applies: a piece on some Hit Location (MLD1)."""
+    return any(gear.armour_piece_at(fumbled.body, where) for where in LOCATIONS)
+
+
+def _lose_armour(fumbled):
+    """
+    *Lose Armour*: a Hit Location rolled, again while no piece is there
+    (core p. 130), and its outermost piece taken off, quietly; the bearer
+    keeps it (MLD1). Past `FUMBLE_ROLLS` dice, logged and nothing taken.
+    """
+    for _ in range(FUMBLE_ROLLS):
+        piece = gear.armour_piece_at(
+            fumbled.body, wounds.location_for(_fumble_die(20)))
+        if piece is not None:
+            piece.remove(fumbled.body, quiet=True)
+            return
+    logger.log_err(f"melee: no piece of armour found in {FUMBLE_ROLLS} "
+                   f"rolls for {fumbled.body.dbref}")
+
+
 FUMBLES = (
     FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
-    FumbleRow(DROP_WEAPON, 4, 6, 0, None, None, None, False),
+    FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
     FumbleRow(LOSE_BALANCE, 7, 9, 0, _has_pool, _lose_balance, OFF_BALANCE, False),
-    FumbleRow(DAMAGE_WEAPON, 10, 12, 0, None, None, None, False),
+    FumbleRow(DAMAGE_WEAPON, 10, 12, 0, _in_hand, _damage_weapon, JARRED, False),
     FumbleRow(STUMBLE, 13, 14, 0, None, None, None, False),
-    FumbleRow(LOSE_ARMOUR, 15, 16, 0, None, None, None, False),
+    FumbleRow(LOSE_ARMOUR, 15, 16, 0, _wears_armour, _lose_armour, LOOSENED, False),
     FumbleRow(HIT_ALLY, 17, 18, 0, None, None, None, False),
     FumbleRow(UNLUCKY, 19, 19, 2, None, None, None, False),
     FumbleRow(DOOMED, 20, 20, 3, None, None, None, False),
@@ -1302,7 +1379,8 @@ def exchange(attacker, defender):
     # write the hold and the pool, before the door (ML6).
     attacker_fumbles = defender_fumbles = ()
     if attack is not None and attack["result"] == skillcheck.FUMBLE:
-        attacker_fumbles = _roll_fumble(_Fumbled(attacker, defender, ATTACK, weapon))
+        attacker_fumbles = _roll_fumble(_Fumbled(
+            attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
     if defended is not None and defended["result"] == skillcheck.FUMBLE:
         defender_fumbles = _roll_fumble(_Fumbled(defender, attacker, defence, parry))
     # ML20: each body's own roll, and only one that won. `meaningful` is the
@@ -1625,10 +1703,11 @@ def _lesson(body, result):
             body.msg(text)
 
 
-def _fumble_lines(room, fumbler, other, words):
+def _fumble_lines(room, fumbler, other, words, item):
     """
     One line for each row carried out that has one (ML9), to the two
     alone unless the row changes something the room should read (ML5).
+    `item` is what fumbled, named to each reader where a line asks.
     """
     for word in words:
         row = _FUMBLE[word]
@@ -1638,13 +1717,26 @@ def _fumble_lines(room, fumbler, other, words):
             obj for obj in room.contents if obj != fumbler and obj != other]
         room.msg_contents(
             row.line, from_obj=fumbler, exclude=others,
-            mapping={"fumbler": names.InSentence(fumbler)})
+            mapping={"fumbler": names.InSentence(fumbler), "item": item})
+
+
+def _gave_way(room, holder, other, item):
+    """
+    `GIVES_WAY` to the two, for an item the exchange broke (ML13, ML19): it
+    was usable when the exchange chose it, so unusable now is broken now.
+    """
+    if item is None or gear.usable(item):
+        return
+    room.msg_contents(
+        GIVES_WAY, from_obj=holder, mapping={"item": item},
+        exclude=[obj for obj in room.contents if obj != holder and obj != other])
 
 
 def _say(attacker, defender, record):
     """
     The exchange's line, to the two or to the room (ML5, TR3), then a line
-    for each fumble row carried out, the attacker's first (ML9), then each
+    for each fumble row carried out, the attacker's first (ML9), then
+    `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
     Resilience test's (ML20, WN8).
     """
@@ -1659,8 +1751,10 @@ def _say(attacker, defender, record):
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
     if room is not None:
-        _fumble_lines(room, attacker, defender, record.attacker_fumbles)
-        _fumble_lines(room, defender, attacker, record.defender_fumbles)
+        _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon)
+        _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry)
+        _gave_way(room, attacker, defender, record.weapon)
+        _gave_way(room, defender, attacker, record.parry)
     _lesson(attacker, record.attacker_improved)
     _lesson(defender, record.defender_improved)
     for wound in (record.outcome or {}).get("wounds", ()):

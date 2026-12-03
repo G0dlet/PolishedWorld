@@ -1,0 +1,96 @@
+# ML-T21 -- what a fumble does to gear (Close Combat decomposition §9; ML9,
+# MLD1, OQ-ML6). MLM95-MLM99 are §9's five: the drop left with the bearer;
+# a shield dropped; `db.hands` written here; Lose Armour dropping the piece to
+# the room; Damage Weapon on the opponent's item. MLM99b is added at STOPP 0,
+# in ML-T13b's form: Damage Weapon through the Armour Points' floor.
+# Run: python3 tools/mutate.py tools/mutants/ml_t21.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_fumbles after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM95  4 -- the club not in the room, not where another stands, the staff
+#          still held, the next blow struck with the club. The lines are
+#          said all the same, so the room's line holds.
+#   MLM96  1 -- the shield's fumbled parry drops it.
+#   MLM97  1 -- the raw `hands` read empty before `gear` reads it. The staff
+#          and the next blow read the hands through `gear`, and hold.
+#   MLM98  1 -- the helm on the ground. A piece moved off its wearer is
+#          removed by its own hook, so the trews and the outermost hold.
+#   MLM99  1 -- the knife takes its own dice and the club none. Everywhere
+#          else the striking item is the one that fumbled.
+#   MLM99b 6 -- every blow at or under the item's AP takes nothing: its own
+#          3, the knife's 2, the fumbled parry's 1 (the knife's AP is 5), the
+#          4 that breaks the club (twice: the next blow, and the Doomed's
+#          second blow, which then asks the dice for a face they have not),
+#          and GIVES_WAY after Damage Weapon. The room's line and the wear's
+#          GIVES_WAY hold.
+
+modules = ["tests.test_melee_fumbles"]
+
+[[mutant]]
+id = "MLM95"
+file = "world/melee.py"
+old = '''    if not fumbled.item.move_to(fumbled.body.location, quiet=True):
+'''
+new = '''    if not fumbled.item.move_to(fumbled.body, quiet=True):
+'''
+expect = [
+    "test_the_club_lies_in_the_room_and_the_hand_reads_empty",
+    "test_another_may_take_it_up",
+    "test_a_staff_falls_whole",
+    "test_the_next_blow_is_unarmed",
+]
+
+[[mutant]]
+id = "MLM96"
+file = "world/melee.py"
+old = '''    return (fumbled.body.location is not None and _in_hand(fumbled)
+            and not _is_type(fumbled.item, _SHIELD))
+'''
+new = '''    return (fumbled.body.location is not None and _in_hand(fumbled))
+'''
+expect = "test_a_shields_fumbled_parry_rolls_again"
+
+[[mutant]]
+id = "MLM97"
+file = "world/melee.py"
+old = '''    if not fumbled.item.move_to(fumbled.body.location, quiet=True):
+'''
+new = '''    fumbled.body.db.hands = {}
+    if not fumbled.item.move_to(fumbled.body.location, quiet=True):
+'''
+expect = "test_the_club_lies_in_the_room_and_the_hand_reads_empty"
+
+[[mutant]]
+id = "MLM98"
+file = "world/melee.py"
+old = '''            piece.remove(fumbled.body, quiet=True)
+'''
+new = '''            piece.move_to(fumbled.body.location, quiet=True)
+'''
+expect = "test_a_bare_location_is_rolled_again_and_the_piece_kept"
+
+[[mutant]]
+id = "MLM99"
+file = "world/melee.py"
+old = '''    gear.damage_weapon(fumbled.item, _weapon_damage(striking), ignore_ap=True)
+'''
+new = '''    gear.damage_weapon(striking, _weapon_damage(striking), ignore_ap=True)
+'''
+expect = "test_the_parrying_knifes_dice_and_the_club_takes_them"
+
+[[mutant]]
+id = "MLM99b"
+file = "world/melee.py"
+old = '''    gear.damage_weapon(fumbled.item, _weapon_damage(striking), ignore_ap=True)
+'''
+new = '''    gear.damage_weapon(fumbled.item, _weapon_damage(striking))
+'''
+expect = [
+    "test_its_own_dice_past_its_armour_points",
+    "test_the_parrying_knifes_dice_and_the_club_takes_them",
+    "test_a_fumbled_parry_takes_its_own_dice",
+    "test_a_broken_club_and_the_next_blow_unarmed",
+    "test_a_broken_club_is_not_struck_or_dropped_again",
+    "test_gives_way_after_damage_weapon",
+]

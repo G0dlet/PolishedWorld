@@ -1,6 +1,7 @@
 """
 The fumble table, and what a fumble costs in time (Close Combat
-Decomposition ML-T20; ML9, MLD7, ML5).
+Decomposition ML-T20; ML9, MLD7, ML5), and what it does to gear (ML-T21;
+MLD1, OQ-ML6).
 
 - **TestTheTable** -- the nine rows of core p. 130, row for row; every face
   of the 1D20 falls on one row; which rows are built.
@@ -16,10 +17,22 @@ Decomposition ML-T20; ML9, MLD7, ML5).
   attacker's first; a creature's and a plain failure roll nothing (ML9).
 - **TestTheLines** -- a row's line to the two after the exchange's own, not
   to the room; *Doomed* has none of its own (ML5).
+- **TestDropWeapon** -- the item to the ground of the room, the hand read
+  empty with no write to `db.hands` here, anyone's to take; a shield, empty
+  hands and no room roll again; a staff falls whole; the next blow Unarmed.
+- **TestDamageWeapon** -- the item's own dice past its Armour Points, the
+  parrying item's when parried, a fumbled parry's own; a broken club and the
+  next blow Unarmed; a broken club not struck or dropped again in a *Doomed*.
+- **TestLoseArmour** -- a bare location rolled again, the piece kept by its
+  bearer; a piece on three locations off whole; the outermost first; no
+  armour rolls again.
+- **TestTheGearLines** -- only *Drop Weapon* reaches the room; `GIVES_WAY`
+  after *Damage Weapon* and after a use that breaks the weapon (ML13, ML19).
 
 The table's die is the fumble's own, `world.melee._fumble_die`, given by
 the test through `strike`'s `fumble` or `roll`'s faces; a list too short
-for the dice rolled fails the test. char1's pool is 2.
+for the dice rolled fails the test. char1's pool is 2. *Damage Weapon*
+rolls an item's dice through the Dice contrib (`DICE`), as a blow does.
 Red before green: against `803cb5a` every test errors, since the module
 has no `FUMBLES`, `_fumble_die` or `_roll_fumble`.
 
@@ -28,11 +41,13 @@ has no `FUMBLES`, `_fumble_die` or `_roll_fumble`.
 
 from unittest import mock
 
+from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from world import melee
+from world import gear, melee
+from world.body import LOCATIONS
 from tests.test_melee_beat import heard
-from tests.test_melee_exchange import CHARACTER, DODGE, START, _Exchange
+from tests.test_melee_exchange import CHARACTER, DICE, DODGE, START, _Exchange
 
 FUMBLE_DIE = "world.melee._fumble_die"
 ROLL = "world.melee._roll_fumble"
@@ -50,7 +65,9 @@ BOOK = [
     ("unlucky", 19, 19),
     ("doomed", 20, 20),
 ]
-NOT_BUILT = (4, 5, 6, 10, 11, 12, 13, 14, 15, 16, 17, 18)
+# Stumble (OQ-ML1) and Hit Ally (ML-T22). Drop Weapon, Damage Weapon and Lose
+# Armour are built (ML-T21); with no item and no armour they cannot apply.
+NOT_BUILT = (13, 14, 17, 18)
 
 
 def cap(text):
@@ -58,13 +75,22 @@ def cap(text):
 
 
 class _Fumbles(_Exchange):
-    """char1 and char2 Fresh; char3 a stranger in the room."""
+    """char1 and char2 Fresh."""
 
-    def roll(self, *faces, body=None):
+    def roll(self, *faces, body=None, item=None, against=None):
         """One fumble of `body` (char1) on the table, with the faces given."""
         with mock.patch(FUMBLE_DIE, side_effect=list(faces)) as self.die:
-            return melee._roll_fumble(
-                melee._Fumbled(body or self.char1, self.char2, melee.ATTACK, None))
+            return melee._roll_fumble(melee._Fumbled(
+                body or self.char1, self.char2, melee.ATTACK, item, against))
+
+    def wear(self, prototype_key, char=None):
+        """Spawn a piece of armour and put it on char1."""
+        char = char or self.char1
+        piece = spawn(prototype_key)[0]
+        self.addCleanup(lambda: piece.pk and piece.delete())
+        piece.location = char
+        self.assertTrue(piece.wear(char, True, quiet=True))      # premise
+        return piece
 
 
 class TestTheTable(_Fumbles):
@@ -80,8 +106,8 @@ class TestTheTable(_Fumbles):
     def test_what_is_built(self):
         built = {row.word: (row.again, row.apply is not None) for row in melee.FUMBLES}
         self.assertEqual(built, {
-            "falter": (0, True), "drop weapon": (0, False), "lose balance": (0, True),
-            "damage weapon": (0, False), "stumble": (0, False), "lose armour": (0, False),
+            "falter": (0, True), "drop weapon": (0, True), "lose balance": (0, True),
+            "damage weapon": (0, True), "stumble": (0, False), "lose armour": (0, True),
             "hit ally": (0, False), "unlucky": (2, False), "doomed": (3, False)})
 
 
@@ -122,7 +148,7 @@ class TestTheRoll(_Fumbles):
 
     def test_the_guard_keeps_what_was_done(self):
         with mock.patch(LOGGER) as logger:
-            taken = self.roll(19, 1, *[12] * (melee.FUMBLE_ROLLS - 2))
+            taken = self.roll(19, 1, *[13] * (melee.FUMBLE_ROLLS - 2))
         self.assertEqual((taken, self.die.call_count, logger.log_err.call_count),
                          ((melee.UNLUCKY, melee.FALTER), melee.FUMBLE_ROLLS, 1))
 
@@ -209,7 +235,8 @@ class TestWhoRolls(_Fumbles):
         self.assertEqual((record.attack["result"], record.attacker_fumbles), ("failure", ()))
 
 
-class TestTheLines(_Fumbles):
+class _Lines(_Fumbles):
+    """char3 a stranger in the room, and the lines each body reads."""
 
     def setUp(self):
         super().setUp()
@@ -223,6 +250,9 @@ class TestTheLines(_Fumbles):
 
     def name(self, body, reader):
         return body.name_in_sentence(reader)
+
+
+class TestTheLines(_Lines):
 
     def test_falter_to_the_two_after_the_exchange(self):
         c1, c2 = self.char1, self.char2
@@ -245,3 +275,168 @@ class TestTheLines(_Fumbles):
         self.drain(self.char2)
         seen = self.say(self.strike(d100=(99,), fumble=(20, 1, 2, 3)))
         self.assertEqual(seen[self.char1][1:], ["You falter and lose the moment."] * 3)
+
+
+class TestDropWeapon(_Fumbles):
+
+    def test_the_club_lies_in_the_room_and_the_hand_reads_empty(self):
+        # MLM95: the drop left with the bearer. MLM97: `db.hands` written here.
+        club = self.hold(self.char1, "club")
+        self.assertEqual(self.roll(5, item=club), (melee.DROP_WEAPON,))
+        self.assertEqual(club.location, self.room1)
+        self.assertEqual(self.char1.attributes.get("hands"), {"right": club})
+        self.assertIsNone(gear.held(self.char1)["right"])
+
+    def test_another_may_take_it_up(self):
+        club = self.hold(self.char1, "club")
+        self.roll(5, item=club)
+        self.assertEqual((club.location, club.access(self.char2, "get")),
+                         (self.char2.location, True))
+
+    def test_a_shields_fumbled_parry_rolls_again(self):
+        # MLM96: a shield dropped.
+        shield = self.hold(self.char2, "target_shield", hand="left", value=DODGE)
+        record = self.strike(d100=(80, 99), fumble=(5, 2))
+        self.assertEqual((record.defence, record.defender_fumbles),
+                         (melee.PARRY, (melee.FALTER,)))
+        self.assertEqual(gear.held(self.char2)["left"], shield)
+
+    def test_empty_hands_and_no_room_roll_again(self):
+        with self.subTest("empty hands"):
+            self.assertEqual(self.roll(5, 2), (melee.FALTER,))
+        club = self.hold(self.char1, "club")
+        self.char1.location = None
+        with self.subTest("no room"):
+            self.assertEqual(self.roll(5, 2, item=club), (melee.FALTER,))
+            self.assertEqual(gear.held(self.char1)["right"], club)
+
+    def test_a_staff_falls_whole(self):
+        staff = self.hold(self.char1, "quarterstaff")
+        self.roll(5, item=staff)
+        self.assertEqual((staff.location, gear.held(self.char1)),
+                         (self.room1, {"right": None, "left": None}))
+
+    def test_the_next_blow_is_unarmed(self):
+        self.hold(self.char1, "club")
+        self.drain(self.char2)
+        self.strike(d100=(99,), fumble=(5,))
+        record = self.strike(d100=(98,))
+        self.assertEqual((record.style, record.weapon), (None, None))
+
+
+class TestDamageWeapon(_Fumbles):
+
+    def test_its_own_dice_past_its_armour_points(self):
+        # 3 is under the club's 4 AP: 100 x 3 / 4 off all the same (OQ-ML6).
+        club = self.hold(self.char1, "club")
+        self.drain(self.char2)
+        record = self.strike(d100=(99,), fumble=(11,), dice=(3,))
+        self.assertEqual(record.attacker_fumbles, (melee.DAMAGE_WEAPON,))
+        self.assertEqual((club.condition, self.dice.call_args_list), (25, [mock.call(1, 6)]))
+
+    def test_the_parrying_knifes_dice_and_the_club_takes_them(self):
+        # MLM99: Damage Weapon on the opponent's item.
+        club = self.hold(self.char1, "club")
+        knife = self.hold(self.char2, "stone_knife", value=DODGE)
+        before = knife.condition
+        record = self.strike(d100=(99, 80), fumble=(11,), dice=(2,))
+        self.assertEqual(record.defence, melee.PARRY)
+        self.assertEqual((club.condition, knife.condition, self.dice.call_args_list),
+                         (50, before, [mock.call(1, 3)]))
+
+    def test_a_fumbled_parry_takes_its_own_dice(self):
+        self.hold(self.char1, "club")
+        knife = self.hold(self.char2, "stone_knife", value=DODGE)
+        before = knife.condition
+        record = self.strike(d100=(98, 99), fumble=(11,), dice=(1,))
+        self.assertEqual(record.defender_fumbles, (melee.DAMAGE_WEAPON,))
+        self.assertEqual((knife.condition, self.dice.call_args_list),
+                         (before - 25, [mock.call(1, 3)]))
+
+    def test_a_broken_club_and_the_next_blow_unarmed(self):
+        club = self.hold(self.char1, "club")
+        self.drain(self.char2)
+        self.strike(d100=(99,), fumble=(11,), dice=(4,))
+        record = self.strike(d100=(98,))
+        self.assertEqual((club.condition, record.style, record.weapon), (0, None, None))
+        self.assertEqual(melee.fighting_with(self.char1).outside, (club,))
+
+    def test_a_broken_club_is_not_struck_or_dropped_again(self):
+        club = self.hold(self.char1, "club")
+        with mock.patch(DICE, side_effect=[4]):
+            taken = self.roll(20, 11, 11, 5, 2, 1, item=club)
+        self.assertEqual(taken, (melee.DOOMED, melee.DAMAGE_WEAPON,
+                                 melee.FALTER, melee.FALTER))
+        self.assertEqual((club.condition, gear.held(self.char1)["right"]), (0, club))
+
+
+class TestLoseArmour(_Fumbles):
+
+    def test_a_bare_location_is_rolled_again_and_the_piece_kept(self):
+        # MLM98: the piece dropped to the room.
+        helm = self.wear("bone_helm")
+        self.assertEqual(self.roll(15, 12, 20), (melee.LOSE_ARMOUR,))
+        self.assertEqual((helm.db.worn, helm.location, self.die.call_count),
+                         (False, self.char1, 3))
+
+    def test_a_piece_on_three_locations_comes_off_whole(self):
+        trews = self.wear("soft_leather_trews")
+        self.roll(15, 8)
+        self.assertFalse(trews.db.worn)
+        self.assertEqual({where: gear.armour_at(self.char1, where) for where in LOCATIONS},
+                         dict.fromkeys(LOCATIONS, 0))
+
+    def test_the_outermost_first(self):
+        cuirass = self.wear("linen_cuirass")
+        hauberk = self.wear("hard_leather_hauberk")
+        self.roll(15, 11)
+        self.assertEqual((hauberk.db.worn, bool(cuirass.db.worn)), (False, True))
+
+    def test_no_armour_rolls_again(self):
+        self.assertEqual(self.roll(15, 2), (melee.FALTER,))
+        self.assertEqual(self.die.call_count, 2)
+
+
+class TestTheGearLines(_Lines):
+
+    def test_only_the_drop_reaches_the_room(self):
+        c1, c2, c3 = self.char1, self.char2, self.char3
+        club = self.hold(c1, "club")
+        self.wear("bone_helm")
+        self.drain(c2)
+        # Doomed: Damage Weapon, Lose Armour (the head), Drop Weapon.
+        seen = self.say(self.strike(d100=(99,), fumble=(20, 11, 15, 20, 5), dice=(1,)))
+        self.assertEqual(seen[c1][1:], [
+            f"The {club.get_display_name(c1)} jars hard in your grip.",
+            "A strap gives, and you lose a piece of armour.",
+            f"You lose hold of the {club.get_display_name(c1)}, and it falls to the ground."])
+        self.assertEqual(seen[c2][1:], [
+            f"The {club.get_display_name(c2)} jars hard in {self.name(c1, c2)}'s grip.",
+            f"A strap gives, and {self.name(c1, c2)} loses a piece of armour.",
+            f"{cap(self.name(c1, c2))} loses hold of the {club.get_display_name(c2)}, "
+            "and it falls to the ground."])
+        self.assertEqual(seen[c3], [
+            f"{cap(self.name(c1, c3))} loses hold of the {club.get_display_name(c3)}, "
+            "and it falls to the ground."])
+
+    def test_gives_way_after_damage_weapon(self):
+        c1, c2 = self.char1, self.char2
+        club = self.hold(c1, "club")
+        self.drain(c2)
+        seen = self.say(self.strike(d100=(99,), fumble=(11,), dice=(4,)))
+        line = f"The {club.get_display_name(c1)} cracks and gives way."
+        self.assertEqual((seen[c1][-1], seen[c2][-1], seen[self.char3]),
+                         (line, line, []))
+
+    def test_gives_way_when_a_hit_wears_it_through(self):
+        c1, c2 = self.char1, self.char2
+        club = self.hold(c1, "club")
+        club.condition = 1
+        self.drain(c2)
+        seen = self.say(self.strike(d100=(50,), dice=(1,)))
+        line = f"The {club.get_display_name(c1)} cracks and gives way."
+        # The attacker's lesson may follow (ML20).
+        self.assertEqual(club.condition, 0)
+        self.assertIn(line, seen[c1])
+        self.assertIn(line, seen[c2])
+        self.assertNotIn(line, seen[self.char3])

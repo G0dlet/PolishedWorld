@@ -3,6 +3,9 @@ Tests for a weapon's wear (Gear decomposition GR-T10; locks IS3, IS5,
 GR13, GR19): one use, a blow against the weapon's Armour and Hit Points,
 and whether it can be used.
 
+Close Combat ML-T21 (OQ-ML6): `ignore_ap` takes the whole blow to the Hit
+Points, with no floor -- the fumble's *Damage Weapon* (core p. 130).
+
 GR-T10's STOPP 0: the floor below `ap` is what stops a blow from healing a
 weapon (at `ap` the formula itself gives 0); the row is asked before the
 condition, so an item that is no weapon raises and an old weapon with no
@@ -104,6 +107,17 @@ class TestABlow(_Items):
     def test_a_blow_on_a_worn_club_comes_off_what_is_left(self):
         club = self._spawn("club", condition=60)
         self.assertEqual(gear.damage_weapon(club, 6), 10)
+
+    def test_ignoring_the_armour_points_a_blow_below_them_takes_its_share(self):
+        # Close Combat ML-T21, OQ-ML6: the fumble's Damage Weapon, 100 x 3 / 4.
+        club = self._spawn("club")
+        self.assertEqual(gear.damage_weapon(club, 3, ignore_ap=True), 25)
+
+    def test_ignoring_the_armour_points_the_share_is_of_the_hit_points(self):
+        # 100 x 2 / 12 is 16.67, so 17 off the shield; through its 4 AP, none.
+        shield = self._shield()
+        self.assertEqual(gear.damage_weapon(shield, 2, ignore_ap=True), 83)
+        self.assertEqual(gear.damage_weapon(shield, 2), 83)
 
 
 class TestWhatIsNotAWeapon(_Items):

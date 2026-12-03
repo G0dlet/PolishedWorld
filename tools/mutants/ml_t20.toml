@@ -21,6 +21,10 @@
 #          faces; a 19 inside Doomed is taken as Unlucky.
 #   MLM94  1 -- the rabbit's fumbled Evade rolls on an empty list.
 
+# ML-T21: three rows are built, so `NOT_BUILT` holds Stumble's and Hit Ally's
+# faces and the guard's test rolls Stumble's 13, not Damage Weapon's 12; MLM89
+# is killed by the same three. MLM92 is killed by two more, ML-T21's Doomed.
+
 modules = ["tests.test_melee_fumbles"]
 
 [[mutant]]
