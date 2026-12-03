@@ -1,0 +1,103 @@
+# ML-T20 -- the fumble table, and what a fumble costs in time (Close Combat
+# decomposition §9; ML9, MLD7). MLM89-MLM94 are §9's six: a row not built
+# carried out as nothing and not rolled again; Falter taken from the pool;
+# Lose Balance a fixed 1; Doomed rolling twice; a 19 or a 20 inside Unlucky
+# or Doomed carried out; a creature rolling the table.
+# Run: python3 tools/mutate.py tools/mutants/ml_t20.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_fumbles after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM89  3 -- Stumble taken at once; every row not built taken at once;
+#          the guard's Unlucky ends on a 12. A body with no pool meets only
+#          built rows, which cannot apply, and holds.
+#   MLM90  2 -- no hold, and one Combat Action gone. The faltered defender
+#          still has one and Evades, so that test holds.
+#   MLM91  3 -- 1D3 of 2 from a full pool, 3 never below 0, the defence
+#          gone: each leaves one. A face left over is no error.
+#   MLM92  4 -- the table's `again`; Doomed's three rows; a 19 inside
+#          Doomed; Doomed's three lines.
+#   MLM93  2 -- a 20 inside Unlucky asks for three more and runs out of
+#          faces; a 19 inside Doomed is taken as Unlucky.
+#   MLM94  1 -- the rabbit's fumbled Evade rolls on an empty list.
+
+modules = ["tests.test_melee_fumbles"]
+
+[[mutant]]
+id = "MLM89"
+file = "world/melee.py"
+old = '''        if row.apply is None or not row.applies(fumbled):
+            continue
+        row.apply(fumbled)
+'''
+new = '''        if row.apply is not None and not row.applies(fumbled):
+            continue
+        row.apply and row.apply(fumbled)
+'''
+expect = [
+    "test_stumble_is_rolled_again",
+    "test_every_row_not_built_is_rolled_again",
+    "test_the_guard_keeps_what_was_done",
+]
+
+[[mutant]]
+id = "MLM90"
+file = "world/melee.py"
+old = '''    _put_off(fumbled.body, 1)
+'''
+new = '''    forfeit(fumbled.body, 1)
+'''
+expect = [
+    "test_the_next_attack_is_put_off_a_beat",
+    "test_the_pool_is_untouched",
+]
+
+[[mutant]]
+id = "MLM91"
+file = "world/melee.py"
+old = '''    forfeit(fumbled.body, _fumble_die(3))
+'''
+new = '''    forfeit(fumbled.body, 1)
+'''
+expect = [
+    "test_one_d_three_from_the_pool",
+    "test_never_below_nought",
+    "test_the_defence_goes_with_it",
+]
+
+[[mutant]]
+id = "MLM92"
+file = "world/melee.py"
+old = '''    FumbleRow(DOOMED, 20, 20, 3, None, None, None, False),
+'''
+new = '''    FumbleRow(DOOMED, 20, 20, 2, None, None, None, False),
+'''
+expect = [
+    "test_what_is_built",
+    "test_doomed_gives_three_rows",
+    "test_a_nineteen_inside_doomed_is_rolled_again",
+    "test_doomed_has_no_line_of_its_own",
+]
+
+[[mutant]]
+id = "MLM93"
+file = "world/melee.py"
+old = '''            if not inside:
+'''
+new = '''            if True:
+'''
+expect = [
+    "test_a_twenty_inside_unlucky_is_rolled_again",
+    "test_a_nineteen_inside_doomed_is_rolled_again",
+]
+
+[[mutant]]
+id = "MLM94"
+file = "world/melee.py"
+old = '''    if not fumbled.body.rolls_fumble_table():
+'''
+new = '''    if False:
+'''
+expect = [
+    "test_a_creature_rolls_nothing",
+]

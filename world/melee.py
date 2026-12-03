@@ -7,7 +7,8 @@ fight asks a body are answered by the body itself. Its first reader,
 `fighting_with`, came with ML-T10; the exchange with ML-T13a, what it
 teaches with ML-T13b, the beat with ML-T14a, what is said of a blow
 with ML-T15, the automatic defence with ML-T17, the manoeuvres with
-ML-T18 and the lists a player orders with ML-T19.
+ML-T18, the lists a player orders with ML-T19 and the fumble table with
+ML-T20.
 
 WHAT A BODY ANSWERS (MLD8)
 --------------------------
@@ -22,6 +23,8 @@ CE9 gave them `apply_health_damage`:
     note_fought()         -> the stamp (ML13); nothing on a creature
     attempt_skill_improvement(skill_key, outcome, meaningful=True)
                           -> the improvement's gate; None on a creature
+    rolls_fumble_table()  -> True; False on a creature, whose fumble is a
+                             plain failure (ML9)
 
 This module never asks for the class. A census,
 tests/test_melee_census.py, holds it and commands/melee_commands.py free
@@ -160,7 +163,7 @@ tests/test_melee_census.py). In this order:
    at the same level gives none. PARRY rolls `skill_check` for each side,
    NONE for the attack alone against an automatic FAILURE (p. 131); the
    attack's success hits, and `compare_levels` gives the winner and the
-   levels. The attack is rolled once. A fumble is a plain failure (MLD12).
+   levels. The attack is rolled once. A fumble rolls the table in step 7.
    Then the manoeuvres, before the damage and the location (p. 132): see
    THE MANOEUVRES.
 6. On a hit, the damage, worked out and not yet written (ML13, ML18): the
@@ -174,7 +177,9 @@ tests/test_melee_census.py). In this order:
 7. The writes, the door last (ML6): a use of the attacker's weapon on a hit
    and of the parrying item on a parry made against a hit
    (`gear.wear_weapon`; a miss, a dodge and a parry against a miss wear
-   nothing, ML13); both bodies' `note_fought()`; the lessons (ML20), each
+   nothing, ML13); both bodies' `note_fought()`; Evade's price; the fumble
+   table for a fumbled roll, the attacker's then the defender's (ML9: see
+   THE FUMBLE TABLE); the lessons (ML20), each
    body's own roll through its own `attempt_skill_improvement`, whose
    30-second gate per skill is CS4's: the attack teaches the style, or
    Unarmed, on a hit; the defence teaches Evade on an Evade won, the
@@ -197,7 +202,8 @@ answer, and each body's lesson: the improvement engine's answer or None,
 which `_say` hands to `_improvement_feedback`. Resilience's lesson
 is the wound module's (WN8), in the door's answer, under each wound's
 `test` as `improved`. Last, `manoeuvres`: the words of those applied, in
-the order taken, `()` by default.
+the order taken, `()` by default; then `attacker_fumbles` and
+`defender_fumbles`, the words each body's table gave, `()` by default.
 
 THE MANOEUVRES (ML4, CM1, MLD4, MLD5; ML-T18)
 ---------------------------------------------
@@ -345,9 +351,46 @@ the attacker's, the defender's, and each wound's Resilience test's (WN8),
 in that order; a creature's gate answers None and says nothing. ML5's
 *never two* is the exchange's telling, not the learner's progress.
 
+THE FUMBLE TABLE (ML9, MLD7; ML-T20)
+------------------------------------
+    FUMBLES          the nine rows of core p. 130, `FumbleRow`
+    FUMBLE_ROLLS     the guard on the dice one fumble may roll
+
+The book prints nine rows over the faces of a 1D20; ML9's *twenty rows*
+are the die's twenty faces. Each row is data -- its word, its faces, how
+many rolls it asks for (*Unlucky* 2, *Doomed* 3), whether it can apply
+to this fumble and what it does, both on a `_Fumbled` (the body, the
+other, ATTACK, PARRY or EVADE, and the item), and its line. A fumbled
+attack, parry or Evade rolls it, in `exchange` among the writes before
+the door (ML6); HELPLESS and NONE roll no die and cannot fumble. A body
+whose `rolls_fumble_table()` answers False rolls nothing: a creature
+(ML9). A row not built, or one that cannot apply, is rolled again (ML9);
+inside *Unlucky* and *Doomed* a 19 or a 20 is rolled again too (p. 130).
+The dice are the fumble's own, `_fumble_die`. Past `FUMBLE_ROLLS` the
+rest is dropped and logged.
+
+    Falter            the next attack put off a beat, `_put_off` (MLD7);
+                      defence does not read the hold. The later time wins,
+                      so two in a *Doomed* are one beat, and after an Evade,
+                      whose price is the same beat, it adds nothing
+    Lose Balance      1D3 Combat Actions taken by `forfeit` (MLD7), never
+                      below 0: only what is left now, not what refills
+    Drop Weapon, Damage Weapon, Lose Armour
+                      not built (ML-T21): rolled again
+    Hit Ally          not built (ML-T22): rolled again
+    Stumble           not built until the prone state is (OQ-ML1, ML10)
+
+Each row carried out that has a line says it to the two (ML5): one line a
+row, after the exchange's own and before the lessons -- ML5's *never two*
+is the exchange's telling, as the lessons' are their own. Neither built
+row reaches the room. *Unlucky* and *Doomed* have no line: the rows they
+give speak. A fumble teaches nothing.
+
 NOT HERE YET
 ------------
-    fumbles         the fumble table and its time (ML-T20, ML-T21)
+    a fumble's gear and blow
+                    *Drop Weapon*, *Damage Weapon* and *Lose Armour*
+                    (ML-T21), *Hit Ally* (ML-T22)
     wound effects   *Stunned* and the wound's 1D3 (ML-T23); the beat and
                     `attack` read no ML14 clock until ML-T23 gives its
                     reader
@@ -885,6 +928,144 @@ def _choose(rows, blow, levels):
     return blow, tuple(taken)
 
 
+# -- the fumble table (ML9, MLD7; ML-T20) --
+
+# Core p. 130, *Close Combat Fumble Table*: the book's words in lower case.
+FALTER = "falter"
+DROP_WEAPON = "drop weapon"
+LOSE_BALANCE = "lose balance"
+DAMAGE_WEAPON = "damage weapon"
+STUMBLE = "stumble"
+LOSE_ARMOUR = "lose armour"
+HIT_ALLY = "hit ally"
+UNLUCKY = "unlucky"
+DOOMED = "doomed"
+
+# A row's line, to the two in the exchange (ML5): no number in either.
+# No possessive: `$your()` gives the others the fumbler's name a second time.
+FALTERED = "$You(fumbler) $conj(falter, fumbler) and $conj(lose, fumbler) the moment."
+OFF_BALANCE = "$You(fumbler) $conj(stumble, fumbler), off balance."
+
+# A guard, not a rule: the most dice one fumble may roll on the table, every
+# roll again and every roll inside *Unlucky* and *Doomed* counted. Twelve
+# faces in twenty are rolled again today, so a hundred misses in a row come
+# about once in 10^16 fumbles; the guard is for a die patched to one face.
+FUMBLE_ROLLS = 100
+
+
+class _Fumbled(NamedTuple):
+    """
+    Who fumbled and with what (ML9): the body, the other in the exchange,
+    the action (ATTACK, PARRY or EVADE), and the item that fumbled -- the
+    weapon for an attack, the parrying item for a parry, None for an
+    Evade or empty hands.
+    """
+
+    body: object
+    other: object
+    action: str
+    item: object
+
+
+class FumbleRow(NamedTuple):
+    """
+    One row of the table (ML9): its word, the faces of the 1D20 it covers,
+    how many rolls it asks for instead of an effect (2 for *Unlucky*, 3 for
+    *Doomed*, else 0), whether it can apply to this fumble and what it does
+    -- both None for a row not built -- and its line and whether the room
+    reads it (ML5).
+    """
+
+    word: str
+    low: int
+    high: int
+    again: int
+    applies: object
+    apply: object
+    line: str | None
+    to_room: bool
+
+
+def _fumble_die(sides):
+    """The fumble's own die, the table's 1D20 and *Lose Balance*'s 1D3. Tests patch this."""
+    return randint(1, sides)
+
+
+def _has_pool(fumbled):
+    """A body with a pool, and so a beat (`beat_seconds` is None without one)."""
+    return pool_size(fumbled.body) > 0
+
+
+def _falter(fumbled):
+    """*Falter*: the next attack put off a beat; defence does not read it (MLD7)."""
+    _put_off(fumbled.body, 1)
+
+
+def _lose_balance(fumbled):
+    """*Lose Balance*: 1D3 Combat Actions from the pool, defence with them (MLD7)."""
+    forfeit(fumbled.body, _fumble_die(3))
+
+
+FUMBLES = (
+    FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
+    FumbleRow(DROP_WEAPON, 4, 6, 0, None, None, None, False),
+    FumbleRow(LOSE_BALANCE, 7, 9, 0, _has_pool, _lose_balance, OFF_BALANCE, False),
+    FumbleRow(DAMAGE_WEAPON, 10, 12, 0, None, None, None, False),
+    FumbleRow(STUMBLE, 13, 14, 0, None, None, None, False),
+    FumbleRow(LOSE_ARMOUR, 15, 16, 0, None, None, None, False),
+    FumbleRow(HIT_ALLY, 17, 18, 0, None, None, None, False),
+    FumbleRow(UNLUCKY, 19, 19, 2, None, None, None, False),
+    FumbleRow(DOOMED, 20, 20, 3, None, None, None, False),
+)
+_FUMBLE = {row.word: row for row in FUMBLES}
+
+
+def _fumble_row(die):
+    """The row a face of the 1D20 falls on."""
+    for row in FUMBLES:
+        if row.low <= die <= row.high:
+            return row
+    raise ValueError(f"no fumble row for {die}")
+
+
+def _roll_fumble(fumbled):
+    """
+    Roll the table for one fumble (ML9) and carry out what it gives.
+    Nothing for a body that does not roll it, a creature (ML9). A row not
+    built, or one that cannot apply, is rolled again; *Unlucky* and
+    *Doomed* ask for two and three rows, and a 19 or a 20 among those is
+    rolled again (p. 130). Past `FUMBLE_ROLLS` dice the rest is dropped and
+    logged: the fumble keeps what it did.
+
+    Returns:
+        tuple[str]: the words rolled and carried out, in order, *unlucky*
+            and *doomed* among them.
+    """
+    if not fumbled.body.rolls_fumble_table():
+        return ()
+    taken = []
+    owed, inside = 1, False
+    for _ in range(FUMBLE_ROLLS):
+        if not owed:
+            break
+        row = _fumble_row(_fumble_die(20))
+        if row.again:
+            if not inside:
+                taken.append(row.word)
+                owed, inside = row.again, True
+            continue
+        if row.apply is None or not row.applies(fumbled):
+            continue
+        row.apply(fumbled)
+        taken.append(row.word)
+        owed -= 1
+    else:
+        if owed:
+            logger.log_err(f"melee: the fumble table gave no row in {FUMBLE_ROLLS} "
+                           f"rolls for {fumbled.body.dbref}")
+    return tuple(taken)
+
+
 class Exchange(NamedTuple):
     """
     One blow between two bodies (ML-T13a), and what it taught each (ML-T13b):
@@ -910,6 +1091,8 @@ class Exchange(NamedTuple):
     attacker_improved: dict | None
     defender_improved: dict | None
     manoeuvres: tuple = ()
+    attacker_fumbles: tuple = ()
+    defender_fumbles: tuple = ()
 
 
 def _skill_value(body, style):
@@ -1115,6 +1298,13 @@ def exchange(attacker, defender):
     # Evade's price, won, lost or a stalemate (core p. 136; ML12, MLD7).
     if defence == EVADE:
         _put_off(defender, 1)
+    # ML9: a fumbled roll rolls the table, the attacker's first; its rows
+    # write the hold and the pool, before the door (ML6).
+    attacker_fumbles = defender_fumbles = ()
+    if attack is not None and attack["result"] == skillcheck.FUMBLE:
+        attacker_fumbles = _roll_fumble(_Fumbled(attacker, defender, ATTACK, weapon))
+    if defended is not None and defended["result"] == skillcheck.FUMBLE:
+        defender_fumbles = _roll_fumble(_Fumbled(defender, attacker, defence, parry))
     # ML20: each body's own roll, and only one that won. `meaningful` is the
     # default: no floor makes a blow routine, as a recipe's does, and CS4's
     # 30-second gate per skill keeps a blow a second from teaching a second.
@@ -1130,7 +1320,8 @@ def exchange(attacker, defender):
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
-                    attacker_improved, defender_improved, taken)
+                    attacker_improved, defender_improved, taken,
+                    attacker_fumbles, defender_fumbles)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
@@ -1434,9 +1625,26 @@ def _lesson(body, result):
             body.msg(text)
 
 
+def _fumble_lines(room, fumbler, other, words):
+    """
+    One line for each row carried out that has one (ML9), to the two
+    alone unless the row changes something the room should read (ML5).
+    """
+    for word in words:
+        row = _FUMBLE[word]
+        if row.line is None:
+            continue
+        others = None if row.to_room else [
+            obj for obj in room.contents if obj != fumbler and obj != other]
+        room.msg_contents(
+            row.line, from_obj=fumbler, exclude=others,
+            mapping={"fumbler": names.InSentence(fumbler)})
+
+
 def _say(attacker, defender, record):
     """
-    The exchange's line, to the two or to the room (ML5, TR3), then each
+    The exchange's line, to the two or to the room (ML5, TR3), then a line
+    for each fumble row carried out, the attacker's first (ML9), then each
     lesson to its learner: the attacker's, the defender's, each wound's
     Resilience test's (ML20, WN8).
     """
@@ -1450,6 +1658,9 @@ def _say(attacker, defender, record):
             text, from_obj=attacker, exclude=others,
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
+    if room is not None:
+        _fumble_lines(room, attacker, defender, record.attacker_fumbles)
+        _fumble_lines(room, defender, attacker, record.defender_fumbles)
     _lesson(attacker, record.attacker_improved)
     _lesson(defender, record.defender_improved)
     for wound in (record.outcome or {}).get("wounds", ()):

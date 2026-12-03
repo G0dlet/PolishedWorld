@@ -26,8 +26,10 @@ The exchange: one blow between two bodies, resolved in one synchronous call
 
 The dice are patched in three places, so each is the test's: `D100` the
 d100 of `world.skillcheck`, `DICE` the Dice contrib's (weapon and Damage
-Modifier), `WHERE` the 1D20 of the location in `world.melee`. A list too
-short for the rolls made fails the test, so an extra roll is seen. char1
+Modifier), `WHERE` the 1D20 of the location in `world.melee`, and the
+fumble's own die, `world.melee._fumble_die`, empty unless a test gives it
+(ML-T20). A list too short for the rolls made fails the test, so an extra
+roll is seen. char1
 strikes and char2 is struck; both are Fresh with STR 10 and SIZ 12, a
 Damage Modifier of +0, unless a test sets otherwise.
 Red before green: against `3f805aa` every test errors, since `world.melee`
@@ -49,6 +51,7 @@ START = 1000.0
 D100 = "world.skillcheck.randint"
 DICE = "evennia.contrib.rpg.dice.dice.randint"
 WHERE = "world.melee.randint"
+FUMBLE_DIE = "world.melee._fumble_die"
 CHEST = 12          # 1D20 10-12 (p. 145)
 RIGHT_ARM = 13      # 13-15
 HEAD = 20           # 19-20
@@ -112,11 +115,13 @@ class _Exchange(EvenniaTest):
         while melee.spend(body):
             pass
 
-    def strike(self, defender=None, d100=(), dice=(), where=CHEST, attacker=None):
+    def strike(self, defender=None, d100=(), dice=(), where=CHEST, attacker=None,
+               fumble=()):
         """One exchange with the dice fixed; the mocks are kept for reading."""
         with mock.patch(D100, side_effect=list(d100)) as self.d100, \
                 mock.patch(DICE, side_effect=list(dice)) as self.dice, \
-                mock.patch(WHERE, return_value=where) as self.where:
+                mock.patch(WHERE, return_value=where) as self.where, \
+                mock.patch(FUMBLE_DIE, side_effect=list(fumble)) as self.fumble:
             return melee.exchange(attacker or self.char1, defender or self.char2)
 
     def door(self, body):

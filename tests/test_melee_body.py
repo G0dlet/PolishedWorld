@@ -6,7 +6,7 @@ The body answers for itself (Close Combat Decomposition ML-T9; MLD8).
 tests/test_melee_census.py). Each reader is tested here on both bodies,
 one class per question:
 
-- **TestTheSameQuestions** -- the seven names stand in each class's own
+- **TestTheSameQuestions** -- the eight names stand in each class's own
   `vars()`, not inherited from somewhere that answers for both.
 - **TestArmourAt** -- a creature's natural armour at every location; a
   location the body does not have fails on both; a character's goes to
@@ -20,7 +20,7 @@ one class per question:
   creature OUT or DYING, not STANDING.
 - **TestOnlyACharacter** -- the stamp and the improvement do their work on
   a character and nothing on a creature; a creature's physical modifier
-  is 0.
+  is 0; only a character rolls the fumble table (ML9, ML-T20).
 
 `world.wounds._now` is patched to a fixed now. A creature's state is put
 on by hand: the door's own paths are CE's tests'.
@@ -53,6 +53,7 @@ READERS = (
     "physical_modifier",
     "note_fought",
     "attempt_skill_improvement",
+    "rolls_fumble_table",
 )
 
 
@@ -191,3 +192,10 @@ class TestOnlyACharacter(_Bodies):
 
     def test_a_creatures_physical_modifier_is_zero(self):
         self.assertEqual(self.beast.physical_modifier(), 0)
+
+    def test_a_character_rolls_the_fumble_table(self):
+        self.assertTrue(self.char1.rolls_fumble_table())
+
+    def test_a_creature_does_not_roll_it(self):
+        # ML9: a creature's fumble is a plain failure.
+        self.assertFalse(self.beast.rolls_fumble_table())

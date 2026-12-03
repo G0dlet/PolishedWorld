@@ -227,6 +227,18 @@ class Creature(ObjectParent, DefaultObject):
         """
         return None
 
+    def rolls_fumble_table(self):
+        """
+        Nothing is rolled: a creature's fumble is a plain failure (ML9). Its
+        table is the book's Natural Weapons Fumbles, which speak of limbs and
+        are DR's; the day DR builds it, this reader changes its answer and
+        `world/melee.py` does not change.
+
+        Returns:
+            bool: False.
+        """
+        return False
+
     def attempt_skill_improvement(self, skill_key, outcome, meaningful=True):
         """
         Nothing: a creature has no skills to improve (ML20; MLD8). The

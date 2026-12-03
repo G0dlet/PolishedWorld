@@ -1186,6 +1186,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         gear.mark_combat(self)
 
+    def rolls_fumble_table(self):
+        """
+        Whether a fumbled attack, parry or Evade rolls the Close Combat
+        Fumble Table (core p. 130; ML9, MLD8): a character's does.
+
+        Returns:
+            bool: True.
+        """
+        return True
+
     def snapshot_skill_baseline(self):
         """
         Record each skill's permanent level as the `progress` baseline (C.3).
