@@ -6,19 +6,41 @@ Treasury. Only a death makes one (DL3): it lies in the body, and on the floor
 where the body crumbled. It is always taken whole, and becomes wallet when it
 is taken.
 
+The pile guards itself (DL-T2). It hands its coin to the Treasury before
+anything can delete it, whoever deletes it, so that currency is never deleted
+by a cleanup that does not know of it (DL1). And it refuses to be moved to
+anywhere a pile must not lie (DL7 (3)).
+
 See `docs/PolishedWorld_Coin_Decomposition.md`.
 """
 
 from evennia.objects.objects import DefaultObject
-from evennia.utils.utils import lazy_property
+from evennia.utils import logger
+from evennia.utils.utils import inherits_from, lazy_property
 
 from typeclasses.objects import ObjectParent
+from typeclasses.treasury import resolve_treasury
+from world import activity_log
 from world.currency import CurrencyHandler
 
 PILE_KEY = "coins"
 PILE_ALIASES = ("coin", "pile")
 PILE_NAME = "pile of coins"
 PILE_DESC = "Coins in a loose heap, worn smooth by other hands."
+
+# Where a pile may lie (DL7 (3), DLD7): a room, a body or a character. By
+# path and not by import: `typeclasses/corpse.py` will make piles (DL-T5).
+# A room is Evennia's `DefaultRoom` and not the game's `Room`, so that no
+# room is ever refused -- `clear_contents()` sends a pile to its `home`, or
+# to `DEFAULT_HOME`, and a refused move there would leave it in an object
+# being deleted. A character is `DefaultCharacter`, as `world/encumbrance.py`
+# knows one; a `Creature` is none. A body is the game's `Corpse`, the
+# carcass and `PlayerCorpse` alike.
+PILE_PLACES = (
+    "evennia.objects.objects.DefaultRoom",
+    "typeclasses.corpse.Corpse",
+    "evennia.objects.objects.DefaultCharacter",
+)
 
 
 class CoinPile(ObjectParent, DefaultObject):
@@ -83,3 +105,69 @@ class CoinPile(ObjectParent, DefaultObject):
         """
         base = super().get_display_desc(looker, **kwargs)
         return f"{base}\n\nThey come to {self.currency.format()}."
+
+    # --- The guards (DL-T2) -------------------------------------------------
+
+    def at_object_delete(self):
+        """
+        Hand the coin to the Treasury before the pile can go (DL1, DL4).
+
+        `delete()` asks this hook first and stops on `False`
+        (`objects/objects.py:1552`), so the rule *currency is never deleted*
+        is held here, by the object, and not by each cleanup that might
+        delete it. An empty pile goes as any object does.
+
+        With coin: no Treasury, and the deletion is refused (DL7 (4)) -- the
+        pile and its sum stay where they are, still counted by the audit, and
+        the server log says why, with `resolve_treasury()`'s problem (DLD6).
+        Otherwise the whole sum is moved with `transfer_to()`, then one
+        `sweep` line is written, then the parent runs. S4-4's order: the
+        line says what has happened, so the transfer comes first; the line
+        comes before the deletion because the pile is the actor (DLD8), as
+        the body is in `crumble`, and a deleted object's dbref reads
+        `#None`. `room` is where the pile lay: a room, or the body when it
+        has none (DL8 (4)).
+
+        The parent is `ObjectParent.at_object_delete`, which pushes the web
+        panel and must not be skipped.
+
+        Returns:
+            bool: True to go ahead; False to refuse the deletion.
+        """
+        amount = self.currency.value
+        if amount:
+            treasury, problem = resolve_treasury()
+            where = self.location.dbref if self.location else "nowhere"
+            if treasury is None:
+                logger.log_warn(
+                    f"CoinPile {self.dbref} ({amount} copper, in {where}): "
+                    f"deletion refused, no Treasury ({problem})."
+                )
+                return False
+            if not self.currency.transfer_to(treasury, amount, reason="sweep"):
+                # The whole value was read just now; a wallet that cannot
+                # cover it is a bug, not a state of the world.
+                logger.log_err(
+                    f"CoinPile {self.dbref} ({amount} copper, in {where}): "
+                    f"deletion refused, the transfer to the Treasury "
+                    f"{treasury.dbref} was refused."
+                )
+                return False
+            activity_log.record("sweep", self, copper=amount, owner=self.db.owner)
+        return super().at_object_delete()
+
+    def at_pre_move(self, destination, move_type="move", **kwargs):
+        """
+        A pile lies in a room, a body or a character, and nowhere else
+        (DL7 (3), DLD7): never in a container, a creature or the Treasury.
+        DL3 (*never carried, given or put*) is held by the object and not by
+        each command. DL-T3 makes the character's case narrower (F1).
+
+        `move_to(None)` runs no hooks, so `destination` is never None here.
+
+        Returns:
+            bool: whether the move may go ahead.
+        """
+        if not any(inherits_from(destination, path) for path in PILE_PLACES):
+            return False
+        return super().at_pre_move(destination, move_type=move_type, **kwargs)

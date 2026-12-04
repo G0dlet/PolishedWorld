@@ -1,0 +1,116 @@
+# DL-T2 -- the guards (Coin decomposition §6).
+# Run: python3 tools/mutate.py tools/mutants/dl_t2.toml --parallel 2
+#
+# Predicted fail counts (worked through the cases before the run, lesson 497):
+#   DLM4   1 -- no Treasury: the deletion goes ahead
+#   DLM4b  1 -- the web panel is not pushed (the guard leaves without super())
+#   DLM5   2 -- the spy sees the Treasury at 0; a refused transfer leaves a line
+#              (a first version copied the line instead of moving it, and a
+#              third test, one line only, killed it: 3 against 2)
+#   DLM6   3 -- the Treasury holds 499: the filled pile, the body with no room,
+#              and the spy (the line's own `copper` still reads 500)
+#   DLM7   3 -- a container, a creature and the Treasury are let in
+#   DLM8   4 -- the kinds test here, the report's pinned copy, and the census's
+#              two counts of what is missing (`sweep` is no longer a kind there)
+
+modules = ["tests.test_coin", "tests.test_activity_report"]
+
+[[mutant]]
+id = "DLM4"
+# The guard answers True with no Treasury.
+file = "typeclasses/coin.py"
+old = '''                    f"deletion refused, no Treasury ({problem})."
+                )
+                return False
+'''
+new = '''                    f"deletion refused, no Treasury ({problem})."
+                )
+                return True
+'''
+expect = ["test_the_deletion_is_refused"]
+
+[[mutant]]
+id = "DLM4b"
+# The guard leaves without the parent: ObjectParent's push is lost.
+file = "typeclasses/coin.py"
+old = '''        return super().at_object_delete()
+'''
+new = '''        return True
+'''
+expect = ["test_the_panel_is_still_pushed"]
+
+[[mutant]]
+id = "DLM5"
+# The line written before the transfer.
+file = "typeclasses/coin.py"
+# A move, not a copy: the line after the transfer is taken away.
+old = '''            if not self.currency.transfer_to(treasury, amount, reason="sweep"):
+                # The whole value was read just now; a wallet that cannot
+                # cover it is a bug, not a state of the world.
+                logger.log_err(
+                    f"CoinPile {self.dbref} ({amount} copper, in {where}): "
+                    f"deletion refused, the transfer to the Treasury "
+                    f"{treasury.dbref} was refused."
+                )
+                return False
+            activity_log.record("sweep", self, copper=amount, owner=self.db.owner)
+'''
+new = '''            activity_log.record("sweep", self, copper=amount, owner=self.db.owner)
+            if not self.currency.transfer_to(treasury, amount, reason="sweep"):
+                # The whole value was read just now; a wallet that cannot
+                # cover it is a bug, not a state of the world.
+                logger.log_err(
+                    f"CoinPile {self.dbref} ({amount} copper, in {where}): "
+                    f"deletion refused, the transfer to the Treasury "
+                    f"{treasury.dbref} was refused."
+                )
+                return False
+'''
+expect = [
+    "test_the_transfer_comes_before_the_line",
+    "test_the_deletion_is_refused_and_logged_as_an_error",
+]
+
+[[mutant]]
+id = "DLM6"
+# The transfer of the sum less one.
+file = "typeclasses/coin.py"
+old = '''transfer_to(treasury, amount, reason="sweep")'''
+new = '''transfer_to(treasury, amount - 1, reason="sweep")'''
+expect = [
+    "test_a_filled_pile_goes_to_the_treasury",
+    "test_in_a_body_with_no_room_the_line_names_the_body",
+    "test_the_transfer_comes_before_the_line",
+]
+
+[[mutant]]
+id = "DLM7"
+# at_pre_move allowing any destination.
+file = "typeclasses/coin.py"
+old = '''        if not any(inherits_from(destination, path) for path in PILE_PLACES):
+            return False
+'''
+new = '''        if not any(inherits_from(destination, path) for path in PILE_PLACES):
+            pass
+'''
+expect = [
+    "test_not_into_a_container",
+    "test_not_into_a_creature",
+    "test_not_into_the_treasury",
+]
+
+[[mutant]]
+id = "DLM8"
+# `sweep` in one KINDS only: the report's copy loses it.
+file = "world/activity_report.py"
+old = '''        "treat",
+        "sweep",
+'''
+new = '''        "treat",
+'''
+expect = [
+    "test_both_kinds_hold_sweep",
+    "test_copy_matches_activity_log",
+    "test_missing_and_unknown",
+    "test_text_has_the_price_rows_and_the_census",
+]

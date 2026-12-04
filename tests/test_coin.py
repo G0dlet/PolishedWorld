@@ -14,16 +14,22 @@ Attribute is pinned here and nowhere else.
 
 import ast
 import pathlib
+from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from evennia.objects.objects import DefaultObject
 from evennia.utils import create
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.world_commands import CmdRoomLook
+from tests.test_activity_log import ActivityLogMixin
 from tests.test_currency import LedgerIsolationMixin
 from typeclasses.coin import CoinPile
-from world import economy_log, room_text
+from typeclasses.corpse import Corpse, PlayerCorpse
+from typeclasses.creatures import Creature
+from typeclasses.rooms import Room
+from typeclasses.treasury import TREASURY_DBREF_SETTING, Treasury
+from world import activity_log, activity_report, economy_log, room_text
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
@@ -148,6 +154,227 @@ class TestLook(LedgerIsolationMixin, EvenniaCommandTest):
         self.pile.currency.transfer_to(self.char1, 10203)
         out = self.call(CmdRoomLook(), "coins", caller=self.char1)
         self.assertIn("They come to nothing.", out)
+
+
+# --------------------------------------------------------------------------- the guards (DL-T2)
+
+
+class GuardTestBase(ActivityLogMixin, CoinTestBase):
+    """
+    A Treasury in `room2`, configured, and a fresh ``LOG_DIR`` (DL-T2).
+    ActivityLogMixin first, so the override is in place before the pile is
+    made.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.treasury = create.create_object(
+            Treasury, key="temple treasury", location=self.room2, home=self.room2
+        )
+        self.configure_treasury(self.treasury.dbref)
+
+    def configure_treasury(self, dbref):
+        override = override_settings(**{TREASURY_DBREF_SETTING: dbref})
+        override.enable()
+        self.addCleanup(override.disable)
+
+
+class TestTheSweep(GuardTestBase):
+    """DL1, DL4: a pile hands its coin to the Treasury before it is deleted."""
+
+    def test_a_filled_pile_goes_to_the_treasury(self):
+        # Red before green (P1c): against DL-T1's class the pile is deleted
+        # with its coin, and the audit reads delta -500. Pressured by DLM6
+        # (the sum less one).
+        self.fill(500)
+        self.assertTrue(self.pile.delete())
+        self.assertIsNone(self.pile.pk)
+        self.assertEqual(self.treasury.currency.value, 500)
+        result = economy_log.audit()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["delta"], 0)
+
+    def test_one_sweep_line(self):
+        # DLD5 and DLD8: the pile is the actor, written while it has an id;
+        # `copper` is the sum and `owner` the id the death stamps.
+        self.fill(500)
+        self.pile.db.owner = self.char1.id
+        dbref = self.pile.dbref
+        self.pile.delete()
+        (line,) = self.activity_records("sweep")
+        self.assertEqual(line["actor"], [dbref, "coins"])
+        self.assertEqual(line["room"], self.room1.dbref)
+        self.assertEqual(line["copper"], 500)
+        self.assertEqual(line["owner"], self.char1.id)
+        self.assertEqual(self.activity_records(), [line])
+
+    def test_a_pile_with_no_owner_writes_none(self):
+        # A pile made by staff has no `owner`.
+        self.fill(7)
+        self.pile.delete()
+        self.assertIsNone(self.last_record("sweep")["owner"])
+
+    def test_the_transfer_comes_before_the_line(self):
+        # S4-4's order: the line says what has happened. Pressured by DLM5.
+        self.fill(500)
+        seen = []
+        real = activity_log.record
+
+        def spy(kind, actor, **fields):
+            seen.append(self.treasury.currency.value)
+            return real(kind, actor, **fields)
+
+        with mock.patch("world.activity_log.record", side_effect=spy):
+            self.pile.delete()
+        self.assertEqual(seen, [500])
+
+    def test_an_empty_pile_leaves_no_line(self):
+        self.assertTrue(self.pile.delete())
+        self.assertIsNone(self.pile.pk)
+        self.assertEqual(self.activity_records(), [])
+        self.assertEqual(self.treasury.currency.value, 0)
+
+    def test_the_panel_is_still_pushed(self):
+        # The guard leaves by `super()`: ObjectParent pushes the web panel
+        # there, and nothing else would (W4.2). Pressured by DLM4b.
+        self.fill(500)
+        with mock.patch("world.client_state.push_after_removal") as push:
+            self.pile.delete()
+        push.assert_called_once_with(self.room1)
+
+    def test_in_a_body_with_no_room_the_line_names_the_body(self):
+        # DL8 (4): `record` writes the actor's location as `room`, and a
+        # pile in a body with no room lies in the body.
+        body = create.create_object(Corpse, key="carcass", location=None)
+        self.assertTrue(self.pile.move_to(body, quiet=True))
+        self.fill(500)
+        self.pile.delete()
+        self.assertEqual(self.last_record("sweep")["room"], body.dbref)
+        self.assertEqual(self.treasury.currency.value, 500)
+
+
+class TestNoTreasury(ActivityLogMixin, CoinTestBase):
+    """DL7 (4) and DLD6: with no Treasury a filled pile cannot be deleted."""
+
+    def setUp(self):
+        super().setUp()
+        override = override_settings(**{TREASURY_DBREF_SETTING: None})
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def test_the_deletion_is_refused(self):
+        # P2. Pressured by DLM4 (the guard answers True).
+        self.fill(500)
+        with mock.patch("typeclasses.coin.logger") as log:
+            self.assertFalse(self.pile.delete())
+        self.assertIsNotNone(self.pile.pk)
+        self.assertEqual(self.pile.location, self.room1)
+        self.assertEqual(self.pile.currency.value, 500)
+        self.assertTrue(economy_log.audit()["ok"])
+        self.assertEqual(self.activity_records(), [])
+        log.log_warn.assert_called_once()
+        message = log.log_warn.call_args[0][0]
+        for part in (self.pile.dbref, "500 copper", self.room1.dbref, "unset"):
+            self.assertIn(part, message)
+        log.log_err.assert_not_called()
+
+    def test_an_empty_pile_needs_no_treasury(self):
+        self.assertTrue(self.pile.delete())
+        self.assertIsNone(self.pile.pk)
+
+
+class TestTheTransferRefused(GuardTestBase):
+    """DLD6's second case: a refused transfer refuses the deletion."""
+
+    def test_the_deletion_is_refused_and_logged_as_an_error(self):
+        self.fill(500)
+        with mock.patch.object(self.pile.currency, "transfer_to", return_value=False), \
+                mock.patch("typeclasses.coin.logger") as log:
+            self.assertFalse(self.pile.delete())
+        self.assertIsNotNone(self.pile.pk)
+        self.assertEqual(self.pile.currency.value, 500)
+        self.assertEqual(self.treasury.currency.value, 0)
+        self.assertEqual(self.activity_records(), [])
+        log.log_err.assert_called_once()
+        log.log_warn.assert_not_called()
+
+
+class TestADeletedContainer(GuardTestBase):
+    """
+    P3 and DLD2: a deleted container sends the pile to its `home`
+    (`clear_contents`, a teleport), with its sum, and nothing is swept.
+    """
+
+    def assertGoesHome(self, container):
+        pile = create.create_object(CoinPile, key=None, location=container, home=self.room1)
+        self.char1.currency.add(500, source="crypto_exchange")
+        self.assertTrue(self.char1.currency.transfer_to(pile, 500))
+        container.delete()
+        self.assertEqual(pile.location, self.room1)
+        self.assertEqual(pile.currency.value, 500)
+        self.assertEqual(self.treasury.currency.value, 0)
+        self.assertEqual(self.activity_records("sweep"), [])
+
+    def test_a_box(self):
+        self.assertGoesHome(create.create_object(DefaultObject, key="box", location=self.room1))
+
+    def test_a_body(self):
+        self.assertGoesHome(create.create_object(Corpse, key="carcass", location=self.room1))
+
+
+class TestWhereAPileMayLie(CoinTestBase):
+    """
+    DL7 (3) and DLD7: a room, a body or a character, and nothing else. A
+    room is any `DefaultRoom`, so `clear_contents` is never refused.
+    Pressured by DLM7 (any destination).
+    """
+
+    def assertMoves(self, destination, move_type="move"):
+        self.assertTrue(self.pile.move_to(destination, quiet=True, move_type=move_type))
+        self.assertEqual(self.pile.location, destination)
+
+    def assertRefused(self, destination):
+        self.assertFalse(self.pile.move_to(destination, quiet=True))
+        self.assertEqual(self.pile.location, self.room1)
+
+    def test_into_an_evennia_room(self):
+        self.assertMoves(self.room2)
+
+    def test_into_a_game_room(self):
+        self.assertMoves(create.create_object(Room, key="DL-T2 room"))
+
+    def test_teleported_into_a_room(self):
+        # The road `clear_contents` takes.
+        self.assertMoves(self.room2, move_type="teleport")
+
+    def test_into_a_carcass(self):
+        self.assertMoves(create.create_object(Corpse, key="carcass", location=self.room1))
+
+    def test_into_a_player_body(self):
+        self.assertMoves(create.create_object(PlayerCorpse, key="corpse", location=self.room1))
+
+    def test_into_a_character(self):
+        # Until DL-T3 makes it narrower (F1).
+        self.assertMoves(self.char1)
+
+    def test_not_into_a_container(self):
+        self.assertRefused(create.create_object(DefaultObject, key="box", location=self.room1))
+
+    def test_not_into_a_creature(self):
+        self.assertRefused(create.create_object(Creature, key="testbeast", location=self.room1))
+
+    def test_not_into_the_treasury(self):
+        self.assertRefused(
+            create.create_object(Treasury, key="temple treasury", location=self.room2)
+        )
+
+
+class TestTheSweepKind(SimpleTestCase):
+    """DL4: `sweep` is a kind, in the log and in the report's copy. DLM8."""
+
+    def test_both_kinds_hold_sweep(self):
+        self.assertIn("sweep", activity_log.KINDS)
+        self.assertIn("sweep", activity_report.KINDS)
 
 
 # --------------------------------------------------------------------------- census

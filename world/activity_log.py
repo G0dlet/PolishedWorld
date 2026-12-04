@@ -70,6 +70,7 @@ KINDS = frozenset(
         "crumble",
         "improve",
         "treat",
+        "sweep",
     }
 )
 FILENAME = "activity.jsonl"
