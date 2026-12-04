@@ -550,3 +550,170 @@ class TestHandlerCensus(SimpleTestCase):
                 "typeclasses/treasury.py": 1,
             },
         )
+
+
+# ---------------------------------------------------------------------------
+# DL-T4 -- a death fills a pile (Coin Decomposition §7; DLD12-DLD15)
+# ---------------------------------------------------------------------------
+
+from commands.currency_commands import CmdWallet  # noqa: E402
+from world import death_contract  # noqa: E402
+
+COIN_PILE = "typeclasses.coin.CoinPile"
+
+
+class DeathTestBase(ActivityLogMixin, LedgerIsolationMixin, EvenniaTest):
+    """
+    `char1` dies in `room1` through `at_character_death()`, the one road
+    (H7.1). LedgerIsolationMixin because these tests mint; no Treasury, which
+    an empty pile does not need (DL-T2).
+    """
+
+    character_typeclass = "typeclasses.characters.Character"
+
+    def die(self, amount=10203):
+        if amount:
+            self.char1.currency.add(amount, source="crypto_exchange")
+        with mock.patch.object(self.char1, "msg") as heard:
+            self.char1.at_character_death()
+        self.heard = [str(c.args[0]) for c in heard.call_args_list if c.args]
+
+    def bodies(self):
+        return [o for o in self.room1.contents if isinstance(o, PlayerCorpse)]
+
+    def piles(self, where):
+        return [o for o in where.contents if isinstance(o, CoinPile)]
+
+
+class TestADeathFillsAPile(DeathTestBase):
+    """DL2, DLD12: the whole wallet goes into the body as one pile."""
+
+    def test_the_body_holds_the_sum_and_the_wallet_is_empty(self):
+        # The red test. Pressured by DLM13 (the sum less one).
+        self.die()
+        (body,) = self.bodies()
+        (pile,) = self.piles(body)
+        self.assertEqual(pile.currency.value, 10203)
+        self.assertEqual(self.char1.currency.value, 0)
+        self.assertEqual(pile.db.owner, self.char1.id)
+        self.assertEqual(pile.home, self.room1)
+        self.assertEqual(pile.key, "coins")
+        self.assertTrue(economy_log.audit()["ok"])
+        self.assertEqual(self.activity_records("sweep"), [])
+
+    def test_an_empty_wallet_leaves_no_pile_and_logs_nothing(self):
+        # Pressured by DLM14 (a pile made for an empty wallet): the pile it
+        # makes cannot be filled with 0, and the failure is logged at every
+        # death of a character with no coin.
+        with mock.patch("typeclasses.characters.logger") as log:
+            self.die(amount=0)
+        (body,) = self.bodies()
+        self.assertEqual(self.piles(body), [])
+        self.assertFalse(log.log_trace.called, log.mock_calls)
+        self.assertFalse(log.log_err.called, log.mock_calls)
+
+    def test_no_room_no_body_and_the_wallet_stays(self):
+        self.char1.location = None  # assignment runs no move hook
+        self.die()
+        self.assertEqual(self.char1.currency.value, 10203)
+        self.assertEqual(self.bodies(), [])
+        self.assertEqual(self.piles(self.room1), [])
+        self.assertTrue(any("still with you" in line for line in self.heard), self.heard)
+
+    def test_a_body_deleted_by_another_road_leaves_the_pile_on_its_floor(self):
+        # Rev 2 (DLD2): `home` is the body's room, and `clear_contents` sends
+        # the pile there.
+        self.die()
+        (body,) = self.bodies()
+        (pile,) = self.piles(body)
+        body.delete()
+        self.assertEqual(pile.location, self.room1)
+        self.assertEqual(pile.currency.value, 10203)
+
+    def test_the_death_line_is_the_same_with_coin(self):
+        # DLD14: no word of the line changes for a death with coin.
+        self.die()
+        lines = [line for line in self.heard if "You have died." in line]
+        self.assertEqual(lines, [death_contract.death_message(self.room1)])
+
+
+class TestADeathKeepsTheCoinOnAFailure(DeathTestBase):
+    """DL7 (5), DLD12: every failure leaves the wallet, and the death goes on."""
+
+    def assert_the_death_went_on(self):
+        self.assertTrue(any("You have died." in line for line in self.heard), self.heard)
+        self.assertEqual(len(self.bodies()), 1)
+        self.assertFalse(self.char1.ndb._dying)
+
+    def assert_the_coin_stayed(self):
+        self.assertEqual(self.char1.currency.value, 10203)
+        self.assertEqual(self.piles(self.bodies()[0]), [])
+        self.assertTrue(economy_log.audit()["ok"])
+
+    def test_a_pile_that_cannot_be_made(self):
+        from typeclasses import characters
+
+        real = characters.create_object
+
+        def spawn(typeclass, *args, **kwargs):
+            if typeclass == COIN_PILE:
+                raise RuntimeError("no pile")
+            return real(typeclass, *args, **kwargs)
+
+        with mock.patch("typeclasses.characters.create_object", side_effect=spawn), \
+                mock.patch("typeclasses.characters.logger") as log:
+            self.die()
+        self.assert_the_death_went_on()
+        self.assert_the_coin_stayed()
+        self.assertTrue(
+            any("CoinPile spawn failed" in str(c) for c in log.log_trace.call_args_list),
+            log.mock_calls,
+        )
+
+    def test_a_transfer_that_raises(self):
+        # Pressured by DLM15 (the failure not caught).
+        with mock.patch(
+            "world.currency.CurrencyHandler.transfer_to", side_effect=RuntimeError("boom")
+        ), mock.patch("typeclasses.characters.logger") as log:
+            self.die()
+        self.assert_the_death_went_on()
+        self.assert_the_coin_stayed()
+        self.assertTrue(log.log_trace.called, log.mock_calls)
+
+    def test_a_transfer_refused_is_logged_as_an_error(self):
+        with mock.patch(
+            "world.currency.CurrencyHandler.transfer_to", return_value=False
+        ), mock.patch("typeclasses.characters.logger") as log:
+            self.die()
+        self.assert_the_death_went_on()
+        self.assert_the_coin_stayed()
+        self.assertTrue(
+            any("10203 copper" in str(c) for c in log.log_err.call_args_list),
+            log.mock_calls,
+        )
+
+
+class TestTheWordsSayTheCoinGoes(SimpleTestCase):
+    """DLD13, DLD15: `help death` and `wallet`'s help."""
+
+    def test_help_death(self):
+        text = death_contract.help_text()
+        self.assertNotIn("Coin in your purse stays with you.", text)
+        self.assertIn(
+            "goes into it. So does the coin in your purse, as a pile of coins. "
+            "You return to life at your respawn point with an empty purse.",
+            text,
+        )
+        self.assertIn(
+            "|wget <item> from corpse|n, and |wget coins from corpse|n for your coin.",
+            text,
+        )
+
+    def test_wallet_help(self):
+        doc = " ".join(CmdWallet.__doc__.split())
+        self.assertNotIn("whoever finds them first", doc)
+        self.assertIn(
+            "If you die it goes into your body with everything else, yours to "
+            "take back first and anyone's after. See |whelp death|n.",
+            doc,
+        )

@@ -1871,6 +1871,67 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # or the wound already carried out.
         return outcome
 
+    def _leave_coin_in(self, corpse):
+        """
+        Move the whole wallet into `corpse` as a `CoinPile` (DL2, DLD12).
+
+        Two steps, and the coin leaves the character only in the second. The
+        pile is made already stamped -- `owner` is the character's id, as the
+        body's (DLD5), and `home` is the body's room, so a body deleted by any
+        road leaves the pile on that floor (DLD2). Then the whole sum, read
+        just before, is moved with `transfer_to()`, nothing between the read
+        and the move. A wallet at 0 makes no pile and logs nothing: dying poor
+        is no failure.
+
+        Every failure leaves the wallet as it was -- the items' safe failure
+        (DL7 (5)) -- and none may abort the death. A pile that cannot be made
+        is logged. A transfer that is refused or raises has touched neither
+        wallet (`world/currency.py`), so the pile is empty, and an empty pile
+        is deleted without a Treasury (`CoinPile.at_object_delete`).
+
+        Args:
+            corpse (PlayerCorpse): the body just made, which holds the items.
+        """
+        amount = self.currency.value
+        if not amount:
+            return
+        try:
+            pile = create_object(
+                # A path, as the corpse's: no import of the class here.
+                "typeclasses.coin.CoinPile",
+                location=corpse,
+                home=corpse.location,
+                attributes=[("owner", self.id)],
+            )
+        except Exception:
+            logger.log_trace(
+                f"at_character_death: CoinPile spawn failed for {self}; "
+                f"{amount} copper retained on character."
+            )
+            return
+        moved = False
+        try:
+            moved = self.currency.transfer_to(pile, amount, reason="death")
+            if not moved:
+                logger.log_err(
+                    f"at_character_death: {amount} copper of {self} refused by "
+                    f"the transfer to {pile.dbref} in {corpse.dbref}; coin "
+                    f"retained on character."
+                )
+        except Exception:
+            logger.log_trace(
+                f"at_character_death: transfer of {amount} copper to "
+                f"{pile.dbref} failed for {self}; coin retained on character."
+            )
+        if not moved:
+            try:
+                pile.delete()
+            except Exception:
+                logger.log_trace(
+                    f"at_character_death: empty CoinPile {pile.dbref} in "
+                    f"{corpse.dbref} could not be deleted."
+                )
+
     def _get_respawn_location(self):
         """
         Resolve where this character respawns on death.
@@ -1900,13 +1961,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         describes; the player-facing promise is in `world/death_contract.py`.
 
         Spawns a PlayerCorpse where the character fell, moves all non-soulbound
-        inventory (worn items stripped first) into it, relocates the character to
+        inventory (worn items stripped first) into it, then the whole wallet as
+        a `CoinPile` that the corpse holds (DL2), relocates the character to
         their respawn point, restores health/hunger/thirst, sets fatigue to
         Wearied with the awake clock at zero (S3.5), clears survival conditions
         and a collapse, applies a timed post-death weakness, and tells the
         player the contract: where the body lies, how long it keeps their
         belongings (owner-first for a grace window), that the weakness passes,
-        and that rest mends the weariness.
+        and that rest mends the weariness. The coin stays with the character
+        when there is no corpse, or when the pile cannot be made or filled
+        (DLD12; `_leave_coin_in`).
 
         This is the single consequence chokepoint (H7.1). In normal play H7.2's
         apply_health_damage is the only caller; the reentrancy guard below is
@@ -1990,6 +2054,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                         logger.log_trace(
                             f"at_character_death: failed to move {obj} to corpse"
                         )
+                # Then the coin, as `help death` says it: everything carried
+                # goes in, and so does the purse (DL2, DLD12, DLD13). With no
+                # corpse this is never reached and the wallet stays, which is
+                # what the no-body death line says.
+                self._leave_coin_in(corpse)
 
             # Relocate to respawn. respawn_location gets its temple default in
             # H7.3; the fallback chain guarantees a valid destination today

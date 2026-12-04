@@ -134,8 +134,9 @@ def help_text():
     return (
         "Death is not the end of your character.\n\n"
         "When you die, your body stays where you fell, and everything you "
-        "carried (bar the rare soulbound item) goes into it. You return to life at your respawn point. "
-        "Coin in your purse stays with you.\n\n"
+        "carried (bar the rare soulbound item) goes into it. So does the coin in "
+        "your purse, as a pile of coins. You return to life at your respawn "
+        "point with an empty purse.\n\n"
         f"|wYour body|n keeps your belongings for at least "
         f"{format_game_span(keep)} (about {format_real_span(keep)}); longer in "
         "the cold, shorter in summer heat and rain. Then it crumbles, and "
@@ -149,7 +150,8 @@ def help_text():
         f"about {_plural(chill_minutes, 'real minute')}. {REST_LINE}\n\n"
         "The world's clock stands still while the server is down, so downtime "
         "does not shorten either window.\n\n"
-        "To take something back: |wget <item> from corpse|n"
+        "To take something back: |wget <item> from corpse|n, and "
+        "|wget coins from corpse|n for your coin."
     )
 
 
