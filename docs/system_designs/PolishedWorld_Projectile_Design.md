@@ -1,5 +1,6 @@
 # PolishedWorld — Projectile Design Notes (bows, slings and thrown weapons, ammunition in bundles, range in rooms, the shot, breakage and recovery)
 
+> **Rev 2 · 2026-12-04** — two dated notes, docs only, in the first half of Stage 5 slice DL's close-out (`docs/PolishedWorld_Coin_Decomposition.md` Rev 8, DL-T7a; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`): `crumble` no longer deletes what a body holds, so the sink this note counted on for arrows left in a body is gone. Nothing else changes.
 > **Rev 1 · 2026-11-10** — first version, docs only, with roadmap Rev 70, BACKLOG Rev 97, README Rev 49 and the series handoff `docs/system_designs/HANDOFF.md` Rev 12. Written from a design chat, the twentieth note in the one-system series, off the queue at Adam's request: how PolishedWorld should handle projectiles. It takes the mechanic half of the queue's *bowyery & fletching\** and leaves the crafts to that note (RWQ12). The chat first drafted the design outside the series method, without prior art; the prior art was read afterwards (§2) and changed four proposals — distance belongs to the encounter (RWP7), shots between rooms wait for Stage 5 (RWP10), breakage falls with skill (RWP19), recovery follows MUME (RWP20) — and two claims in the draft were corrected: there is no wind and no light level in code. Two things were found while writing and are recorded as questions: every single letter for a prefix is taken or reads as a Legend or engine word, so this note uses the stem RW (RWQ16); and a creature's deletion sends what it holds to its home, so an arrow carried inside a fleeing or dying quarry would land in Limbo (RWQ15). **Nothing here is locked.** Every numbered item is a given (RWG…), a proposal (RWP…) or an open question (RWQ…); Stage 5's design session and a decomposition lock them. Code read at `main` `fac8e2b`; Evennia at `v6.1.0`.
 > **Canonical:** `docs/system_designs/PolishedWorld_Projectile_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
@@ -124,7 +125,7 @@ Each row is a change to behaviour that `main` has today; each is a proposal for 
 | Y5 | A creature's death creates an empty corpse and deletes the creature, whose contents Evennia sends home | Projectiles the creature carries go into the corpse first (RWP19, RWQ15) | `typeclasses/creatures.py:61–112`; `evennia/objects/objects.py:1538`, `:1579` (6.1.0) |
 | Y6 | Rooms have no distance of any kind | Rooms have an authored span; the six seeded rooms get one (RWP7) | `world/seed_data.py:81–144` |
 
-Unchanged: the hunt's claim (`commands/hunting_commands.py:84–89`) and its 30 s cooldown (`:26`, `:106`); harvest and its templates; and the corpse's `crumble`, which deletes what a body holds (`typeclasses/corpse.py:166`) — arrows left in a body past its time are lost with it, a sink MUME's players know well (§2.2).
+Unchanged: the hunt's claim (`commands/hunting_commands.py:84–89`) and its 30 s cooldown (`:26`, `:106`); harvest and its templates; and the corpse's `crumble`, which deletes what a body holds (`typeclasses/corpse.py:166`) — arrows left in a body past its time are lost with it, a sink MUME's players know well (§2.2). *(Rev 2: no longer — since Stage 5 slice DL, merged as `8a00fdd` (PR #41), tagged `alpha-20261204-2`, `crumble()` moves what a body holds to its room and deletes only the carcass (the Coin Decomposition's DL1). An arrow left in a body past its time lies on the floor for anyone. Nothing ends it there until something ends an item that lies (OQ-DL1; BACKLOG *Decay for an item that lies*).)*
 
 ---
 
@@ -210,7 +211,7 @@ Unchanged: the hunt's claim (`commands/hunting_commands.py:84–89`) and its 30 
 |---|---|---|
 | Hunting | Keeps `opposed_check(hunting, flee_skill)`; adds the launcher's terms, spends at release, takes distance from the stalk (RWP8) | `commands/hunting_commands.py:96–106`; Hunting TP7, TP12 |
 | Creatures | Target size from `siz` — −10 % per SIZ under 5 (p. 141) | `typeclasses/creatures.py:48` (default 8) |
-| Corpse | Holds embedded projectiles; `recover` reads it; `crumble` deletes them with the body | `typeclasses/corpse.py:166` |
+| Corpse | Holds embedded projectiles; `recover` reads it; `crumble` deletes them with the body *(Rev 2: since DL, `crumble` leaves them on the floor)* | `typeclasses/corpse.py:166` |
 | Weather | Rain and snow raise loss and burial; wind once it exists | `world/weather.py:23`; Hunting TP-W1 |
 | Light | Partial darkness −20 %, darkness −40 % once a light level exists | Light LP1, LP10 |
 | Encumbrance | Overloaded −20 % on the roll; bundles weigh by count | `typeclasses/characters.py:603`; `world/encumbrance.py:63` |

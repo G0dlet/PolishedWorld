@@ -1,5 +1,6 @@
 # PolishedWorld — In-game Currency Decomposition (Stage 4)
 
+> **Rev 10 · 2026-12-04** — one dated note under S4-3, docs only, in the first half of Stage 5 slice DL's close-out (`docs/PolishedWorld_Coin_Decomposition.md` Rev 8, DL-T7a; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`): the destination Rev 9 decomposed is built. Nothing else changes.
 > **Rev 9 · 2026-12-04** — **S4-3's destination is decomposed, and changed in one respect**, docs only, in the commit that decomposes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 1). A paragraph is added under S4-3. The hybrid stands as written — the wallet stays canonical, a `CoinPile` exists only outside a character, `wallet_delta + pile_amount == 0` — and DL2 gives it its form: the pile holds a wallet of its own behind `CurrencyHandler`, so the invariant is `transfer_to()`'s and needs no code. **What changes is Rev 8's last sentence:** a body that crumbles leaves its pile in the room (DL1); the Treasury receives a pile only when something would delete it. S4-1, S4-2, S4-4, S4-R1, S4-R2 and D6 are not touched.
 
 > **Rev 8 · 2026-10-17** — **S4-3 gains the destination it was staged towards.** The death-consequence policy (roadmap Rev 26) settles what the wallet does on death once `CoinPile` exists: it materialises *inside* the corpse, with the rest of the belongings; the owner has a grace window before anyone else may loot it; and a `CoinPile` that a cleanup would otherwise delete is transferred to the Treasury, logged — never destroyed. S4-3's Stage 4 behaviour (wallet retained) and its Stage 5 trigger are unchanged; the paragraph added says what Stage 5 builds *towards*, so that the hybrid-materialisation task is not designed against a guess. No other section changes.
@@ -159,7 +160,7 @@ expired corpse transfers the pile to the Treasury:** the body leaves the pile
 in its room, with the items (DL1). The rule it served stands — no cleanup path
 may delete a `CoinPile` — and is kept by the pile itself, which hands its coin
 to the Treasury before it can be deleted. That hand-over is a transfer and is
-not in the ledger; it leaves a line in the activity log (DL4).
+not in the ledger; it leaves a line in the activity log (DL4). *(Rev 10: built — Stage 5 slice DL, merged as `8a00fdd` (PR #41), tagged `alpha-20261204-2`. A death moves the whole wallet into a pile in the body (`Character._leave_coin_in`), and the pile's own `at_object_delete` is the guard; the pile is made with its `owner` and its `home`, the body's room, in one call (the Coin Decomposition's DLD2, DLD12). *Under S4-3 it carries none* is history: since the tag, carrying wealth carries the risk Principle 5 asks for.)*
 
 ### S4-4 · Transaction log: mint and burn only
 
