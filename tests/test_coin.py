@@ -21,6 +21,7 @@ from evennia.objects.objects import DefaultObject
 from evennia.utils import create
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
+from commands.inventory_commands import CmdGet
 from commands.world_commands import CmdRoomLook
 from tests.test_activity_log import ActivityLogMixin
 from tests.test_currency import LedgerIsolationMixin
@@ -29,7 +30,7 @@ from typeclasses.corpse import Corpse, PlayerCorpse
 from typeclasses.creatures import Creature
 from typeclasses.rooms import Room
 from typeclasses.treasury import TREASURY_DBREF_SETTING, Treasury
-from world import activity_log, activity_report, economy_log, room_text
+from world import activity_log, activity_report, economy_log, encumbrance, room_text
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
@@ -353,9 +354,10 @@ class TestWhereAPileMayLie(CoinTestBase):
     def test_into_a_player_body(self):
         self.assertMoves(create.create_object(PlayerCorpse, key="corpse", location=self.room1))
 
-    def test_into_a_character(self):
-        # Until DL-T3 makes it narrower (F1).
-        self.assertMoves(self.char1)
+    def test_into_a_character_by_get(self):
+        # DL-T3 made it narrower (F1, DLD9): by `get` only; TestOnlyByGet
+        # holds the refusals.
+        self.assertMoves(self.char1, move_type="get")
 
     def test_not_into_a_container(self):
         self.assertRefused(create.create_object(DefaultObject, key="box", location=self.room1))
@@ -375,6 +377,133 @@ class TestTheSweepKind(SimpleTestCase):
     def test_both_kinds_hold_sweep(self):
         self.assertIn("sweep", activity_log.KINDS)
         self.assertIn("sweep", activity_report.KINDS)
+
+
+# --------------------------------------------------------------------------- the taking (DL-T3)
+
+
+class TakingTestBase(ActivityLogMixin, LedgerIsolationMixin, EvenniaCommandTest):
+    """
+    `get` through the project's command, with `char1` as the taker and a
+    wallet at 0. The coin is minted to `char2` and moved into the pile, as a
+    death will (DL-T4). No Treasury: an empty pile needs none (DL-T2).
+    """
+
+    character_typeclass = "typeclasses.characters.Character"
+
+    def pile_in(self, location, amount=10203):
+        pile = create.create_object(CoinPile, key=None, location=location, home=self.room1)
+        self.char2.currency.add(amount, source="crypto_exchange")
+        self.assertTrue(self.char2.currency.transfer_to(pile, amount))
+        return pile
+
+    def body(self, owner):
+        body = create.create_object(
+            PlayerCorpse, key="corpse", aliases=["body"], location=self.room1
+        )
+        body.db.owner = owner.id
+        return body
+
+
+class TestTheTaking(TakingTestBase):
+    """DL2, DL3, DLD9, DLD10: a pile taken becomes wallet and is gone."""
+
+    def test_from_the_floor(self):
+        # Pressured by DLM9 (the pile not deleted).
+        pile = self.pile_in(self.room1)
+        out = self.call(CmdGet(), "coins")
+        self.assertIn("You pick up a pile of coins.", out)
+        self.assertIn("You count 1 Gold, 2 Silver, 3 Copper into your purse.", out)
+        self.assertEqual(self.char1.currency.value, 10203)
+        self.assertIsNone(pile.pk)
+        self.assertTrue(economy_log.audit()["ok"])
+        self.assertEqual(self.activity_records("sweep"), [])
+
+    def test_from_the_owners_body(self):
+        # DL7 (1): the owner passes the body's lock inside the grace.
+        body = self.body(self.char1)
+        pile = self.pile_in(body, 7)
+        out = self.call(CmdGet(), "coins from body")
+        self.assertIn("You count 7 Copper into your purse.", out)
+        self.assertEqual(self.char1.currency.value, 7)
+        self.assertIsNone(pile.pk)
+        self.assertEqual(list(body.contents), [])
+
+    def test_a_stranger_inside_the_grace_is_refused_by_the_body(self):
+        # DL7 (1): no lock of its own; the body's lock and line.
+        body = self.body(self.char2)
+        pile = self.pile_in(body, 7)
+        out = self.call(CmdGet(), "coins from body")
+        self.assertIn("That body's belongings are still its owner's to reclaim.", out)
+        self.assertNotIn("purse", out)
+        self.assertEqual(pile.location, body)
+        self.assertEqual(self.char1.currency.value, 0)
+
+    def test_the_room_sees_no_sum(self):
+        # DL8 (3). Pressured by DLM10 (the count line sent to the room).
+        self.pile_in(self.room1)
+        with mock.patch.object(self.char2, "msg") as heard:
+            self.call(CmdGet(), "coins")
+        said = " ".join(str(c) for c in heard.call_args_list)
+        self.assertIn("picks up a pile of coins", said)
+        for word in ("Gold", "Silver", "Copper", "purse"):
+            self.assertNotIn(word, said)
+
+
+class TestCoinWeighsNothing(TakingTestBase):
+    """DL6: the weight reader never counts a pile (P4). Pressured by DLM11."""
+
+    def load(self, enc, light=19):
+        if enc:
+            heavy = create.create_object(DefaultObject, key="load", location=self.char1)
+            heavy.db.enc = enc
+        for i in range(light):
+            create.create_object(DefaultObject, key=f"bead{i}", location=self.char1)
+
+    def test_an_overloaded_taker_is_not_refused(self):
+        # P4. Red before green: against DL-T2's code the pile is the
+        # twentieth light thing, one ENC over the ceiling, and refused.
+        ceiling = encumbrance.OVERLOAD_FACTOR * encumbrance.enc_limit(self.char1)
+        self.load(ceiling)
+        self.assertEqual(encumbrance.carried_enc(self.char1), ceiling)
+        pile = self.pile_in(self.room1)
+        out = self.call(CmdGet(), "coins")
+        self.assertNotIn("You cannot carry any more.", out)
+        self.assertEqual(self.char1.currency.value, 10203)
+        self.assertIsNone(pile.pk)
+
+    def test_a_pile_carried_weighs_nothing(self):
+        self.load(0)
+        before = encumbrance.carried_enc(self.char1)
+        floor = create.create_object(CoinPile, key=None, location=self.room1)
+        self.assertEqual(encumbrance.enc_after_receiving(self.char1, floor), before)
+        create.create_object(CoinPile, key=None, location=self.char1)
+        self.assertEqual(encumbrance.carried_enc(self.char1), before)
+
+
+class TestOnlyByGet(TakingTestBase):
+    """DLD9, F1: `get` is the one road into a character. Pressured by DLM12."""
+
+    def test_not_given_teleported_or_moved_into_a_character(self):
+        pile = self.pile_in(self.room1)
+        for move_type in ("give", "teleport", "move"):
+            self.assertFalse(pile.move_to(self.char1, quiet=True, move_type=move_type), move_type)
+            self.assertEqual(pile.location, self.room1)
+
+
+class TestNoPurse(TakingTestBase):
+    """DLD11: a getter with no wallet is refused, with one line."""
+
+    def test_refused_with_the_wallet_line(self):
+        from evennia.objects.objects import DefaultCharacter
+
+        plain = create.create_object(DefaultCharacter, key="plain", location=self.room1)
+        pile = self.pile_in(self.room1, 7)
+        out = self.call(CmdGet(), "coins", caller=plain)
+        self.assertIn("You have no way to carry coin.", out)
+        self.assertNotIn("You can't get that.", out)
+        self.assertEqual(pile.location, self.room1)
+        self.assertEqual(pile.currency.value, 7)
 
 
 # --------------------------------------------------------------------------- census

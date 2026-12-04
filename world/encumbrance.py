@@ -74,6 +74,10 @@ OVERLOADED = "overloaded"
 CEILING = "ceiling"
 
 _CHARACTER_PATH = "evennia.objects.objects.DefaultCharacter"
+# Coin weighs nothing, in a pile as in a wallet (Coin DL6): a pile is never
+# counted, not even as one of the twenty light items (WD4). By path, as a
+# character is known: `typeclasses.coin` imports nothing from here.
+_PILE_PATH = "typeclasses.coin.CoinPile"
 
 
 def item_enc(obj):
@@ -105,8 +109,12 @@ def item_enc(obj):
 
 
 def _is_skipped(obj):
-    """Characters and exits are never carried weight."""
-    return bool(obj.destination) or inherits_from(obj, _CHARACTER_PATH)
+    """Characters, exits and piles of coin are never carried weight."""
+    return (
+        bool(obj.destination)
+        or inherits_from(obj, _CHARACTER_PATH)
+        or inherits_from(obj, _PILE_PATH)
+    )
 
 
 def _walk(holder, depth, exclude=()):

@@ -6,6 +6,10 @@ Treasury. Only a death makes one (DL3): it lies in the body, and on the floor
 where the body crumbled. It is always taken whole, and becomes wallet when it
 is taken.
 
+A pile is taken with `get coins` or `get coins from <body>`, and becomes
+wallet in its own `at_get` (DL-T3, F1): `get` is the one road into a
+character.
+
 The pile guards itself (DL-T2). It hands its coin to the Treasury before
 anything can delete it, whoever deletes it, so that currency is never deleted
 by a cleanup that does not know of it (DL1). And it refuses to be moved to
@@ -21,14 +25,19 @@ from evennia.utils.utils import inherits_from, lazy_property
 from typeclasses.objects import ObjectParent
 from typeclasses.treasury import resolve_treasury
 from world import activity_log
-from world.currency import CurrencyHandler
+from world.currency import CurrencyHandler, format_copper
 
 PILE_KEY = "coins"
 PILE_ALIASES = ("coin", "pile")
 PILE_NAME = "pile of coins"
 PILE_DESC = "Coins in a loose heap, worn smooth by other hands."
+# DLD11: the words `wallet` says to one with no purse.
+NO_PURSE = "You have no way to carry coin."
+# DLD10: the taker's line, after the command's own *You pick up ...*.
+TAKEN = "You count |y{sum}|n into your purse."
 
-# Where a pile may lie (DL7 (3), DLD7): a room, a body or a character. By
+# Where a pile may lie (DL7 (3), DLD7): a room, a body or a character -- a
+# character only by `get` (DLD9, F1). By
 # path and not by import: `typeclasses/corpse.py` will make piles (DL-T5).
 # A room is Evennia's `DefaultRoom` and not the game's `Room`, so that no
 # room is ever refused -- `clear_contents()` sends a pile to its `home`, or
@@ -39,8 +48,8 @@ PILE_DESC = "Coins in a loose heap, worn smooth by other hands."
 PILE_PLACES = (
     "evennia.objects.objects.DefaultRoom",
     "typeclasses.corpse.Corpse",
-    "evennia.objects.objects.DefaultCharacter",
 )
+PILE_TAKER = "evennia.objects.objects.DefaultCharacter"
 
 
 class CoinPile(ObjectParent, DefaultObject):
@@ -84,6 +93,9 @@ class CoinPile(ObjectParent, DefaultObject):
         super().at_object_creation()
         self.key = PILE_KEY
         self.aliases.add(list(PILE_ALIASES))
+        # Read by `get` when `at_pre_get` refuses (DLD11); the pile has no
+        # `get` lock, so this is the only refusal that shows it.
+        self.db.get_err_msg = NO_PURSE
 
     def get_display_name(self, looker=None, **kwargs):
         """
@@ -158,16 +170,66 @@ class CoinPile(ObjectParent, DefaultObject):
 
     def at_pre_move(self, destination, move_type="move", **kwargs):
         """
-        A pile lies in a room, a body or a character, and nowhere else
-        (DL7 (3), DLD7): never in a container, a creature or the Treasury.
-        DL3 (*never carried, given or put*) is held by the object and not by
-        each command. DL-T3 makes the character's case narrower (F1).
+        A pile lies in a room or a body, and comes to a character only by
+        `get` (DL7 (3), DLD7, DLD9): never into a container, a creature or
+        the Treasury, and never given or teleported to anyone. DL3 (*never
+        carried, given or put*) is held by the object and not by each
+        command: `at_get` makes the pile wallet the moment it arrives.
 
         `move_to(None)` runs no hooks, so `destination` is never None here.
 
         Returns:
             bool: whether the move may go ahead.
         """
-        if not any(inherits_from(destination, path) for path in PILE_PLACES):
+        if inherits_from(destination, PILE_TAKER):
+            allowed = move_type == "get"
+        else:
+            allowed = any(inherits_from(destination, path) for path in PILE_PLACES)
+        if not allowed:
             return False
         return super().at_pre_move(destination, move_type=move_type, **kwargs)
+
+    # --- The taking (DL-T3) -------------------------------------------------
+
+    def at_pre_get(self, getter, **kwargs):
+        """
+        Refuse a getter with no wallet (DLD11): the same test `transfer_to()`
+        makes, so the refusal is exactly the case that would raise in
+        `at_get`, after the move, with the pile in a character that cannot
+        hold it. `get` then shows `get_err_msg`, *You have no way to carry
+        coin.* -- one refusal, one line.
+
+        Returns:
+            bool: whether the getter may take the pile.
+        """
+        if not isinstance(getattr(getter, "currency", None), CurrencyHandler):
+            return False
+        return super().at_pre_get(getter, **kwargs)
+
+    def at_get(self, getter, **kwargs):
+        """
+        The pile becomes wallet (DL2, DL3, DLD9): the whole sum moves to the
+        getter by `transfer_to()`, the getter is told how much (DLD10), and
+        the empty pile is deleted -- DL-T2's guard lets an empty pile go
+        with no `sweep`.
+
+        `get` calls this last, after the room's line has read the pile's
+        name (`containers.py:213`, `:224`), which is why the pile becomes
+        wallet here and not when it arrives (F1). The room's line names no
+        sum (DL8 (3)); only the getter sees it.
+
+        A transfer that is refused -- it cannot be, for the whole value just
+        read -- leaves the pile with the getter and logs an error: the coin
+        is still a pile, guarded, and counted.
+        """
+        super().at_get(getter, **kwargs)
+        amount = self.currency.value
+        if amount:
+            if not self.currency.transfer_to(getter, amount, reason="get"):
+                logger.log_err(
+                    f"CoinPile {self.dbref} ({amount} copper): the transfer to "
+                    f"{getter.dbref} was refused; the pile stays with it."
+                )
+                return
+            getter.msg(TAKEN.format(sum=format_copper(amount)))
+        self.delete()
