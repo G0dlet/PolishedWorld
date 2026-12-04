@@ -1,5 +1,6 @@
 # PolishedWorld — Lessons register
 
+> **Rev 20 · 2026-12-04** — lessons 566–608 appended in the commit that closes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31, ML-T27b; merged as `bdf70be`, PR #40, tagged `alpha-20261204`), from the 154 candidates the slice's handoffs carried — 1–3 from HL-T14, 4–8 from ML's design session, 9–13 from its decomposition, 14–149 from ML-T1–ML-T26 and 150–154 from ML-T27a — read against 1–565 in one pass, each with its origin (lesson 511). **Forty-three lessons:** ninety-nine candidates, merged where they taught one thing (lesson 578 holds seven). **Forty-five are facts, not lessons,** and went to the references in the same commit (Testing Reference §33 and a note in §32.3, Evennia Reference §29). **Eight recur** in lessons already written and add no line: 2 (522), 3 and 6 (545), 14 (475), 18 (553, 554), 34 (435), 60 (463) and 95 (412). **Two were not found:** candidates 45 and 46, carried in ML-T8's handoff, which the past-chat search did not reach; they are not written. Refined, each line gaining *refined by N*: 367, 400, 402, 408, 439, 447, 470, 485, 499, 517, 547, 558, 560 and 561. With README Rev 114.
 > **Rev 19 · 2026-11-29** — lessons 522–565 appended in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`), from the eighty-one candidates the handoffs carried after the register's 521 — six from HV-T7b, thirteen from HL's design and decomposition sessions, and the rest from HL-T1–HL-T13 — read against 1–521 in one pass, each with its origin (lesson 511). **Forty-four lessons:** thirty-nine candidates merged into sixteen where they taught one thing. **Fourteen are facts, not lessons,** and went to the references in the same commit (Testing Reference §32, Evennia Reference §28): candidates 22, 28, 32, 42, 43, 46, 49, 54, 57, 60, 62, 63, 64 and 68. Refined: 31, 137, 176, 408, 448, 489, 494, 498, 500 and 502.
 > **Rev 18 · 2026-11-27** — lessons 511–521 appended in the commit that closes Stage 5's slice HV (`docs/PolishedWorld_Haven_Decomposition.md` Rev 9; merged as `0f25d51`, PR #38, tagged `alpha-20261127`), from the twenty-six candidates the slice's handoffs carried after the register's 510, numbered in candidate order, a pair by its first. Read against 1–510 by keyword and against the rule texts before numbering (Adam, as recommended, at HV-T7's STOPP 0). **Six recurred and are not added:** candidates 4 (a probe that asks a lock removes the test account's `Developer`) is 370 and 164, 5 (what a player can do with an object is tried through the command) is 165, 15 (`char2` is a statue in a bare `EvenniaTest`) is 145, 17 (a red run against a stub) is 286 and 254, 23 (a `py` line tried through `CmdPy`) is 388, and 24 (a count read from the output, not from a summary) is 494. **Facts, not lessons:** candidates 4, 5, 10, 15, 17, 19, 23 and 26 are in Testing Reference §31, and 9 and 12 (the harness counts by method name; a TOML literal string reads no escape) in its §31.1; 10 and 22 (`lock_bypass` reads `None`; `CmdContainerGet` asks the lock before it searches) in Evennia Reference §27; 1 (a dashed edge's label written between its dashes ends at a full stop) in the System Map's Rev 10, where lesson 487's parse confirmed it; 25 (a PR's description stands only on GitHub) in the Haven decomposition's HV-T6. **Two pairs make two:** 8 and 13 (515), 14 and 16 (517). **Eight refine older lessons,** which gain *refined by N*: 334 by 511, 423 by 512, 429 by 514, 497 by 515, 181 by 517, 500 by 518, 502 by 519 and 426 by 520. With README Rev 103.
 > **Rev 17 · 2026-11-26** — lessons 497–510 appended in the commit that closes Stage 5's slice CE (`docs/PolishedWorld_Creatures_Decomposition.md` Rev 9; merged as `02238ac`, PR #37, tagged `alpha-20261126`), from the twenty-four candidates the slice's handoffs carried after the register's 496, numbered in candidate order, a pair by its first. Read against 1–496 by keyword before numbering (Adam, as recommended, at CE-T8's STOPP 0). **Three recurred and are not added:** candidate 6 (a patch whose target is missing fails every test in its class for one reason) is 254, 14 (tests counted with the documented runner, as written) is 442, and 24 (a lambda in a `py` line uses only its own parameter) is 158. **Four are facts, not lessons:** candidates 1 (`autocreate=True` is the default) and 4 (an object in `EvenniaTestCase` takes its home from the cache) are in Evennia Reference §26, and 7 (two `autospec` patches on one attribute cannot be nested) and 17 (two objects' `look` compared below the first line) in Testing Reference §30.2. **Three pairs make three:** 8 and 11 (500), 10 and 18 (502), 12 and 15 (503). **Six refine older lessons,** which gain *refined by N*: 109 and 162 by 502, 440 by 499, 452 by 500, 463 by 507, 475 by 510 and 478 by 509. With README Rev 94.
@@ -464,7 +465,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 366. **Inherited display helpers can write data: read a helper's side effects before it is given a name per reader.** Evennia's `get_numbered_name` saves each reader's form as an alias, so a name that differs per reader leaks into the search through it. *(Origin: Names NM-T11, candidate 27; 2026-11-15; refined by 441)*
 
-367. **The "red first" figure in a *Shipped* line is a receipt: count it from the run, not from memory.** The docs draft said 13 of 14 and 8 site tests; the runs showed 12 of 14 and 8 of 9. *(Origin: Names NM-T10–NM-T11, candidate 28; 2026-11-15; refined by 494)*
+367. **The "red first" figure in a *Shipped* line is a receipt: count it from the run, not from memory.** The docs draft said 13 of 14 and 8 site tests; the runs showed 12 of 14 and 8 of 9. *(Origin: Names NM-T10–NM-T11, candidate 28; 2026-11-15; refined by 494, 594)*
 
 368. **A test helper that reads `msg` calls handles both forms, a plain string and `(text, kwargs)`.** A line moved from `for_contents` to `msg_contents` changes form, and an `assertIn` against `str(tuple)` stops matching. *(Origin: Names NM-T11, candidate 30; 2026-11-15)*
 
@@ -530,11 +531,11 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 399. ***No reader* says which pages were searched.** Persistence was missing from the combat chapter and has a reader on p. 90, fainting at Exhausted and Debilitated. *(Origin: BD decomposition, candidate 4; 2026-11-16)*
 
-400. **A design table can carry half a row of the book: read the book's row whole when a slice builds on it.** Combat Design §3.1 had fatigue's DEX loss and not its Strike Rank loss, from the same row on p. 90. Refines 197. *(Origin: BD decomposition, candidate 5; 2026-11-16)*
+400. **A design table can carry half a row of the book: read the book's row whole when a slice builds on it.** Combat Design §3.1 had fatigue's DEX loss and not its Strike Rank loss, from the same row on p. 90. Refines 197. *(Origin: BD decomposition, candidate 5; 2026-11-16; refined by 593)*
 
 401. **A lock whose answer depends on a cost another lock sets is taken after that lock.** The length of the starting list (BD4) depended on what a new style costs (BD3); the order was swapped and the reason said. *(Origin: BD decomposition, candidate 6; 2026-11-16)*
 
-402. **A scratch clone with the simplest change counts the tests that notice it before the task is written.** Four of 333 failed when the four skills were added; lesson 183 done in advance. Refines 183. *(Origin: BD decomposition, candidate 7; 2026-11-16; refined by 420, 434)*
+402. **A scratch clone with the simplest change counts the tests that notice it before the task is written.** Four of 333 failed when the four skills were added; lesson 183 done in advance. Refines 183. *(Origin: BD decomposition, candidate 7; 2026-11-16; refined by 420, 434, 576)*
 
 403. **A mutation that moves a band is run both ways.** `<` for `<=` caught only the bands' upper edges (20, 25), `<= upper + 1` only the lower (21, 26); a test with both ends of every row kills both. *(Origin: BD-T2, candidate 8; 2026-11-17)*
 
@@ -546,7 +547,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 407. **Read how a library reads a table's keys before copying the table from a neighbour.** The five older skill ladders had read one rung early since they were written, and no test read a word at a band's edge. Refines 269. *(Origin: BD-T4, candidate 13; 2026-11-22)*
 
-408. **A BACKLOG trigger shaped *before the next change to X* is found only by searching for X: search for the names of the task's data, not only for the task's name.** The `descs` entry's trigger was met by BD-T4's ladders and found by searching `descs`. Refines 238. *(Origin: BD-T5b, candidate 14; recurred in BD-T9; 2026-11-22; refined by 524)*
+408. **A BACKLOG trigger shaped *before the next change to X* is found only by searching for X: search for the names of the task's data, not only for the task's name.** The `descs` entry's trigger was met by BD-T4's ladders and found by searching `descs`. Refines 238. *(Origin: BD-T5b, candidate 14; recurred in BD-T9; 2026-11-22; refined by 524, 607)*
 
 409. **A red receipt is red for the right reason: write the function with the gap in it and take the receipt then.** A missing function makes every test an `ImportError`; BD-T6's `base_for` without styles gave `None != 20` instead. Refines 254. *(Origin: BD-T6, candidate 15; 2026-11-22)*
 
@@ -608,7 +609,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 438. **A test that holds a census list against what the module writes forces out the next Attribute.** In WN-T9 and WN-T10 it was the only test that saw the new Attribute. *(Origin: WN-T9 and WN-T10, candidate 26; 2026-11-23)*
 
-439. **A surviving mutant can be nearly equivalent: ask what the guard protects that can be observed.** WNM36c's check protected not the waking but the task table. Refines 244. *(Origin: WN-T9, candidate 27; 2026-11-23)*
+439. **A surviving mutant can be nearly equivalent: ask what the guard protects that can be observed.** WNM36c's check protected not the waking but the task table. Refines 244. *(Origin: WN-T9, candidate 27; 2026-11-23; refined by 589)*
 
 440. **A module set chosen by grep on the topic misses modules that read the changed symbol: grep the symbol in `tests/` before the set is accepted.** The names modules fell outside the twenty-five in WN-T10; WN-T11's symbol search found `test_progress_command`. Refines 115. *(Origin: WN-T10, candidate 28; 2026-11-23; refined by 499)*
 
@@ -624,7 +625,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 446. **When a cap is locked for a currency, read first the price of every system that spends the same currency.** HP4 locked four Hero Points in the Stage 5 design session; the book's Heroic Abilities cost 8, 10 or 12 (pp. 218–219), and the clash surfaced only as Adam's question in HE's (OQ-HE1). *(Origin: HE decomposition, candidate 2; 2026-11-24)*
 
-447. **Read the source before an argument or a protocol names it — a system not yet built, or a function.** HE-T6's STOPP 0 named `create.create_account` for a Developer body; it makes no character, and the runbook's `Account.create` (§1) was used once it was read. Refines 133; 242 and 412 are the same lesson met in protocols. *(Origin: HE decomposition, candidate 3, and HE-T6, candidate 18; 2026-11-24)*
+447. **Read the source before an argument or a protocol names it — a system not yet built, or a function.** HE-T6's STOPP 0 named `create.create_account` for a Developer body; it makes no character, and the runbook's `Account.create` (§1) was used once it was read. Refines 133; 242 and 412 are the same lesson met in protocols. *(Origin: HE decomposition, candidate 3, and HE-T6, candidate 18; 2026-11-24; refined by 569, 573)*
 
 448. **An AI overview of the rules is not the book: read the page.** HE's locks rest on core pp. 87–88, 145–146 and 218–219, read line by line, and not on a summary of them. Refines 343. *(Origin: HE decomposition, candidate 4; 2026-11-24; refined by 531)*
 
@@ -670,7 +671,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 469. **A replacement that finds a class's body by "the next `class`" is anchored in a line inside the class instead.** At GR-T2 a commented-out class block stood in between. *(Origin: GR-T2, candidate 13; 2026-11-25)*
 
-470. **What a protocol step presupposes — the appearance facts a short description reads, the item a search finds — is read in game before the step.** GR-T3's check of the short description's word needed appearance facts `adam` did not have, and GR-T10's steps searched for items that had to be made first. Refines 214. *(Origin: GR-T3 and GR-T10, candidates 15 and 29; 2026-11-25)*
+470. **What a protocol step presupposes — the appearance facts a short description reads, the item a search finds — is read in game before the step.** GR-T3's check of the short description's word needed appearance facts `adam` did not have, and GR-T10's steps searched for items that had to be made first. Refines 214. *(Origin: GR-T3 and GR-T10, candidates 15 and 29; 2026-11-25; refined by 582)*
 
 471. **`git grep -l` does not see untracked files: a new test module is added to the neighbour ring by hand.** GR-T6's new module fell out of the ring; from GR-T7 on, each new file was named by hand. *(Origin: GR-T6, candidate 18; 2026-11-25)*
 
@@ -700,7 +701,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 484. **A `py` line is written new for its step, not cut from a draft.** GR-T14's cleaning line for `wnt12` carried an empty list comprehension, `[o.delete() for o in []]`, against the rule — harmless, and it should not have been there. *(Origin: GR-T14, candidate 37; 2026-11-25)*
 
-485. **A claim in a *built* text that no code does something is tried with `grep` before it is written.** GR-T15a's draft said no code asks the `Weapon` class; `migrate_gear` does (`world/gear_migrations.py:82`), and it was caught before the commit. *(Origin: GR-T15a, candidate 38; 2026-11-25)*
+485. **A claim in a *built* text that no code does something is tried with `grep` before it is written.** GR-T15a's draft said no code asks the `Weapon` class; `migrate_gear` does (`world/gear_migrations.py:82`), and it was caught before the commit. *(Origin: GR-T15a, candidate 38; 2026-11-25; refined by 580)*
 
 486. **A rename is searched across the whole repository — `AGENTS.md` and the design notes included — not only in its module and its tests.** GR-T2 counted `_apply_garment_quality` in `world/recipes.py`; `AGENTS.md`'s recipe template still called it, so a recipe written from the template would have failed at its first craft, found at GR-T15b (`AGENTS.md` Rev 11). *(Origin: GR-T15b, candidate 39; 2026-11-25)*
 
@@ -728,7 +729,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 498. **A new mutant's label is read against the blocks the decomposition has already given out: a number that looks free may be a later task's.** CE-T1's STOPP 0 named the `autocreate` mutant CEM5, which is CE-T2's; it became CEM4b, the suffix HE's HEM13b had used. *(Origin: CE-T1, candidate 3; 2026-11-25; refined by 540)*
 
-499. **The censuses that walk the source catch new code that a ring built on the topic's names misses: the ring takes the modules that call what the new code calls, and the censuses.** CE-T3's `skill_check` was caught by `TestRollCensus` in `tests/test_encumbrance.py`, a module that names no creature; CE-T4's ring added eighteen such modules and three censuses (Testing Reference §30.1). Refines 440. *(Origin: CE-T3 and CE-T4, candidate 5; 2026-11-26)*
+499. **The censuses that walk the source catch new code that a ring built on the topic's names misses: the ring takes the modules that call what the new code calls, and the censuses.** CE-T3's `skill_check` was caught by `TestRollCensus` in `tests/test_encumbrance.py`, a module that names no creature; CE-T4's ring added eighteen such modules and three censuses (Testing Reference §30.1). Refines 440. *(Origin: CE-T3 and CE-T4, candidate 5; 2026-11-26; refined by 579)*
 
 500. **A mutant's string can stop matching as well as match twice after the next task: before the harness runs, every `old` in every spec of the slice is counted.** CEM5's, CEM9's, CEM10's and CEM11b's strings followed the code at CE-T3 and CE-T4; CE-T5 counted them all first and found CEM6's, CEM7's and CEM16's, so all thirty-six ran. Refines 452. *(Origin: CE-T3–CE-T5, candidates 8 and 11; 2026-11-26; refined by 518, 561)*
 
@@ -764,7 +765,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 516. **When two checks write the same line, which one refused is read from their order in the source.** A stranger inside the grace is refused by the `get_from` lock and anyone past it by `ObjectParent.at_pre_put_in`, with the same words, so the output cannot say which; `CmdPut` asks the lock first (`containers.py:265`), which corrected P2 at HV-T2. *(Origin: HV-T2, STOPP 0, candidate 11; 2026-11-27)*
 
-517. **A prediction of a mutant's killers reads what each test sets up, not only what it asserts.** A test that patches a constant overwrites that constant's mutant and cannot kill it, and a test that sets up the mutated state for a reason of its own kills it unforeseen; two of HV-T4's predicted counts were wrong in these ways and were corrected in the spec. Refines 181. *(Origin: HV-T4, the mutants, candidates 14 and 16; 2026-11-27)*
+517. **A prediction of a mutant's killers reads what each test sets up, not only what it asserts.** A test that patches a constant overwrites that constant's mutant and cannot kill it, and a test that sets up the mutated state for a reason of its own kills it unforeseen; two of HV-T4's predicted counts were wrong in these ways and were corrected in the spec. Refines 181. *(Origin: HV-T4, the mutants, candidates 14 and 16; 2026-11-27; refined by 567)*
 
 518. **An `old` that spans a comment is cut from the source by a script, not copied by hand.** A comment's wording and spacing are copied wrong more easily than code, and an `old` that matches nothing is SKIPPED, not run (Testing Reference §31.1). Refines 500. *(Origin: HV-T5, the mutants, candidate 18; 2026-11-27)*
 
@@ -824,7 +825,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 546. **The first key or product of a new kind is read at every reader of the field.** `first_aid` was the first skill key with an underscore, and three lines a player sees printed keys raw; the bandage was the first recipe with two of one product, and the card and the line after a craft both had to count. *(Origin: HL-T4 and HL-T5, candidates 36 and 41; 2026-11-27)*
 
-547. **The fixture's placeholders hide what a test does not set.** Its characteristics are all 10, so INT + DEX and INT + POW agree and a pair's mutant shows only where a test sets them; and a census that reads each row of a table on a fixture character cannot take a row the fixture lacks, so Healing's ladder stands in a table of its own. *(Origin: HL-T4 and HL-T6, candidates 37 and 47; 2026-11-27)*
+547. **The fixture's placeholders hide what a test does not set.** Its characteristics are all 10, so INT + DEX and INT + POW agree and a pair's mutant shows only where a test sets them; and a census that reads each row of a table on a fixture character cannot take a row the fixture lacks, so Healing's ladder stands in a table of its own. *(Origin: HL-T4 and HL-T6, candidates 37 and 47; 2026-11-27; refined by 585)*
 
 548. **A census that a new thing fails before its user exists gets the debt written by name, with a twin that fails the day it is paid, rather than a looser rule.** `AWAITING_CONSUMER` held the bandage until the kit consumed it, and `AWAITING_CALLER` held `mend` until First Aid called it. *(Origin: HL-T5 and HL-T7, candidate 39; 2026-11-27–2026-11-28)*
 
@@ -846,13 +847,13 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 557. **A door that refuses silently can hide a mutant: order the rule so that the wrong belief can show.** `mend` refuses a clocked location, so a Major row that asked for points before `stop_clock` would not have shown; the row's effects come first and its points last. *(Origin: HL-T9, HLM32, candidate 58; 2026-11-28)*
 
-558. **A census is read for what it counts and how it stores it, not for its test's name.** One that counts calls wants one call — two rows that mend share one `mend` with the points worked out first — and changes with a new caller of what it counts even when nothing new is written (`TestSiteCensus`); `DOOR_WRITES` is keyed on the door's write and can hold one caller per door, so a second rule got a shared helper and not a new row. *(Origin: HL-T9, HL-T11 and HL-T12a, STOPP 0, candidates 59, 67 and 73; 2026-11-28)*
+558. **A census is read for what it counts and how it stores it, not for its test's name.** One that counts calls wants one call — two rows that mend share one `mend` with the points worked out first — and changes with a new caller of what it counts even when nothing new is written (`TestSiteCensus`); `DOOR_WRITES` is keyed on the door's write and can hold one caller per door, so a second rule got a shared helper and not a new row. *(Origin: HL-T9, HL-T11 and HL-T12a, STOPP 0, candidates 59, 67 and 73; 2026-11-28; refined by 603)*
 
 559. **A protocol's numbers are read against the row's die and the location's maximum.** 1D3 on an arm of 3 heals every Minor Wound whole, and the mark is refused on a whole location, so HL-T10 never saw `TENDED`'s refusal and HL-T13's first (a) never saw *tended*; the Serious row's fixed 1 did. *(Origin: HL-T10 and HL-T13, the checks, candidates 65 and 77; 2026-11-28–2026-11-29)*
 
-560. **Ask for a screenshot of each step that is to be read, and read each before the task is closed.** HL-T11's step 6 — the only one that showed the task's word in play — was missing, and the clean-up had taken the mark; the step was run again from the wound. *(Origin: HL-T11, the in-game check, candidate 69; 2026-11-28)*
+560. **Ask for a screenshot of each step that is to be read, and read each before the task is closed.** HL-T11's step 6 — the only one that showed the task's word in play — was missing, and the clean-up had taken the mark; the step was run again from the wound. *(Origin: HL-T11, the in-game check, candidate 69; 2026-11-28; refined by 604)*
 
-561. **An older spec's `old` holds the code it spans: read the specs' `old` at STOPP 0, not after the build.** A mutant that carries a value from the start to the end is one contiguous replacement over `func` and `_finish`, and older specs then skip theirs, which the spec's head says; new code must repeat no older `old`, since a double match is skipped; and a helper `treat` and `operate` shared would have rewritten three locked specs, so `operate` has its own text. Refines 500. *(Origin: HL-T11, HL-T12a and HL-T12b, candidates 70, 74 and 76; 2026-11-28)*
+561. **An older spec's `old` holds the code it spans: read the specs' `old` at STOPP 0, not after the build.** A mutant that carries a value from the start to the end is one contiguous replacement over `func` and `_finish`, and older specs then skip theirs, which the spec's head says; new code must repeat no older `old`, since a double match is skipped; and a helper `treat` and `operate` shared would have rewritten three locked specs, so `operate` has its own text. Refines 500. *(Origin: HL-T11, HL-T12a and HL-T12b, candidates 70, 74 and 76; 2026-11-28; refined by 578)*
 
 562. **A search with several matches can count what it does not show.** NM's list numbered each line `1-` and showed the caller under his own description, still counted: the surgeon was offered himself. The check in play found it; no test did, since the tests reach bodies by dbref. *(Origin: HL-T12b, the in-game check, candidate 75; 2026-11-28)*
 
@@ -861,3 +862,89 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 564. **Staff reach further than a player, so a check run as staff can pass a gate a player meets.** A `#dbref` is a global search for a Builder, and `treat` reads the room only when the time is out: an attempt began from Limbo. *(Origin: HL-T13, the protocol, candidate 79; 2026-11-29)*
 
 565. **When a branch begins at `main`'s tip and changes no document, the merge's tree is the tip's.** The suite and the protocol before the PR then try exactly what is merged, and a fault is fixed on the branch. *(Origin: HL-T13, STOPP 0, candidate 81; 2026-11-29)*
+
+566. **A *Shipped* line is written in the task's own turn, from the tree on `origin` after the push.** A screenshot from play is no receipt for a push, and `git am` gives a new hash: at ML-T12 the patch was applied and not pushed when the check was pasted, and only `git ls-remote` showed it. *(Origin: HL-T14a, STOPP 0, candidate 1; ML-T12, the delivery, candidate 63; ML-T14a, the delivery, candidate 79; 2026-11-29 – 2026-12-02)*
+
+567. **Every count is predicted before the run, against the tests as written, and a prediction redone is said to be.** A ring's figure worked out after the run tests nothing (ML-T1); a baseline typed from the last handoff was another module's (ML-T2); mutant killers said at the choice, before the tests existed, changed (ML-T13b); and a test written for another property reads the value a mutant changes (ML-T7, ML-T10, ML-T15). Refines 517. *(Origin: ML-T1, the ring, candidate 15; ML-T2, choices 4–5, candidate 19; ML-T7, choice 9, candidate 42; ML-T10, choice 6, candidate 54; ML-T13b, the mutants, candidate 74; ML-T15, the mutants, candidate 87; 2026-11-30 – 2026-12-02)*
+
+568. **The slice map's own sentences are read for what they do to the slice's play before the first lock.** *Nothing attacks a player until DR* with PV1 meant ML's only played fight is against a creature that does not strike back — which no row said and which changed what had to be locked. *(Origin: ML's design session, STOPP 0, choice 1, candidate 4; 2026-11-29)*
+
+569. **A new caller is read along the road it opens before anything is said of what the slice writes.** The lines it makes reachable (the guard's statue line, since HV), the commands that do or do not call a guard (`hunt` did not call `refuse_if_collapsed`), where the called code sends its lines (the door speaks inside `exchange`), where a flag is read (`PVP_ENABLED`, by the guard alone) and what a patch reaches (`opposed_check` calls `skill_check` for both sides). Refines 447. *(Origin: ML's design session, ML16, candidate 5; the decomposition, ML-T23, candidate 11; ML-T15, the reading, candidate 86; ML-T17, the check, candidate 102; ML-T18, the check, candidate 104; 2026-11-29 – 2026-12-03)*
+
+570. **A rule the book uses for one row can carry a whole table.** *If not armoured, roll again* (the fumble table's rows 15–16) gave the rule for every row ML does not build, with no departure of its own (ML9). *(Origin: ML's design session, ML9, candidate 7; 2026-11-29)*
+
+571. **A pool's flow is counted before a setting is called an option.** A pool that fills at the rate the loop drains it leaves nothing for defence, so *aggressive* against *guarded* (ML12) was a question of arithmetic, not of taste. *(Origin: ML's design session, ML12, candidate 8; 2026-11-29)*
+
+572. **A predecessor's Rev 1 is read as the template before a prefix is said in a reply.** *MLM* was given to the choices in twelve replies; HL's Rev 1 showed it is the mutants'. `git grep` shows a prefix is free, not what it usually means. *(Origin: the decomposition, STOPP 0, choice 1, candidate 9; 2026-11-29)*
+
+573. **A framework claim that carries a choice is read in the source before the choice is laid out, and down the whole road.** *Evennia resolves `me` before the candidate list* was said from memory and was wrong (`get_search_direct_match`); a first reading of `#dbref` stopped at the manager and gave the wrong answer, since `search` hands it no candidates (`objects.py:585`); and a search without the caller among its candidates crashes on `me` and `here`. Refines 447. *(Origin: the decomposition, MLD11, candidate 10; ML-T14b, the reading, candidate 82; ML-T16, the tests, candidate 92; 2026-11-29 – 2026-12-02)*
+
+574. **A footnote table in extracted text is tested against the footnotes whose answer stands in the running text.** The pairing held for eight cells of eight for footnotes 1 and 2 before footnote 3 was read in the book. *(Origin: the decomposition, MLD4, candidate 12; 2026-11-29)*
+
+575. **Ask what already costs something before choosing to build a price.** `wield` is refused to no busy body, so a dropped weapon that stayed with its bearer cost nothing; that decided MLD1. *(Origin: the decomposition, MLD1, candidate 13; 2026-11-29)*
+
+576. **A change is run in a copy before STOPP 0, and the tests written before the mutants are chosen.** A probe of ML-T3's term on 23 modules found the one red test, which became a choice and not a surprise; the same ring before and after gives a clean comparison (938, then 947); at ML-T19 the probe found tests leaning on a reader that ignored its argument; and writing ML-T16's tests found the `here` crash, which changed a locked choice. Refines 402. *(Origin: ML-T1, choice 4, candidate 16; ML-T3, before choice 1 and choice 5, candidates 22 and 23; ML-T16, STOPP 0, candidate 96; ML-T19, candidate 110; 2026-11-30 – 2026-12-03)*
+
+577. **A mutant that removes a state is written after the line that sets it.** MLM2 before `mark_tended` would have killed nothing, since the line sets the mark again. *(Origin: ML-T1, MLM2, candidate 17; 2026-11-30)*
+
+578. **Every spec's `old` is checked against the changed files after every rewrite — and right after a change to production code, before the ring — and zero matches is a finding as much as two.** `he_t5.toml`'s P1 matched nothing before ML began; ML-T4 took HVM12's and HVM15's match away; a restructured `_beat` broke MLM59, and a door's new arithmetic GRM35 and GRM36. Where the change allows, the line a spec quotes is kept, or the body under it changed and not the line. Refines 561. *(Origin: ML-T2, the specs, candidate 20; ML-T4, choice 6, candidate 27; ML-T10, MLM32, candidate 53; ML-T17, candidate 100; ML-T19, choice 3, candidate 112; ML-T21, candidate 123; ML-T25, GRM31, candidate 141; 2026-11-30 – 2026-12-03)*
+
+579. **The ring is chosen from what the change reaches, with a reason for each module, and counted before it runs.** The callers' modules and each production module that changes (`haven` gave four modules the topic's words missed), every module whose comments change, `--untracked` for new files — and, where a name is in nearly every test, the name of what changes instead. A new word can widen a ring by a third (`fumble`, 39 → 52). Refines 499. *(Origin: ML-T2, choice 5, candidate 21; ML-T5, choice 10, candidate 32; ML-T11, choice 11, candidate 58; ML-T20, the ring, candidate 117; ML-T22, the ring, candidate 129; ML-T23, the ring, candidate 133; 2026-11-30 – 2026-12-03)*
+
+580. **What one document says of another, or of the code, is tried against it when the close-out meets it.** A screenshot read Healing `base` 20 and value 21 where Testing Reference said `base` (the improvement writes `current`); Rev 25 quoted *§12's gives `treat` a patient*, words §12 never had; the Hero Points note said ML reads `glancing`, and no line does. Refines 485. *(Origin: ML-T3, the check, candidate 25; ML-T27a, candidates 152 and 153; 2026-11-30 – 2026-12-04)*
+
+581. **A test that patches `msg_contents` holds the template, not the line.** When a name moves into `mapping` the template stops naming the body; the test reads the line as a reader reads it, or the name goes untested. *(Origin: ML-T4, choice 4, candidate 26; 2026-11-30)*
+
+582. **A protocol reads the room it will run in before a step is written.** The haven answers before PV1 in the Old Temple; the work database's temple lacked the flag; the temple has no exit to Limbo; a rabbit answers to *bunny* and *coney*, and an old *hare* still stood; and *Tester* already knew `G0dlet` as *Liar*. Each of these made a correct line look like a fault. Refines 470. *(Origin: ML-T4, choice 8, candidate 28; ML-T14b, candidate 84; ML-T15, candidate 90; ML-T16, candidate 91; ML-T19, candidate 113; ML-T23, candidate 131; ML-T26, step 3, candidate 143; 2026-11-30 – 2026-12-04)*
+
+583. **A new road to an old action shows what the old road hid.** An action that only a move could interrupt had no line for ending in place; `stop` through the same `interrupt()` showed it (BACKLOG *A stopped chore…*). *(Origin: ML-T5, choice 5, candidate 35; 2026-11-30)*
+
+584. **Which branch is checked out is part of every command.** A fresh clone stands on `main`, and ML-T6's first probe ran against `main`'s code; GitHub Desktop pushes the checked-out branch, so a docs chain ends with the push before the switch; and a code patch went onto `main` because the docs patch had left it checked out — every `git am` line Adam is given begins with `git switch <branch> &&`. *(Origin: ML-T6, choice 5, candidate 36; ML-T11, the delivery, candidate 59; ML-T25, the delivery, candidate 139; 2026-11-30 – 2026-12-03)*
+
+585. **A premise borrowed from a fixture, another test or the task text is read where it is set.** The fixture's short descriptions are stored text; `test_melee_body`'s 3 Combat Actions came from DEX and INT 13; EvenniaTest's characters have a Damage Modifier; a fight between two characters ends at PV1; `rest` refuses before the slot; `knife` has no weapon row; and the quarterstaff is M, not L, so §9's pair could never be red. Refines 547. *(Origin: ML-T6, candidate 37; ML-T11, choice 8, candidate 57; ML-T13a, candidate 68; ML-T14a, candidates 77 and 78; ML-T14b, candidate 83; ML-T17, choice 2, candidate 97; 2026-11-30 – 2026-12-02)*
+
+586. **When a reader that only reads is needed beside one that writes, the writer asks the reader.** The condition then lives in one place (`unconscious` asks `lies_senseless`). *(Origin: ML-T6, choice 1, candidate 40; 2026-11-30)*
+
+587. **An import between `typeclasses/` and `world/` is tried in a clean interpreter, in every order.** No cycle between the project's modules does not mean the import works: `healing` → `gear` stopped the start by Evennia's own order (ML-T7), and the ring passes in whatever order its modules happen to import, while the server loads the typeclass first (ML-T24). *(Origin: ML-T7, choice 1, candidate 41; ML-T24, `test_rest`, candidate 136; 2026-11-30 – 2026-12-03)*
+
+588. **A protocol fixes the dice, not the state.** A `mock.patch` in a `with` on the `py` line itself holds for that line and lets the real door, table and alarm run, where a state set by hand skips the door. *(Origin: ML-T9, the check, candidate 48; ML-T18, candidate 106; 2026-11-30 – 2026-12-03)*
+
+589. **A condition that the data, the callers' order or the object's own state already holds is an equivalent mutant: find it when the spec is written.** Take the line out and let a test hold the table (`_SHIELD`); let the order hold it and say so in the docstring (`out_of_the_fight`); read the object's state before copying a guard (`not target.pk` beside the room test). Refines 439. *(Origin: ML-T10, choice 6, candidate 51; ML-T23, choice 3, candidate 132; ML-T25, candidate 140; 2026-11-30 – 2026-12-03)*
+
+590. **A division by a rate that is not an exact float is never floored.** `x // (5 / 3)` loses a whole unit on an exact edge; multiply by the count instead, and test an edge with an inexact rate. *(Origin: ML-T11, choice 8, candidate 56; 2026-12-01)*
+
+591. **A proposed signature and a task's named test are read against every rule they must carry, before the lock.** `modifiers(attacker, defender, weapon)` could not carry the minimum on a parry; *a blow that would kill does* could not hold, since a door without `made` kills nobody outright. *(Origin: ML-T12, choice 1, candidate 61; ML-T22, OQ-WN1, candidate 127; 2026-12-01 – 2026-12-03)*
+
+592. **A test's dice are chosen against the mutants as well as the code.** A die left unpatched makes a mutant's count move between runs — predict the sure killer and say the rest is chance; a fixed die can give exactly the value a mutant needs (2.5 s, `char1`'s beat); an empty list as a helper's default turns every unexpected roll into an ERROR, which is wanted; and a die fixed by `return_value` makes a table that rolls again loop for ever. *(Origin: ML-T13a, candidate 65; ML-T14a, candidate 76; ML-T20, choices 2–3, candidates 114 and 115; 2026-12-01 – 2026-12-03)*
+
+593. **The book's sentence is read for a rule's condition before its arithmetic is locked.** The parry reduces only when the defender succeeds, and it reduces the attacker's damage, Damage Modifier included (p. 129). Refines 400. *(Origin: ML-T13a, choice 7, candidate 69; 2026-12-01)*
+
+594. **A red-before-green count names the new tests that pass both ways.** A negative guard is green against the old code too; red counts only the tests that fall (22 of 27). Refines 367. *(Origin: ML-T13b, candidate 73; 2026-12-01)*
+
+595. **Which computer Adam is at is checked, not taken from the answer.** The answer at ML-T13b's start was wrong; the downloads folder (`Hämtningar` or `Downloads`), or `get_device_info`, decides. *(Origin: ML-T13b, the session start, candidate 75; 2026-12-01)*
+
+596. **A `Mock` as a test's patched answer holds only while nobody reads it.** When a new reader comes it fails silently inside a `try`; make the answer a real record. *(Origin: ML-T15, candidate 88; 2026-12-02)*
+
+597. **An older test that still passes after a change is read for why it passes.** Print the record in a probe and read the branch: `test_two_sizes_under_stop_nothing` went through an Evade, and *7 + 1 is 8* and *THROUGH* held both ways until the test read the new effect. *(Origin: ML-T17, choice 6, candidate 98; ML-T18, candidate 108; 2026-12-02 – 2026-12-03)*
+
+598. **Tempo is measured with the clock written down.** A screenshot has no times, and the hunt for OQ-ML4 could be counted only in exchanges. *(Origin: ML-T17, candidate 103; ML-T26, step 7, candidate 147; 2026-12-02 – 2026-12-04)*
+
+599. **A read that only one branch needs is made in that branch.** `armour_at` read at every won level, where only a critical manoeuvre needs it, felled an older test. *(Origin: ML-T18, candidate 109; 2026-12-03)*
+
+600. **When a row of a table is built, the specs that reach the table are run again and their counts compared.** A guard test that reached *roll again* through side 12 no longer reached the unbuilt row's mutant once *Damage Weapon* was built. *(Origin: ML-T21, MLM89, candidate 120; 2026-12-03)*
+
+601. **Text with characters outside ASCII is edited with a tool that reads it as text.** A replacement script that decoded with `unicode_escape` mangled the en dash in *ML1–ML21* and found nothing. *(Origin: ML-T22, Rev 25's status line, candidate 125; 2026-12-03)*
+
+602. **A protocol step that needs chance to land is planned with its odds.** A protocol that ends in `treat me` assumes a healer the body may not be (about one in twenty for a new, tired character), and a rabbit of 4 Hit Points dies outright to a six, so *sags* came on the third rabbit. *(Origin: ML-T22, the check, candidate 126; ML-T26, step 5, candidate 145; 2026-12-03 – 2026-12-04)*
+
+603. **A census that counts per file does not go red for a new reader in the same file.** What must change is its message, which says who reads (`TestPvpCensus`, *Hit Ally*). Refines 558. *(Origin: ML-T22, candidate 128; 2026-12-03)*
+
+604. **A protocol of numbered steps with the expected answer at each `py` line is read against one screenshot.** ML-T23's was, step by step. Refines 560. *(Origin: ML-T23, the check, candidate 134; 2026-12-03)*
+
+605. **A structure guard on a method's source is a lock: search `getsource` on the method to be changed at STOPP 0.** D1's guard in `test_rest` read `at_pre_move`'s source and required one branch; the ring found it, STOPP 0 should have. *(Origin: ML-T24, `test_rest`, candidate 137; 2026-12-03)*
+
+606. **A line missing from a screenshot is tried again before it is called a fault.** `BEGUN` goes to the whole room in the same `msg_contents`; the repeat showed both lines. *(Origin: ML-T26, step 3, candidate 146; 2026-12-04)*
+
+607. **A close-out searches the finished documents for the slice's names, and looks up every name in the task text in the code.** §10 named eight notes, and the search gave three more; a run over §6–§10's identifiers found `melee.find_other`, which stands in `world/names.py`. Refines 408. *(Origin: ML-T27a, candidates 150 and 151; 2026-12-04)*
+
+608. **A docs patch is reviewed with `--word-diff` when its lines are long.** A decomposition's lines run to thousands of characters, so a changed line is the whole line: a handful of notes made a 250 kB patch. *(Origin: ML-T27a, candidate 154; 2026-12-04)*

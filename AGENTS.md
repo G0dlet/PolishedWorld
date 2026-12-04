@@ -1,5 +1,6 @@
 # AGENTS.md — PolishedWorld
 
+> **Rev 13 · 2026-12-04** — close combat, after Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31, ML-T27b; Combat Design ML21). §3.4's example gains **`evade`** and **`combat_actions`**, the rabbit's as it stands (`world/prototypes.py`): the book's printed row, with its page, never worked out from DEX and INT. A rule under it says **both or neither** — `Creature.combat_actions_max()` answers 0 when either is missing, so a creature with one of them does not defend and no test says so — and a creature the book gives no such row is a **FLAG**, as for `con`. §3's table and a line in §6's checklist. Nothing else changes.
 > **Rev 12 · 2026-11-26** — creatures, after Stage 5's slice CE (`docs/PolishedWorld_Creatures_Decomposition.md` Rev 9, CE-T8b). §3.4's example is the rabbit as it stands, with **`con`**, which a creature now needs: without it the creature cannot be hurt (CE13) and `TestCreatureCensus` fails. `resilience` is written only where the book's printed value leaves CON × 3 + 10 (CE7), and `natural_ap` is the book's value, since it is read as the creature's armour. An animal the books lack, and a species whose armour differs by Hit Location, are a FLAG. §3's table and §6's checklist say the same.
 > **Rev 11 · 2026-11-25** — weapons, after Stage 5's slice GR (`docs/PolishedWorld_Gear_Decomposition.md` Rev 8, GR-T15b). §4's helper is **`_apply_quality_condition`**, renamed at GR-T2 from `_apply_garment_quality`, which no longer exists — a recipe written from the old template would fail with `NameError` at its first craft; the required cases are three, the new one a pure weapon (GR21). §3's table gains **`typeclasses.weapons.Weapon`**, and `Object` is no longer for weapons; a weapon or a piece of armour reads its rules from a row in `world/gear.py`, which is not yours to write, so a prototype without its row is a FLAG.
 > **Rev 10 · 2026-11-12** — the opening line names the tone: *cozy dark hard fantasy* instead of *high-fantasy*, and §3's `desc` style points at `docs/PolishedWorld_Tone_Guide.md` §5, which every description you write must follow. Nothing else changes.
@@ -284,7 +285,7 @@ Only these `typeclass` strings exist — never use any other without FLAGging:
 | `typeclasses.consumables.Food` | edible | `restore_amount`, `consume_message` |
 | `typeclasses.consumables.Drink` | drinkable | `charges`, `max_charges`, `restore_amount`, `refillable` |
 | `typeclasses.clothing.ClothingWithBuffs` | wearables | `clothing_type`, `warmth` |
-| `typeclasses.creatures.Creature` | huntable fauna | `siz`, `con`, `harvest_template`, optional `natural_ap`, `resilience`, `flee_skill` (§3.4) |
+| `typeclasses.creatures.Creature` | huntable fauna | `siz`, `con`, `harvest_template`, `evade` and `combat_actions` (both or neither), optional `natural_ap`, `resilience`, `flee_skill` (§3.4) |
 | `typeclasses.resources.ResourceNode` | gatherable node | `resource_type`, `max_yield`, `regen_interval`, `available`, `yield_prototype` |
 | `typeclasses.scroll.Scroll` | recipe scrolls — the existing `scroll` prototype only; never author one | — |
 | `typeclasses.books.Book` | recipe books — the existing `book` prototype only; never author one | — |
@@ -367,6 +368,12 @@ RABBIT = {
     # of its size. With siz 4: 4 General Hit Points, a Critical Wound rating
     # of 2 and Resilience 22 (Creatures CE2, CE7; world/creature_wounds.py).
     "con": 4,                       # REQUIRED: the book's average, with its page
+    # Evade 90 % and 4 Combat Actions are the hawk's row too (Monsters of
+    # Legend p. 113), printed and not worked out: the core rule (DEX 29,
+    # INT 4) would give 3. The fight reads them (Close Combat ML2); the hunt
+    # does not, and rolls against flee_skill.
+    "evade": 90,                    # the book's printed Evade %, with its page
+    "combat_actions": 4,            # the book's printed Combat Actions, same row
     "harvest_template": "rabbit",   # MUST be a key in HARVEST_TEMPLATES (§5)
     "tags": [("rabbit", "creature")],
     # Omit flee_skill to take the Creature default (30). Omit natural_ap only
@@ -392,6 +399,14 @@ RABBIT = {
   rabbit, so it took the hawk's CON (CE2). The choice is not yours: a borrowed
   CON sets the animal's Hit Points, its Critical Wound rating and its
   Resilience, which is to say how it dies.
+- **`evade` and `combat_actions` are the book's printed row, both or
+  neither** (*Monsters of Legend*, the species' page; Close Combat ML2). Copy
+  the printed figures, never the core rule's: the rabbit's DEX and INT would
+  give 3 Combat Actions where the book prints 4. A creature with both defends
+  in close combat; with neither it does not, and its pool is 0. **With only
+  one, it does not defend either** (`Creature.combat_actions_max()` answers 0)
+  **and no test fails** — so never write one without the other. A species
+  whose page prints no Evade or Combat Actions is a **FLAG**.
 
 ### 3.5 ResourceNode
 No `enc`: a node is not carried (its `yield_prototype` is, and carries its own).
@@ -534,6 +549,8 @@ or `grep` `world/prototypes.py`), not by trusting an example you were shown:
 - [ ] Every creature has a whole `con` above 0 with its *Monsters of Legend* page,
       a `natural_ap` that is the book's, and a `resilience` only where the printed
       value leaves CON × 3 + 10 (§3.4) — or a FLAG for an animal the books lack.
+- [ ] Every creature has both `evade` and `combat_actions` from the book's printed
+      row, with its page, or neither (§3.4) — never one alone.
 - [ ] Every `ResourceNode` `yield_prototype` equals an existing `prototype_key`.
 - [ ] No `|` characters in any string. No new typeclass paths. No invented attrs.
 - [ ] No `value` / price / vendor / "availability" fields anywhere.

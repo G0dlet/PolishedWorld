@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 23 · 2026-12-04** — the catalogue loop, docs only, in the commit that closes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31; merged as `bdf70be`, PR #40, tagged `alpha-20261204`): the loop is 72/0, the seventy-second document being the Close Combat decomposition (README Rev 110); this file read 71/0 since Rev 22, found at ML-T14a. Nothing in the one-system series changed: no design note was read against ML's code.
 > **Rev 22 · 2026-11-29** — the catalogue loop, docs only, in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`): the loop is 71/0, the seventy-first document being the Healing decomposition (README Rev 105). Nothing in the one-system series changed: no design note was read against HL's code, and the Foraging note's RP9 and RP-L3 are answered in BACKLOG (*Two-stage healing*, DONE), not in the note.
 > **Rev 21 · 2026-11-27** — the catalogue loop and two notes, docs only, in the commit that closes Stage 5's slice HV (`docs/PolishedWorld_Haven_Decomposition.md` Rev 9; merged as `0f25d51`, PR #38, tagged `alpha-20261127`): the loop is 70/0, the seventieth document being the Haven decomposition (`a237045`); *settlements & commons* still listed who sets the haven flag (Comfort EQ12) as open, and the Comfort digest's EP13 still said Stage 5 decides — both are dated as decided, with the words kept. No queue entry or prefix changed, and the tie-in is kept with its note.
 > **Rev 20 · 2026-11-25** — a twenty-second note, docs only, with roadmap Rev 92, BACKLOG Rev 125 and README Rev 86: `docs/system_designs/PolishedWorld_Creature_Harvesting_Design.md` Rev 1, the queue's *butchery & offal\** under a wider name, written at Adam's request beside Stage 5's slice CE from a handoff of its own. It replaces a project-knowledge file of the same name. The queue loses *butchery & offal*; *bone, horn & antler* and *bowyery & fletching* gain a clause on the boundary. Prefix family HT; no departure rows. No other queue entry changes.
@@ -111,7 +112,7 @@ nothing locked. One docs patch for `main` per session.
   `v6.1.0`. Written outside the method's two STOPPs, from its own handoff, one
   choice per reply. Confirm with a fresh clone that Adam pushed it; the tree is
   the receipt.
-- Catalogue loop 71/0 (59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
+- Catalogue loop 72/0 (59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
   do n=$((n+1)); b=${f#docs/}; grep -q "$b" docs/README.md || { m=$((m+1)); echo
   MISSING $f; }; done; echo "checked $n, missing $m"'
 - Prefixes taken: FP/FQ, BP/BQ/BG, TP/TQ/TG, CP/CQ/CG, KP/KQ/KG, GP/GQ/GG, WP/WQ/WG,
