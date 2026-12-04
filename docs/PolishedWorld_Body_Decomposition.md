@@ -1,5 +1,6 @@
 # PolishedWorld — Body Decomposition (Stage 5, slice 3: BD)
 
+> **Rev 6 · 2026-12-04** — two dated notes, docs only, in the first half of slice ML's close-out (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 30, ML-T27a; merged as `bdf70be`, PR #40, tagged `alpha-20261204`): OQ-BD5 is closed by ML3 and built. No lock changes.
 > **Rev 5 · 2026-11-29** — one dated note, docs only, in the first half of slice HL's close-out (`docs/PolishedWorld_Healing_Decomposition.md` Rev 3, HL-T14a; merged as `d70b3b9`, PR #39): the nine skills are ten since `first_aid`, and Healing has a ladder of its own. No lock changes.
 > **Rev 4 · 2026-11-25** — **BD4 gains its seventh style,** docs only, in the first half of the commit pair that closes Stage 5's slice GR (`docs/PolishedWorld_Gear_Decomposition.md` Rev 7; merged as `e6c9e2b`, PR #36, tagged `alpha-20261125`): *Staff* (`bludgeon`, 2H, no second hand, STR + DEX), added by GR15 under BD4's own rule. The quarterstaff is two-handed in *Arms of Legend*, and BD's count of the types with an item missed it; the line that said no item needed a two-handed style is corrected beside its words. No other line changes.
 > **Rev 3 · 2026-11-24** — **OQ-SC1 closed**, docs only, in the commit that closes Stage 5's slice WN (`docs/PolishedWorld_Wounds_Decomposition.md` Rev 5; merged as `c3df740`, PR #34, tagged `alpha-20261124`): Combat Design WN7 answers it, and WN-T8 built it. No other line changes.
@@ -213,7 +214,7 @@ Adam took the nine as recommended, one at a time.
 | Every column of the Hit Points table, at both ends of each band, 1–40 | all 80 cells equal a table typed from the book | p. 11 |
 | Hit Points at 41–45 | head 9, chest 11, abdomen 10, arms 8, legs 9 | *+5 → +1* |
 
-**Strike Rank can be negative.** The book sets no floor, and BD does not add one; what a negative opening beat means is ML's (CT3; OQ-BD5).
+**Strike Rank can be negative.** The book sets no floor, and BD does not add one; what a negative opening beat means is ML's (CT3; OQ-BD5). *(Rev 6: a longer wait, ML3.)*
 
 **Who notices four more skills.** In a scratch clone the four were added to `SKILL_BASE_PAIRS` and to `at_object_creation` and nothing else was changed. Eleven test modules were run (333 tests):
 
@@ -374,7 +375,7 @@ BD-T1–T2 and BD-T3–T6 do not touch each other's files and may be taken in ei
 - **OQ-BD2 — Does healing read Resilience's `.value` or `.current`?** `.value` is `current + mod`; `world/fatigue.py:207` reads `.value` for Athletics, and nothing writes a skill's `mod` in play except protocols. **Closes at:** BD-T3; `.value` unless the reading there finds a reason. **Closed (Rev 2):** `.value` (BD-T3).
 - **OQ-BD3 — The styles' trait keys,** so that none can meet a Common skill's key or a future one's (a style named *Knife* against a skill). **Closes at:** BD-T6. **Closed (Rev 2):** the prefix `style_` (`combat_styles.STYLE_PREFIX`), which no Common skill's key carries, pressed by a test (BD-T6).
 - **OQ-BD4 — Is the merge tagged, and must it be out before the alpha opens?** BD9's reason — a permanent choice made blind — applies to every character created between the alpha's start and this merge. L6.1 deploys `alpha-20261116` today, without SC and without this. **Closes at:** BD-T8, Adam's call. **Closed (Rev 2, Adam, A1):** tagged `alpha-20261122`, and deployed before the first player creates a character (BD-T8).
-- **OQ-BD5 — A negative Strike Rank.** 91 Armour Points give −4 (§4). BD returns it as computed. **Closes at:** ML's decomposition, with the opening beat (CT3).
+- **OQ-BD5 — A negative Strike Rank.** 91 Armour Points give −4 (§4). BD returns it as computed. **Closes at:** ML's decomposition, with the opening beat (CT3). *(Rev 6, 2026-12-04: **closed by ML3** (Combat Design Rev 19) — the wait before the first blow is `ROUND_SECONDS × (30 − initiative) / 30`, never under half a second, so a negative Strike Rank is a longer wait and needs no floor. Built at ML-T14a.)*
 - **OQ-BD6 — One table of bases, or two.** `apply_allocation` refuses a character with a pair and no trait, and BD-T3 adds Resilience's pair a task before its trait. **Closes at:** BD-T3. **Closed (Rev 2, Adam, B):** two tables for one task — `skill_base.PENDING_PAIRS` in BD-T3, moved into `chargen.SKILL_BASE_PAIRS` with the trait in BD-T4 (BD-T3, BD-T4).
 - **OQ-SC1, inherited — Does a wound's Resilience test take the physical modifier?** Unchanged by this slice, which rolls nothing. **Closes at:** WN's decomposition. *(Rev 3: **closed** — yes, the whole physical modifier: Combat Design WN7 (Rev 6, 2026-11-23), built in `wounds.resilience_test` (Wounds Decomposition WN-T8; merged as `c3df740`, PR #34), which passes `char.physical_modifier()`, read when the test is rolled, to `opposed_against`.)*
 
