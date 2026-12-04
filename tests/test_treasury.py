@@ -28,6 +28,14 @@ default state under test is "unset". Tests that need it set use Django's
 hand-setting and hand-restoring a settings attribute leaks into every later test
 in the run when an assertion raises partway through. Same class of bleed as the
 global ledger (see `LedgerIsolationMixin`), different mechanism.
+
+Tests OF the unset default force it with `override_settings(TREASURY_DBREF=None)`
+rather than assume it. The repository ships the key unset; a working tree need
+not, because a developer who plays on a local database sets it (in
+`secret_settings.py` or `settings.py`, both read by the test run). An unforced
+test of the default then reports the local value instead of the code. The value
+is `None`, not `""`: `get_configured_dbref()` returns the raw setting, and the
+unset test asserts it is `None`.
 """
 
 from django.test import override_settings
@@ -101,9 +109,10 @@ class TestResolveTreasury(TreasuryTestBase):
     three situations they are in.
     """
 
+    @override_settings(TREASURY_DBREF=None)
     def test_unset_is_a_supported_state(self):
-        # No override: this is the shipped default. Not an error -- a fresh
-        # database genuinely has no Treasury.
+        # The shipped default, forced so a local setting cannot stand in for it.
+        # Not an error -- a fresh database genuinely has no Treasury.
         treasury, problem = resolve_treasury()
         self.assertIsNone(treasury)
         self.assertEqual(problem, PROBLEM_UNSET)
