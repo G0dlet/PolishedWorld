@@ -1,0 +1,152 @@
+# ML-T13a -- the exchange (Close Combat decomposition §8; ML1, ML6, ML13,
+# ML18, MLD3, MLD8). ML-T13's ten mutants less the one that teaches, which
+# goes with ML-T13b as MLM54.
+# Run: python3 tools/mutate.py tools/mutants/ml_t13a.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 54). The d100 lists are exact, so an extra roll
+# fails a test by running out of dice.
+#   MLM45 17 -- the attack rolled again for the other branch: after Evade's
+#          opposed test, a plain skill_check for the attack. Every test whose
+#          defender Evades runs out of dice: the attack's spend and the first
+#          style (2), TestEvade (4), the Damage Modifier, the negative one,
+#          the armour and the location (4), the rabbit killed, Glancing Blow
+#          and the made roll (3), the hit on a rabbit and the miss and dodge
+#          (2), and the stamps (2). A parry, no defence and a helpless body
+#          roll no Evade.
+#   MLM46 1 -- the over-100 excess on the parry: the attacker's target
+#          lowered to 100. Only the attacker at 120.
+#   MLM47 1 -- a parry one size under stopping all: one under. The parried
+#          blow wearing both reads conditions, not the damage.
+#   MLM48 1 -- armour taken off after the door: the damage let through is
+#          not lowered by it. Only the armour of 5; every other body wears 0.
+#   MLM49 2 -- the door called for 0: the negative Damage Modifier and the
+#          armour that stops the blow whole, whose spies see a call. A parry
+#          that stops all has no spy, and the door writes nothing for 0.
+#   MLM50 2 -- a miss wearing the weapon: the miss and dodge, and the parry
+#          against a miss. The empty pool returns before it.
+#   MLM51 1 -- the parrying item not worn: the parried blow wearing both.
+#   MLM52 1 -- the defender's Combat Action not spent: read, not taken. The
+#          defender's spend; no defence drains the pool and reads 0 either way.
+#   MLM53 1 to 3 -- the location left to the door's RANDOM: the location
+#          named to the door, for certain. The same-level win (`{"chest": 4}`)
+#          and Glancing Blow (the right arm) die unless the wound module's own
+#          unpatched 1D20 happens to name the same location.
+# Run (2026-12-01): MLM45-MLM52 17, 1, 1, 1, 2, 2, 1 and 1, as predicted;
+# baseline 32 OK. MLM53 killed by 6, above the prediction, and by a different
+# six in each of three runs: the location named to the door every time, the
+# rest by chance. Missed in the prediction: a location the door's own 1D20
+# names with a smaller maximum (the head, a leg) turns the same damage into a
+# wound, whose Resilience test runs the exact d100 list out. A mutant that
+# hands a choice to an unpatched die has a count that moves between runs;
+# its certain killer is the prediction.
+
+modules = [
+    "tests.test_melee_exchange",
+]
+
+[[mutant]]
+id = "MLM45"
+file = "world/melee.py"
+old = '''        attack, defended = contest["attacker"], contest["defender"]
+'''
+new = '''        attack, defended = skillcheck.skill_check(value, mods.attack), contest["defender"]
+'''
+expect = [
+    "test_the_attack_spends_one_combat_action",
+    "test_a_style_is_a_trait_from_the_first_blow",
+    "test_a_miss",
+    "test_a_win_at_the_same_level_gives_no_level",
+    "test_a_win_a_level_over",
+    "test_the_defender_spends_one_combat_action",
+    "test_the_damage_modifier_is_added",
+    "test_a_negative_modifier_floors_at_0_and_calls_no_door",
+    "test_armour_that_stops_the_blow_whole_calls_no_door",
+    "test_the_location_is_rolled_here_and_named_to_the_door",
+    "test_a_blow_that_kills_a_rabbit",
+    "test_glancing_blow_is_in_a_characters_answer",
+    "test_the_attack_roll_is_made",
+    "test_a_hit_wears_the_weapon",
+    "test_a_miss_and_a_dodge_wear_nothing",
+    "test_both_are_stamped_on_a_miss",
+    "test_a_creature_is_not",
+]
+
+[[mutant]]
+id = "MLM46"
+file = "world/melee.py"
+old = '''        attack = skillcheck.skill_check(value, mods.attack)
+'''
+new = '''        attack = skillcheck.skill_check(value, mods.attack - max(0, int(value) + mods.attack - 100))
+'''
+expect = ["test_no_over_100_excess"]
+
+[[mutant]]
+id = "MLM47"
+file = "world/melee.py"
+old = '''    if steps <= 0:
+'''
+new = '''    if steps <= 1:
+'''
+expect = ["test_one_size_under_stops_half_rounded_up"]
+
+[[mutant]]
+id = "MLM48"
+file = "world/melee.py"
+old = '''        through = max(0, rolled - parried - armour)
+'''
+new = '''        through = max(0, rolled - parried)
+'''
+expect = ["test_armour_that_stops_the_blow_whole_calls_no_door"]
+
+[[mutant]]
+id = "MLM49"
+file = "world/melee.py"
+old = '''    if through > 0:
+'''
+new = '''    if hit:
+'''
+expect = [
+    "test_a_negative_modifier_floors_at_0_and_calls_no_door",
+    "test_armour_that_stops_the_blow_whole_calls_no_door",
+]
+
+[[mutant]]
+id = "MLM50"
+file = "world/melee.py"
+old = '''    if hit and weapon is not None:
+'''
+new = '''    if weapon is not None:
+'''
+expect = [
+    "test_a_miss_and_a_dodge_wear_nothing",
+    "test_a_parry_against_a_miss_wears_nothing",
+]
+
+[[mutant]]
+id = "MLM51"
+file = "world/melee.py"
+old = '''        gear.wear_weapon(parry)
+'''
+new = '''        pass
+'''
+expect = ["test_a_parried_blow_wears_both"]
+
+[[mutant]]
+id = "MLM52"
+file = "world/melee.py"
+old = '''    if not spend(defender):
+'''
+new = '''    if not actions_left(defender):
+'''
+expect = ["test_the_defender_spends_one_combat_action"]
+
+[[mutant]]
+id = "MLM53"
+file = "world/melee.py"
+old = '''            through, location=location, source=attacker, made=made)
+'''
+new = '''            through, location=wounds.RANDOM, source=attacker, made=made)
+'''
+expect = ["test_the_location_is_rolled_here_and_named_to_the_door"]

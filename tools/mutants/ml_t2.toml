@@ -1,0 +1,64 @@
+# ML-T2 -- A character's door returns its answer (Close Combat
+# decomposition §6; MLD8).
+# Run: python3 tools/mutate.py tools/mutants/ml_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM3 3 -- test_wound_states: the three new tests that read an answer
+#          (the wound, the blow that only hurts, the killing blow). The
+#          blow of 0 answers None either way. No other test in either
+#          module reads what the writer returns.
+#   MLM4 7 -- every test that kills through the writer and then reads the
+#          move or the corpse. test_wound_states (6): TestRespawn's three,
+#          the vital Major Wound lost, the survived head struck again, and
+#          the new killing blow. test_wounds (1): ten points of ALL kill
+#          once (head 5 at SIZ 11); nine points read room1 and pass.
+#          Written inside the `dies` branch, before `at_character_death`,
+#          so the order is all it changes.
+# Not run: test_survival_death and test_client_state, whose deaths through
+# the writer would also kill MLM4.
+#
+# Run 2026-11-30 (sandbox; baseline 80 tests OK, 26 s): both killed by
+# exactly the predicted tests, 3 and 7, with --parallel 2. Neither fails a
+# subTest.
+
+modules = [
+    "tests.test_wound_states",
+    "tests.test_wounds",
+]
+
+[[mutant]]
+id = "MLM3"
+# The return left out: the door answers nothing again.
+file = "typeclasses/characters.py"
+old = '''        client_state.push(self, "char")
+        # MLD8: last, so whoever reads the answer reads it with the death
+        # or the wound already carried out.
+        return outcome
+'''
+new = '''        client_state.push(self, "char")
+'''
+expect = [
+    "test_a_blow_that_wounds_answers_for_the_wound",
+    "test_a_blow_that_only_hurts_answers_with_no_wound",
+    "test_a_killing_blow_answers_after_the_death",
+]
+
+[[mutant]]
+id = "MLM4"
+# The answer returned before the death is carried out.
+file = "typeclasses/characters.py"
+old = '''            self.at_character_death(killer=source)
+'''
+new = '''            return outcome
+            self.at_character_death(killer=source)
+'''
+expect = [
+    "test_a_death_keeps_maimed_and_clears_disabled",
+    "test_a_maimed_leg_and_a_disabled_arm_then_a_death",
+    "test_a_death_by_starvation_leaves_no_state",
+    "test_a_vital_major_wound_lost_is_death_at_once",
+    "test_a_survived_head_takes_the_next_blow_and_its_test_can_kill",
+    "test_a_killing_blow_answers_after_the_death",
+    "test_ten_points_of_all_kill_once_and_the_body_comes_back_unhurt",
+]

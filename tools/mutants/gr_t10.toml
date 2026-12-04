@@ -15,6 +15,10 @@
 # Not run: the floor moved DOWN by one (`< row["ap"]`). At `ap` the formula
 # itself gives 0, so that mutant is equivalent to the code and no test can
 # kill it (STOPP 0, val 1).
+#
+# ML-T21 (Close Combat OQ-ML6): `damage_weapon` reads the floor from a local
+# `ap`, 0 under `ignore_ap`, so GRM35's and GRM36's `old` and `new` read `ap`
+# for `row["ap"]`. The mutants are the same faults with `ignore_ap` False.
 
 modules = ["tests.test_gear_wear"]
 
@@ -34,9 +38,9 @@ expect = [
 [[mutant]]
 id = "GRM35"
 file = "world/gear.py"
-old = '''    if damage <= row["ap"]:
+old = '''    if damage <= ap:
 '''
-new = '''    if damage <= row["ap"] + 1:
+new = '''    if damage <= ap + 1:
 '''
 expect = [
     "test_one_past_the_armour_points_takes_a_quarter",
@@ -45,9 +49,9 @@ expect = [
 [[mutant]]
 id = "GRM36"
 file = "world/gear.py"
-old = '''    lost = -(-100 * (damage - row["ap"]) // row["hp"])
+old = '''    lost = -(-100 * (damage - ap) // row["hp"])
 '''
-new = '''    lost = -(-100 * (damage - row["ap"]) // row["ap"])
+new = '''    lost = -(-100 * (damage - ap) // row["ap"])
 '''
 expect = [
     "test_the_share_is_of_the_hit_points_and_rounds_up",

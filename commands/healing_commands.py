@@ -11,8 +11,10 @@ rule decides.
 
 THE FORM (choice 2)
 - `treat <someone> [<location>]`, `treat me [<location>]`; `tend` is the
-  same. The patient is found by `caller.search()` -- NM's search, TR5's
-  first sentence -- and kept as an object (TR2).
+  same. The patient is found by `names.find_other` (MLD11; Close Combat
+  ML-T16) -- `me` and `self`, then NM's search over the room without the
+  healer, TR5's first sentence, then the room -- and kept as an object
+  (TR2).
 - The location is read from the END of the arguments, since a short
   description has several words: the last two or the last one, matched
   against the seven names with a space or an underscore (`left arm`,
@@ -23,12 +25,13 @@ THE FORM (choice 2)
   rule refuses is told why for its most damaged location, so a marked arm
   is not "nothing to treat" (HL12).
 
-AT THE START, in this order: the search; not a character (a creature has
-its own line, OQ-HL4); a statue (§4.2); the row or its refusal; the
-material, a `bandage` before a `cloth`, carried in the hands
-(`caller.contents`, as `inscribe` looks); another healer on the location
-(HL4, `wounds.treated_by`); `timed_actions.start` on the HEALER (HL8, 2);
-`wounds.note_treatment`; the lines. Nothing is used up here (HL5).
+AT THE START, in this order: the search and the room (`find_other`; the
+room read when the treatment begins as well as when it acts, ML17); not a
+character (a creature has its own line, OQ-HL4); a statue (§4.2); the row
+or its refusal; the material, a `bandage` before a `cloth`, carried in the
+hands (`caller.contents`, as `inscribe` looks); another healer on the
+location (HL4, `wounds.treated_by`); `timed_actions.start` on the HEALER
+(HL8, 2); `wounds.note_treatment`; the lines. Nothing is used up here (HL5).
 
 WHEN THE TIME IS OUT (choice 4), `_finish_treatment`: the slot is claimed
 first, so a fault can never leave the healer busy; the patient is read
@@ -63,7 +66,7 @@ OPERATE (HL-T12b), built around `treatment.surgery` as `treat` is around
 `first_aid`, and written beside it with its own text, so that no older
 mutant's `old` is repeated (tools/mutants/hl_t10.toml, hl_t11.toml):
 - The form: `operate <someone> [<location>]`, read by `parse_target`, with
-  its own *on whom*. With no location, `treatment.maimed_of`: one is taken,
+  its own *on whom*; the patient found as `treat` finds it (`find_other`). With no location, `treatment.maimed_of`: one is taken,
   several are asked about (nothing is urgent, and each try costs the kit),
   none is told why for its most telling location -- maimed and bleeding,
   then severed -- through the rule, or that there is nothing there.
@@ -382,9 +385,9 @@ class CmdTreat(Command):
 
     Kneel and bind a wound with a bandage, or with strips torn from a bolt of
     cloth, which serves worse. It takes a minute or three; only you are kept
-    busy, and if you move, or your patient leaves, the work comes to nothing
-    and nothing is used. When it is done the bandage is spent, whether or not
-    it helped.
+    busy, and if you move or |wstop|n, or your patient leaves, the work comes
+    to nothing and nothing is used. When it is done the bandage is spent,
+    whether or not it helped.
 
     Name a location -- head, chest, abdomen, left arm, right arm, left leg,
     right leg -- or leave it out, and you take the worst: a wound bleeding
@@ -414,9 +417,9 @@ class CmdTreat(Command):
         if line is not None:
             caller.msg(line)
             return
-        patient = caller.search(text)
+        patient = names.find_other(caller, text)
         if not patient:
-            return   # search() has told the caller
+            return   # find_other() has told the caller
         if not inherits_from(patient, settings.BASE_CHARACTER_TYPECLASS):
             if inherits_from(patient, CREATURE_TYPECLASS):
                 caller.msg(CREATURE)
@@ -592,9 +595,9 @@ class CmdOperate(Command):
     A maimed location keeps its use from the body however well it heals.
     Someone who knows the healer's art, and carries a healer's kit, can
     kneel and work on it for a few minutes, and only you are kept busy.
-    If you move, or your patient leaves, the work comes to nothing and the
-    kit is not worn. When it is done the kit is worn, whether or not the
-    work took.
+    If you move or |wstop|n, or your patient leaves, the work comes to
+    nothing and the kit is not worn. When it is done the kit is worn,
+    whether or not the work took.
 
     Name a location -- head, chest, abdomen, left arm, right arm, left leg,
     right leg -- or leave it out when only one is maimed. A wound still
@@ -618,9 +621,9 @@ class CmdOperate(Command):
         if line is not None:
             caller.msg(line)
             return
-        patient = caller.search(text)
+        patient = names.find_other(caller, text)
         if not patient:
-            return   # search() has told the caller
+            return   # find_other() has told the caller
         line = _no_body_to_operate_on(caller, patient)
         if line is not None:
             caller.msg(line)

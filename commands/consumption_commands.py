@@ -251,7 +251,7 @@ class CmdRest(Command):
     Usage:
       rest
 
-    Begin resting. Use 'rest' again, or move, to stop.
+    Begin resting. Use 'rest' again, |wstop|n, or move, to end it.
 
     Crafting, working and resting each take time, and you can only be
     doing one of them at once.

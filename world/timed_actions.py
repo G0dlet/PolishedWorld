@@ -243,13 +243,16 @@ def interrupt(char, reason=None):
     Cut the current action short. A no-op when the slot is empty.
 
     This is what `at_pre_move` calls unconditionally -- one branch for every
-    timed action there will ever be.
+    timed action there will ever be -- and what `stop` calls with no reason
+    (Combat Design ML19; `commands/melee_commands.py`).
 
     `reason` wins over the record's `interrupt_msg` when supplied. Both spellings
     are needed: movement cuts a rest with "You get up, interrupting your rest."
     (recorded at start), while the `rest` toggle ends the same action with
     "You stop resting." (supplied at the call). One message baked in at start
     could not express both without restarting the action to change its wording.
+    `stop` hands no reason, so a rest it ends reads the recorded line
+    (OQ-ML8, ML-T5's STOPP 0).
 
     An unpuppeted character has the slot cleared but is NOT messaged, and
     `on_interrupt` does not run: messaging is acting, and nobody is there to be

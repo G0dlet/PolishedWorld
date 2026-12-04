@@ -1,0 +1,151 @@
+# ML-T13b -- what the exchange teaches (Close Combat decomposition §8; ML20,
+# WN8, CS4, HB1, MLD8). MLM54, *a helpless critical teaching*, is ML-T13's
+# tenth; MLM54b-MLM54i hold the other gates ML-T13b's STOPP 0 chose.
+# Run: python3 tools/mutate.py tools/mutants/ml_t13b.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 54). No mutant hands a choice to an unpatched die
+# (candidate 65): the engine's own roll, `world.improvement.randint`, decides
+# how much a lesson banks, never whether the call is made.
+#   MLM54  1 -- a helpless critical teaching: the attack taught on `hit`
+#          alone, with the built critical. Only the helpless body.
+#   MLM54b 1 -- Evade's loser taught: the defender's own success instead of
+#          the winner. Only the Evade lost with both rolls made.
+#   MLM54c 1 -- a parry against a miss not teaching: `parry_made and hit`.
+#          Only the parry made against a miss.
+#   MLM54d 3 -- the defence taught with the attacker's dict: the Evade won
+#          and the two parries made, each read by identity. A creature has
+#          no spy, and the failed parry and no defence call nothing.
+#   MLM54e 1 -- Resilience taught on a lost test: the call made whatever the
+#          test, the gate answering None. Only the lost test's spy.
+#   MLM54f 2 -- Resilience taught with the attack roll: `made` for
+#          `resisting`. The won test in the wound module and the one through
+#          the exchange, both by identity.
+#   MLM54g 2 -- the lessons after the door: the order test, and the test
+#          through the exchange, whose Resilience lesson now comes first.
+#   MLM54h 1 -- the ranged styles declared improvable: the table whole. The
+#          close/ranged test; the test of what exists counts every key of the
+#          table, and the exchange's data test reads the close ones only.
+#   MLM54i 1 -- Unarmed taught under None: `style` for `style or _UNARMED`.
+#          Only Unarmed's test.
+# Said at the choice and corrected before the run: MLM54f 2 (1 to 2 said),
+# MLM54g 2 (1 said), MLM54h 1 (2 said) -- the tests as written decide.
+# Run (2026-12-01): baseline 139 OK; MLM54-MLM54i killed by 1, 1, 1, 3, 1,
+# 2, 2, 1 and 1, each as predicted.
+
+modules = [
+    "tests.test_melee_teaching",
+    "tests.test_wound_states",
+    "tests.test_combat_styles",
+    "tests.test_improvement_engine",
+]
+
+[[mutant]]
+id = "MLM54"
+file = "world/melee.py"
+old = '''    if hit and attack is not None:
+        attacker_improved = attacker.attempt_skill_improvement(style or _UNARMED, attack)
+'''
+new = '''    if hit:
+        attacker_improved = attacker.attempt_skill_improvement(style or _UNARMED, attack or made)
+'''
+expect = ["test_a_helpless_critical_teaches_nothing"]
+
+[[mutant]]
+id = "MLM54b"
+file = "world/melee.py"
+old = '''    if (defence == EVADE and winner == skillcheck.DEFENDER) or parry_made:
+'''
+new = '''    if (defence == EVADE and defended["success"]) or parry_made:
+'''
+expect = ["test_an_evade_lost_teaches_the_loser_nothing"]
+
+[[mutant]]
+id = "MLM54c"
+file = "world/melee.py"
+old = '''    if (defence == EVADE and winner == skillcheck.DEFENDER) or parry_made:
+'''
+new = '''    if (defence == EVADE and winner == skillcheck.DEFENDER) or (parry_made and hit):
+'''
+expect = ["test_a_parry_made_against_a_miss_teaches_its_style"]
+
+[[mutant]]
+id = "MLM54d"
+file = "world/melee.py"
+old = '''            _EVADE if defence == EVADE else parry_style, defended)
+'''
+new = '''            _EVADE if defence == EVADE else parry_style, attack)
+'''
+expect = [
+    "test_an_evade_won_teaches_evade_with_the_defenders_own_roll",
+    "test_a_parry_made_against_a_hit_teaches_both",
+    "test_a_parry_made_against_a_miss_teaches_its_style",
+]
+
+[[mutant]]
+id = "MLM54e"
+file = "world/wounds.py"
+old = '''        if test["resisted"] else None
+'''
+new = '''        if True else None
+'''
+expect = ["test_a_lost_test_calls_nothing"]
+
+[[mutant]]
+id = "MLM54f"
+file = "world/wounds.py"
+old = '''        char.attempt_skill_improvement("resilience", test["resisting"])
+'''
+new = '''        char.attempt_skill_improvement("resilience", made)
+'''
+expect = [
+    "test_a_won_test_teaches_resilience_with_its_own_dict",
+    "test_a_test_won_teaches_resilience_in_the_doors_answer",
+]
+
+[[mutant]]
+id = "MLM54g"
+file = "world/melee.py"
+old = '''    attacker_improved = defender_improved = None
+    if hit and attack is not None:
+        attacker_improved = attacker.attempt_skill_improvement(style or _UNARMED, attack)
+    if (defence == EVADE and winner == skillcheck.DEFENDER) or parry_made:
+        defender_improved = defender.attempt_skill_improvement(
+            _EVADE if defence == EVADE else parry_style, defended)
+    if through > 0:
+        outcome = defender.apply_health_damage(
+            through, location=location, source=attacker, made=made)
+'''
+new = '''    if through > 0:
+        outcome = defender.apply_health_damage(
+            through, location=location, source=attacker, made=made)
+    attacker_improved = defender_improved = None
+    if hit and attack is not None:
+        attacker_improved = attacker.attempt_skill_improvement(style or _UNARMED, attack)
+    if (defence == EVADE and winner == skillcheck.DEFENDER) or parry_made:
+        defender_improved = defender.attempt_skill_improvement(
+            _EVADE if defence == EVADE else parry_style, defended)
+'''
+expect = [
+    "test_the_lessons_are_written_before_the_door",
+    "test_a_test_won_teaches_resilience_in_the_doors_answer",
+]
+
+[[mutant]]
+id = "MLM54h"
+file = "typeclasses/characters.py"
+old = '''        | {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
+'''
+new = '''        | set(combat_styles.STYLES)
+'''
+expect = ["test_the_close_styles_are_improvable_and_the_ranged_not"]
+
+[[mutant]]
+id = "MLM54i"
+file = "world/melee.py"
+old = '''        attacker_improved = attacker.attempt_skill_improvement(style or _UNARMED, attack)
+'''
+new = '''        attacker_improved = attacker.attempt_skill_improvement(style, attack)
+'''
+expect = ["test_unarmed_teaches_unarmed"]

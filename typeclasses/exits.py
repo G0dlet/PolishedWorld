@@ -33,8 +33,13 @@ class Exit(ObjectParent, DefaultExit):
         `Character.at_pre_move` refused its walk and already said why (*Your
         legs will not carry you.*, *You lie senseless where you fell.*);
         Evennia's *You cannot go there.* after it would be a second, wrong
-        reason. Every other failure keeps it.
+        reason. Every other failure keeps it. A body no longer standing by
+        the exit -- a free exchange killed it, and its death moved or
+        deleted it (SR3, Close Combat ML-T24) -- is asked first and told
+        nothing: its death has spoken.
         """
+        if not traversing_object.pk or traversing_object.location != self.location:
+            return
         if traversing_object.attributes.get("collapsed"):
             return
         if wounds.unconscious(traversing_object):

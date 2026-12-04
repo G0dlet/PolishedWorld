@@ -156,18 +156,37 @@ class TestProgressCommand(EvenniaCommandTest):
         stealth = self.char1.skills.get("stealth")
         self.assertNotIn(stealth.key, self.char1.improvable_skills)
 
-    def test_the_four_combat_skills_are_captioned_not_barred(self):
+    def test_brawn_is_captioned_and_the_three_ml_teaches_draw_bars(self):
         """
-        BD8: Resilience, Evade, Unarmed and Brawn have no call-site until WN
-        and ML, so each row carries the caption. One of them added to
-        `improvable_skills` early (BDM11) draws a bar that cannot move.
+        ML20 and WN8 (Close Combat ML-T13b): Evade, Unarmed and Resilience
+        have their call-sites, so each row draws a bar; Brawn has none in ML
+        -- nothing rolls it -- and keeps the caption. One of them in
+        `improvable_skills` without its call (BDM11) is a bar that cannot move.
         """
         rows = self._output().splitlines()
-        for name in ("Brawn", "Evade", "Resilience", "Unarmed"):
+        for name, captioned in (("Brawn", True), ("Evade", False),
+                                ("Resilience", False), ("Unarmed", False)):
             with self.subTest(skill=name):
                 row = [line for line in rows if name in line]
                 self.assertEqual(len(row), 1, rows)
-                self.assertIn("not yet trainable", row[0])
+                self.assertEqual("not yet trainable" in row[0], captioned, row[0])
+                self.assertEqual(_BAR_EMPTY in row[0] or _BAR_FULL in row[0],
+                                 not captioned, row[0])
+
+    def test_a_used_style_draws_a_bar(self):
+        """
+        BD8, *a style that shows is one that has been used*: no row before its
+        first use (BD3), and a bar from it, since the exchange teaches it
+        (ML20; ML-T13b).
+        """
+        from world import skill_base
+
+        self.assertNotIn("Knife", self._output())                 # receipt
+        skill_base.ensure_style(self.char1, "style_knife")
+        row = [line for line in self._output().splitlines() if "Knife" in line]
+        self.assertEqual(len(row), 1, row)
+        self.assertNotIn("not yet trainable", row[0])
+        self.assertTrue(_BAR_EMPTY in row[0] or _BAR_FULL in row[0], row[0])
 
     def test_a_skill_at_100_draws_a_bar_instead_of_a_caption(self):
         """

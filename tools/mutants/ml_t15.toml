@@ -1,0 +1,111 @@
+# ML-T15 -- what is said (Close Combat decomposition §8; ML5, TR3, TR4,
+# MLD11). MLM64-MLM67 are §8's four: the room told of a miss; the
+# character's key as the mapping's key; two lines for one exchange; a number
+# in a line. MLM67b-MLM67d are ML-T15's STOPP 0, val 6: a line after a
+# death, a table row not read as a wound, and a lesson before the line.
+# Run: python3 tools/mutate.py tools/mutants/ml_t15.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 74). Every test in tests/test_melee_lines.py has a
+# name of its own across its classes (candidate 81).
+#   MLM64  2 -- a miss to the room. `test_a_miss` and the beat's miss.
+#   MLM65  16 -- the attacker's key as the mapping's key: `$You(attacker)`
+#          finds no role and the line is not parsed. Every test that reads a
+#          line's words (TestTheLines' nine, TestArticles' two, TestSpoken's
+#          two that read a line, TestThroughTheBeat's two) and the census.
+#   MLM66  9 -- a blow that hurts said twice. The three room lines in
+#          TestTheLines, the creature's article, TestSpoken's two that read a
+#          line, the attacker's and the Resilience lesson (the line before
+#          the lesson twice), and the beat's hurting blow.
+#   MLM67  4 -- a figure in `HURT`. The data test, and the three that spell
+#          `HURT` out (the creature's article, the creature's plain blow, the
+#          beat's hurting blow); the others read `melee.HURT`.
+#   MLM67b 2 -- a death not read: the line after the body's. TestSpoken's
+#          death and the beat's `test_a_death_by_the_blow_says_nothing_more`.
+#   MLM67c 1 -- a table row not read as a wound. `test_a_table_row_or_a_state_wounds`.
+#   MLM67d 1 -- the attacker's lesson before the line. Only the attacker's
+#          lesson test; the beat's hurting blow patches the lesson to None.
+# Run (2026-12-02): baseline 65 OK; MLM64-MLM67d killed by 2, 15, 9, 4, 2, 1
+# and 1, each as predicted but MLM65, said as 16: the statue's test reads
+# only the line's opening, `$You(defender)`, which the mutant leaves whole;
+# run by hand, the same 15 tests (19 lines with subTests).
+# ML-T22: `_say` takes the exchange's room from the beat; MLM67d's `old`
+# and `new` follow it, the same fault (the attacker's lesson before the line).
+
+modules = [
+    "tests.test_melee_lines",
+    "tests.test_melee_census",
+    "tests.test_melee_beat",
+]
+
+[[mutant]]
+id = "MLM64"
+file = "world/melee.py"
+old = '''        return MISS, False
+'''
+new = '''        return MISS, True
+'''
+expect = ["test_a_miss", "test_a_miss_is_the_twos_alone"]
+
+[[mutant]]
+id = "MLM65"
+file = "world/melee.py"
+old = '''            mapping={"attacker": names.InSentence(attacker),
+'''
+new = '''            mapping={attacker.key: names.InSentence(attacker),
+'''
+expect = ["test_a_dodge", "test_the_fight_reads_no_key_or_name"]
+
+[[mutant]]
+id = "MLM66"
+file = "world/melee.py"
+old = '''        room.msg_contents(
+            text, from_obj=attacker, exclude=others,
+'''
+new = '''        for _ in range(2 if to_room else 1):
+         room.msg_contents(
+            text, from_obj=attacker, exclude=others,
+'''
+expect = ["test_a_blow_that_hurts_reaches_the_room", "test_a_blow_that_hurts_is_one_line_to_each"]
+
+[[mutant]]
+id = "MLM67"
+file = "world/melee.py"
+old = '''HURT = ", and the blow goes home."
+'''
+new = '''HURT = ", and the blow goes home (3)."
+'''
+expect = ["test_no_number_in_any_line"]
+
+[[mutant]]
+id = "MLM67b"
+file = "world/melee.py"
+old = '''    if outcome.get("dies"):
+        return True
+'''
+new = '''    if outcome.get("dies"):
+        pass
+'''
+expect = ["test_a_death", "test_a_death_by_the_blow_says_nothing_more"]
+
+[[mutant]]
+id = "MLM67c"
+file = "world/melee.py"
+old = '''    return bool(outcome.get("wounds")) or outcome.get("row") is not None \
+'''
+new = '''    return bool(outcome.get("wounds")) \
+'''
+expect = ["test_a_table_row_or_a_state_wounds"]
+
+[[mutant]]
+id = "MLM67d"
+file = "world/melee.py"
+old = '''    chosen = _line(record)
+    if chosen is not None and room is not None:
+'''
+new = '''    _lesson(attacker, record.attacker_improved)
+    chosen = _line(record)
+    if chosen is not None and room is not None:
+'''
+expect = ["test_the_attackers_lesson_after_the_line"]

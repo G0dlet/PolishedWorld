@@ -8,7 +8,8 @@ and what shows of them (GR-T3; GR6-GR8, OQ-GR5) -- and for one piece per
 layer and Hit Location (GR-T4; AR3, GR6) -- and for the Armour Points a
 body has on each location and carries in all, which Strike Rank reads
 (GR-T5; AR1, AR4, GR18; core pp. 13, 95) -- and for the stamp of a fight
-(GR-T6; GR20), which the garment wear tick reads (tests/test_garment_wear.py).
+(GR-T6; GR20), which the garment wear tick reads (tests/test_garment_wear.py)
+-- and for the piece of armour a fumble takes off (Close Combat ML-T21).
 
 Every expected row is typed here by hand from the decomposition's §3, not
 read from the module, so a row that drifts from the book fails by its cell.
@@ -689,6 +690,34 @@ class TestTheSums(EvenniaTest):
     def test_an_unknown_location_raises(self):
         with self.assertRaises(ValueError):
             gear.armour_at(self.char1, "tail")
+
+
+class TestThePieceThatFalls(EvenniaTest):
+    """
+    `armour_piece_at`, which the fumble's *Lose Armour* reads (Close Combat
+    MLD1, ML-T21): the outermost piece on a location, a broken piece
+    counted, a covered piece passed over.
+    """
+
+    def test_the_outermost_layer_first(self):
+        kit = _wear_the_kit(self.char1, self.addCleanup)
+        self.assertEqual(
+            {loc: gear.armour_piece_at(self.char1, loc) for loc in ("chest", "abdomen")},
+            {"chest": kit["bone_armour"], "abdomen": kit["hard_leather_hauberk"]})
+
+    def test_a_broken_piece_counts_and_a_covered_one_does_not(self):
+        kit = _wear_the_kit(self.char1, self.addCleanup)
+        kit["bone_helm"].condition = 0
+        kit["bone_armour"].db.covered_by = kit["bone_helm"]
+        self.assertEqual(
+            (gear.armour_piece_at(self.char1, "head"),
+             gear.armour_piece_at(self.char1, "chest")),
+            (kit["bone_helm"], kit["hard_leather_hauberk"]))
+
+    def test_nothing_worn_and_an_unknown_location(self):
+        self.assertIsNone(gear.armour_piece_at(self.char1, "head"))
+        with self.assertRaises(ValueError):
+            gear.armour_piece_at(self.char1, "tail")
 
 
 class TestStrikeRankReadsTheArmour(EvenniaTest):

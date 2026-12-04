@@ -7,6 +7,7 @@ Commands for viewing character stats, skills, and vital status.
 from evennia import Command
 
 from world import body
+from world import combat_styles
 from world import skill_base
 from world import hero_points
 from world import wounds
@@ -36,6 +37,17 @@ def _percent(value):
     read through the wound module looks as a trait's row does.
     """
     return f"{value:3.1f}%"
+
+
+def _name_width(names):
+    """
+    The width of the skill name's field: the longest of `names` and of every
+    Combat Style's name, so a style's row lines up with the rest before and
+    after it first becomes a trait (BACKLOG *`sheet` and `skills` give a
+    skill's name 14 characters*; Close Combat Decomposition ML-T10).
+    """
+    styles = [style["name"] for style in combat_styles.STYLES.values()]
+    return max(len(name) for name in [*names, *styles])
 
 
 def _wound_lines(char):
@@ -192,12 +204,13 @@ class CmdSkills(Command):
         # Build skills display
         msg = "\n|wSkills:|n\n"
         msg += "|g" + "=" * 50 + "|n\n"
+        width = _name_width(getattr(char.skills, key).name for key in skill_keys)
         
         for skill_key in skill_keys:
             skill = getattr(char.skills, skill_key)
             
             # Skill name and value
-            msg += f"  |y{skill.name:14}|n {_whole(skill.value):>3}%  "
+            msg += f"  |y{skill.name:{width}}|n {_whole(skill.value):>3}%  "
             
             # Description
             msg += f"({skill.desc()})"
@@ -300,6 +313,8 @@ class CmdProgress(Command):
         rule = "|g" + "=" * 48 + "|n"
 
         lines = ["\n|wSkill progress:|n", rule]
+        width = _name_width(
+            skill.name for skill in map(char.skills.get, skill_keys) if skill is not None)
         for skill_key in skill_keys:
             skill = char.skills.get(skill_key)
             if skill is None:
@@ -322,7 +337,7 @@ class CmdProgress(Command):
                 )
                 column = render_progress_bar(fraction, self._BAR_COLUMN)
 
-            row = f"  |y{skill.name:<12}|n {now:>3}%  {column}"
+            row = f"  |y{skill.name:<{width}}|n {now:>3}%  {column}"
 
             before = snapshot.get(skill_key)
             if before is not None and now > before:
@@ -434,10 +449,12 @@ class CmdSheet(Command):
             if skill_keys:
                 msg += "\n|wSkills:|n\n"
                 msg += "|g" + "-" * 60 + "|n\n"
+                width = _name_width(
+                    getattr(char.skills, key).name for key in skill_keys)
                 
                 for skill_key in skill_keys:
                     skill = getattr(char.skills, skill_key)
-                    msg += f"  |y{skill.name:14}|n {_whole(skill.value):>3}%  ({skill.desc()})\n"
+                    msg += f"  |y{skill.name:{width}}|n {_whole(skill.value):>3}%  ({skill.desc()})\n"
         
         msg += "\n" + "|w" + "=" * 60 + "|n"
         

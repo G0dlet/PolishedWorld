@@ -30,7 +30,9 @@ article + [state], [garment], [build], [feature or *hooded*] + noun, the
 adjectives separated by commas. Over `MAX_LENGTH` the build is dropped, then
 the garment, then the state; the feature (or *hooded*), the noun and the
 article are never dropped. The same facts, SIZ, state and garment give the
-same text.
+same text. With the vocabulary's words no state is ever dropped: the longest
+state and core, *a senseless, shaven-headed old woman*, is 36 (Close Combat
+ML-T6).
 
 LIVE, BEHIND A MEMO (OQ-NM9 (5))
 --------------------------------
@@ -49,7 +51,9 @@ so a shown word finds the character and a dropped or hidden one does not
 
 MULTIPLAYER
 -----------
-Composition reads state and writes nothing. The memo lives on the handler of
+Composition reads state and writes nothing. The wound word is read through
+`wounds.lies_senseless`, never `wounds.unconscious`, which wakes the body
+whose time has passed. The memo lives on the handler of
 the one cached object, in the one reactor thread. A text read within a second
 of a change can be the old one; `@appearance` forgets it at once.
 """
@@ -63,6 +67,7 @@ from evennia.utils import logger
 from world import encumbrance
 from world import fatigue as fatigue_rules
 from world import gear
+from world import wounds
 
 # The text of a character without appearance facts: older characters after
 # NM-T4's backfill (OQ-NM6), and a new one until NM-T16's chargen step writes
@@ -115,12 +120,19 @@ NOUNS = {
 # What a hood shows in the feature's place.
 HOODED = "hooded"
 
-# The state words. Wet has its two words and no reader until Temperature KP7;
-# wounds have neither until Combat's wound slice (WO2).
+# The state words. Wet has its two words and no reader until Temperature KP7.
+# A wound's four, heavier first (Close Combat ML16, MLD10): *senseless* for a
+# body a wound keeps out, *bleeding* while any location's clock runs, *maimed*
+# for a location maimed or severed, *wounded* for a disabled limb.
+SENSELESS_WORD = "senseless"
+BLEEDING_WORD = "bleeding"
+MAIMED_WORD = "maimed"
+WOUNDED_WORD = "wounded"
+WOUND_WORDS = (SENSELESS_WORD, BLEEDING_WORD, MAIMED_WORD, WOUNDED_WORD)
 FATIGUE_WORD = "haggard"
 LOAD_WORD = "burdened"
 WET_WORDS = ("wet", "soaked")
-STATE_WORDS = (FATIGUE_WORD, LOAD_WORD) + WET_WORDS
+STATE_WORDS = WOUND_WORDS + (FATIGUE_WORD, LOAD_WORD) + WET_WORDS
 
 # The clothing types that can show, outermost first (Gear GR7): a cloak hides
 # the armour under it, and armour shows over a tunic. The order is written out
@@ -138,7 +150,26 @@ _VOWELS = frozenset("aeiou")
 
 
 def _wounds(char):
-    """Combat's wound slice fills this from the wound levels (WO2)."""
+    """
+    A wound's word, the heavier first (Close Combat ML-T6; ML16, MLD10):
+    *senseless* while a wound keeps the body out (`wounds.lies_senseless`),
+    *bleeding* while any location's clock runs, *maimed* for a location
+    maimed or severed, *wounded* for a disabled limb; else None.
+
+    The bare wound level is never read: starvation lowers every location's
+    Hit Points and sets none of the three (WN5), so it shows nothing. The
+    reader only reads -- `wounds.unconscious` would wake the body a look is
+    asked about.
+    """
+    if wounds.lies_senseless(char):
+        return SENSELESS_WORD
+    if wounds.clocks_of(char):
+        return BLEEDING_WORD
+    states = set(wounds.states_of(char).values())
+    if states & {wounds.MAIMED, wounds.SEVERED}:
+        return MAIMED_WORD
+    if states:
+        return WOUNDED_WORD
     return None
 
 

@@ -1,0 +1,81 @@
+# ML-T12 -- the blow's modifiers (Close Combat decomposition §7; ML10, ML13,
+# HB1, HB3).
+# Run: python3 tools/mutate.py tools/mutants/ml_t12.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 54):
+#   MLM41 6 -- the minimum's penalty on the defender: the attacker's
+#          shortfall for the weapon read in place of the defender's for the
+#          parry. Every test with the attacker under its weapon's minimum:
+#          three points, one point, STR and DEX, the parry, the rabbit
+#          defending, together. At the minimum, None and unarmed give 0 on
+#          both sides.
+#   MLM42 4 -- one -5 however far under: three points, STR and DEX (-10 for
+#          -20), the parry (the attack 3 to 1), together. One point under,
+#          and the rabbit defending, are one point.
+#   MLM43 2 -- helpless returned as +20: the collapsed character and the
+#          rabbit OUT. No other defender is helpless.
+#   MLM44 3 -- the surprise read from the attacker: the surprised target,
+#          the attacker's stamp, together. At the stamp's time neither side
+#          has one that runs.
+# Run (2026-12-01): MLM41-MLM44 6, 4, 2 and 3, as predicted; baseline 18 OK.
+
+modules = [
+    "tests.test_melee_modifiers",
+]
+
+[[mutant]]
+id = "MLM41"
+file = "world/melee.py"
+old = '''            MINIMUM_PENALTY * _under_minimum(defender, parry))
+'''
+new = '''            MINIMUM_PENALTY * _under_minimum(attacker, weapon))
+'''
+expect = [
+    "test_three_points_under_str_is_three_penalties",
+    "test_one_point_under_is_one_penalty",
+    "test_str_and_dex_under_add",
+    "test_the_parry_is_the_defenders_own",
+    "test_a_rabbit_defending_gives_nothing",
+    "test_the_rows_add",
+]
+
+[[mutant]]
+id = "MLM42"
+file = "world/melee.py"
+old = '''            points += max(0, need - int(stat.value))
+'''
+new = '''            points += 1 if int(stat.value) < need else 0
+'''
+expect = [
+    "test_three_points_under_str_is_three_penalties",
+    "test_str_and_dex_under_add",
+    "test_the_parry_is_the_defenders_own",
+    "test_the_rows_add",
+]
+
+[[mutant]]
+id = "MLM43"
+file = "world/melee.py"
+old = '''    return Modifiers(attack, defence, bool(defender.is_helpless()))
+'''
+new = '''    return Modifiers(attack + (20 if defender.is_helpless() else 0), defence, False)
+'''
+expect = [
+    "test_a_collapsed_target_is_helpless_and_adds_nothing",
+    "test_a_rabbit_out_is_helpless",
+]
+
+[[mutant]]
+id = "MLM44"
+file = "world/melee.py"
+old = '''    until = getattr(defender.ndb, _SURPRISED, None)
+'''
+new = '''    until = getattr(attacker.ndb, _SURPRISED, None)
+'''
+expect = [
+    "test_a_surprised_target_gives_the_attack_twenty",
+    "test_the_attackers_stamp_gives_nothing",
+    "test_the_rows_add",
+]

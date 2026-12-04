@@ -1,0 +1,93 @@
+# ML-T10 -- what is fought with (Close Combat decomposition §7; MLD6).
+# Run: python3 tools/mutate.py tools/mutants/ml_t10.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM31 3 -- the left hand read before the right: the club and the spear
+#          give the spear, the club and the knife give the knife, and of two
+#          shields the left is the main item. Every other test has one
+#          candidate for the main item.
+#   MLM32 3 -- a held shield taken as the main item beside a weapon: the club
+#          and the shield, either way round, and the knife and the shield.
+#          A broken shield is not usable and changes nothing.
+#   MLM33 1 -- a broken weapon chosen: the broken club before the knife.
+#   MLM34 3 -- any usable weapon counted as the second hand: the spear beside
+#          the club, the knife beside the club, the sling beside the club.
+#          The knife's style names no second, so the knife and the shield
+#          answer as before.
+#   MLM35 2 -- a ranged style matched: the bow alone, and the sling before
+#          the club.
+# Run (2026-11-30): MLM31-MLM35 3, 3, 1, 3 and 2, as predicted; baseline 22 OK.
+
+modules = [
+    "tests.test_melee_fighting_with",
+]
+
+[[mutant]]
+id = "MLM31"
+file = "world/melee.py"
+old = '''    for hand in gear.HANDS:
+'''
+new = '''    for hand in reversed(gear.HANDS):
+'''
+expect = [
+    "test_the_right_hand_before_the_left",
+    "test_a_knife_beside_a_club_is_held_outside",
+    "test_two_shields_have_no_second_hand",
+]
+
+[[mutant]]
+id = "MLM32"
+file = "world/melee.py"
+old = '''            break
+
+    if main is not None:
+'''
+new = '''            break
+
+    if main is not None and any(_is_type(obj, _SHIELD) for obj in items):
+        main = None
+    if main is not None:
+'''
+expect = [
+    "test_a_club_and_a_shield",
+    "test_a_shield_is_not_the_main_weapon_beside_a_club",
+    "test_a_knife_and_a_shield_have_no_second_hand",
+]
+
+[[mutant]]
+id = "MLM33"
+file = "world/melee.py"
+old = '''        if row is None or not gear.usable(obj):
+'''
+new = '''        if row is None:
+'''
+expect = [
+    "test_a_broken_weapon_is_passed_over",
+]
+
+[[mutant]]
+id = "MLM34"
+file = "world/melee.py"
+old = '''(obj for obj in items if obj is not main and _is_type(obj, wanted)), None)
+'''
+new = '''(obj for obj in items if obj is not main and gear.usable(obj)), None)
+'''
+expect = [
+    "test_the_right_hand_before_the_left",
+    "test_a_knife_beside_a_club_is_held_outside",
+    "test_a_sling_in_the_right_hand_leaves_the_club_in_the_left",
+]
+
+[[mutant]]
+id = "MLM35"
+file = "world/melee.py"
+old = '''            not style["ranged"]
+            and style["main"] == row["weapon_type"]
+'''
+new = '''            style["main"] == row["weapon_type"]
+'''
+expect = [
+    "test_a_bow_has_no_close_style",
+    "test_a_sling_in_the_right_hand_leaves_the_club_in_the_left",
+]

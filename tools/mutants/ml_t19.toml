@@ -1,0 +1,67 @@
+# ML-T19 -- `tactics` (Close Combat decomposition §9; CT5, CM1, ML12, MLD4,
+# MLD5). MLM86-MLM88 are §9's three: the manoeuvres not named dropped; the
+# setting stored in `ndb`; an unknown word stored.
+# Run: python3 tools/mutate.py tools/mutants/ml_t19.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_tactics after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM86  8 -- only the named words: every read of a full order -- the
+#          default shown, the named first, the whole names' line, the rows
+#          not named, a row added later, a stored word passed over, a
+#          creature's default, and the list in `exchange` (no Maximise left
+#          for the second level). Prefixes, `defense` (a list of one) and
+#          the refusals hold.
+#   MLM87  4 -- the setting in `ndb`: aggressive stored, the show of the
+#          named first, a collapsed body, and the beat at one Combat Action.
+#          Already and guarded set `db` themselves and hold.
+#   MLM88  2 -- an unknown name stored: the unknown name, and the refusal
+#          after a good name. The other list's branches come first.
+# Run (2026-12-03): baseline 23 OK; MLM86-MLM88 killed by 8, 4 and 2, each
+# as predicted.
+
+modules = ["tests.test_melee_tactics"]
+
+[[mutant]]
+id = "MLM86"
+file = "world/melee.py"
+old = '''    return tuple(named) + tuple(word for word in order if word not in named)
+'''
+new = '''    return tuple(named)
+'''
+expect = [
+    "test_the_default",
+    "test_what_was_named_comes_first",
+    "test_whole_names_are_stored_in_order",
+    "test_the_rows_not_named_follow_by_the_default",
+    "test_a_row_added_later_falls_in_by_the_default",
+    "test_a_stored_word_that_is_no_row_of_the_side_is_passed_over",
+    "test_a_creature_reads_the_default",
+    "test_a_list_named_reaches_the_exchange",
+]
+
+[[mutant]]
+id = "MLM87"
+file = "world/melee.py"
+old = '''        body.attributes.add(_TACTICS, AGGRESSIVE)
+'''
+new = '''        body.ndb.tactics = AGGRESSIVE
+'''
+expect = [
+    "test_aggressive_is_stored",
+    "test_what_was_named_comes_first",
+    "test_a_collapsed_body_may_choose",
+    "test_aggressive_between_two_beats_holds_at_the_next",
+]
+
+[[mutant]]
+id = "MLM88"
+file = "commands/melee_commands.py"
+old = '''    return None, UNKNOWN.format(side=side, text=text, words=", ".join(_ORDER[side]))
+'''
+new = '''    return text, None
+'''
+expect = [
+    "test_an_unknown_name",
+    "test_a_refusal_after_a_good_name_leaves_db_as_it_was",
+]

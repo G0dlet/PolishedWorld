@@ -76,6 +76,8 @@ longer owns its own machinery:
    re-check in `_finish_task` is the backstop for a relocation that skips both:
    a direct `location` assignment, or another `move_to(..., move_hooks=False)`.
    (`@tel` is not one of them -- it moves with hooks, so `at_pre_move` runs.)
+   `stop` (ML19) interrupts the same way without the walk: the chore ends in
+   place, with the same recorded line, and nothing is paid.
 3. **`@reload` mid-task.** The delay is NOT persistent, and neither is `ndb`, so
    both die together. The task is silently abandoned; the cooldown was never
    set, so the player simply starts again and loses nothing but the wait. This
@@ -589,6 +591,12 @@ class CmdWork(Command):
         # persistent=False is the default and is relied on: the marker is an
         # in-memory object, so a task that survived a reload would wake holding
         # a reference to nothing. ndb and the delay die together.
+        #
+        # A running Major Wound's clock forbids work (ML14; Close Combat
+        # ML-T23), asked here, before the slot: the board and the chore's name
+        # stay readable, since reading is not working.
+        if caller.refuse_if_out_of_the_fight():
+            return
         if timed_actions.start(
             caller,
             "work",

@@ -1,0 +1,83 @@
+# ML-T4 -- A body's name in a sentence (Close Combat decomposition §6;
+# MLD11).
+# Run: python3 tools/mutate.py tools/mutants/ml_t4.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM8  3 -- test_haven's stranger and recog, and the living character in
+#          TestABodyInASentence. Not test_outside_only_a_character_...: its
+#          helper `pvp_line` reads `name_in_sentence` too, so the expected
+#          line and the code's change together.
+#   MLM9  3 -- test_haven's statue, and TestABodyInASentence's statue and
+#          its statue opening a line. Not test_outside_only_..., as above.
+#   MLM10 4 -- the four that read FALL through `_as_read`: test_lost_it_...,
+#          test_won_it_stands_..., test_row_seven_lost_... and
+#          test_row_seven_won_.... Counted on the names in the test bodies.
+#   MLM11 4 -- the three that read KILLED (test_the_source_reaches_at_death,
+#          test_the_killer_in_the_room_..., test_rows_seventeen_...) and
+#          TestCreatureFelled.test_the_killer. The killer's own line goes
+#          through `msg`, which this mutant does not touch.
+# No mutant on the wrapper's `__eq__`: none of ML-T4's lines reaches it;
+# test_the_wrapper_answers_for_its_body holds it, and ML-T15 brings its own.
+
+modules = [
+    "tests.test_creature_wounds",
+    "tests.test_haven",
+    "tests.test_names_room_messages",
+]
+
+[[mutant]]
+id = "MLM8"
+# A living character given an article: *the a weathered woman*.
+file = "typeclasses/characters.py"
+old = '''        return f"the {name}" if self.is_statue else name
+'''
+new = '''        return f"the {name}"
+'''
+expect = [
+    "test_a_stranger_is_named_by_short_description",
+    "test_a_recog_names_the_target",
+    "test_a_living_character_takes_none",
+]
+
+[[mutant]]
+id = "MLM9"
+# A statue without its article: *...against stone statue of ...*.
+file = "typeclasses/characters.py"
+old = '''        return f"the {name}" if self.is_statue else name
+'''
+new = '''        return name
+'''
+expect = [
+    "test_a_statue_is_named_as_a_statue",
+    "test_a_statue_takes_the_article_outside_its_colour",
+    "test_a_statue_opening_a_line_takes_the_capital",
+]
+
+[[mutant]]
+id = "MLM10"
+# The capital lost at a line's start: *the rabbit sags ...*.
+file = "world/creature_wounds.py"
+old = '''FALL_ROOM = "$You(creature) sags'''
+new = '''FALL_ROOM = "$you(creature) sags'''
+expect = [
+    "test_lost_it_falls_and_dies_five_seconds_on",
+    "test_won_it_stands_says_nothing_and_falls_on_a_later_loss",
+    "test_row_seven_lost_at_zero_is_dying_with_no_test_at_zero",
+    "test_row_seven_won_at_zero_then_tests_at_zero",
+]
+
+[[mutant]]
+id = "MLM11"
+# The room's line formatting the key again, as before ML-T4.
+file = "typeclasses/creatures.py"
+old = '''                    "$You() fells $you(creature).", from_obj=killer, exclude=[killer],
+'''
+new = '''                    f"$You() fells {self.key}.", from_obj=killer, exclude=[killer],
+'''
+expect = [
+    "test_the_source_reaches_at_death",
+    "test_the_killer_in_the_room_is_named_and_gone_is_not",
+    "test_rows_seventeen_to_nineteen_lost_kill_and_won_live",
+    "test_the_killer",
+]

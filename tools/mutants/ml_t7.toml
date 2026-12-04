@@ -1,0 +1,85 @@
+# ML-T7 -- a fight slows the healing it falls in (Close Combat decomposition
+# §6; ML20, MLD9).
+# Run: python3 tools/mutate.py tools/mutants/ml_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM20 1 -- the stamp older than the span: 601 real seconds is inside a
+#          window of 2400.
+#   MLM21 3 -- the body beside the unstamped one (3600, not 1600), every row,
+#          and the carried remainder (3200 carried, not 1200).
+#   MLM22 1 -- the lowest row, as an ERROR: `// None`.
+#   MLM23 3 -- the same three as MLM21, on other numbers: 2400 added, and the
+#          remainder's 14 000 valued at the row below lands nothing.
+# Run (2026-11-30): MLM20 1, MLM21 4, MLM22 1, MLM23 4; baseline 45 OK. The
+# prediction for MLM21 and MLM23 missed a fourth: the stamp older than the
+# span reads the scaled seconds in its case inside the window (599 s), which
+# both change. It is added to their `expect`; the counts above stand as
+# predicted.
+# MLM21 and MLM23 share their tests and fail them differently; the remainder
+# test reads both the points and the counter so that each shows. No mutant on
+# the order of the product (`seconds * (own // below)` is 0, killed by
+# MLM21's three) nor on the import inside `accrue` (at the top, every module
+# fails to load at start, which is no mutant but the whole suite).
+# tests.test_creature_wounds' stamped rabbit kills none of these: it is a
+# guard, green both ways, and is left out to keep the baseline short.
+
+modules = [
+    "tests.test_healing",
+]
+
+[[mutant]]
+id = "MLM20"
+# The window in game seconds, not the real seconds the stamp is in.
+file = "world/healing.py"
+old = '''    if gear.fought_since(char, seconds / settings.TIME_FACTOR):
+'''
+new = '''    if gear.fought_since(char, seconds):
+'''
+expect = [
+    "test_a_stamp_older_than_the_span_is_a_rest",
+]
+
+[[mutant]]
+id = "MLM21"
+# The scaling turned over: a fight heals faster.
+file = "world/healing.py"
+old = '''            seconds = seconds * book_interval_for(res) // below
+'''
+new = '''            seconds = seconds * below // book_interval_for(res)
+'''
+expect = [
+    "test_a_stamped_body_beside_an_unstamped_one",
+    "test_one_tick_on_every_row_with_one_below",
+    "test_a_stamp_older_than_the_span_is_a_rest",
+    "test_a_rested_remainder_keeps_its_value",
+]
+
+[[mutant]]
+id = "MLM22"
+# The lowest row scaled: nothing under it to scale by.
+file = "world/healing.py"
+old = '''        if below is not None:
+            seconds = seconds * book_interval_for(res) // below
+'''
+new = '''        if True:
+            seconds = seconds * book_interval_for(res) // below
+'''
+expect = [
+    "test_the_lowest_row_heals_as_it_does",
+]
+
+[[mutant]]
+id = "MLM23"
+# The interval changed and the seconds left alone: the counter valued again.
+file = "world/healing.py"
+old = '''            seconds = seconds * book_interval_for(res) // below
+'''
+new = '''            interval = below // SPEED_FACTOR
+'''
+expect = [
+    "test_a_stamped_body_beside_an_unstamped_one",
+    "test_one_tick_on_every_row_with_one_below",
+    "test_a_stamp_older_than_the_span_is_a_rest",
+    "test_a_rested_remainder_keeps_its_value",
+]

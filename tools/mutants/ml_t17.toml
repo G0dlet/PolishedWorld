@@ -1,0 +1,95 @@
+# ML-T17 -- the automatic defence, guarded and Evade's price (Close Combat
+# decomposition §9; CT5, ML1, ML12, MLD7). MLM73-MLM78 are §9's six: the
+# smallest item chosen; a half-stopping parry turned to Evade; no hold after a
+# won Evade; the hold on the attacker; aggressive when the word is missing;
+# guarded attacking at exactly one.
+# Run: python3 tools/mutate.py tools/mutants/ml_t17.toml --parallel 2
+#
+# Predicted fail counts, in tests, worked through against every test of
+# tests.test_melee_defence after it was written (candidate 96). Every name is
+# unique to the module (candidate 81).
+#   MLM73  1 -- `min`: the club, not the shield beside it. At the same size
+#          both pick the first; a knife beside a shield has one item.
+#   MLM74  2 -- one size under Evades: the knife against a club, alone and
+#          beside a shield. The shield against a club is above it.
+#   MLM75  1 -- no hold after an Evade won; a lost one still holds.
+#   MLM76  3 -- the hold on the attacker: the defender's two, and the
+#          attacker's none. A later hold on the defender stands either way.
+#   MLM77  3 -- a missing word is aggressive: the reader's own test, and the
+#          beat's two at one Combat Action. Full pools strike either way.
+#   MLM78  2 -- guarded strikes at one: the beat's two at one Combat Action.
+#          The pool of one strikes when full either way.
+# Run (2026-12-02): baseline 21 OK; MLM73-MLM78 killed by 1, 2, 1, 3, 3 and
+# 2, each as predicted.
+
+modules = ["tests.test_melee_defence"]
+
+[[mutant]]
+id = "MLM73"
+file = "world/melee.py"
+old = '''    item = max(items, key=_size)
+'''
+new = '''    item = min(items, key=_size)
+'''
+expect = ["test_a_shield_beside_a_club_parries"]
+
+[[mutant]]
+id = "MLM74"
+file = "world/melee.py"
+old = '''    if _size(weapon) - _size(item) >= 2:
+'''
+new = '''    if _size(weapon) - _size(item) >= 1:
+'''
+expect = [
+    "test_a_knife_parries_a_club_for_half",
+    "test_a_knife_beside_a_shield_parries_with_the_knife",
+]
+
+[[mutant]]
+id = "MLM75"
+file = "world/melee.py"
+old = '''    if defence == EVADE:
+        _put_off(defender, 1)
+'''
+new = '''    if defence == EVADE and winner != skillcheck.DEFENDER:
+        _put_off(defender, 1)
+'''
+expect = ["test_an_evade_won_holds_the_defender_a_beat"]
+
+[[mutant]]
+id = "MLM76"
+file = "world/melee.py"
+old = '''        _put_off(defender, 1)
+'''
+new = '''        _put_off(attacker, 1)
+'''
+expect = [
+    "test_an_evade_won_holds_the_defender_a_beat",
+    "test_an_evade_lost_holds_the_defender_a_beat",
+    "test_the_attacker_is_not_held",
+]
+
+[[mutant]]
+id = "MLM77"
+file = "world/melee.py"
+old = '''    return AGGRESSIVE if body.attributes.get(_TACTICS) == AGGRESSIVE else GUARDED
+'''
+new = '''    return AGGRESSIVE if body.attributes.get(_TACTICS, AGGRESSIVE) == AGGRESSIVE else GUARDED
+'''
+expect = [
+    "test_guarded_when_the_word_is_missing",
+    "test_one_spent_on_a_parry_costs_a_beat_in_silence",
+    "test_the_first_blow_is_guarded_too",
+]
+
+[[mutant]]
+id = "MLM78"
+file = "world/melee.py"
+old = '''    needed = 1 if tactics_of(body) == AGGRESSIVE else min(2, pool_size(body))
+'''
+new = '''    needed = 1 if tactics_of(body) == AGGRESSIVE else 1
+'''
+expect = [
+    "test_one_spent_on_a_parry_costs_a_beat_in_silence",
+    "test_the_first_blow_is_guarded_too",
+]

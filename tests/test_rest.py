@@ -484,11 +484,13 @@ class TestOneSlotOneBranch(RestTestBase):
         for module in (characters, consumption_commands):
             self.assertNotIn("ndb.resting", inspect.getsource(module), module.__name__)
 
-    def test_at_pre_move_branches_only_on_the_collapse(self):
+    def test_at_pre_move_branches_only_on_its_two_gates(self):
         # D1: no branch on WHICH action holds the slot -- `interrupt()` is
-        # called unconditionally. The one branch allowed is Survival Loop
-        # S3.4's gate, which refuses a collapsed body's walk before the
-        # interrupt; it is not about the slot's contents (lock J1).
+        # called unconditionally. Two branches are allowed, in this order,
+        # neither about the slot's contents: Survival Loop S3.4's gate,
+        # which refuses a collapsed body's walk (lock J1), and SR3's free
+        # exchanges, which call off the walk of a body they fell (Close
+        # Combat ML-T24; ML19) -- both before the interrupt.
         source = inspect.getsource(characters.Character.at_pre_move)
         tree = ast.parse(textwrap.dedent(source))
         branches = [node for node in ast.walk(tree) if isinstance(node, ast.If)]
@@ -499,8 +501,11 @@ class TestOneSlotOneBranch(RestTestBase):
             and node.func.attr == "interrupt"
         ]
         self.assertTrue(calls, "at_pre_move no longer calls interrupt()")
-        self.assertEqual(len(branches), 1)
+        self.assertEqual(len(branches), 2)
         self.assertIn("refuse_if_collapsed", ast.unparse(branches[0].test))
-        inside = {id(n) for n in ast.walk(branches[0])}
-        self.assertTrue(all(id(call) not in inside for call in calls),
-                        "interrupt() is called inside the collapse branch")
+        self.assertIn("disengage", ast.unparse(branches[1].test))
+        for branch in branches:
+            inside = {id(n) for n in ast.walk(branch)}
+            self.assertTrue(all(id(call) not in inside for call in calls),
+                            "interrupt() is called inside a gate")
+            self.assertNotIn("timed_action", ast.unparse(branch.test))

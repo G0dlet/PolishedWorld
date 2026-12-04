@@ -26,8 +26,9 @@ WHAT EACH TEST PUTS PRESSURE ON
   once on a loss -- through the writer, so a corpse is the receipt -- and
   unconsciousness and a clock on a win. A head that won takes the next blow
   and its test can kill: the door's guard is a death in progress, not a
-  vital Major Wound (choice A). A blow that leaves the location above 0
-  calls for nothing.
+  vital Major Wound (choice A). The won head's second blow is made on an
+  unmarked head; a maimed one would lose it (ML15, below). A blow that
+  leaves the location above 0 calls for nothing.
 - `TestTheTest`: the modifier handed to `opposed_against` is the whole of
   `physical_modifier()`, read for an overloaded, Wearied body (-50, WN7);
   the skill is Resilience's value. A second blow on a location already
@@ -44,8 +45,24 @@ WHAT EACH TEST PUTS PRESSURE ON
   and stays while it is at 0; a heavier state replaces a lighter one and
   never the other way round; *severed* with `SEVERED_ENABLED` patched on
   replaces *maimed* on a limb and never on a vital location.
-- `TestResilienceDoesNotTrainYet`: the wound module calls
-  `attempt_skill_improvement` nowhere until ML (WN8).
+- `TestTheWriterAnswers`: MLD8 (Close Combat Decomposition, ML-T2) -- the
+  writer returns the door's answer, as a creature's does: a blow that
+  wounds, one that only hurts, one of 0 (None: nothing was written) and one
+  that kills. The killing blow reads the answer and the death both, so an
+  answer returned before the death is carried out is seen.
+- `TestAMaimedVitalLocation`: ML15 (Close Combat Decomposition, ML-T3) --
+  `physical_modifier()` is -20 for each maimed head, chest or abdomen: none,
+  one, two and three; a maimed arm and leg give nothing; the term adds to
+  overload and fatigue; `wounds.cure_maimed` takes it away. A *disabled*
+  head gives nothing: play never writes one, so that test guards the
+  comparison. The last test is the term reaching the wound's own test on
+  purpose: a survived head struck there again tests at -20, and loses.
+- `TestResilienceTeaches`: WN8, landed with ML (Close Combat ML-T13b) --
+  a won test teaches Resilience with its own `resisting` dict, and the
+  engine's answer comes back as the test's `improved`; a lost test and a
+  wound with no attack roll call nothing.
+- `TestResilienceTrainsInItsTest`: the wound module calls
+  `attempt_skill_improvement` exactly once, inside `resilience_test` (WN8).
 
 HOW TO RUN
 ----------
@@ -61,6 +78,7 @@ from evennia import create_object
 from evennia.utils.test_resources import EvenniaTest
 
 from tests import test_improvement_engine
+from typeclasses.characters import Character
 from typeclasses.corpse import PlayerCorpse
 from world import hero_points, skill_base, skillcheck, wounds
 
@@ -100,9 +118,10 @@ class _Body(EvenniaTest):
             return wounds.damage(self.char1, amount, location, made)
 
     def writer(self, amount, location, roll, made=MADE):
-        """The writer, with the die fixed: what a source would call."""
+        """The writer, with the die fixed: what a source would call. Returns
+        its answer (ML-T2)."""
         with mock.patch(ROLL, return_value=roll):
-            self.char1.apply_health_damage(amount, location=location, made=made)
+            return self.char1.apply_health_damage(amount, location=location, made=made)
 
 
 class TestRespawn(_Body):
@@ -178,7 +197,11 @@ class TestTheTable(_Body):
         self.assertEqual(self.char1.location, self.room1)
         self.assertEqual(self.char1.db.body_damage["head"], 8)
         self.assertEqual(_states(self.char1), {"head": "maimed"})
+        # The head again, unmarked: a maimed head would be -20 on the test
+        # (ML15) and lose it at Resilience 20; TestAMaimedVitalLocation's
+        # last test shows that.
         self.char1.attributes.remove("body_damage")
+        self.char1.attributes.remove("wound_states")
         outcome = self.blow(8, "head", WIN)
         self.assertEqual(
             (outcome["dies"], outcome["wounds"][0]["unconscious"], outcome["wounds"][0]["clock"]),
@@ -313,13 +336,133 @@ class TestStatesOverTime(_Body):
         self.assertEqual(_states(self.char1), {"left_leg": "maimed"})
 
 
-class TestResilienceDoesNotTrainYet(SimpleTestCase):
-    def test_the_wound_module_calls_no_improvement(self):
+class TestTheWriterAnswers(_Body):
+    def test_a_blow_that_wounds_answers_for_the_wound(self):
+        answer = self.writer(3, "right_arm", LOSE)     # arm 3: 0, Serious, lost
+        self.assertFalse(answer["dies"])
+        self.assertEqual(len(answer["wounds"]), 1)
+        wound = answer["wounds"][0]
+        self.assertEqual((wound["location"], wound["level"], wound["state"]),
+                         ("right_arm", wounds.SERIOUS, wounds.DISABLED))
+
+    def test_a_blow_that_only_hurts_answers_with_no_wound(self):
+        self.assertEqual(self.writer(1, "chest", LOSE), {"dies": False, "wounds": []})
+
+    def test_a_blow_of_0_answers_none_and_writes_nothing(self):
+        self.assertIsNone(self.writer(0, "chest", WIN))
+        self.assertIsNone(self.char1.db.body_damage)
+
+    def test_a_killing_blow_answers_after_the_death(self):
+        answer = self.writer(8, "head", LOSE)          # head 4: Major, lost
+        self.assertTrue(answer["dies"])
+        wound = answer["wounds"][0]
+        self.assertEqual((wound["location"], wound["level"]), ("head", wounds.MAJOR))
+        # The answer comes back with the death carried out: the body has
+        # risen elsewhere and left its corpse where it fell.
+        self.assertEqual(self.char1.location, self.room2)
+        self.assertEqual(len(_corpses(self.room1)), 1)
+
+
+class TestAMaimedVitalLocation(_Body):
+    def maim(self, *keys):
+        """The states written by hand, with no damage and so no clock."""
+        self.char1.db.wound_states = {key: wounds.MAIMED for key in keys}
+
+    def test_an_unmarked_body_is_zero(self):
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_a_maimed_head_is_minus_twenty(self):
+        self.maim("head")
+        self.assertEqual(self.char1.physical_modifier(), -20)
+
+    def test_two_are_minus_forty(self):
+        self.maim("head", "chest")
+        self.assertEqual(self.char1.physical_modifier(), -40)
+
+    def test_three_are_minus_sixty(self):
+        self.maim("head", "chest", "abdomen")
+        self.assertEqual(self.char1.physical_modifier(), -60)
+
+    def test_a_maimed_arm_and_a_maimed_leg_are_nothing(self):
+        # A maimed arm is already useless (GR22); a leg waits for DR (OQ-ML1).
+        self.maim("left_arm", "right_leg")
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_the_term_adds_to_overload_and_fatigue(self):
+        self.char1.traits.fatigue.current = 40                       # Wearied: -30
+        load = create_object("typeclasses.objects.Object", key="load", location=self.char1)
+        load.db.enc = 21                                             # past the limit: -20
+        self.maim("head")                                            # ML15: -20
+        self.assertEqual(self.char1.physical_modifier(), -70)
+
+    def test_surgery_takes_it_away(self):
+        self.maim("head")
+        self.assertEqual(self.char1.physical_modifier(), -20)
+        self.assertTrue(wounds.cure_maimed(self.char1, "head"))
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_a_disabled_vital_location_is_nothing(self):
+        # Never written by play -- WN stores *disabled* for limbs only -- so
+        # this guards the term's comparison, not a state the game reaches.
+        self.char1.db.wound_states = {"head": wounds.DISABLED}
+        self.assertEqual(self.char1.physical_modifier(), 0)
+
+    def test_a_maimed_head_reaches_the_wound_test(self):
+        # ML15, on purpose: the head that survived its Major Wound is struck
+        # there again, and its test is at -20 -- a loss at Resilience 20.
+        self.writer(8, "head", WIN)
+        self.assertEqual(_states(self.char1), {"head": "maimed"})
+        self.char1.attributes.remove("body_damage")
+        spy = mock.patch("world.wounds.opposed_against", wraps=skillcheck.opposed_against)
+        with spy as test:
+            outcome = self.blow(8, "head", WIN)
+        test.assert_called_once_with(
+            MADE, skill_base.value_of(self.char1, "resilience"), -20)
+        self.assertTrue(outcome["dies"])
+
+
+class TestResilienceTeaches(_Body):
+    """
+    WN8 (Close Combat ML-T13b): only a won test teaches, the winner's own
+    `skill_check` dict -- `resisting` -- being what is passed. The spy runs
+    the real gate, so `improved` is the engine's answer.
+    """
+
+    def setUp(self):
+        super().setUp()
+        teach = mock.patch.object(Character, "attempt_skill_improvement", autospec=True,
+                                  side_effect=Character.attempt_skill_improvement)
+        self.teach = teach.start()
+        self.addCleanup(teach.stop)
+
+    def test_a_won_test_teaches_resilience_with_its_own_dict(self):
+        test = self.blow(4, "left_leg", WIN)["wounds"][0]["test"]
+        self.assertTrue(test["resisted"])                            # premise
+        self.teach.assert_called_once_with(self.char1, "resilience", test["resisting"])
+        self.assertIs(self.teach.call_args.args[2], test["resisting"])
+        self.assertTrue(test["improved"]["rolled"])
+
+    def test_a_lost_test_calls_nothing(self):
+        test = self.blow(4, "left_leg", LOSE)["wounds"][0]["test"]
+        self.assertFalse(test["resisted"])                           # premise
+        self.teach.assert_not_called()
+        self.assertIsNone(test["improved"])
+
+    def test_a_wound_with_no_attack_roll_calls_nothing(self):
+        wound = self.blow(4, "left_leg", WIN, made=None)["wounds"][0]
+        self.assertIsNone(wound["test"])
+        self.teach.assert_not_called()
+
+
+class TestResilienceTrainsInItsTest(SimpleTestCase):
+    def test_the_call_is_one_and_in_resilience_test(self):
         path = Path(__file__).resolve().parent.parent / "world" / "wounds.py"
-        self.assertEqual(
-            # Through the module: a TestCase imported by name would run here too.
-            test_improvement_engine.TestImprovementCallSiteCensus._sites(
-                ast.parse(path.read_text())), 0,
-            "WN8: Resilience's improvement call lands with ML, in "
-            "wounds.resilience_test, with the winner's own skill_check dict.",
-        )
+        tree = ast.parse(path.read_text())
+        # Through the module: a TestCase imported by name would run here too.
+        sites = test_improvement_engine.TestImprovementCallSiteCensus._sites
+        (test,) = [node for node in tree.body
+                   if isinstance(node, ast.FunctionDef) and node.name == "resilience_test"]
+        message = ("WN8: Resilience's improvement call lives in "
+                   "wounds.resilience_test, once, with the winner's own skill_check dict.")
+        self.assertEqual(sites(tree), 1, message)
+        self.assertEqual(sites(test), 1, message)

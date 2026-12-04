@@ -1,0 +1,170 @@
+# ML-T14b -- `attack` (Close Combat decomposition §8; CT1, ML8, ML13, ML17,
+# HB2, MLD2, MLD6, MLD11). MLM63 is §8's *the slot taken before the guard*;
+# MLM63b-MLM63i are ML-T14b's STOPP 0, val 7: one for each of MLD2's other
+# steps that a test reads, the line about a broken weapon, and the cmdset.
+# MLM62, *the stamp before the slot*, is ML-T14a's (Rev 16).
+# Run: python3 tools/mutate.py tools/mutants/ml_t14b.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 74). The Initiative's die is patched at 5 wherever
+# `attack` runs; no choice is handed to an unpatched die (candidate 65).
+#   MLM63  4 -- the guard after the slot. The haven, PV1, the resting body
+#          in a haven, and the fight running in a room made a haven.
+#   MLM63b 3 -- the caller left out of the candidates, so `me` is searched as
+#          a name. `me`, one's own name, and oneself in a haven.
+#   MLM63c 5 -- `ObjectParent.is_body` answers True. The item and the exit
+#          among the refusals, the item in a haven, and `TestIsBody`'s two.
+#   MLM63d 1 -- the room unread. Only the `#dbref` in another room.
+#   MLM63e 2 -- a fight already running unread: `start` answers, and the die
+#          is rolled. `TestAlreadyFighting`'s two.
+#   MLM63f 3 -- the body's own bars unread. The collapsed body, the body
+#          knocked out (`start` says OUT_COLD, but after the die), and the
+#          collapsed body with no text.
+#   MLM63g 1 -- a broken weapon told it plays no part. Only the broken club.
+#   MLM63h 3 -- oneself asked after the guard, so PV1 answers. `me`, one's
+#          own name, and oneself in a haven.
+#   MLM63i 1 -- `attack` not in the cmdset. Only the cmdset's test.
+# Run (2026-12-02): baseline 47 OK; MLM63-MLM63i killed by 4, 3, 5, 1, 2, 3,
+# 1, 3 and 1, each as predicted. The harness reported MLM63c as 3: it names
+# tests by method alone, and `test_an_item` and `test_an_exit` are in both
+# `TestRefusals` and `TestIsBody`; the mutant run by hand failed 5 (3 FAIL,
+# 2 ERROR).
+#
+# ML-T16 (2026-12-02): `attack` finds through `names.find_other`, and a fight
+# already running on another target is turned (`melee.turn_to`). MLM63's and
+# MLM63h's `old` and `new` follow the code, and their predictions with it:
+# MLM63 6 (the change refused by PV1 and the shared word, both answered by
+# the guard), MLM63h 2 (`test_ones_own_name` is gone). MLM63c is 6:
+# `test_here` reads the room as no body. MLM63e's `expect` follows the tests,
+# and it is 4: the same target and the change's three that turn the fight.
+# MLM63b and MLM63d are retired: MLM63b's mutation, the caller left out of
+# the candidates, is now the code, and its opposite is MLM68; MLM63d's room
+# check moved into the helper and is MLM70 (`ml_t16.toml`).
+# Run (2026-12-02): baseline 53 OK; MLM63, MLM63c and MLM63e-MLM63i killed
+# by 6, 6, 4, 3, 1, 2 and 1, each as predicted (MLM63c named as 4, as before).
+
+modules = [
+    "tests.test_melee_attack",
+    "tests.test_melee_stop",
+]
+
+[[mutant]]
+id = "MLM63"
+file = "commands/melee_commands.py"
+old = '''        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+        intent = melee.intent_of(caller)
+        if intent is not None:
+            if intent.target is target:
+                caller.msg(ALREADY.format(target=target.name_in_sentence(caller)))
+            else:
+                melee.turn_to(caller, target)
+            return
+        if melee.begin(caller, target) is None:
+            return   # start() has told the caller
+'''
+new = '''        intent = melee.intent_of(caller)
+        if intent is not None:
+            if intent.target is target:
+                caller.msg(ALREADY.format(target=target.name_in_sentence(caller)))
+            else:
+                melee.turn_to(caller, target)
+            return
+        if melee.begin(caller, target) is None:
+            return   # start() has told the caller
+        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+'''
+expect = ["test_a_haven", "test_another_player_character",
+          "test_the_guard_before_the_slot",
+          "test_the_guard_before_a_fight_already_running",
+          "test_a_change_the_guard_refuses_leaves_the_old_fight"]
+
+[[mutant]]
+id = "MLM63c"
+file = "typeclasses/objects.py"
+old = '''            bool: False.
+        """
+        return False
+'''
+new = '''            bool: False.
+        """
+        return True
+'''
+expect = ["test_an_item", "test_an_exit", "test_a_body_before_the_guard"]
+
+[[mutant]]
+id = "MLM63e"
+file = "commands/melee_commands.py"
+old = '''        intent = melee.intent_of(caller)
+        if intent is not None:
+'''
+new = '''        intent = melee.intent_of(caller)
+        if False:
+'''
+expect = ["test_the_same_target_changes_nothing_and_says_so",
+          "test_another_target_turns_the_fight"]
+
+[[mutant]]
+id = "MLM63f"
+file = "commands/melee_commands.py"
+# ML-T23: the clock's refusal now follows the collapse's, so `old` ends on it;
+# the fault is the same, the collapse unread.
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+'''
+new = '''        if caller.refuse_if_out_of_the_fight():
+'''
+expect = ["test_a_collapsed_body", "test_a_body_knocked_out",
+          "test_a_collapse_before_the_text"]
+
+[[mutant]]
+id = "MLM63g"
+file = "commands/melee_commands.py"
+old = '''            line = BROKEN if broken else NO_PART
+'''
+new = '''            line = NO_PART
+'''
+expect = ["test_a_broken_club_alone"]
+
+[[mutant]]
+id = "MLM63h"
+file = "commands/melee_commands.py"
+old = '''        if target is caller:
+            caller.msg(ONESELF)
+            return
+        if not target.is_body():
+            caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
+            return
+        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+'''
+new = '''        if not target.is_body():
+            caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
+            return
+        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+        if target is caller:
+            caller.msg(ONESELF)
+            return
+'''
+expect = ["test_me", "test_oneself_before_the_guard"]
+
+[[mutant]]
+id = "MLM63i"
+file = "commands/default_cmdsets.py"
+old = '''        self.add(CmdAttack())
+'''
+new = '''
+'''
+expect = ["test_the_cmdset_answers_to_attack"]

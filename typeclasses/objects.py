@@ -37,6 +37,19 @@ class ObjectParent:
         client_state.push_after_removal(self.location)
         return super().at_object_delete()
 
+    def is_body(self):
+        """
+        Whether a fight can meet this (Close Combat ML-T14b): no. `Character`
+        and `Creature` answer True, so `attack` asks the target and never its
+        class (MLD8's census); an item, an exit or a corpse is refused with a
+        line of its own. A method, not a property, as `is_helpless` is: a call
+        left without `()` would be a bound method, always true.
+
+        Returns:
+            bool: False.
+        """
+        return False
+
     def at_pre_put_in(self, putter, target, **kwargs):
         """
         Refuse `put` into anything that is not a container (W4.2 Q3).

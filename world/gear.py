@@ -60,11 +60,16 @@ and that an armour piece without a word is passed over (GR7, OQ-GR5).
 `typeclasses.clothing` asks `layer_conflict` before a garment goes on (AR3,
 GR6). `world.body.derived` reads `armour_total` for Strike Rank (GR18).
 `world.garment_wear` asks `fought_since` at each tick (GR20).
+`world.healing.accrue` asks it with the span it adds, in real seconds, and
+heals that span a row lower when it answers yes (ML20, MLD9), importing this
+module inside the function: the survival tick loads `healing` while Evennia
+is still starting, before the clothing contrib this module imports can load.
 `typeclasses.durable` asks `describe` for the line `look` shows between an
 item's description and its condition (GR23), importing this module inside
 the method, since this module imports it. The hands are read by the
 commands and `look`, and ML reads the rows in a fight, `armour_at` among
-them.
+them; the fumble's *Lose Armour* asks `armour_piece_at` for the piece that
+falls, and *Damage Weapon* opens `damage_weapon` with `ignore_ap`.
 
 THE HANDS
 ---------
@@ -99,14 +104,18 @@ Four doors, and no production code opens any of them until ML: what a use
 is, what a fight is, and which damage reaches a weapon are ML's (GR19, GR20).
 
     wear_weapon(obj)          -> the new condition, after one use
-    damage_weapon(obj, dmg)   -> the new condition, after a blow it took
+    damage_weapon(obj, dmg, ignore_ap=False)
+                              -> the new condition, after a blow it took
     usable(obj)               -> True for a weapon above condition 0
-    mark_combat(char)         -> stamps a fight, for the garment wear tick
+    mark_combat(char)         -> stamps a fight, for the garment wear tick and healing
 
 A use takes `WEAPON_WEAR_PER_USE`. A blow takes nothing at or below the
 row's `ap` and otherwise `ceil(100 * (damage - ap) / hp)` (IS3): the book's
 Hit Points on the one axis. Below `ap` the floor is what stops a blow from
-healing the weapon; at `ap` the formula itself gives 0. Both doors raise
+healing the weapon; at `ap` the formula itself gives 0. With `ignore_ap`
+there is no floor and the whole blow counts, `ceil(100 * damage / hp)`: the
+fumble's *Damage Weapon*, *directly to its HP, ignoring its Armour Points*
+(core p. 130; Close Combat OQ-ML6). Both doors raise
 `ValueError` for an item with no weapon row, a caller's mistake, and return
 None, touching nothing, for a weapon with no condition (an item made before
 the slice, until GR-T13's migration). `usable` raises for nothing: ML asks
@@ -370,6 +379,37 @@ def armour_at(char, location):
     )
 
 
+def armour_piece_at(char, location):
+    """
+    The outermost worn piece of armour on one Hit Location, or None (GR6).
+
+    Outermost by `LAYERS`. A broken piece counts: it is still on the body. A
+    piece another garment covers (the clothing contrib's `cover`) is passed
+    over, since the contrib lets no one take off what is covered. The
+    fumble's *Lose Armour* reads this (Close Combat MLD1, ML-T21).
+
+    Args:
+        char (Object): the wearer.
+        location (str): one of `body.LOCATIONS`.
+
+    Returns:
+        Object or None
+
+    Raises:
+        ValueError: for a location the body does not have.
+    """
+    if location not in body.LOCATIONS:
+        raise ValueError(
+            f"unknown Hit Location {location!r}; expected one of {body.LOCATIONS}"
+        )
+    pieces = [
+        (LAYERS.index(row["layer"]), worn)
+        for worn, row in _worn_rows(char)
+        if location in row["locations"] and not worn.db.covered_by
+    ]
+    return min(pieces, key=lambda pair: pair[0])[1] if pieces else None
+
+
 def armour_total(char):
     """
     The Armour Points a body carries, for the Strike Rank penalty (AR4, GR18).
@@ -403,8 +443,9 @@ def fought_since(char, seconds):
 
     Args:
         char (Object): the character.
-        seconds (float): the window, in real seconds -- the wear tick's
-            interval, handed in by its caller.
+        seconds (float): the window, in real seconds, handed in by the
+            caller -- the wear tick's interval (GR20), or the span natural
+            healing adds (ML20, MLD9).
 
     Returns:
         bool: False with no stamp.
@@ -454,17 +495,20 @@ def wear_weapon(obj):
     return obj.apply_wear(WEAPON_WEAR_PER_USE)
 
 
-def damage_weapon(obj, damage):
+def damage_weapon(obj, damage, ignore_ap=False):
     """
     Take a blow's damage from a weapon's condition (IS3, IS5, GR19).
 
     Nothing at or below the row's `ap`; above it, the damage past the Armour
-    Points as a share of the row's `hp`, in hundredths, rounded up. Integer
-    arithmetic, so no float decides a rounding.
+    Points as a share of the row's `hp`, in hundredths, rounded up. With
+    `ignore_ap` the Armour Points are not taken off and there is no floor:
+    the fumble's *Damage Weapon* (core p. 130; OQ-ML6). Integer arithmetic,
+    so no float decides a rounding.
 
     Args:
         obj (Object): an item with a weapon row.
-        damage (int): the damage the blow did to the weapon.
+        damage (int): the damage the blow did to the weapon, 0 or more.
+        ignore_ap (bool): the whole blow to the Hit Points.
 
     Returns:
         int or None: the new condition; None, and nothing done, for a weapon
@@ -476,10 +520,11 @@ def damage_weapon(obj, damage):
     row = _weapon_row_or_raise(obj)
     if not isinstance(obj, DurableObject):
         return None
+    ap = 0 if ignore_ap else row["ap"]
     # The floor: below `ap` the share is negative, and `apply_wear` would heal.
-    if damage <= row["ap"]:
+    if damage <= ap:
         return obj.condition
-    lost = -(-100 * (damage - row["ap"]) // row["hp"])
+    lost = -(-100 * (damage - ap) // row["hp"])
     return obj.apply_wear(lost)
 
 

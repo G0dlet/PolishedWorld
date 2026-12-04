@@ -55,7 +55,9 @@ creature hurt before CE-T5 heals from its next blow, never from the
 epoch -- else on by the whole intervals it counted in, as a resource node
 keeps its part interval; and, when it knocks a creature out, on by the
 time it will lie senseless, so that time is never counted. Nothing heals
-under a state, nor without CON: the stored figure is the answer.
+under a state, nor without CON: the stored figure is the answer. A fight
+does not slow it: a creature is not stamped (ML13), and no stamp is read
+here (MLD9; a character's healing reads one, `healing.accrue`).
 
 The state at 0 (CE6) is `hurt_state`, one row holding {"kind", "due"} so
 the two are never read half-changed. The kind names what happens at `due`,
@@ -86,7 +88,7 @@ from evennia.objects.objects import DefaultObject
 from evennia.utils import gametime
 from evennia.utils.utils import delay
 
-from world import body, gametime_utils, healing, wounds
+from world import body, gametime_utils, healing, names, wounds
 from world.skillcheck import CRITICAL, skill_check
 
 # The door's two Attributes (CE-T2). Not `body_damage`: a creature has no
@@ -111,13 +113,15 @@ OUT = "out"             # senseless with Hit Points left; `due` is its waking
 
 # The room's line when the test is lost (CE12; Tone Guide §5): what someone
 # there sees and hears, not the game's word. The death has its own line in
-# `Creature.at_death`.
-FALL_ROOM = "{key} sags onto its side, breathing fast and shallow."
+# `Creature.at_death`. The creature through `$You(creature)`, which `_tell`
+# fills with `names.InSentence`: *The rabbit ...*, per reader, with the
+# capital (Close Combat MLD11).
+FALL_ROOM = "$You(creature) sags onto its side, breathing fast and shallow."
 # Knocked senseless with Hit Points left, and its waking (CE-T4's STOPP 0;
 # the waking's approved at CE-T3's). Steady breath, not the fall's fast and
 # shallow: the room can tell the two apart, as `look` will (CE12).
-OUT_ROOM = "{key} drops where it stands, its sides still rising and falling."
-WAKE_ROOM = "{key} twitches, then struggles back onto its feet."
+OUT_ROOM = "$You(creature) drops where it stands, its sides still rising and falling."
+WAKE_ROOM = "$You(creature) twitches, then struggles back onto its feet."
 
 # What `look` says (CE12; CE-T6's STOPP 0): `hurt_of`'s keys. A state's
 # key is its kind; the other three are worked out from the healed figure.
@@ -377,9 +381,14 @@ def _set_state(creature, kind, seconds):
 
 
 def _tell(creature, line):
-    """One of the module's lines to the room the creature lies in, if any."""
+    """
+    One of the module's lines to the room the creature lies in, if any, with
+    the creature in the `mapping` as `names.InSentence` (MLD11): each
+    reader reads *the rabbit*, as they would read its name.
+    """
     if creature.location:
-        creature.location.msg_contents(line.format(key=creature.key))
+        creature.location.msg_contents(
+            line, mapping={"creature": names.InSentence(creature)})
 
 
 def _resilience_test(creature):

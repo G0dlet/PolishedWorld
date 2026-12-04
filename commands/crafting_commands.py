@@ -255,12 +255,19 @@ class CmdCraftGated(CmdCraft):
         # copies the command per dispatch (retain_instance is False), so this
         # instance and its parse() state belong to this one craft.
         #
-        # No on_interrupt. Only moving and dying interrupt a craft: at_pre_move
-        # and at_character_death call interrupt(), and stop_resting() leaves
-        # anything but a rest alone (T12). A move already shows the room the
-        # crafter leaving, and the start line never told the room what was
-        # being made, so there is nothing to tell it was abandoned. rest needs
-        # one because a rest can end in place, with its rester still there.
+        # No on_interrupt. Moving, dying and `stop` interrupt a craft:
+        # at_pre_move, at_character_death and CmdStop (ML19) call interrupt(),
+        # and stop_resting() leaves anything but a rest alone (T12). A move
+        # shows the room the crafter leaving, and the start line never told
+        # the room what was being made. A craft stopped with `stop` ends in
+        # place and the room is told nothing; that gap is left as it is
+        # (ML-T5's STOPP 0, val 5), and rest alone has an on_interrupt.
+        #
+        # A running Major Wound's clock forbids a craft (ML14; Close Combat
+        # ML-T23), asked here, before the slot, after the courtesy checks:
+        # what a recipe needs stays readable, since reading is not crafting.
+        if caller.refuse_if_out_of_the_fight():
+            return
         if timed_actions.start(
             caller,
             "craft",

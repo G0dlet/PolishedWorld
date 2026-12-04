@@ -21,6 +21,7 @@ from world.survival_buffs import DeathWeakness
 from world.death_contract import death_message
 from world.improvement import improvement_roll, tier_for
 from world.currency import CurrencyHandler
+from world import body
 from world import encumbrance
 from world import gear
 from world import fatigue as fatigue_rules
@@ -32,6 +33,7 @@ from world import activity_log
 from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
+from world import combat_styles
 from world.progression import (
     level_for_xp,
     progress_within_level,
@@ -148,6 +150,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     (`sdesc` and `mask` are not player commands, NM3), names carry no colour
     (NM11), and the search is the project's (`get_search_result`, NM9/NM10).
     tests/test_names_character.py asserts the order by name.
+
+    Close combat (Close Combat MLD8): the fight asks a body `armour_at`,
+    `evade_value`, `combat_actions_max`, `is_helpless`,
+    `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
+    and `Creature` answers the same questions by the same names, so
+    `world/melee.py` never asks for the class (tests/test_melee_census.py).
+    `attack` asks `is_body` first, which both answer True and
+    `ObjectParent` False (ML-T14b).
     """
 
     @lazy_property
@@ -881,6 +891,33 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return super().get_display_name(looker=looker, **kwargs)
 
+    def name_in_sentence(self, looker=None, **kwargs):
+        """
+        This character's name inside a sentence, as `looker` reads it (Close
+        Combat MLD11; BACKLOG *A statue's name takes no article in a
+        sentence*).
+
+        A statue is *the stone statue of ...*: `get_display_name`'s row with
+        the article in front. The article stands outside the colour code,
+        because `$You()` capitalises `name[:1]` (funcparser.py:1274) and a
+        statue's name opens with `|w`. A living character is named as
+        `get_display_name` gives it: a short description carries its own
+        article (*a weathered woman*) and a recog is a name.
+
+        Built on `get_display_name`, so the statue and the recog are written
+        in one place, and a room's list (which reads `get_display_name`) is
+        untouched. For a `mapping`, hand `world.names.InSentence(self)`.
+        Reads and writes nothing else.
+
+        Args:
+            looker (Object, optional): who reads the sentence.
+
+        Returns:
+            str: the name, with its colour codes.
+        """
+        name = self.get_display_name(looker, **kwargs)
+        return f"the {name}" if self.is_statue else name
+
     @property
     def gender(self):
         """
@@ -917,15 +954,18 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def get_display_desc(self, looker, **kwargs):
         """
         The contrib's description and its line of clothes, then one line of
-        what the hands hold (Gear GR-T9, GR5), every name the looker's.
+        what the hands hold (Gear GR-T9, GR5), then one line of whom this
+        body is attacking (Close Combat ML-T25, ML16, MLD10), every name the
+        looker's.
 
         A statue never reaches this: `return_appearance` answers for it
-        first, so a statue shows nothing held. A useless hand shows nothing
-        (GR22): `gear.held` reads it as empty.
+        first, so a statue shows nothing held and no fight. A useless hand
+        shows nothing (GR22): `gear.held` reads it as empty.
         """
         desc = super().get_display_desc(looker, **kwargs)
         line = self._held_line(looker)
-        return f"{desc}\n{line}" if line else desc
+        fight = self._attacking_line(looker)
+        return "\n".join([desc] + [text for text in (line, fight) if text])
 
     def _held_line(self, looker):
         """*X is holding a in the right hand and b in the left hand.*, or ""."""
@@ -942,6 +982,36 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             ]
         name = self.get_display_name(looker)
         return f"{name[:1].upper()}{name[1:]} is holding {' and '.join(parts)}."
+
+    def _attacking_line(self, looker):
+        """
+        *X is attacking Y.*, or "" (Close Combat ML-T25, ML16, MLD10).
+
+        Read from this body's own intent through `melee.intent_of`, so a
+        record whose slot moved on -- a `stop`, a walk, a collapse, a
+        knock-out -- shows nothing, and a body that only defends has no line.
+        The target must still be there, by the beat's test (`_beat`, TR2):
+        a target dead, deleted or gone from the room is not named, though the
+        record holds until the next beat ends it. A deleted target reads no
+        room, so its `pk` is not asked; an attacker in no room shows nothing,
+        since `None != None` is False. Y is the
+        target's `name_in_sentence` as the looker reads it, and *you* to the
+        target itself, as every line of the fight names it. Reads and writes
+        nothing else.
+        """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module's `capital`, so a module-level import is a cycle whenever
+        # this module loads first (the server's order).
+        from world import melee
+
+        intent = melee.intent_of(self)
+        if intent is None:
+            return ""
+        target = intent.target
+        if self.location is None or target.location != self.location:
+            return ""
+        whom = "you" if looker == target else target.name_in_sentence(looker)
+        return f"{capital(self.get_display_name(looker))} is attacking {whom}."
 
     def get_display_things(self, looker, **kwargs):
         """
@@ -1011,9 +1081,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def physical_modifier(self):
         """
-        The modifier on this character's physical skill tests (W3.1, S3.2).
+        The modifier on this character's physical skill tests (W3.1, S3.2,
+        ML15).
 
-        Two terms, summed:
+        Three terms, summed:
 
         - Overload (W3.1). Legend core p.86: an overloaded character takes
           -20% on every test that requires a physical action. Past the limit
@@ -1022,11 +1093,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
           Fresh costs 10% more, down to -50% at Debilitated
           (`world.fatigue.penalty_for`, read on the gauge's value, which is
           what `status` prints). No fatigue gauge, no term.
+        - A maimed head, chest or abdomen (ML15): -20% for each, read from
+          `wounds.states_of`, until surgery takes it (`wounds.cure_maimed`).
+          A limb gives nothing: a maimed arm is already useless (GR22), and
+          a leg waits for DR (OQ-ML1). *Severed* never lands on a vital
+          location.
 
-        The two add (Rest NP2), so an overloaded, debilitated character rolls
-        at -70. Read live at the moment of each roll and never stored, so the
-        modifier follows the load and the gauge (a timed craft reads it when
-        it completes, not when it starts).
+        The three add (Rest NP2), so an overloaded, debilitated character
+        rolls at -70, and each maimed vital location takes 20 more. Read live
+        at the moment of each roll and never stored, so the modifier follows
+        the load, the gauge and the body (a timed craft reads it when it
+        completes, not when it starts).
+
+        The third term reaches the wound's Resilience test too, on purpose
+        (ML15): a body with a maimed head stands worse against its next wound.
 
         The ten physical rolls add this to their own modifiers: craft
         (`MongooseCraftRecipe.do_craft`), `disassemble`, `scribe`, `repair`,
@@ -1040,9 +1120,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         never change.
 
         Returns:
-            int: 0 when free and Fresh; otherwise the sum of
-                `encumbrance.OVERLOAD_PENALTY` (if past the limit) and minus
-                the fatigue level's penalty.
+            int: 0 when free, Fresh and unmaimed; otherwise the sum of
+                `encumbrance.OVERLOAD_PENALTY` (if past the limit), minus
+                the fatigue level's penalty, and
+                `wounds.VITAL_MAIMED_PENALTY` for each maimed vital location.
         """
         modifier = 0
         if self.encumbrance_state != encumbrance.FREE:
@@ -1050,7 +1131,103 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         fatigue = self.traits.get("fatigue")
         if fatigue is not None:
             modifier -= fatigue_rules.penalty_for(fatigue.value)
+        states = wounds.states_of(self)
+        maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
+        modifier += wounds.VITAL_MAIMED_PENALTY * maimed
         return modifier
+
+    # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
+    # `Creature` answers the same questions by the same names, so
+    # `world/melee.py` never asks which kind of body it holds (the census in
+    # tests/test_melee_census.py). `physical_modifier` above is one of them;
+    # the improvement's call is `attempt_skill_improvement` below.
+
+    def armour_at(self, location):
+        """
+        The Armour Points that protect one Hit Location now: what is worn
+        there, through `gear.armour_at` (AR1, GR18; MLD8).
+
+        Args:
+            location (str): a key of `body.LOCATIONS`.
+
+        Returns:
+            int: 0 or more.
+
+        Raises:
+            ValueError: for a location the body does not have.
+        """
+        return gear.armour_at(self, location)
+
+    def evade_value(self):
+        """
+        Evade, the defence that is not a parry: the trait's value, or its
+        base where the character has no trait yet (`skill_base.value_of`;
+        MLD8). Read live; the penalties are the roll's, through
+        `physical_modifier`, not the value's.
+
+        Returns:
+            int or float
+        """
+        return skill_base.value_of(self, "evade")
+
+    def combat_actions_max(self):
+        """
+        The size of this body's own pool: Combat Actions from DEX, INT and
+        the fatigue word, read through `body.derived` as `sheet` reads them,
+        so the fight and the sheet never differ (core p. 10, p. 90; MLD8).
+        A shield's or a second weapon's one more is not here: the pool adds
+        it from what is held (ML11): `world.melee.pool_size`.
+
+        Returns:
+            int: at least 1; 0 for a body without the five characteristics,
+                which does not defend.
+        """
+        numbers = body.derived(self)
+        return numbers["combat_actions"] if numbers else 0
+
+    def is_helpless(self):
+        """
+        Whether a blow at this body is a critical with no roll (HB1; MLD8):
+        it has collapsed (`db.collapsed`, S3.4), or a wound keeps it out
+        (`wounds.lies_senseless`, ML-T6). It only reads -- the fight asks it
+        at every blow, and it must wake no one: `wounds.unconscious` would.
+        A body awake with a running clock is not helpless; it bleeds and
+        defends.
+
+        Returns:
+            bool
+        """
+        return bool(self.attributes.get("collapsed")) or wounds.lies_senseless(self)
+
+    def is_body(self):
+        """
+        Whether a fight can meet this: a character is a body, a statue too
+        (Close Combat ML-T14b). `attack` asks the target, never its class;
+        `ObjectParent` answers False for everything else.
+
+        Returns:
+            bool: True.
+        """
+        return True
+
+    def note_fought(self):
+        """
+        Stamp this body as having fought now (ML13; MLD8), through
+        `gear.mark_combat`: the garment wear tick (GR20) and natural healing
+        (ML20, MLD9) read the stamp. The exchange stamps both bodies
+        (ML-T13); nothing calls this before it.
+        """
+        gear.mark_combat(self)
+
+    def rolls_fumble_table(self):
+        """
+        Whether a fumbled attack, parry or Evade rolls the Close Combat
+        Fumble Table (core p. 130; ML9, MLD8): a character's does.
+
+        Returns:
+            bool: True.
+        """
+        return True
 
     def snapshot_skill_baseline(self):
         """
@@ -1301,20 +1478,27 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # joined with its test (HL6; Healing HL-T9): the label and the call move
     # together; Healing joined with surgery's test (HL6, HL9; Healing
     # HL-T12a), an Advanced skill whose trait a character has only once she
-    # knows the healer's kit's recipe (HL2, HL3). Perception,
-    # stealth and athletics have no call-site at all, and Resilience, Evade,
-    # Unarmed and Brawn none until Stage 5's WN and ML slices (BD8); an empty
-    # bar beside them reads as broken, and hiding the rows would hide the fact
-    # that seven of nine skills are untrained content.
+    # knows the healer's kit's recipe (HL2, HL3). Evade, Unarmed and the
+    # close-combat styles joined with the exchange's two calls, Resilience
+    # with the wound test's (ML20, WN8; Close Combat ML-T13b). The styles are
+    # BD8's "own rule": read from the table, not listed, since a style is a
+    # trait only once used (BD3) and a row that has not been used is not
+    # shown; the ranged styles wait for the slice that rolls them. Brawn waits
+    # too (ML20: nothing rolls it yet), and perception, stealth and athletics
+    # have no call-site at all; an empty bar beside them reads as broken, and
+    # hiding the rows would hide the fact that they are untrained content.
     #
     # ⚠️ NOT A GATE. The policy of which uses teach is "which call-sites exist"
-    # (P-6, six of them), and this set must never be read to decide whether a
+    # (P-6, eleven of them), and this set must never be read to decide whether a
     # tick may fire -- that would be two knobs for one job, and the second one
     # would be the wrong one. It is a label, so drift costs a wrong caption and
     # nothing else. tests/test_improvement_engine.py::TestImprovableSkillsSet
     # holds it against the call-sites and the harvest table so the drift is
     # caught rather than trusted.
-    improvable_skills = frozenset({"craft", "hunting", "first_aid", "healing"})
+    improvable_skills = frozenset(
+        {"craft", "hunting", "first_aid", "healing", "evade", "unarmed", "resilience"}
+        | {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
+    )
 
     # C.3: per-login baseline of every skill's permanent level, captured in
     # at_post_puppet and diffed on demand by the `progress` command to show
@@ -1336,11 +1520,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
              "experience check on success" and stops failure from paying.
           2. Real difficulty: `meaningful` must be True. A call site passes
              meaningful=False when the task is too easy to teach, so AFK-farmable
-             work does not reward. Eight call sites: craft (do_craft) and
+             work does not reward. Eleven call sites: craft (do_craft) and
              disassemble pass meaningful= from world.knowledge.routine_for (the
              E.2 trivial-work gate); repair, hunt-attack, hunt-harvest, scribe,
-             First Aid (`treatment.first_aid`, HL6) and surgery
-             (`treatment.surgery`, HL9) pass the default -- each site says why.
+             First Aid (`treatment.first_aid`, HL6), surgery
+             (`treatment.surgery`, HL9), the exchange's attack and defence
+             (`melee.exchange`, ML20) and the wound's Resilience test
+             (`wounds.resilience_test`, WN8) pass the default -- each site
+             says why.
           3. Cooldown: at most one tick per skill per `improvement_cooldown` real
              seconds (Cooldowns contrib). The direct anti-spam rate-limiter -- a
              hunter firing many checks still banks only one improvement per window.
@@ -1404,13 +1591,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Presentation layer for on-use skill growth: the improvement primitive
         (world/improvement.py) stays pure and silent; every call site that fires
         a tick routes its result dict through here and messages the return. One
-        place for the copy across all EIGHT call sites (craft, repair, hunt-attack,
+        place for the copy across all ELEVEN call sites (craft, repair, hunt-attack,
         hunt-harvest, disassemble, scribe -- P-6 -- First Aid, whose rule
         returns the result and whose command, `treat`, messages it: Healing
-        HL-T9, HL-T10 -- and surgery, whose rule returns it for `operate`:
-        HL-T12), and the single seam the threshold celebration composes onto.
-        The count has been wrong here twice; if you add a ninth, this line is
-        part of the change.
+        HL-T9, HL-T10 -- surgery, whose rule returns it for `operate`:
+        HL-T12 -- and the exchange's two and the wound test's one, whose
+        answers wait in `melee.Exchange` and the door's answer until
+        `melee._say` messages them: ML20, WN8, ML-T13b, ML-T15), and the single seam the threshold
+        celebration composes onto. The count has been wrong here twice; if
+        you add a twelfth, this line is part of the change.
 
         THREE OUTCOMES, ONE SIGNAL EACH (Stage 4.5, C.2 then D.1)
         ---------------------------------------------------------
@@ -1613,10 +1802,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def apply_health_damage(self, amount, *, location, source=None, made=None):
         """
         Single chokepoint for all HP loss. Puts `amount` on the body through
-        `wounds.damage` and fires at_character_death() if the call's outcome
+        `wounds.damage`, fires at_character_death() if the call's outcome
         says this blow kills (Wounds WN-T8, choice A: a won Resilience test
         at a vital Major Wound leaves the same damage as a lost one, so the
-        stored body cannot answer).
+        stored body cannot answer), and returns its answer, as a
+        creature's door does (Close Combat MLD8).
 
         Every damage source -- survival conditions now, combat later -- must
         route through here so death can never be bypassed, and so the future
@@ -1640,6 +1830,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 success, or a `made` with `wounds.ALL` -- before anything is
                 written and whatever the amount (Wounds WN-T4, choice C;
                 WN-T8, choice B).
+
+        Returns:
+            dict or None: the door's answer -- None if nothing was written,
+                else `wounds.damage`'s {"dies", "wounds"} -- returned last,
+                after the death or the wound's consequences and the push
+                (MLD8). At a death it tells of the blow, not of the body: a
+                wound in it may call for a clock that was never started, and
+                the body has been restored at respawn.
         """
         # The door writes nothing for an amount <= 0, a body with no health,
         # or a body whose death is in progress (`ndb._dying`). That last is
@@ -1647,7 +1845,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # in the ticker is the primary double-death guard.
         outcome = wounds.damage(self, amount, location, made)
         if not outcome:
-            return
+            return None
         if outcome["dies"]:
             # The blow's answer, not a read of the body: what WN-T9 and
             # WN-T10 carry out (unconsciousness, the clock) is in the same
@@ -1669,6 +1867,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # W4.2: after the death check, so a fatal blow sends the refilled
         # value (death also schedules all four).
         client_state.push(self, "char")
+        # MLD8: last, so whoever reads the answer reads it with the death
+        # or the wound already carried out.
+        return outcome
 
     def _get_respawn_location(self):
         """
@@ -2006,6 +2207,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.arm_collapse()
         return True
 
+    def refuse_if_out_of_the_fight(self):
+        """
+        Refuse what a running Major Wound's clock forbids (ML14; Close
+        Combat ML-T23): `attack`, `hunt`, `work` and `craft` ask it, after
+        `refuse_if_collapsed`, so a body a wound keeps out hears
+        `wounds.OUT_COLD` instead. `treat`, the walk and speech do not ask
+        it (HL8). Arms nothing and leaves the slot as it was.
+
+        Returns:
+            bool: True when refused (the caller returns), False otherwise.
+        """
+        if not wounds.out_of_the_fight(self):
+            return False
+        self.msg(wounds.BLEEDING_TOO_FAST)
+        return True
+
     def at_pre_move(self, destination, move_type="move", **kwargs):
         """
         Refuse a collapsed body's walk (S3.4); otherwise interrupt whatever
@@ -2038,8 +2255,21 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         *You cannot go there.* is silenced for a collapsed body
         (`Exit.at_failed_traverse`, lock B1). A body a wound has knocked out
         is refused the same walk through the same refusal (Wounds WN-T9).
+
+        Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
+        refusal and before the interrupt, a traverse gives every attacker
+        one free exchange (`melee.disengage`); a body they fell -- dead,
+        senseless, collapsed -- does not go, and says nothing more. A body
+        whose clock runs walks (ML14, HL8), so no refusal is added.
         """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module's `capital`, so a module-level import is a cycle whenever
+        # this module loads first (the server's order).
+        from world import melee
+
         if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+        if move_type == "traverse" and not melee.disengage(self):
             return False
         timed_actions.interrupt(self)
         return super().at_pre_move(destination, move_type=move_type, **kwargs)

@@ -1,0 +1,101 @@
+# ML-T16 -- another body in the room (Close Combat decomposition §8; ML8,
+# ML17, MLD7, MLD11). MLM68-MLM72 are §8's five: the caller left among the
+# candidates; `me` sent to the search; the room read at the end alone; the
+# Initiative rolled at a change of target; the record's marker replaced.
+# Run: python3 tools/mutate.py tools/mutants/ml_t16.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through against every test before the run
+# (lesson 497; candidate 74). `test_a_shared_word_finds_the_other` and
+# `test_a_patient_in_another_room_is_refused_at_the_start` are in more than
+# one module, so the harness may name fewer than it counts (candidate 81).
+#   MLM68  6 -- the caller among the candidates. The helper's shared word,
+#          its word only the caller has (the caller found), its multimatch;
+#          the shared word in `attack`, `treat` and `operate`.
+#   MLM69  9 -- `me` and `self` to the search: Evennia hands the caller on
+#          as the search's text, a TypeError in rpsystem. The helper's `me`;
+#          `attack`'s `me` and oneself before the guard; `operate`'s oneself;
+#          `treat`'s five on oneself (unhurt, the second healer's `me left
+#          arm`, minus ten, the room's line, the log's pair).
+#   MLM70  5 -- the room read at the end alone. The helper's `#dbref` from
+#          another room; `attack`'s `#dbref` in another room and its change
+#          to one; `treat`'s and `operate`'s patient in another room.
+#   MLM71  1 -- the Initiative rolled at a change, and a second beat called.
+#          Only `test_another_target_turns_the_fight` reads the die and the
+#          delays at the change.
+#   MLM72  3 -- the marker replaced at a change, so `intent_of` answers None.
+#          The change, the beat already called, and `BEGUN` for a gone target.
+# Run (2026-12-02): baseline 149 OK; MLM68-MLM72 killed by 6, 9, 5, 1 and 3,
+# each as predicted. The harness named MLM68 as 3 and MLM70 as 4: it names
+# tests by method alone, and the shared word and the patient in another
+# room are in more than one module; each mutant run by hand failed as
+# predicted (MLM68 4 FAIL, 2 ERROR; MLM70 5 FAIL).
+
+modules = [
+    "tests.test_names_find_other",
+    "tests.test_melee_attack",
+    "tests.test_treat_command",
+    "tests.test_operate_command",
+]
+
+[[mutant]]
+id = "MLM68"
+file = "world/names.py"
+old = '''    others = [obj for obj in room.contents if obj is not caller] if room else []
+'''
+new = '''    others = list(room.contents) if room else []
+'''
+expect = ["test_a_shared_word_finds_the_other",
+          "test_a_word_only_the_caller_has_finds_nobody",
+          "test_a_multimatch_counts_no_caller"]
+
+[[mutant]]
+id = "MLM69"
+file = "world/names.py"
+old = '''    if word in _ONESELF:
+        return caller
+'''
+new = '''
+'''
+expect = ["test_me_and_self_are_the_caller_unsearched", "test_me",
+          "test_oneself_before_the_guard", "test_oneself_is_refused",
+          "test_oneself_at_minus_ten"]
+
+[[mutant]]
+id = "MLM70"
+file = "world/names.py"
+old = '''    if room is None or found.location != room:
+        caller.msg(NOT_HERE)
+        return None
+'''
+new = '''
+'''
+expect = ["test_a_dbref_from_another_room_is_not_here",
+          "test_a_dbref_in_another_room",
+          "test_a_change_to_another_room_leaves_the_old_fight",
+          "test_a_patient_in_another_room_is_refused_at_the_start"]
+
+[[mutant]]
+id = "MLM71"
+file = "world/melee.py"
+old = '''    old = intent.target
+    intent.target = target
+'''
+new = '''    old = intent.target
+    intent.target = target
+    delay(opening_wait(attacker), _beat, attacker, intent.marker)
+'''
+expect = ["test_another_target_turns_the_fight"]
+
+[[mutant]]
+id = "MLM72"
+file = "world/melee.py"
+old = '''    old = intent.target
+    intent.target = target
+'''
+new = '''    old = intent.target
+    setattr(attacker.ndb, _INTENT, Intent(object(), target))
+'''
+expect = ["test_another_target_turns_the_fight",
+          "test_the_beat_already_called_strikes_the_new_target",
+          "test_an_old_target_gone_reads_begun"]

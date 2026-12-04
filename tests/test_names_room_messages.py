@@ -21,6 +21,18 @@ recogniser's assertion (NMM14); one restored to `.key` fails both.
 The lower-case recog is deliberate: it is the one reader for whom `$You()`'s
 capital and a plain format differ, so it tells the two apart.
 
+A BODY IN A SENTENCE (Close Combat ML-T4, MLD11)
+-------------------------------------------------
+`TestABodyInASentence` reads `name_in_sentence` and `names.InSentence` as
+both readers read them. char1 is awake (its session) and char2, with none in
+a bare test, is a statue: the body PV1's line names. A creature and a statue
+take *the*, outside the statue's colour so that `$You()`'s capital lands on
+it; a living character takes nothing, its short description carrying its own
+article and a recog being a name. A living character given an article fails
+the living test (MLM8); a statue without one fails the statue's two (MLM9).
+`TestCreatureFelled` reads the room's line at a kill, *... fells the
+testhare.*; the line restored to the key fails it (MLM11).
+
 HOW TO RUN
 ----------
     evennia test --settings settings.py tests.test_names_room_messages
@@ -46,6 +58,7 @@ from tests.test_currency_commands import SecondSessionMixin
 from tests.test_work_command import WorkTestBase, _marker_of
 from typeclasses.characters import _collapse_tick, _rest_tick
 from world import fatigue as fatigue_rules
+from world import names
 
 CHARACTER = "typeclasses.characters.Character"
 LABEL = "mia of the Ford"      # char4's recog of the actor, char1
@@ -265,7 +278,57 @@ class TestCreatureFelled(_Readers, EvenniaCommandTest):
         hare = create_object("typeclasses.creatures.Creature", key="testhare",
                              location=self.room1)
         hare.at_death(killer=self.char1)
-        self.assert_read("fells testhare.")
+        self.assert_read("fells the testhare.")
+
+
+class TestABodyInASentence(_Readers, EvenniaCommandTest):
+    """`name_in_sentence` and `names.InSentence` (ML-T4, MLD11)."""
+
+    def hare(self):
+        return create_object("typeclasses.creatures.Creature", key="testhare",
+                             location=self.room1)
+
+    def names_read(self, body):
+        return {reader.key: body.name_in_sentence(reader)
+                for reader in (self.char3, self.char4)}
+
+    def test_a_creature_takes_the_article(self):
+        self.assertEqual(self.names_read(self.hare()),
+                         {"Char3": "the testhare", "Char4": "the testhare"})
+
+    def test_a_statue_takes_the_article_outside_its_colour(self):
+        self.assertTrue(self.char2.is_statue)  # receipt: no session
+        self.assertEqual(self.names_read(self.char2), {
+            "Char3": "the |wstone statue of a broad-shouldered man|n",
+            "Char4": "the |wstone statue of bob|n",
+        })
+
+    def test_a_living_character_takes_none(self):
+        self.assertFalse(self.char1.is_statue)  # receipt: its session
+        self.assertEqual(self.names_read(self.char1),
+                         {"Char3": "a weathered woman", "Char4": LABEL})
+
+    def test_the_wrapper_answers_for_its_body(self):
+        hare = self.hare()
+        wrapped = names.InSentence(hare)
+        self.assertEqual(
+            (wrapped.get_display_name(self.char3), hasattr(wrapped, "gender"),
+             names.InSentence(self.char1).gender, wrapped == hare,
+             wrapped == names.InSentence(hare), wrapped == self.char1,
+             hash(wrapped) == hash(hare)),
+            ("the testhare", False, "plural", True, True, False, True),
+        )
+
+    def test_a_statue_opening_a_line_takes_the_capital(self):
+        # Why the article stands outside the colour: `$You()` capitalises
+        # the name's first character (funcparser.py:1274).
+        self.room1.msg_contents("$You(body) stands grey and still.",
+                                mapping={"body": names.InSentence(self.char2)})
+        for reader, expected in (
+                (self.char3, "The stone statue of a broad-shouldered man stands grey and still."),
+                (self.char4, "The stone statue of bob stands grey and still.")):
+            with self.subTest(reader=reader.key):
+                self.assertIn(expected, self.lines(reader))
 
 
 class TestMoveLines(_Readers, EvenniaCommandTest):

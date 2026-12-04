@@ -1,0 +1,41 @@
+# ML-T8 -- a creature's Evade and Combat Actions (Close Combat decomposition
+# §7; ML2).
+# Run: python3 tools/mutate.py tools/mutants/ml_t8.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM24 1 -- the bare creature: with autocreate at Evennia's default the
+#          read writes a row holding None. The rabbit's row is written at
+#          spawn either way, and its test reads the row, not the field.
+#   MLM25 1 -- the spawned rabbit: 30, the hunt's value, where the hawk's 90
+#          stands. The bare creature has no prototype.
+# Run (2026-11-30): MLM24 1, MLM25 1, as predicted; baseline 2 OK.
+# One mutant per field: MLM24 on `combat_actions`, MLM25 on `evade`, so a
+# test that read one field alone would leave one alive. No mutant on the 4
+# (the task names two; the rabbit's test reads it).
+
+modules = [
+    "tests.test_melee_creature",
+]
+
+[[mutant]]
+id = "MLM24"
+file = "typeclasses/creatures.py"
+old = '''    combat_actions = AttributeProperty(default=None, autocreate=False)
+'''
+new = '''    combat_actions = AttributeProperty(default=None)
+'''
+expect = [
+    "test_the_class_answers_none_and_a_read_writes_no_row",
+]
+
+[[mutant]]
+id = "MLM25"
+file = "world/prototypes.py"
+old = '''    "evade": 90,
+'''
+new = '''    "evade": 30,
+'''
+expect = [
+    "test_the_rabbit_has_the_hawks_row",
+]

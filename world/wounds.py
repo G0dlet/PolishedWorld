@@ -80,6 +80,12 @@ _STATE_WEIGHT = {DISABLED: 1, MAIMED: 2, SEVERED: 3}
 # Wound gives it in place of *maimed* (WO2); off, every Major Wound maims.
 SEVERED_ENABLED = False
 
+# ML15 (Combat Design §4.16): -20 % to every physical test for each maimed
+# head, chest or abdomen, until surgery -- the book's figure for a held
+# head or torso (*Entangle*, *Unarmed Combat*). The project's construction;
+# read in `Character.physical_modifier()`.
+VITAL_MAIMED_PENALTY = -20
+
 # A wound's unconsciousness (WN-T9; OQ-WN5's lines, Adam 2026-11-23). Room
 # lines name the body through `$You()`, as the collapse's do (world/fatigue.py).
 KNOCKED_OUT = "The pain closes over you, and the world goes dark."
@@ -96,6 +102,10 @@ OUT_COLD = "You lie senseless where you fell."
 CLOCK_START = "Blood comes fast, and it will not stop on its own."
 CLOCK_OUT = "The cold spreads from the wound, and you stop fighting it."
 CLOCK_OUT_ROOM = "$You() gives a last shudder and is still."
+# What a running clock forbids (ML14; Close Combat ML-T23): `attack`, `hunt`,
+# `work` and `craft` are refused with it, and an attack under way ends with
+# it. To the body alone; `status` already says *bleeding out*.
+BLEEDING_TOO_FAST = "You are bleeding too fast for that."
 
 # WN3: a minute is 60 real seconds. Not twelve combat rounds of CT2's
 # ROUND_SECONDS: that constant is the dial for a fight's text volume, and
@@ -387,14 +397,23 @@ def resilience_test(char, made):
     that made the wound (p. 145), the resisting side's modifier the whole of
     `char.physical_modifier()` read now (WN7, closing OQ-SC1).
 
-    Returns `opposed_against`'s dict whole, `resisting` included: that is
-    the winner's own `skill_check` dict WN8's improvement call will take
-    when it lands with ML. No improvement call is made here yet, and nothing
-    is pushed (the doors push nothing; WN-T4, choice A).
+    Returns `opposed_against`'s dict whole, `resisting` included, and one
+    key more, `improved`: Resilience's improvement call (WN8, landed with
+    ML-T13b). It lives here, so every later source of a wound gets it; only
+    a won test teaches, the winner's own `skill_check` dict -- `resisting`
+    -- being what is passed; `meaningful` stays True, each test costing a
+    Serious or Major Wound. `improved` is the engine's answer, or None for
+    a test lost or gated out. Nothing is pushed (the doors push nothing;
+    WN-T4, choice A): `melee._say` reads it from the door's answer (ML-T15).
     """
-    return opposed_against(
+    test = opposed_against(
         made, skill_base.value_of(char, "resilience"), char.physical_modifier()
     )
+    test["improved"] = (
+        char.attempt_skill_improvement("resilience", test["resisting"])
+        if test["resisted"] else None
+    )
+    return test
 
 
 def _wound(char, key, maximum, damage_now, amount, made, *, glancing):
@@ -465,9 +484,10 @@ def damage(char, amount, location, made=None):
     the wound it makes.
 
     The door behind `Character.apply_health_damage`, its one caller in
-    production; the writer runs the death and pushes (tests/test_client_state
-    holds both). The place and the roll are checked first, before the amount
-    is looked at, so a wrong call fails on every call.
+    production; the writer runs the death, pushes (tests/test_client_state
+    holds both) and returns this answer (Close Combat MLD8). The place and
+    the roll are checked first, before the amount is looked at, so a wrong
+    call fails on every call.
 
     `ALL` adds the amount to every location, a limb stopping at its maximum
     (Hit Points 0, WO7; a limb already past it from a blow keeps what it
@@ -870,21 +890,20 @@ def _unconscious_record(char):
     return dict(stored)
 
 
-def unconscious(char):
+def lies_senseless(char):
     """
-    True while a wound keeps the body out (WN-T9).
+    True while a wound keeps the body out: the stored time has not passed,
+    or it has and a clock is due (Close Combat ML-T6; ML16, MLD10).
 
-    Answered from the stored time, so nothing depends on the alarm having
-    fired: a time that has passed is cleared here, and the body comes to
-    (`_come_to`) -- the first reader after the time is the one that wakes it.
+    Only reads, in `holds_body`'s form: it is the short description's
+    question (`world.sdesc._wounds`), asked whenever anyone looks, and it
+    wakes and kills no one. A time that has passed with no clock due is
+    False here and the record is left for `unconscious`, the reader that
+    wakes. `holds_body` is not this question: it is True for a body awake
+    with a running clock, and False for one whose time has passed while a
+    clock is due.
 
-    Except while a clock is due: a body whose clock has run out is dying,
-    and it stays out until the clock's own alarm (`_clock_due`) kills it. A
-    survived vital Major Wound is out until its deadline (WN-T10, choice A),
-    so the waking and the death fall due together, and two alarms due
-    together fire in either order -- WN-T10's in-game check heard the body
-    come to before it died. Any location's clock counts, not only the one
-    that knocked the body out. Nothing is woken and nothing is killed here.
+    The one place the condition lives; `unconscious` asks it.
     """
     record = _unconscious_record(char)
     if record is None:
@@ -892,9 +911,31 @@ def unconscious(char):
     now = _now()
     if now < record["until"]:
         return True
-    if any(deadline <= now for deadline in clocks_of(char).values()):
+    return any(deadline <= now for deadline in clocks_of(char).values())
+
+
+def unconscious(char):
+    """
+    True while a wound keeps the body out (WN-T9); the one reader that wakes.
+
+    Whether the body is out is `lies_senseless`'s answer, from the stored
+    time, so nothing depends on the alarm having fired. When it is not and
+    a record is still stored, the time has passed: the record is cleared
+    here and the body comes to (`_come_to`) -- the first reader after the
+    time is the one that wakes it.
+
+    A clock that is due keeps the body out: a body whose clock has run out
+    is dying, and it stays out until the clock's own alarm (`_clock_due`)
+    kills it. A survived vital Major Wound is out until its deadline
+    (WN-T10, choice A), so the waking and the death fall due together, and
+    two alarms due together fire in either order -- WN-T10's in-game check
+    heard the body come to before it died. Any location's clock counts, not
+    only the one that knocked the body out. Nothing is killed here.
+    """
+    if lies_senseless(char):
         return True
-    _come_to(char)
+    if _unconscious_record(char) is not None:
+        _come_to(char)
     return False
 
 
@@ -959,7 +1000,8 @@ def holds_body(char):
     True while a wound holds the body in the world: a running clock, or a
     wound's unconsciousness whose time has not passed (WN4; OQ-WN6). Only
     reads -- it is `is_statue`'s question, asked while others look, and it
-    wakes and kills no one (Wounds WN-T10, choice C).
+    wakes and kills no one (Wounds WN-T10, choice C). What others see of
+    the body is `lies_senseless`'s question, not this one.
     """
     if clocks_of(char):
         return True
@@ -978,6 +1020,28 @@ def clocks_of(char):
     if not isinstance(stored, Mapping):
         return {}
     return {key: float(value) for key, value in stored.items() if value is not None}
+
+
+def out_of_the_fight(char):
+    """
+    True while any location's clock runs: the body may not attack, hunt,
+    work or craft, and an attack under way ends (ML14, closing OQ-HL3;
+    Close Combat ML-T23). It still defends, walks, speaks and treats
+    itself (HL8). The ban follows the clock and not the state: once the
+    clock is stopped the location is *maimed*, and its own rule stands
+    (ML15, GR22).
+
+    Only reads, in `lies_senseless`'s form, and wakes no one. *A conscious
+    body* is the callers' order, not a question here: the commands ask
+    `refuse_if_collapsed` first, and the beat `is_helpless()`, so a body a
+    wound keeps out is told it lies senseless, or its fight ends in
+    silence, before this is asked. A clock past its deadline and held by a
+    treatment (HL4) still runs.
+
+    Returns:
+        bool
+    """
+    return bool(clocks_of(char))
 
 
 def start_clock(char, location):

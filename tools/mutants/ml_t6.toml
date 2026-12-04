@@ -1,0 +1,101 @@
+# ML-T6 -- the wound word (Close Combat decomposition §6; ML16, MLD10).
+# Run: python3 tools/mutate.py tools/mutants/ml_t6.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   MLM15 1 -- the look that wakes no one: the record is cleared and the
+#          body comes to.
+#   MLM16 1 -- the chain's first step, a body out with a clock running,
+#          reads *bleeding*.
+#   MLM17 1 -- the starved body, every location at a Serious Wound, reads
+#          *wounded*.
+#   MLM18 1 -- the disabled limb, its left_leg subTest.
+#   MLM19 1 -- the chain's third step, a maimed and a disabled location,
+#          reads *wounded*.
+# Each breaks one property, and only the test written for it holds that
+# property: MLM16 and MLM19 need two states at once, which only the chain has.
+# No mutant on `wounds.lies_senseless`: TestTheReader and
+# tests.test_wound_unconscious, through `unconscious`, hold it.
+
+modules = [
+    "tests.test_melee_wound_word",
+]
+
+[[mutant]]
+id = "MLM15"
+# The reader that wakes asked in its place.
+file = "world/sdesc.py"
+old = '''    if wounds.lies_senseless(char):
+        return SENSELESS_WORD
+'''
+new = '''    if wounds.unconscious(char):
+        return SENSELESS_WORD
+'''
+expect = [
+    "test_a_look_wakes_no_one",
+]
+
+[[mutant]]
+id = "MLM16"
+# The clock read before the senseless body.
+file = "world/sdesc.py"
+old = '''    if wounds.lies_senseless(char):
+        return SENSELESS_WORD
+    if wounds.clocks_of(char):
+        return BLEEDING_WORD
+'''
+new = '''    if wounds.clocks_of(char):
+        return BLEEDING_WORD
+    if wounds.lies_senseless(char):
+        return SENSELESS_WORD
+'''
+expect = [
+    "test_the_heavier_first",
+]
+
+[[mutant]]
+id = "MLM17"
+# The bare wound level read: `report` lists every location at a Serious Wound.
+file = "world/sdesc.py"
+old = '''    if states:
+        return WOUNDED_WORD
+'''
+new = '''    if states or wounds.report(char):
+        return WOUNDED_WORD
+'''
+expect = [
+    "test_a_starved_body_shows_nothing",
+]
+
+[[mutant]]
+id = "MLM18"
+# *limping* for a leg.
+file = "world/sdesc.py"
+old = '''    if states:
+        return WOUNDED_WORD
+'''
+new = '''    if states:
+        legs = [key for key in wounds.states_of(char) if key.endswith("_leg")]
+        return "limping" if legs else WOUNDED_WORD
+'''
+expect = [
+    "test_a_disabled_limb_reads_wounded",
+]
+
+[[mutant]]
+id = "MLM19"
+# The lighter state before the heavier.
+file = "world/sdesc.py"
+old = '''    if states & {wounds.MAIMED, wounds.SEVERED}:
+        return MAIMED_WORD
+    if states:
+        return WOUNDED_WORD
+'''
+new = '''    if wounds.DISABLED in states:
+        return WOUNDED_WORD
+    if states:
+        return MAIMED_WORD
+'''
+expect = [
+    "test_the_heavier_first",
+]

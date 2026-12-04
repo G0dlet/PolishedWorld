@@ -21,10 +21,22 @@ since its last run (`survival_ticker._tick_game_seconds`). Seconds collect in
 carried. Nothing accrues while Starving or Dehydrated (p. 90), and the counter
 is zeroed at full health, so an old surplus never heals a new wound at once.
 
+A fight heals a row lower (Combat Design ML20; core p. 87, *anything
+strenuous*): a body stamped by `gear.mark_combat` within the span a call
+adds -- its game seconds over `settings.TIME_FACTOR`, the real seconds the
+stamp is in -- heals that span on the row below its own. The span's seconds
+are scaled by the two rows' book intervals before they join the counter
+(Close Combat MLD9), so the counter is always in the body's own row's
+seconds and a carried remainder is never valued again by another row. The
+lowest row has none under it and heals as it does. A creature is not read
+here: it heals by its anchor (CE11), and nothing stamps it (ML13).
+
 This module is the one writer of health upward by natural healing; damage
 stays at `Character.apply_health_damage`. It writes no activity-log line:
 healing is not an economic event (SL6).
 """
+
+from django.conf import settings
 
 from world import client_state, skill_base, wounds
 from world.survival_buffs import Dehydrated, Starving
@@ -71,6 +83,27 @@ def book_interval_for(resilience):
         if resilience <= top:
             return hours * HOUR
     return FASTEST_HOURS * HOUR
+
+
+def book_interval_below(resilience):
+    """
+    Game seconds per hit point on the book's row below a Resilience value's
+    own (p. 86): the row a fight heals by (ML20, MLD9). Read by position,
+    so the fastest row's is the last printed one.
+
+    Args:
+        resilience (int or float): the Resilience value.
+
+    Returns:
+        int or None: seconds of game time per hit point; None on the lowest
+            row, which has none under it.
+    """
+    below = None
+    for top, hours in ROWS:
+        if resilience <= top:
+            return below
+        below = hours * HOUR
+    return below
 
 
 def interval_for(resilience):
@@ -121,7 +154,11 @@ def accrue(char, game_seconds):
       1. Starving or Dehydrated: nothing is added, and what the counter
          already holds is kept (the time is lost, not the progress).
       2. At full health the counter is zeroed and nothing is granted.
-      3. Whole intervals become points, capped at the room left below max;
+      3. A body that fought within the span (`gear.fought_since`, the span
+         in real seconds) has the seconds scaled to its own row from the
+         row below -- `seconds * own // below`, the book's intervals --
+         before they are added (ML20, MLD9). The lowest row is not scaled.
+      4. Whole intervals become points, capped at the room left below max;
          the remainder is carried. Reaching max zeroes the counter (2's rule,
          applied at once).
 
@@ -135,11 +172,19 @@ def accrue(char, game_seconds):
 
     Args:
         char (Character): the character.
-        game_seconds (int): game seconds since the last call for them.
+        game_seconds (int): game seconds since the last call for them; over
+            `settings.TIME_FACTOR`, the real seconds a fight is looked for in.
 
     Returns:
         int: hit points granted (0 or more).
     """
+    # Imported here, not at the top: the survival tick loads this module while
+    # Evennia is still starting (`at_server_startstop`, before `default_cmds`
+    # exist, evennia/__init__.py:292 against :404), and `world.gear` imports
+    # the clothing contrib, whose cmdset is built from `default_cmds` at import
+    # (clothing.py:702). `world.garment_wear` imports it the same way.
+    from world import gear
+
     room = wounds.room_to_heal(char)
     if room is None or is_blocked(char):
         return 0
@@ -150,7 +195,12 @@ def accrue(char, game_seconds):
     if res is None:
         return 0
     interval = interval_for(res)
-    progress = (char.db.heal_progress or 0) + max(0, int(game_seconds))
+    seconds = max(0, int(game_seconds))
+    if gear.fought_since(char, seconds / settings.TIME_FACTOR):
+        below = book_interval_below(res)
+        if below is not None:
+            seconds = seconds * book_interval_for(res) // below
+    progress = (char.db.heal_progress or 0) + seconds
     whole, remainder = divmod(progress, interval)
     points = min(whole, room)
     if points <= 0:

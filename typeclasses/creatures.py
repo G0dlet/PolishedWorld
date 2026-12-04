@@ -10,7 +10,9 @@ from a combat system that does not exist yet.
 A Creature carries the data the downstream tasks read:
 
     siz              -- Mongoose Legend SIZ; scales harvest yield (H4).
-    natural_ap       -- natural armour, reserved for a future combat/skinning axis.
+    natural_ap       -- natural armour, the same at every location; the fight
+                        reads it through `armour_at`, by
+                        `creature_wounds.armour_points_of` (CE9, MLD8).
     harvest_template -- key into the harvest tables (H4.2); decides which parts
                         its corpse yields.
     flee_skill       -- opposed value the hunt check rolls against (H2.2).
@@ -18,6 +20,20 @@ A Creature carries the data the downstream tasks read:
                         creature that has none and cannot be hurt (CE3, CE13).
     resilience       -- set only where the book's row leaves CON x 3 + 10
                         (CE7). Both are read through world.creature_wounds.
+    evade            -- Evade %, the creature's defence in close combat.
+    combat_actions   -- Combat Actions, the size of its pool. Both are set
+                        by the prototype and None for a creature that does
+                        not defend (Close Combat ML2); the fight reads them
+                        through `evade_value` and `combat_actions_max`
+                        (ML-T9), the hunt never does.
+
+What the fight asks a body (Close Combat MLD8) a creature answers by a
+character's names: `armour_at`, `evade_value`, `combat_actions_max`,
+`is_helpless` (OUT or DYING), `physical_modifier` (0), and `note_fought`
+and `attempt_skill_improvement`, which do nothing here -- a creature is
+not stamped and has no skills to improve. `world/melee.py` never asks for
+the class (tests/test_melee_census.py). `attack` asks `is_body` first,
+True here and on a character, False on everything else (ML-T14b).
 
 What the creature's hurt stores -- `general_damage` and `damage_source` --
 is not declared here: world.creature_wounds owns it, writes it only in its
@@ -37,7 +53,7 @@ from evennia.objects.objects import DefaultObject
 from .objects import ObjectParent
 from evennia.utils.create import create_object
 
-from world import creature_wounds, gametime_utils
+from world import body, creature_wounds, gametime_utils, melee, names
 from typeclasses.corpse import Corpse
 
 
@@ -68,6 +84,14 @@ class Creature(ObjectParent, DefaultObject):
     con = AttributeProperty(default=None, autocreate=False)
     resilience = AttributeProperty(default=None, autocreate=False)
 
+    # --- Close combat (Close Combat ML2) -------------------------------------
+    # autocreate=False for the reason `con` has it: None is the answer -- a
+    # creature without them does not defend (ML-T9) -- so a read must not
+    # write a row. Only the prototype writes them. `flee_skill` is the
+    # hunt's and stays apart (CE10).
+    evade = AttributeProperty(default=None, autocreate=False)
+    combat_actions = AttributeProperty(default=None, autocreate=False)
+
     def at_object_creation(self):
         """Lock the creature so it cannot be picked up, given, or traded."""
         super().at_object_creation()
@@ -89,6 +113,153 @@ class Creature(ObjectParent, DefaultObject):
         if not line:
             return base
         return f"{base}\n\n{line}" if base else line
+
+    def name_in_sentence(self, looker=None, **kwargs):
+        """
+        This creature's name inside a sentence, as `looker` reads it: *the
+        rabbit* (Close Combat MLD11). The definite article, because the body
+        is already in the scene the line tells of; not Evennia's
+        `get_numbered_name`, which gives *a rabbit*. A creature with a name
+        of its own would need an override; none exists. For a `mapping`,
+        hand `world.names.InSentence(self)`. Reads nothing else.
+
+        Args:
+            looker (Object, optional): who reads the sentence.
+
+        Returns:
+            str: the name with its article.
+        """
+        return f"the {self.get_display_name(looker, **kwargs)}"
+
+    # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
+    # A character answers the same questions by the same names, so
+    # `world/melee.py` never asks which kind of body it holds (the census in
+    # tests/test_melee_census.py). What only a character has -- the stamp,
+    # the improvement -- is here too, and does nothing.
+
+    def armour_at(self, location):
+        """
+        The Armour Points that protect one Hit Location: the creature's
+        natural armour, the same at every location, through its one reader
+        `creature_wounds.armour_points_of` (CE9; MLD8). The location is
+        checked as `gear.armour_at` checks a character's, so a wrong call
+        fails on either body.
+
+        Args:
+            location (str): a key of `body.LOCATIONS`.
+
+        Returns:
+            int: 0 or more.
+
+        Raises:
+            ValueError: for a location the body does not have.
+        """
+        if location not in body.LOCATIONS:
+            raise ValueError(
+                f"unknown Hit Location {location!r}; expected one of {body.LOCATIONS}"
+            )
+        return creature_wounds.armour_points_of(self)
+
+    def evade_value(self):
+        """
+        Evade %, the field the prototype sets (ML2; MLD8).
+
+        Returns:
+            int or None: None for a creature that does not defend; its pool
+                is 0, and the fight never asks.
+        """
+        return self.evade
+
+    def combat_actions_max(self):
+        """
+        The size of the creature's pool: its `combat_actions` field, the
+        book's printed row and never the characteristics' rule (ML2; ML-T8).
+        A creature without `evade` or `combat_actions` does not defend.
+
+        Returns:
+            int: 0 when either field is None.
+        """
+        if self.evade is None or self.combat_actions is None:
+            return 0
+        return self.combat_actions
+
+    def at_pre_move(self, destination, move_type="move", **kwargs):
+        """
+        A creature that walks out under attack takes every attacker's free
+        exchange (SR3, Close Combat ML-T24), as a character does; one that
+        falls stays. Only a traverse: the hunt's flight moves with
+        `move_hooks=False` and never reaches this, and a teleport is free.
+        """
+        if move_type == "traverse" and not melee.disengage(self):
+            return False
+        return super().at_pre_move(destination, move_type=move_type, **kwargs)
+
+    def is_helpless(self):
+        """
+        Whether a blow at the creature is a critical with no roll (HB1;
+        MLD8): its stored state lies senseless, OUT or DYING (CE6, CE8).
+        The kind alone is read, as `hurt_of` reads it for `look`, so the two
+        agree; a STANDING creature at 0 or below is on its feet. It writes
+        nothing.
+
+        Returns:
+            bool: False for a creature without a state, or without CON.
+        """
+        state = creature_wounds.state_of(self)
+        return state is not None and state["kind"] in (
+            creature_wounds.OUT, creature_wounds.DYING
+        )
+
+    def is_body(self):
+        """
+        Whether a fight can meet this: a creature is a body (Close Combat
+        ML-T14b). `attack` asks the target, never its class; `ObjectParent`
+        answers False for everything else.
+
+        Returns:
+            bool: True.
+        """
+        return True
+
+    def physical_modifier(self):
+        """
+        The modifier on the creature's physical tests: 0 (MLD8). It has no
+        load, no fatigue gauge and no maimed location.
+
+        Returns:
+            int: 0.
+        """
+        return 0
+
+    def note_fought(self):
+        """
+        Nothing: a creature is not stamped (ML13). It heals from its anchor
+        (CE11), and nothing reads a stamp on it (MLD9).
+        """
+        return None
+
+    def rolls_fumble_table(self):
+        """
+        Nothing is rolled: a creature's fumble is a plain failure (ML9). Its
+        table is the book's Natural Weapons Fumbles, which speak of limbs and
+        are DR's; the day DR builds it, this reader changes its answer and
+        `world/melee.py` does not change.
+
+        Returns:
+            bool: False.
+        """
+        return False
+
+    def attempt_skill_improvement(self, skill_key, outcome, meaningful=True):
+        """
+        Nothing: a creature has no skills to improve (ML20; MLD8). The
+        signature is `Character.attempt_skill_improvement`'s, so the fight
+        calls both alike.
+
+        Returns:
+            None: as a character's gated-out attempt answers.
+        """
+        return None
 
     def apply_health_damage(self, amount, *, location, source=None, made=None):
         """
@@ -149,14 +320,18 @@ class Creature(ObjectParent, DefaultObject):
         location = self.location
         if location:
             if killer:
-                # The killer per reader (Names NM-T10); the creature by key,
-                # one name for every reader, as its corpse is.
+                # The killer per reader (Names NM-T10); the creature through
+                # `names.InSentence`, the rabbit with its article (MLD11). Its
+                # corpse keeps the key.
                 location.msg_contents(
-                    f"$You() fells {self.key}.", from_obj=killer, exclude=[killer]
+                    "$You() fells $you(creature).", from_obj=killer, exclude=[killer],
+                    mapping={"creature": names.InSentence(self)},
                 )
-                killer.msg(f"You fell {self.get_display_name(killer)}.")
+                killer.msg(f"You fell {self.name_in_sentence(killer)}.")
             else:
-                location.msg_contents(f"{self.key} dies.")
+                location.msg_contents(
+                    "$You(creature) dies.", mapping={"creature": names.InSentence(self)}
+                )
 
         # Spawn the harvestable corpse BEFORE deleting the creature, copying
             # the data H4 needs to compute yields. death_time uses the SAME
