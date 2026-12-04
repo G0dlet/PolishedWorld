@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 134 · 2026-12-04** — **two entries decided and placed, one rewritten, one added, two annotated**, docs only, in the commit that decomposes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 1; eight locks, DL1–DL8, Adam, one at a time), with roadmap Rev 99, Combat Design Rev 22 and README Rev 116. BACKLOG was searched first for the slice's names — DL, *`CoinPile`*, *coin*, *Stage 5 kickoff* — in every *Trigger* and *Status* line (lessons 238, 408); the two entries the slice map gave the slice were read whole before a lock was proposed, which is what the map's row 10 asked for. ***⚠️ `CoinPile` vs the corpse's atomic content delete*** keeps its rule and loses its destination: **DL1 (Adam's decision) leaves the pile, and the items, in the room where the body crumbled**, and the rule — currency is never deleted by any cleanup path — is held by the pile's own `at_object_delete`, which hands the coin to the Treasury before the pile can be deleted; the code is decomposed as DL-T1–DL-T5. ***`copper` is both a material and a denomination*** → **DECIDED** by DL5: the pile is `coins` and answers to no denomination, so nothing is renamed. ***Per-item corpse decay*** is **rewritten** as ***Decay for an item that lies***: the body's end no longer deletes what it held, so this entry is no longer a refinement of a sink but the sink itself (Combat Design OQ-DL1). **Added** (*Currency*): ***Coin laid down by hand, coin in a container, and what coin weighs*** — what DL3 and DL6 left out, which Adam wants later, BLOCKED on the bank's design. **Annotated:** *Bank / post office* (what DL leaves to it; its block lifts at DL's merge) and *Player shops and market stalls* (its second open point leaned on a sweep that DL1 changed). No entry closed.
 > **Rev 133 · 2026-12-04** — **five entries DONE, seven annotated, eleven added**, docs only, in the commit that closes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31, ML-T27b; merged as `bdf70be`, PR #40, tagged `alpha-20261204`). BACKLOG was searched first for the slice's names — ML, ML-T, *close combat*, *combat*, *Stage 5* — in every *Trigger* and *Status* line (lessons 238, 408), and each entry ML built was read in the code before it was closed. **DONE:** *Natural healing: the row lost to strenuous activity* (ML-T7), *Others cannot tell a body lies senseless* for a wound (ML-T6; fatigue's half stays BLOCKED), *`sheet` and `skills` give a skill's name 14 characters* (ML-T10), *A statue's name takes no article in a sentence* (ML-T4), *A staff `#dbref` begins a treatment across rooms* (ML-T16). **Annotated:** *A multimatch lists every candidate as 1- and hides the caller* (half taken), *When the closed alpha opens* (ten of fourteen, `alpha-20261204`), *A second species worth fighting* (its Trigger's second half fired), *What a looker reads of a dressed and armed body* (two lines seen at ML-T26), *The runbook's older §7 lines carry `;`* (the haven's lines not run at work, and line 511), *A collapsed body's instant commands* (`hunt` refuses, ML-T23), *Hero Points in a persistent world* (a pointer). **Added:** *No line says when a Hero Point is spent on* Glancing Blow; *`world/melee.py` reaches `typeclasses/characters.py` through `world/names.py`, and back*; *The beat's `not target.pk` stands beside the room test*; *A body's and a statue's name carry the owner's live state word*; *A manoeuvre's words*; *Hit Ally has no ally until player against player opens*; *A stopped chore, craft or treatment tells only the one who stops*; *A new, tired character who wounds itself seldom binds the wound*; *The work database's bodies tire to a collapse within about an hour* (cause not read); *No census holds a creature's `evade` and `combat_actions` together*; *Close combat's small remnants*. No entry's decision is changed.
 > **Rev 132 · 2026-11-30** — **one entry added**, docs only, with Close Combat Decomposition Rev 2 (ML-T1's *Shipped* line) and README Rev 111: *A stabilised limb is refused as tended, not as maimed* (Health & Injury), found at ML-T1's STOPP 0 and run in the sandbox. BACKLOG was searched on `tended` and `surgeon` before it was added; no entry held it.
 > **Rev 131 · 2026-11-29** — **nine entries annotated, one added**, docs only, in the commit that decomposes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 1, choices MLD1–MLD12; Combat Design Rev 20, Combat Decomposition Rev 31, README Rev 110). The five entries the handoff named were read whole before the first choice, and BACKLOG was searched on the names the decomposition gives (lessons 238, 408, 524): `melee`, `tactics`, `stop`, `MLD`, `name_in_sentence`, *Knife and Shield*, *senseless* and `refuse_if_collapsed`. **Annotated:** *Armour's warmth in the comfort bands* (the trigger fired and is re-armed for DR), *What a looker reads of a dressed and armed body* (not taken; ML-T25 adds a third line), *`sheet` and `skills` give a skill's name 14 characters* (SCHEDULED, ML-T10), *A statue's name takes no article in a sentence* (decided by a method on the body; SCHEDULED, ML-T4), *A multimatch lists every candidate as 1- and hides the caller* (the caller left out for three commands; the numbering stays), *Natural healing: the row lost to strenuous activity* (BLOCKED → SCHEDULED, ML-T7), *Others cannot tell a body lies senseless* (the word and its reader, ML-T6; fatigue's half stays) *A collapsed body's instant commands* (`hunt` is still let through, and ML-T23 refuses it) and *A staff `#dbref` begins a treatment across rooms* (built in ML-T16). **New, in the section of *A practice target players make and strike*:** ***A knife beside a shield is a style with no second hand***.
@@ -1554,14 +1555,34 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Creature Harvesting design chat, 2026-11-25 (Rev 125).
 - **Status:** OPEN
 
-### Per-item corpse decay
-- **What:** Independent decay timers per loot item, so loot lingers after the
-  corpse rots (leather before steel) instead of the current atomic delete.
-- **Why deferred:** Current `PlayerCorpse` deletes all loot at expiry; the
-  single expiry writer, `Corpse.crumble()` (Rev 44), makes per-item decay a
-  clean later addition: it would land there, once.
-- **Trigger:** None hard; a refinement on the closed H7 loop.
-- **Origin:** Hunting / H7 decomposition backlog.
+### Decay for an item that lies *(until Rev 134: Per-item corpse decay)*
+- **What:** An end for an item that lies on a floor: it wears away where it
+  lies, by what it is made of and by the weather over it (leather before
+  steel; rain and summer faster, as a body's decay already reads them).
+- **Why it is no longer a refinement (2026-12-04, Stage 5 slice DL, lock DL1 —
+  Adam's decision):** until DL a body that crumbled deleted everything it
+  held, and that delete was the game's one sink for an item nobody uses. DL1
+  takes it away: the body leaves what it held in its room, so that players
+  find treasure where others died. Adam: the items' sink is to be wear, and
+  weather on what lies out. Wear by use exists for tools, garments and weapons
+  (`condition`); nothing wears a thing that only lies, and a raw material has
+  no wear at all. **Until this is built an item on a floor has no end** —
+  taken knowingly, with only test players in the world.
+- **Why deferred:** It is a system of its own — which items decay and how
+  fast, what a room's shelter does, whether a container protects — and its
+  inputs (weather on items) are not designed. `Corpse.crumble()` is still the
+  one expiry writer for a body; this entry no longer lands there, since after
+  DL-T5 the body deletes nothing but itself.
+- **Constraints set with the decision:** currency never decays (Economic
+  Philosophy §5); a `CoinPile` is not an item and is passed over. The sweeper
+  NPC decides no deletion (*Ambient sweeper NPC*, *Rejected scope*), so it is
+  not this entry's answer.
+- **Trigger:** The design of weather on items — or sooner, if the alpha's
+  rooms fill: the Old Temple is where newcomers starve, and its floor gathers
+  what they leave (Coin Decomposition §10, 3). Stage 6's room recycling asks a
+  neighbouring question and does not answer this one (Combat Design OQ-DL2).
+- **Origin:** Hunting / H7 decomposition backlog, as a refinement; made the
+  sink by DL1 (2026-12-04). Combat Design OQ-DL1.
 - **Status:** OPEN
 
 ### ⚠️ `CoinPile` vs the corpse's atomic content delete
@@ -1617,7 +1638,33 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   prototype when Stage 5 writes it and carries `enc` by AD8's rule like any
   other; the wallet integer weighs nothing. Coin ENC is therefore Stage 5's
   field, not the weight feature's.
-- **Status:** DECIDED (roadmap Rev 26) · code SCHEDULED (Stage 5, with `CoinPile`)
+- **Annotation (2026-12-04, Stage 5 slice DL — decomposed in
+  `docs/PolishedWorld_Coin_Decomposition.md` Rev 1; this entry was read whole
+  before DL1):** **the rule stands; where an abandoned pile goes is changed
+  (DL1, Adam's decision; roadmap Rev 99).** A body that crumbles **leaves the
+  pile in its room, with the items it held**, free for anyone. The *Decision*
+  above retired *move it to the room* because a pile on a floor could be
+  deleted by a cleanup that did not know of it. That reason is answered and not
+  set aside: Evennia asks an object before it is deleted (`at_object_delete`;
+  `False` stops `delete()`, `objects/objects.py:1552`), so **the pile itself
+  hands its coin to the Treasury before it can be deleted**, whoever deletes it,
+  and refuses to be deleted when no Treasury is found (DL7). The rule is held
+  by the object, so Stage 6's recycling inherits it without knowing of it; the
+  Treasury is the last resort and not the first. A probe showed the hazard this
+  entry named, as the audit sees it: a pile deleted while holding 500 leaves
+  `delta −500`, `ok False`. **The *ledger entry*** is a line in the activity
+  log, kind `sweep`; the currency ledger still holds mint and burn alone (DL4,
+  S4-4). **Gear:** the last sentence of the *Decision* — the atomic delete of
+  everything else stands as the loot sink — is **replaced**: the items are
+  left with the pile, and what ends an item that lies is *Decay for an item
+  that lies*, above. **The annotation of 2026-10-26 is superseded** (DL6): a
+  pile is no item prototype and has no `enc`. **The *Trigger*'s addresses
+  stand, with one more prose site:** the slice counts seven, in five files —
+  the three this entry names, the crumble line, `help death`'s *is lost*,
+  `at_character_death()`'s docstring and `wallet`'s help. **Not in the slice:**
+  coin laid down by hand (DL3) — *Coin laid down by hand, coin in a container,
+  and what coin weighs*, under *Currency*.
+- **Status:** DECIDED (roadmap Rev 26, changed at Rev 99 by DL1) · code SCHEDULED (Stage 5 slice DL, DL-T1–DL-T5 on `feature/coin`; not started)
 
 ### ⚠️ Corpse expiry fires only on direct interaction — and its two writers disagree
 - **What:** Expired corpses are removed only when a player interacts with the
@@ -5693,7 +5740,23 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   distinctly (`copper coin`), or lean on search-multimatch UX (§12 of the
   Evennia Reference).
 - **Origin:** Stage 4 A.1 review; flagged in session before A.2.
-- **Status:** SCHEDULED (Stage 5, with `CoinPile`)
+- **Decision (2026-12-04, Stage 5 slice DL, lock DL5 —
+  `docs/PolishedWorld_Coin_Decomposition.md` Rev 1; this entry was read whole
+  first):** **none of the three.** The pile is named for what it is: its key
+  is `coins`, shown as *a pile of coins*, with the aliases `coin` and `pile`,
+  and it answers to no denomination. A pile is a sum shown in gold, silver and
+  copper together and is always taken whole (DL3), so nothing about it is
+  `copper` more than `gold`. `get copper` is then always the metal and
+  `get coins` always the money; the two objects this entry's *Trigger* feared
+  never answer to one word, and the metal, the registry and the recipes are
+  not touched. `coins` was kept free for this (`commands/default_cmdsets.py`,
+  the comment at `CmdWallet`). The metal is still `BLOCKED` in
+  `world/material_registry.py`, so neither side of the collision exists in
+  play today. **What stays open** is this entry's question for a coin a player
+  lays down by amount — `drop 5 copper` against `drop 2-copper` — which the
+  slice does not build: *Coin laid down by hand, coin in a container, and what
+  coin weighs*, below.
+- **Status:** DECIDED (DL5) · code SCHEDULED (Stage 5 slice DL, DL-T1 on `feature/coin`; not started)
 
 ### Upstream `TradeHandler.finish()` is not safe to call twice
 - **What:** The contrib's cleanup nulls `part_a_offers` / `part_b_offers` but
@@ -5764,7 +5827,58 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   *secondary* signal and must be answered with this, never by widening `pay`.
 - **Origin:** Stage 4 B.2 design session (2026-07-30); the rejection of remote
   payment is recorded in the Currency decomposition Rev 4.
+- **Annotation (2026-12-04, Stage 5 slice DL decomposed —
+  `docs/PolishedWorld_Coin_Decomposition.md` Rev 1):** the block lifts when
+  DL is merged, not before; the Status stands until then. Two things the
+  design of this entry now meets. **The risk it prices is larger than this
+  entry assumed:** coin and gear are no longer destroyed when a body
+  crumbles — they lie where the body lay, for anyone (DL1) — so what is
+  carried into danger and lost is found by somebody. **And three questions
+  are parked here:** `drop <amount>`, coin in a container, and whether coin
+  weighs — *Coin laid down by hand, coin in a container, and what coin
+  weighs*, below — the first of which is a way to store coin that costs no
+  journey.
 - **Status:** BLOCKED (Stage 5 `CoinPile`)
+
+### Coin laid down by hand, coin in a container, and what coin weighs
+- **What:** Three things Stage 5's slice DL leaves out, which Adam wants later
+  (2026-12-04): (1) **`drop <amount>`** — a player lays a pile on the floor;
+  (2) **coin in a container** — `put 5 copper in chest`, a purse in a pack;
+  (3) **coin that weighs.**
+- **Why deferred:** DL builds the pile a death makes and nothing else (DL3):
+  a `CoinPile` lies in a body or in the room where a body crumbled, is taken
+  whole, and is never carried. The treasure in a dangerous cave needs no more.
+  Each of the three is a decision of its own, and they are one family:
+  1. **`drop <amount>` is storage that costs no journey.** *Bank / post
+     office* exists because carrying coin is a risk and avoiding it must cost
+     a trip. A pile laid down in an out-of-the-way room avoids it for nothing
+     but the risk of being found. That is to be weighed with the bank, not
+     before it.
+  2. **A `drop` of the game's own must tell coin from a thing.** `drop` is
+     Evennia's today. `offer` had this question and its first answer had to be
+     mended (*`copper` is both a material and a denomination*, the Names
+     note): `2-copper` is the second copper, `2 copper` is money. The same
+     rule, read from `SEARCH_MULTIMATCH_REGEX`, is the candidate.
+  3. **Part sums and merging.** A pile is always taken whole in DL, and two
+     piles in a room stay two. `drop <amount>` and `get <amount>` need a pile
+     that splits, and probably piles that join.
+  4. **A pile in a container breaks DL3's *never carried*,** and DL7's
+     `at_pre_move`, which lets a pile into a room, a body or a character and
+     nowhere else, is where it would open.
+  5. **Weight.** DL6: coin weighs nothing, in a pile as in the wallet, and
+     the weight reader passes a pile over. The day coin can lie in a pack that
+     is no longer obviously right. If coin is to weigh, the wallet must weigh
+     with it — else the weight vanishes when a pile is taken — which opens
+     WD7's first half and makes every `pay` and `work` a change of load. Heavy
+     coin is also a reason to want a bank. What *Legend* gives coin for ENC
+     has not been read.
+- **What does not change whichever way these go:** a pile holds a wallet of
+  its own (DL2), so the audit counts it wherever it lies; and a pile hands its
+  coin to the Treasury before anything can delete it (DL1).
+- **Trigger:** The design of *Bank / post office* — decided together.
+- **Origin:** Stage 5 slice DL's design, 2026-12-04 (DL3, DL6); Adam asked for
+  (1) and (2) to be kept for the bank.
+- **Status:** BLOCKED (the design of *Bank / post office*)
 
 ### `PAY_CONFIRM_THRESHOLD` — confirmation for large payments
 - **What:** An optional threshold above which `pay` asks for confirmation before
@@ -5831,6 +5945,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
      path (roadmap Rev 26), so `@economy audit` must count a till, and an
      abandoned stall's till goes to the Treasury with a ledger entry, as an
      abandoned `CoinPile` does.
+     *(2026-12-04, Stage 5 slice DL: an abandoned pile no longer does — it
+     lies where the body lay (DL1), and is swept only when something would
+     delete it, with a line in the activity log and none in the ledger
+     (DL4). What an abandoned till does is this entry's to decide. The audit
+     counts any holder of the `wallet` Attribute, a pile among them (DL2), so
+     a till with a wallet of its own is counted unchanged.)*
   3. **One buyer per item.** A purchase checks stock, price and the buyer's
      wallet and moves goods and coin in one call with no `yield` (S4-R1, as
      `pay`), so two buyers of the last item cannot both succeed.

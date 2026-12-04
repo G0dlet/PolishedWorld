@@ -1,5 +1,7 @@
 # PolishedWorld — In-game Currency Decomposition (Stage 4)
 
+> **Rev 9 · 2026-12-04** — **S4-3's destination is decomposed, and changed in one respect**, docs only, in the commit that decomposes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 1). A paragraph is added under S4-3. The hybrid stands as written — the wallet stays canonical, a `CoinPile` exists only outside a character, `wallet_delta + pile_amount == 0` — and DL2 gives it its form: the pile holds a wallet of its own behind `CurrencyHandler`, so the invariant is `transfer_to()`'s and needs no code. **What changes is Rev 8's last sentence:** a body that crumbles leaves its pile in the room (DL1); the Treasury receives a pile only when something would delete it. S4-1, S4-2, S4-4, S4-R1, S4-R2 and D6 are not touched.
+
 > **Rev 8 · 2026-10-17** — **S4-3 gains the destination it was staged towards.** The death-consequence policy (roadmap Rev 26) settles what the wallet does on death once `CoinPile` exists: it materialises *inside* the corpse, with the rest of the belongings; the owner has a grace window before anyone else may loot it; and a `CoinPile` that a cleanup would otherwise delete is transferred to the Treasury, logged — never destroyed. S4-3's Stage 4 behaviour (wallet retained) and its Stage 5 trigger are unchanged; the paragraph added says what Stage 5 builds *towards*, so that the hybrid-materialisation task is not designed against a guess. No other section changes.
 
 > **Rev 7 · 2026-08-03** — **Component E CLOSED** (E.1 `2c75877`, E.2 `8d189f5`; 316 tests green across `tests/`, 60 of them in `tests/test_barter_currency.py`, two-session in-game protocol passed). Five deviations across the two tasks, recorded on the task entries above; none touches a locked decision, and three of them are consequences of the spec rather than departures from it — allowing coin-only offers is what breaks upstream's `decline`, and owning the `status` *key* turned out not to mean owning the `status` *class*. **The two architectural choices worth carrying forward:** re-validation measures **gross** per side while settlement executes **net**, because "did you back what you promised" and "how little needs to move" are different questions and a single number cannot answer both; and `_finish_and_clear()` computes its completion test from the *same expression* upstream uses for `fin`, which makes "coin moves if and only if goods move" structural instead of a rule someone has to remember. ⚠️ **Two lessons.** First, **mutation testing earned its keep**: disabling the staleness guard failed four tests as designed, but two survived — and the reason they survived was that the `transfer_to`-failure branch, documented as *unreachable*, fired and held the line. The comment now says what was observed rather than what was assumed. Second, **this document referred to a commit that does not exist**: Rev 6 and §6/D.1 both cited `4eacc13` for D.1, a SHA that was rewritten before the push. Both are corrected to `a635e82`. A SHA in prose is a claim like any other and decays the same way. Also recorded: Evennia Reference **Rev 20** (§7 was not merely stale but actively wrong), `world/README_barter.md` rewritten, BACKLOG **Rev 17**, and `PolishedWorld_GameGold_Economy.md` **Rev 6**, which finally replaces the superseded `CurrencyHandler` sketch. Remaining doc debt: Economic Philosophy, Source/Sink Ledger, roadmap and docs/README, all due in Component F.3.
@@ -144,6 +146,20 @@ delete a `CoinPile`**: an expired corpse, or a recycled room, transfers the
 pile to the Treasury with a ledger entry through `world/currency.py` (S4-R2).
 Detail and the retired alternatives: `docs/BACKLOG.md`, *`CoinPile` vs the
 corpse's atomic content delete*.
+
+**Decomposed, and changed in one respect (2026-12-04, Stage 5 slice DL,
+`docs/PolishedWorld_Coin_Decomposition.md` Rev 1).** The pile is an object with
+a wallet of its own, as the Treasury is (DL2): a death is `transfer_to()` from
+the character to the pile and a taking is `transfer_to()` back, so nothing is
+minted, burned or logged (S4-1, S4-4), and `economy_log.audit()` counts a pile
+as it counts any holder of the `wallet` Attribute. Of this section's two cases
+the slice builds one: *dropped on death*. *Dropped on the ground* by hand waits
+for the bank's design (DL3). **The paragraph above is changed where it says an
+expired corpse transfers the pile to the Treasury:** the body leaves the pile
+in its room, with the items (DL1). The rule it served stands — no cleanup path
+may delete a `CoinPile` — and is kept by the pile itself, which hands its coin
+to the Treasury before it can be deleted. That hand-over is a transfer and is
+not in the ledger; it leaves a line in the activity log (DL4).
 
 ### S4-4 · Transaction log: mint and burn only
 
