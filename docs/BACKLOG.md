@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 136 · 2026-12-04** — **three entries DONE, two unblocked or narrowed, four annotated, two added**, docs only, in the commit that closes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 9, DL-T7b; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`). BACKLOG was searched first for the slice's names in every entry — DL, `CoinPile`, `coin`, `pile`, `crumbl`, `sweep`, `feature/coin` — thirty-one entries, most of them history. **DONE:** *⚠️ `CoinPile` vs the corpse's atomic content delete* (the guard, the crumble that leaves, the eight prose sites); *`copper` is both a material and a denomination* (DL5, built at DL-T1); *Two treasury tests…*, whose fix is merged now. **Status changed:** *Bank / post office* is OPEN — the block it named is gone, as its own annotation said it would be at the merge, and the slice map's row 14 listed that unblocking for the stage's close-out; *Player shops and market stalls* waits for the economy-milestone data alone. **Annotated:** *Decay for an item that lies* (the floors gather, and arrows in a body land here too), *Coin laid down by hand…* (the Housing till and the shops' till wait here), *`typeclasses/objects.py` points at a corpse line that moved* (the lock is at `corpse.py:374` now), *When the closed alpha opens* (eleven of fourteen, `alpha-20261204-2`). **Added:** *The room's line for `get … from` names the container as the taker sees it* (*UX & Item Identity*; Adam, 2026-12-04, found at DL-T6) and *Two comments speak of `CoinPile` as still to come* (*Currency*). Read and not changed: *The work database's bodies tire to a collapse* (DL-T6 measured nothing there). No entry removed.
 > **Rev 135 · 2026-12-04** — **one entry DONE**, docs only, on `main`: ***Two treasury tests assume the developer's settings match the shipped ones*** (*Tooling & Process*), fixed at Stage 5's slice DL's component boundary, where the work machine's full suite on `feature/coin` `407a0cb` (3562 tests, `TREASURY_DBREF = "#10"` set) failed exactly its two tests. The fix is on `feature/coin` (tree `ccaceae`), test files only, Adam's choice as recommended; four tests, not two, now force the unset default. BACKLOG was searched on `TREASURY_DBREF`, `secret_settings` and *two known* before the change was written: one entry holds it; the older *Shipped* and *Suite* lines that count *the two known FAILs* are history and stay. No other entry is touched.
 > **Rev 134 · 2026-12-04** — **two entries decided and placed, one rewritten, one added, two annotated**, docs only, in the commit that decomposes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 1; eight locks, DL1–DL8, Adam, one at a time), with roadmap Rev 99, Combat Design Rev 22 and README Rev 116. BACKLOG was searched first for the slice's names — DL, *`CoinPile`*, *coin*, *Stage 5 kickoff* — in every *Trigger* and *Status* line (lessons 238, 408); the two entries the slice map gave the slice were read whole before a lock was proposed, which is what the map's row 10 asked for. ***⚠️ `CoinPile` vs the corpse's atomic content delete*** keeps its rule and loses its destination: **DL1 (Adam's decision) leaves the pile, and the items, in the room where the body crumbled**, and the rule — currency is never deleted by any cleanup path — is held by the pile's own `at_object_delete`, which hands the coin to the Treasury before the pile can be deleted; the code is decomposed as DL-T1–DL-T5. ***`copper` is both a material and a denomination*** → **DECIDED** by DL5: the pile is `coins` and answers to no denomination, so nothing is renamed. ***Per-item corpse decay*** is **rewritten** as ***Decay for an item that lies***: the body's end no longer deletes what it held, so this entry is no longer a refinement of a sink but the sink itself (Combat Design OQ-DL1). **Added** (*Currency*): ***Coin laid down by hand, coin in a container, and what coin weighs*** — what DL3 and DL6 left out, which Adam wants later, BLOCKED on the bank's design. **Annotated:** *Bank / post office* (what DL leaves to it; its block lifts at DL's merge) and *Player shops and market stalls* (its second open point leaned on a sweep that DL1 changed). No entry closed.
 > **Rev 133 · 2026-12-04** — **five entries DONE, seven annotated, eleven added**, docs only, in the commit that closes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31, ML-T27b; merged as `bdf70be`, PR #40, tagged `alpha-20261204`). BACKLOG was searched first for the slice's names — ML, ML-T, *close combat*, *combat*, *Stage 5* — in every *Trigger* and *Status* line (lessons 238, 408), and each entry ML built was read in the code before it was closed. **DONE:** *Natural healing: the row lost to strenuous activity* (ML-T7), *Others cannot tell a body lies senseless* for a wound (ML-T6; fatigue's half stays BLOCKED), *`sheet` and `skills` give a skill's name 14 characters* (ML-T10), *A statue's name takes no article in a sentence* (ML-T4), *A staff `#dbref` begins a treatment across rooms* (ML-T16). **Annotated:** *A multimatch lists every candidate as 1- and hides the caller* (half taken), *When the closed alpha opens* (ten of fourteen, `alpha-20261204`), *A second species worth fighting* (its Trigger's second half fired), *What a looker reads of a dressed and armed body* (two lines seen at ML-T26), *The runbook's older §7 lines carry `;`* (the haven's lines not run at work, and line 511), *A collapsed body's instant commands* (`hunt` refuses, ML-T23), *Hero Points in a persistent world* (a pointer). **Added:** *No line says when a Hero Point is spent on* Glancing Blow; *`world/melee.py` reaches `typeclasses/characters.py` through `world/names.py`, and back*; *The beat's `not target.pk` stands beside the room test*; *A body's and a statue's name carry the owner's live state word*; *A manoeuvre's words*; *Hit Ally has no ally until player against player opens*; *A stopped chore, craft or treatment tells only the one who stops*; *A new, tired character who wounds itself seldom binds the wound*; *The work database's bodies tire to a collapse within about an hour* (cause not read); *No census holds a creature's `evade` and `combat_actions` together*; *Close combat's small remnants*. No entry's decision is changed.
@@ -1584,6 +1585,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   neighbouring question and does not answer this one (Combat Design OQ-DL2).
 - **Origin:** Hunting / H7 decomposition backlog, as a refinement; made the
   sink by DL1 (2026-12-04). Combat Design OQ-DL1.
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** DL is merged (`8a00fdd`), so from `alpha-20261204-2` a floor only gathers. At DL-T6 a crumbled body left its pile and a ring on Limbo's floor, for anyone. The Projectile note counted on the old sink for arrows left in a body (Projectile Design Rev 2), and they land here too. The System Map's *Known gaps* and the Source/Sink Ledger's Pillar-1 audit now name this as the gap.
 - **Status:** OPEN
 
 ### ⚠️ `CoinPile` vs the corpse's atomic content delete
@@ -1665,7 +1667,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   `at_character_death()`'s docstring and `wallet`'s help. **Not in the slice:**
   coin laid down by hand (DL3) — *Coin laid down by hand, coin in a container,
   and what coin weighs*, under *Currency*.
-- **Status:** DECIDED (roadmap Rev 26, changed at Rev 99 by DL1) · code SCHEDULED (Stage 5 slice DL, DL-T1–DL-T5 on `feature/coin`; not started)
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** **built.** The pile is `typeclasses/coin.py` (DL-T1, `0084eca`); its own `at_object_delete` hands the coin to the Treasury and writes a `sweep` line before any deletion, and refuses the deletion with no Treasury (DL-T2, `127f54d`); a death fills it in the body (DL-T4, `dd36146`); `Corpse.crumble()` moves what a body held, pile and items, to its room, and with no room deletes each, the pile through its guard (DL-T5, `026f2d8`). The eight prose sites say what is true — the *Trigger*'s three, the crumble line, `help death`'s *is lost*, `at_character_death()`'s docstring, `wallet`'s help, and an eighth found at DL-T5, a comment in `commands/hunting_commands.py`. In play: DL-T6's protocol, `@economy audit` *OK (delta 0)*.
+- **Status:** DONE (Coin DL-T1–DL-T5; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`)
 
 ### ⚠️ Corpse expiry fires only on direct interaction — and its two writers disagree
 - **What:** Expired corpses are removed only when a player interacts with the
@@ -2000,6 +2003,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Why deferred:** A comment, in code, found in a docs-only session; code does
   not change in a docs commit on `main`.
 - **Trigger:** The next code commit that touches `typeclasses/objects.py`.
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** DL moved the lock again: `get_from:corpse_grace()` is at `typeclasses/corpse.py:374` at `9627c1c`, and `typeclasses/objects.py:60` still names `corpse.py:278`. DL did not touch `typeclasses/objects.py`, so the trigger has not come.
 - **Origin:** Haven Decomposition HV-T7's STOPP 0, choice 8, 2026-11-27 (Rev
   127).
 - **Status:** OPEN
@@ -4511,6 +4515,34 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** half taken at ML-T16: `find_other` searches the room without the caller, so a word the caller shares finds the other and the list neither lists nor counts the caller; `me`, `self` and `here` are read before the search (Evennia Reference §29). The numbering is still Names' — every candidate whose description differs reads `1-` — and is left here.
 - **Status:** OPEN
 
+### The room's line for `get … from` names the container as the taker sees it
+- **What:** `get <item> from <container>` tells the room *X gets <item> from
+  <container>*, and the container in that line is named once, as the taker
+  sees it, and sent to everyone. The game's `CmdGet`
+  (`commands/inventory_commands.py:130`) runs the containers contrib's `func`,
+  which renders `location.get_numbered_name(1, caller)` and passes the string to
+  `msg_contents` (`evennia/contrib/game_systems/containers/containers.py:219–222`,
+  Evennia 6.1.0; Evennia Reference §30). A body names itself *your body* to its
+  owner, so when the owner takes from it the room reads *from your body*, and
+  when another takes from it the owner reads their own body by the name the
+  taker sees. Seen at DL-T6: `G0dlet` read *Tester gets a pile of coins from your
+  body.*; `Tester` read *Liar gets a pile of coins from the body of tester.*
+- **Why it matters now:** older than DL — since the death contract gave the
+  owner *your body* — and true of every item taken from a body; DL makes taking
+  from a body the commonest thing done at one (Coin Decomposition §10, point 10).
+- **Candidate:** `msg_contents` with `mapping`, which renders each key per
+  reader as `obj.get_display_name(looker=receiver)` (`evennia/objects/objects.py:1160–1168`),
+  in a `func` or a line of the game's own `CmdGet`. It renders `get_display_name`,
+  not `get_numbered_name`, so the article — *a*, *the*, none for *your body* — is
+  the fix's to settle (`typeclasses/corpse.py:343`, `:347`). Not decided.
+- **Why deferred:** code, found in a protocol in a docs-only close-out; the
+  fix replaces a line the contrib owns.
+- **Trigger:** The next code commit that touches `get` or a body's name — or
+  the first report from a player.
+- **Origin:** Coin Decomposition DL-T6's protocol, 2026-12-04; for BACKLOG at
+  Adam's word (DL-T7's STOPP 0). Coin Decomposition §10, point 10.
+- **Status:** OPEN
+
 ## Tooling & Process
 
 ### `world/melee.py` reaches `typeclasses/characters.py` through `world/names.py`, and back
@@ -4927,6 +4959,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the merge. Still not decided.
 - **Annotation (2026-11-29, Combat Design Rev 19, ML21):** ML is designed and builds no second species, so from its merge to DR there is a combat system and one creature to use it on — a rabbit that about one blow in eighteen reaches, and that neither flees nor strikes (ML2). Nothing attacks a player before DR. That weighs for waiting for DR; the decision is still Adam's.
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** ten of Stage 5's fourteen slices are merged; ML is merged as `bdf70be` (PR #40) and tagged **`alpha-20261204`**, which L6.1 deploys (Alpha Runbook Rev 19, OQ-ML7 closed). From the tag to DR the alpha has a combat system and one creature to use it on, a rabbit that dodges about seventeen blows in eighteen and does not strike back (*A second species worth fighting*). The question stays Adam's.
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** eleven of Stage 5's fourteen slices are merged; DL is merged as `8a00fdd` (PR #41) and tagged **`alpha-20261204-2`**, which L6.1 deploys (Alpha Runbook Rev 20). From that tag a death leaves the purse in the body and a body's end leaves what it held on the floor; a newcomer who starves in the Old Temple walks back to their coin (HV4). Nothing yet attacks a player: DR, slice 11, is next and waits on its design session.
 - **Status:** OPEN
 
 ### Two treasury tests assume the developer's settings match the shipped ones
@@ -4996,7 +5029,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   Content R2 put the dbref lines there), so the test run reads the value from
   either file. The *TestAccount* recurrence is not answered; this entry stays
   where it points.
-- **Status:** DONE (on `feature/coin`, tree `ccaceae`, not merged)
+- **Status:** DONE (`342ba1f` on `feature/coin`; merged as `8a00fdd`, PR #41)
 
 ### `Idmapper flush called more than once` — probably a timing artifact, not memory
 - **What:** `[WW] Warning: Idmapper flush called more than once in 5.0 min
@@ -5776,7 +5809,20 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   lays down by amount — `drop 5 copper` against `drop 2-copper` — which the
   slice does not build: *Coin laid down by hand, coin in a container, and what
   coin weighs*, below.
-- **Status:** DECIDED (DL5) · code SCHEDULED (Stage 5 slice DL, DL-T1 on `feature/coin`; not started)
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** **built** at DL-T1 (`0084eca`): the key `coins`, the aliases `coin` and `pile`, no denomination; a test finds the pile by `coins`, `coin` and `pile` and not by `silver` or `gold`, with a `copper`-keyed object beside it that `copper` alone finds. What stays open is the *Decision*'s last point — coin laid down by amount — in *Coin laid down by hand…*.
+- **Status:** DONE (Coin DL-T1, `0084eca`; merged as `8a00fdd`)
+
+### Two comments speak of `CoinPile` as still to come
+- **What:** Two comments were written before the pile existed and say it is to
+  come. `commands/default_cmdsets.py:166` keeps `coins` free as no alias of
+  `wallet` *when CoinPile lands in Stage 5*; `typeclasses/coin.py:41` names
+  piles by path because *`typeclasses/corpse.py` will make piles (DL-T5)*. Both
+  reasons stand; the tense is wrong since `8a00fdd`.
+- **Why deferred:** A comment, in code, found in a docs-only close-out; code
+  does not change in a docs commit on `main`.
+- **Trigger:** The next code commit that touches either file.
+- **Origin:** Coin Decomposition DL-T7b's STOPP 0, choice 5, 2026-12-04 (Rev 136).
+- **Status:** OPEN
 
 ### Upstream `TradeHandler.finish()` is not safe to call twice
 - **What:** The contrib's cleanup nulls `part_a_offers` / `part_b_offers` but
@@ -5858,7 +5904,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   weighs — *Coin laid down by hand, coin in a container, and what coin
   weighs*, below — the first of which is a way to store coin that costs no
   journey.
-- **Status:** BLOCKED (Stage 5 `CoinPile`)
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** **the block is gone.** `CoinPile` is merged (`8a00fdd`) and coin goes with the body, so carrying is the risk this entry prices. The *Trigger*'s *After Stage 5* stands: this is not built before the stage closes. The slice map's row 14 lists *Bank / post office unblocked* as a task of the stage's close-out (Combat Decomposition); it is done here, at DL, and the row is not changed.
+- **Status:** OPEN (the *Trigger*: after Stage 5)
 
 ### Coin laid down by hand, coin in a container, and what coin weighs
 - **What:** Three things Stage 5's slice DL leaves out, which Adam wants later
@@ -5898,6 +5945,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** The design of *Bank / post office* — decided together.
 - **Origin:** Stage 5 slice DL's design, 2026-12-04 (DL3, DL6); Adam asked for
   (1) and (2) to be kept for the bank.
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** two more wait here: the Housing note's till (Housing Design Rev 3, slice 4) and *Player shops and market stalls*' till — both are coin at a place, which DL does not build. *Bank / post office*, this entry's trigger, is OPEN now and waits for Stage 5's end.
 - **Status:** BLOCKED (the design of *Bank / post office*)
 
 ### `PAY_CONFIRM_THRESHOLD` — confirmation for large payments
@@ -5988,7 +6036,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   economy*) — decided together with *Wanted board*, since both answer the same
   missing meeting; not built before Stage 5's `CoinPile`.
 - **Origin:** Adam, design chat 2026-11-05.
-- **Status:** BLOCKED (economy-milestone data; Stage 5 `CoinPile`)
+- **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** `CoinPile` exists, but only a death makes one, and it is never carried or put in a container (DL3), so the till — coin at a place — waits for *Coin laid down by hand, coin in a container, and what coin weighs*, whose trigger is the bank's design. The block this entry named is replaced by that one.
+- **Status:** BLOCKED (economy-milestone data; the till waits for *Coin laid down by hand…*)
 
 ### Player mail — `game_systems/mail`
 - **What:** Messages to players who are offline, from the contrib verified at

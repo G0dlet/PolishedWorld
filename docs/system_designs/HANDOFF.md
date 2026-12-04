@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 25 · 2026-12-04** — two anchors dated and one found older, docs only, in the commit that closes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 9; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`). DL-T7a gave two notes of the one-system series a dated note each — the Projectile note (Rev 2: arrows in a body lose their sink) and the Housing note (Rev 3: the till still waits) — and this file did not say so. Searched for `crumbl`, `corpse` and `coin`: the gotcha that says `Corpse.crumble` deletes contents first, and the anchor `crumble :166`, are made untrue by DL and carry a dated note each; the player corpse's grace, *72 game hours anywhere* with its lock at `:293`, has been untrue since HV and gets one too. The catalogue loop is 73/0, unchanged. No queue entry or prefix changes.
 > **Rev 24 · 2026-12-04** — the catalogue loop, docs only, in the commit that decomposes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 1): the loop is 73/0, the seventy-third document being the Coin decomposition (README Rev 116). Nothing in the one-system series changed. The slice's labels — DL, DL-T, DLD, DLM, OQ-DL — are a slice's and stand in its own document, as the earlier slices' do.
 > **Rev 23 · 2026-12-04** — the catalogue loop, docs only, in the commit that closes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31; merged as `bdf70be`, PR #40, tagged `alpha-20261204`): the loop is 72/0, the seventy-second document being the Close Combat decomposition (README Rev 110); this file read 71/0 since Rev 22, found at ML-T14a. Nothing in the one-system series changed: no design note was read against ML's code.
 > **Rev 22 · 2026-11-29** — the catalogue loop, docs only, in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`): the loop is 71/0, the seventy-first document being the Healing decomposition (README Rev 105). Nothing in the one-system series changed: no design note was read against HL's code, and the Foraging note's RP9 and RP-L3 are answered in BACKLOG (*Two-stage healing*, DONE), not in the note.
@@ -1166,7 +1167,10 @@ storage own no raw material.
   (`evennia/objects/objects.py:1538`, `:1579`, `:1348` at 6.1.0): anything put
   inside a creature that is later deleted — at death or on an exitless escape —
   lands in Limbo (Projectile RWQ15). `Corpse.crumble` deletes contents first for
-  the same reason (`typeclasses/corpse.py:166`).
+  the same reason (`typeclasses/corpse.py:166`). *(Rev 25: since Stage 5 slice
+  DL, `crumble` (`:176`) moves what a body held to its room and deletes only the
+  carcass; with no room it deletes each object, a `CoinPile` through its own
+  guard. Projectile Design Rev 2 has the consequence for arrows.)*
 - Blood Magic (`/mnt/project/blood_magic_ebook.pdf`) is encoded, not a readable
   PDF — pdftotext, pypdf and pdfplumber all fail; read it through
   `project_knowledge_search`, where page numbers appear as bare lines before the
@@ -1286,7 +1290,7 @@ storage own no raw material.
   `world/encumbrance.py:180` walks objects.
 - Corpse decay: `_SEASON_MODIFIERS`/`_WEATHER_MODIFIERS` `typeclasses/corpse.py:49–50`,
   `decay_modifier` `:92–106` (cold storage ×0.25 at `:104`), whole-span rescale
-  `:116–133`, `crumble` `:166`; lazy sweep `typeclasses/rooms.py:358`, `:391`.
+  `:116–133`, `crumble` `:166` *(Rev 25: `:176` at `9627c1c`)*; lazy sweep `typeclasses/rooms.py:358`, `:391`.
   `Food` `typeclasses/consumables.py:19–25` has no age.
 - Registry (`world/material_registry.py`, 650 lines): plant_fiber `:93`, wood
   `:104–113`, oak bark `:114–118`, clay `:141–146`, sand `:147–152` (DATA), straw
@@ -1324,7 +1328,9 @@ storage own no raw material.
   the global weather into every room, indoors too (`typeclasses/rooms.py:242–250`).
   `give` and `pose` are Evennia's defaults (`general.py:545`, `:724` at 6.1.0). The
   player corpse's owner-first grace is 72 game hours anywhere
-  (`typeclasses/corpse.py:279`, lock `:293`). Sweeper `typeclasses/npcs.py:68`.
+  (`typeclasses/corpse.py:279`, lock `:293`) *(Rev 25: older than DL — in a
+  haven for as long as the body lies (HV4), else `_PLAYER_GRACE_HOURS`, 72,
+  `typeclasses/corpse.py:316`; the lock at `:374`, at `9627c1c`)*. Sweeper `typeclasses/npcs.py:68`.
   Legend p. 63: no Survival tests in a city or town; Cost of Living and Standard of
   Living pp. 84–85; Bar Keep and Bard/Busker odd jobs p. 85.
 - Seeded rooms: six — Old Temple (indoor, `world/seed_data.py:81–92`), Temple

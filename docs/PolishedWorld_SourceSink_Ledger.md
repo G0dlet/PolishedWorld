@@ -1,5 +1,6 @@
 # PolishedWorld — Source / Sink Ledger
 
+> **Rev 6 · 2026-12-04** — **the body is no longer a sink for what it held, and coin on the body is a transfer** (Coin Decomposition DL-T7b; `8a00fdd`, PR #41, tagged `alpha-20261204-2`). The snapshot was rendered after the coin merge, at `9627c1c`, and is Rev 4's word for word — DL adds no material and no tool — so it is not rewritten. Three dated notes, the words kept: the **Corpse** row — the carcass is still its own sink, but `Corpse.crumble()` now leaves what it held in its room (DL1), and nothing yet ends an item that lies (OQ-DL1); the **Currency** row — the death-drop is built, a `CoinPile` with a wallet of its own, and every road it takes is a transfer; the **Pillar-1 audit**'s ⚠️ on the death-drop — closed by the pile's own guard. One line is added to the audit: items that lie on a floor have no sink yet. No row added: a pile is a holder of coin, not a good.
 > **Rev 5 · 2026-12-04** — **a weapon's wear has a caller** (Close Combat Decomposition ML-T27b; `bdf70be`, PR #40, tagged `alpha-20261204`). The snapshot was rendered after the close combat merge and is Rev 4's word for word — ML adds no material and no tool — so it is not rewritten. The **Finished-goods ledger** gains the close weapons and the shield (`world/gear.py`'s `WEAPONS` rows that strike in close combat: club, quarterstaff, spear, stone knife, stone axe, target shield): `melee.exchange` wears the weapon that lands a blow and the item that parries it by one through `gear.wear_weapon` (GR19), and a fumble's *Damage Weapon* strikes the fumbled item through `gear.damage_weapon(…, ignore_ap=True)`, so close combat is their sink until DR. The bow and the sling are PJ's. *Sword / weapons* in the blocked table keeps its row with a dated note: the stone-age weapons have their consumer; a sword waits for metal (*Metal tools + craft-station / forge*).
 > **Rev 4 · 2026-11-29** — **the material snapshot is regenerated whole after the healing merge** (Healing Decomposition HL-T14b; `d70b3b9`, PR #39, tagged `alpha-20261129`). The render differs from Rev 3's in one line: `bandage` is EXISTS (13), made two from a `cloth` and spent by `treat` and by the healer's kit's recipe. The **Finished-goods ledger** gains the healer's kit, whose sink is its wear: it cannot be mended, so every operation spends a tenth of a kit and a surgeon keeps buying them (Economic Philosophy, principle 3). **Found and not changed here:** the registry's sinks for `cloth` omit `inscribe`, `scribe` and `repair`, which the code has (BACKLOG — the snapshot is never hand-edited); and the `[SINK BLOCKED]` table still names swords and mail and plate as goods with no consumer, which Gear's `wield` and armour gave them in Stage 5 — not HL's, left for the slice that next reads it.
 > **Rev 3 · 2026-10-26** — **the material snapshot is regenerated whole, and tools join it.** Alpha Content epic close-out (Decomp AC6, Q8). `render_ledger()` now prints `TOOLS` in the same four status groups after the material orphans, so the snapshot names every tool for the first time; the paste is the command's full output, untrimmed, because trimming was a hand-edit the "never hand-edit" rule forbade. Rev 1's snapshot (EXISTS 7, three orphans, `leather` DECISION) was three months stale: today EXISTS 12, DATA 14, BLOCKED 12, DECISION 0, **no orphans**; tools EXISTS 3 (`axe`, `knife`, `needle`), DATA 3, BLOCKED 6. Two prose lines corrected against the code: the pillar-1 audit's orphan list (now none — `raw_hide` feeds `LeatherRecipe`, `feather` and `tusk` are DATA) and the **Book** row (`scribe` ships it: `[EXISTS]`, consumes 2 cloth + twine, worn by `learn` — not "no delete sink by design").
@@ -131,7 +132,7 @@ Items spawned as end products. The registry does not track these — this does.
 | Drink (charge-based) | craft (waterskin) | drink decrements charges → delete at 0 | `[EXISTS]` |
 | Scroll | `inscribe` → `spawn("scroll")`, consumes 1 cloth | `learn` → `delete()` (one-shot read) | `[EXISTS]` |
 | Book | `scribe` → `spawn("book")`, consumes 2 cloth + 1 twine | `learn` wears it (G.3) → break (lingers), as crafted items | `[EXISTS]` |
-| Corpse | death → `create_object` | harvest-then-delete + tickerless decay → `delete()` | `[EXISTS]` |
+| Corpse | death → `create_object` | harvest-then-delete + tickerless decay → `delete()` *(Rev 6: the carcass only. Since Stage 5 slice DL, `Corpse.crumble()` moves what a body held to its room and deletes nothing else (DL1, `typeclasses/corpse.py:176`), so a body is no longer the sink for the items in it — nor for the arrows the Projectile note counted on (Projectile Design Rev 2). What ends an item that lies is open: Combat Design OQ-DL1, BACKLOG* Decay for an item that lies*.)* | `[EXISTS]` |
 | Close weapons and the shield *(Rev 5)* — club, quarterstaff, spear, stone knife, stone axe, target shield | their recipes (`crafting_base.py::do_craft`), the start condition set by the quality (GR) | **use:** a blow that lands wears the weapon by 1, and a parry that meets one wears the parrying item by 1 (`gear.wear_weapon`, GR19, from `melee.exchange`); a fumble's *Damage Weapon* deals the striking item's dice to the fumbled item's Hit Points, its Armour Points ignored (`gear.damage_weapon(…, ignore_ap=True)`, ML-T21, OQ-ML6) → broken (lingers); `repair` and `disassemble` as crafted items. A dropped weapon (*Drop Weapon*) stays on the floor for whoever takes it (MLD1): a transfer, not a sink | `[EXISTS]` |
 | Healer's kit *(Rev 4)* | the gated `HealersKitRecipe` (leather, 2 bandage, twine, bone; the needle as its tool), its start condition set by the quality | wear 10 per operation, won or lost → broken; **not mendable**; `disassemble` → `delete()` (which teaches the recipe, from a spent kit too) | `[EXISTS]` |
 
@@ -166,7 +167,7 @@ Non-item flows — where long-term balance actually lives.
 | Survival gauges (hunger/thirst/fatigue) | restore: eat / drink / rest | deplete: `survival_ticker` (global) | `[EXISTS]` |
 | Buffs (Starving, Dehydrated, thermal, tool bonus) | condition onset / tool use | condition clear / duration | `[EXISTS]` |
 | Skill (`craft` etc.) | `improve_skill_on_use` (on use) | none — permanent | `[EXISTS]` |
-| **Currency (gold/silver/copper)** | `MINT_SOURCES` = `crypto_exchange` (GameGold→gold 1:1) + `admin_correction` (repairs the exchange path; ledgered and audited identically, never a grant). Faucet **transfers out of the Treasury**, never mints | `BURN_REASONS`, the same pair. Gold never decays. **Death-drop is Stage 5** — Stage 4 keeps the wallet through death (S4-3) | `[EXISTS]` — wallet, ledger, audit shipped Stage 4; the exchange itself is `[BLOCKED: Stage 8]` |
+| **Currency (gold/silver/copper)** | `MINT_SOURCES` = `crypto_exchange` (GameGold→gold 1:1) + `admin_correction` (repairs the exchange path; ledgered and audited identically, never a grant). Faucet **transfers out of the Treasury**, never mints | `BURN_REASONS`, the same pair. Gold never decays. **Death-drop is Stage 5** — Stage 4 keeps the wallet through death (S4-3) *(Rev 6: built at Stage 5 slice DL — a death moves the whole wallet into a `CoinPile` in the body. Every road a pile takes is a transfer: into the body, into a taker's wallet at `get`, and to the Treasury when it is deleted (the `sweep`, DL4), which is no burn and is written to the activity log, not to the ledger (S4-4). The audit counts a pile as a holder)* | `[EXISTS]` — wallet, ledger, audit shipped Stage 4; the exchange itself is `[BLOCKED: Stage 8]` |
 | GameGold | PoS block reward (blackcoin-more fork) | exchange → in-game gold | `[BLOCKED: Stage 8]` |
 
 ---
@@ -184,6 +185,11 @@ The per-batch version of this already exists — the integrity checklist in
 - **`[SINK BLOCKED]` finished goods:** swords/armour/lanterns — gated on Stage 5
   combat + glassblowing. Tracked, not built.
 - **Fountains (sink, no source):** none in built systems.
+- **Items that lie on a floor have no sink yet** *(Rev 6)*. Until Stage 5 slice
+  DL a body that crumbled deleted everything it held — the one end for an item
+  nobody used. DL1 (Adam's decision) leaves it in the room, for whoever finds
+  it, and the sink is to be wear and weather on what lies out (BACKLOG *Decay
+  for an item that lies*; Combat Design OQ-DL1). Until then a floor only gathers.
 - **Currency is a pegged, single-mint currency board — its source/sink is owned
   by the economy docs, not this ledger** (delegated the same way materials are
   delegated to the registry). The canonical treatment lives in
@@ -218,5 +224,10 @@ The per-batch version of this already exists — the integrity checklist in
     `CoinPile` inside a rotting corpse would be an unlogged burn and would break
     the invariant above. Tracked in `docs/BACKLOG.md`; flagged here because a
     silent second sink is precisely the class of bug this ledger exists to catch.
+    *(Rev 6: closed. The pile guards itself: `CoinPile.at_object_delete`
+    moves its coin to the Treasury before any deletion, and refuses the
+    deletion when no Treasury is found (DL-T2), so no cleanup path is an exit.
+    A crumbling body leaves the pile in its room (DL1). DL-T6's protocol read
+    `@economy audit` as *OK (delta 0)* after two deaths, a taking and a crumble.)*
   - The real inflation lever is the chain's emission (1 coin/block), *outside* the
     game by design. There is no in-game knob, and that is correct.

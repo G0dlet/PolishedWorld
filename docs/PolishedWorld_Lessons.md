@@ -1,5 +1,6 @@
 # PolishedWorld — Lessons register
 
+> **Rev 22 · 2026-12-04** — lessons 611–632 appended, docs only, in the commit that closes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 9, DL-T7b; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`), with README Rev 124. DL's thirty-nine candidates — 1–5 carried from ML-T27b into DL's list, 6–13 from DL's design, 14–30 from DL-T1–DL-T5 and the treasury fix, 31–39 from DL-T6 and DL-T7a — fetched from the slice's chats by past-chat search, and read against 1–610 in one pass. Twenty-three are written as twenty-two lessons (candidates 1 and 2 as 611). Eight are facts, sent to Testing Reference §34 and Evennia Reference §30 (14, 15, 19, 20, 24, 30, 33, 35). Eight recur and add no number: 6 (232), 13 (468), 18 (546), 25 (277), 26 (285), 31 (164), 32 (215), 36 (607). Four older lessons are refined: 232 by 621, 322 by 628, 439 by 626, 468 by 612. The sorting, candidate by candidate, went to Adam with the patch and is not committed.
 > **Rev 21 · 2026-12-04** — lessons 609–610 appended, docs only: ML's candidates 45 and 46, from ML-T8's handoff (`overlamning-ml-t9.md`), which Rev 20 could not reach and did not write. Read against 1–608: 45 refines 541 (*refined by 609*), and its fact already stands in `AGENTS.md` §3.4 (Rev 13); 46 stands alone. With README Rev 115. The ML slice's 154 candidates are now all sorted.
 > **Rev 20 · 2026-12-04** — lessons 566–608 appended in the commit that closes Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31, ML-T27b; merged as `bdf70be`, PR #40, tagged `alpha-20261204`), from the 154 candidates the slice's handoffs carried — 1–3 from HL-T14, 4–8 from ML's design session, 9–13 from its decomposition, 14–149 from ML-T1–ML-T26 and 150–154 from ML-T27a — read against 1–565 in one pass, each with its origin (lesson 511). **Forty-three lessons:** ninety-nine candidates, merged where they taught one thing (lesson 578 holds seven). **Forty-five are facts, not lessons,** and went to the references in the same commit (Testing Reference §33 and a note in §32.3, Evennia Reference §29). **Eight recur** in lessons already written and add no line: 2 (522), 3 and 6 (545), 14 (475), 18 (553, 554), 34 (435), 60 (463) and 95 (412). **Two were not found:** candidates 45 and 46, carried in ML-T8's handoff, which the past-chat search did not reach; they are not written. Refined, each line gaining *refined by N*: 367, 400, 402, 408, 439, 447, 470, 485, 499, 517, 547, 558, 560 and 561. With README Rev 114.
 > **Rev 19 · 2026-11-29** — lessons 522–565 appended in the commit that closes Stage 5's slice HL (`docs/PolishedWorld_Healing_Decomposition.md` Rev 4; merged as `d70b3b9`, PR #39, tagged `alpha-20261129`), from the eighty-one candidates the handoffs carried after the register's 521 — six from HV-T7b, thirteen from HL's design and decomposition sessions, and the rest from HL-T1–HL-T13 — read against 1–521 in one pass, each with its origin (lesson 511). **Forty-four lessons:** thirty-nine candidates merged into sixteen where they taught one thing. **Fourteen are facts, not lessons,** and went to the references in the same commit (Testing Reference §32, Evennia Reference §28): candidates 22, 28, 32, 42, 43, 46, 49, 54, 57, 60, 62, 63, 64 and 68. Refined: 31, 137, 176, 408, 448, 489, 494, 498, 500 and 502.
@@ -266,7 +267,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 229. **A module read through its globals (screens, help dicts) takes no new public import until it is known how it is read.** menu_login picks a random public string global of the screen module as the screen, so a public import of the line would have been a second screen. *(Origin: launch minimum L4.2, 2026-11-04)*
 230. **A protocol that crosses the login boundary says where each command is typed.** At the menu_login prompt any text is a username: `help alpha` typed there prints *Registration is currently disabled.* *(Origin: launch minimum L4.1, 2026-11-04; refined by 412)*
 231. **A tool listed in a decomposition is not a tool until it has run once against a realistic target.** `channel/boot` stood in LM3 as moderation and crashed on the first account that had channel nicks. *(Origin: launch minimum L4.1, 2026-11-04)*
-232. **A `git stash` that saves nothing makes the next `stash pop` pop an older entry: read what `stash` answered first.** "No local changes to save" is an answer, and the next `pop` does not know it was given. *(Origin: launch minimum L4.1, 2026-11-04; refined by 253)*
+232. **A `git stash` that saves nothing makes the next `stash pop` pop an older entry: read what `stash` answered first.** "No local changes to save" is an answer, and the next `pop` does not know it was given. *(Origin: launch minimum L4.1, 2026-11-04; refined by 253, 621)*
 233. **A reorder mutation that inserts a duplicate marker reorders nothing when the test uses `find()`.** LA-M6's first version survived because `find()` returns the first occurrence, which had not moved. *(Origin: launch minimum L4.2, 2026-11-04)*
 234. **Read `main`'s new commits before closing a session: a docs decision there can amend tasks already landed on the feature branch.** Decomposition Rev 2 (decision (G)) landed on `main` after L4.1 and L4.2, which became L4.1b and L4.2b. *(Origin: launch minimum L4.1, 2026-11-04)*
 235. **A report shows one line in several views (kind, month, price, census): predict a dropped line's effect in every view, not only the obvious count.** Filtering one test account took the log from 66 to 64 lines, the trade count from 1 to 0, and the only price row with it. *(Origin: launch minimum L4.1b, 2026-11-04)*
@@ -376,7 +377,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 321. **A mutation killed only by direct calls to a pure function, never through its readers, points to dead code.** SL-M45, S3.1's `int()`: every reader already got a rounded value. *(Origin: survival loop S3.1, candidate (v); 2026-11-13)*
 
-322. **Prose sites are counted with `grep` and listed before STOPP 0 names a number, and after the build the loop runs over every changed file, not only those the approach names.** S3.2 said eight and found thirteen; S3.3 said 8, listed 9 and found 12; S3.5's loop found three more in `world/fatigue.py`'s docstring, a file its approach did not name. *(Origin: survival loop S3.2, S3.3 and S3.5, candidates (w), (ae) and (ah); 2026-11-13 → 2026-11-14)*
+322. **Prose sites are counted with `grep` and listed before STOPP 0 names a number, and after the build the loop runs over every changed file, not only those the approach names.** S3.2 said eight and found thirteen; S3.3 said 8, listed 9 and found 12; S3.5's loop found three more in `world/fatigue.py`'s docstring, a file its approach did not name. *(Origin: survival loop S3.2, S3.3 and S3.5, candidates (w), (ae) and (ah); 2026-11-13 → 2026-11-14; refined by 628)*
 
 323. **A later protocol can carry a bonus receipt: read the whole picture, not only the steps asked for.** After S3.1's protocol set fatigue to 0, *You feel debilitated.* showed on a live tick, read during S3.2. *(Origin: survival loop S3.2, candidate (x); 2026-11-13)*
 
@@ -610,7 +611,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 438. **A test that holds a census list against what the module writes forces out the next Attribute.** In WN-T9 and WN-T10 it was the only test that saw the new Attribute. *(Origin: WN-T9 and WN-T10, candidate 26; 2026-11-23)*
 
-439. **A surviving mutant can be nearly equivalent: ask what the guard protects that can be observed.** WNM36c's check protected not the waking but the task table. Refines 244. *(Origin: WN-T9, candidate 27; 2026-11-23; refined by 589)*
+439. **A surviving mutant can be nearly equivalent: ask what the guard protects that can be observed.** WNM36c's check protected not the waking but the task table. Refines 244. *(Origin: WN-T9, candidate 27; 2026-11-23; refined by 589, 626)*
 
 440. **A module set chosen by grep on the topic misses modules that read the changed symbol: grep the symbol in `tests/` before the set is accepted.** The names modules fell outside the twenty-five in WN-T10; WN-T11's symbol search found `test_progress_command`. Refines 115. *(Origin: WN-T10, candidate 28; 2026-11-23; refined by 499)*
 
@@ -668,7 +669,7 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 
 467. **A slice that adds the first weapon of a type counts the items that already exist, each one's hand read in the table.** Gear Rev 1's ten items that exist were nine (Rev 2, GR9). *(Origin: GR decomposition, STOPP 20, candidate 10; 2026-11-24)*
 
-468. **Text work over the documents' very long lines is done in a short `python3`, not with `grep -o` or a chain of `sed`.** At GR-T14 `grep -o` with `.{0,400}` stopped with *exceeds complexity limits*, after a chain of `sed`, `rev`, `cut` and `grep` had hung for two minutes at the GR decomposition. Refines 451. *(Origin: GR decomposition, STOPP 33, and GR-T14, candidate 11; 2026-11-25)*
+468. **Text work over the documents' very long lines is done in a short `python3`, not with `grep -o` or a chain of `sed`.** At GR-T14 `grep -o` with `.{0,400}` stopped with *exceeds complexity limits*, after a chain of `sed`, `rev`, `cut` and `grep` had hung for two minutes at the GR decomposition. Refines 451. *(Origin: GR decomposition, STOPP 33, and GR-T14, candidate 11; 2026-11-25; refined by 612)*
 
 469. **A replacement that finds a class's body by "the next `class`" is anchored in a line inside the class instead.** At GR-T2 a commented-out class block stood in between. *(Origin: GR-T2, candidate 13; 2026-11-25)*
 
@@ -953,3 +954,47 @@ Hard-won working rules for building PolishedWorld with Claude: how source is rea
 609. **A creature's printed row is data, not a rule: the comment beside it works out the rule and says the difference.** The hawk's row prints 4 Combat Actions where the characters' rule on its DEX and INT gives 3; with the sum written beside the figure no one "corrects" it, and `combat_actions_max()` reads the field, never the formula. Refines 541. *(Origin: ML-T8, choice 2, candidate 45; 2026-11-30)*
 
 610. **When two fields are tested together, each field gets its own mutant.** Only then do the mutants show that the tests read both, and not one standing for the pair (MLM24 on `combat_actions`, MLM25 on Evade). *(Origin: ML-T8, choice 6, candidate 46; 2026-11-30)*
+
+611. **Candidates spread over a slice's chats are fetched by searching for the handoff's own heading, with `within_conversation_id`; Adam's downloads folder is asked for when the chats are many.** ML-T27b's 154 took some thirty searches, and two files from `Hämtningar` gave twelve at once; DL's 39, in four chats, took six. *(Origin: ML-T27b, choice 7, candidates 1 and 2; DL-T7b, choice 7; 2026-12-04)*
+
+612. **Text with apostrophes is searched in Python, not with `grep` inside a shell loop.** An apostrophe in a string literal in a `for` loop opens a quote that never closes, and the command hangs. Refines 468. *(Origin: ML-T27b, the System Map's gaps, candidate 3; 2026-12-04)*
+
+613. **A decision an earlier task already took is read before a BACKLOG entry is proposed on the same matter.** ML-T8 had rejected a census for `evade` and `combat_actions`, with its reasons; the entry had to be rewritten to the narrower question, *both or neither*. *(Origin: ML-T27b, choice 5, candidate 4; 2026-12-04)*
+
+614. **What the tasks defer to the close-out is collected from every task's handoff, not from the last one.** ML-T27's list had lost six items that ML-T5, -T6, -T12, -T18 and -T22 had sent there; they were found when the candidates were fetched. *(Origin: ML-T27b, BACKLOG, candidate 5; 2026-12-04)*
+
+615. **Before an object deletes itself in a hook, read what the calling command does with it after the call.** `get` reads the object's name after `move_to` and calls `at_get` last, so a pile deleted in the taker's `at_object_receive` would have been read when it was gone (Evennia Ref §30). *(Origin: DL's design, F1, candidate 7; 2026-12-04)*
+
+616. **What a reader does is read in the reader's code, not in a comment by the writer.** `corpse.py` said the activity report counts `crumble` as a sink; `activity_report.py` reads no `lost` field. *(Origin: DL's design, DL4, candidate 8; 2026-12-04)*
+
+617. **A path in a handoff is tried with `ls` before it is read as true.** `world/treasury.py` did not exist; the Treasury is `typeclasses/treasury.py`. *(Origin: DL's design, the session start, candidate 9; 2026-12-04)*
+
+618. **When a lock is reopened, the reason behind it is read, not only the lock.** The policy sent the pile to the Treasury because a cleanup could delete it; that reason had another answer, `at_object_delete`, and the change became two sentences instead of a new rule. *(Origin: DL's design, DL1, candidate 10; 2026-12-04)*
+
+619. **A typeclass in a probe is not named with a leading or trailing underscore.** Django refuses the model name (`models.E023`), and the whole run fails before its first test. *(Origin: DL's design, §4's probes, candidate 11; 2026-12-04)*
+
+620. **A `print` in a test lands after the run's dots, on the same line: its marker is searched anywhere on the line.** `grep 'P[0-9]'`, not a pattern anchored at the line's start. *(Origin: DL's design, §4's probes, candidate 12; 2026-12-04)*
+
+621. **A file the patch does not touch needs no stash: an uncommitted change there follows through `git switch` and `git am`.** The work copy's `settings.py` line went through both commands of every DL task. Refines 232. *(Origin: DL-T1, the delivery, candidate 16; 2026-12-04)*
+
+622. **A mutant meant to move a line removes the old one.** DLM5's first form copied the `sweep` line before the transfer and left the one after it; a third test killed it, 3 against the 2 predicted — the mutant was wrong, not the prediction. *(Origin: DL-T2, candidate 17; 2026-12-04)*
+
+623. **A refusal in `at_pre_get` speaks through `get_err_msg`, so that one refusal is one line.** The containers contrib's `get` prints the object's `db.get_err_msg` in place of its own when access or `at_pre_get` fails (`containers.py:197–199`); a line from the hook itself would be a second. *(Origin: DL-T3, DLD11, candidate 21; 2026-12-04)*
+
+624. **A line about a component boundary is read against the dependency graph before *closes component* is written.** Coin Rev 3 said DL-T2 closes component A; A is DL-T1–DL-T3, and Rev 4 corrected it. *(Origin: DL-T3, candidate 22; 2026-12-04)*
+
+625. **A test of the shipped default sets the default, and is tried with a local value that exists.** Four tests assumed `TREASURY_DBREF` unset and two passed by luck: with `"#8"`, the test's own Treasury, the mint test minted 100 Gold. `override_settings(TREASURY_DBREF=None)` — `None`, not `""` (Testing Ref §34.1). *(Origin: the treasury fix between DL's components, BACKLOG Rev 135, candidate 23; 2026-12-04)*
+
+626. **A mutant whose only difference is a line in the server log is equivalent until a test asks that nothing is logged.** DLM14, a pile made for an empty wallet, raised in `transfer_to(0)`, deleted the pile and left a traceback; *dying poor is no failure*, held by a test, gave it something to fall on. Refines 439. *(Origin: DL-T4, candidate 27; 2026-12-04)*
+
+627. **A mutant is predicted with every guard on its road in mind.** A pile deleted with no Treasury is refused by its guard and sent home by `clear_contents`, and home is the room, so a test of where it lies cannot see DLM17; only the `crumble` line's `left` does. *(Origin: DL-T5, candidate 28; 2026-12-04)*
+
+628. **The old rule's own words are searched, not only the sites a decomposition counted.** The ring's grep found a test module the text did not name (`tests/test_harvest_guard.py`), and a search on *deletes the contents* found an eighth prose site outside §3's count. Refines 322. *(Origin: DL-T5, candidate 29; 2026-12-04)*
+
+629. **A string rendered once, with one looker, and sent to many readers is wrong for every reader but that one.** The containers contrib names the container for the taker and sends the line to the room, so a body's owner read *from your body* in someone else's line. Read who the `looker` is wherever a line is built once and sent to many (BACKLOG, *UX & Item Identity*). *(Origin: DL-T6, step 2, candidate 34; 2026-12-04)*
+
+630. **A design that rests on a sink becomes untrue when a later slice takes the sink away, even if the design itself is not built.** The Projectile note counted on `crumble` to end arrows left in a body, and DL took that away. When a slice changes a sink, the design notes are searched for the sink's name. *(Origin: DL-T7a, candidate 37; 2026-12-04)*
+
+631. **A condition in a task's text — *unless STOPP 0 changes it*, *a choice at STOPP 0* — gets a short note saying what was chosen.** Otherwise the text stands as an open question after the task has shipped. *(Origin: DL-T7a, candidate 38; 2026-12-04)*
+
+632. **A contrib's lines are read in the installed wheel before they are cited.** `pip download evennia==6.1.0 --no-deps` and `unzip` take under a minute; the handoff's `containers.py:219–222` was right, but that was known only after the reading. *(Origin: DL-T7a, candidate 39; 2026-12-04)*
