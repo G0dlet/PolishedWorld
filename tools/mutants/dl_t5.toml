@@ -1,0 +1,76 @@
+# DL-T5 -- the body leaves what it held (Coin decomposition §7; DLD16-DLD18).
+# Run: python3 tools/mutate.py tools/mutants/dl_t5.toml --parallel 2
+#
+# Predicted fail counts (worked through the cases before the run, lesson 497):
+#   DLM16  9 -- the items still deleted where there is a room: the ring left
+#              in the room (2 in TestCrumbleIsTheSingleWriter), harvest, the
+#              log's `left`, and five in TestCrumbleLeavesWhatItHeld (the
+#              floor, look, harvest, a player arriving, the refused move)
+#   DLM17  2 -- the pile deleted where there is a room: with no Treasury the
+#              guard refuses and the carcass sends it home, which is the room,
+#              so only `left` shows it (the floor, the refused move)
+#   DLM18  1 -- the clause for an empty body
+#   DLM19  1 -- a body with no room: the pile not swept
+
+modules = ["tests.test_corpse_expiry"]
+
+[[mutant]]
+id = "DLM16"
+# An item still deleted with a room.
+file = "typeclasses/corpse.py"
+old = '''            if room:
+                try:
+'''
+new = '''            if room and not obj.is_typeclass(_COIN_PILE, exact=False):
+                obj.delete()
+            elif room:
+                try:
+'''
+expect = [
+    "test_contents_are_left_in_the_room",
+    "test_loot_never_passes_through_its_home",
+    "test_harvesting_an_expired_player_corpse_leaves_what_it_held",
+    "test_a_crumble_writes_the_corpse_and_what_it_held",
+    "test_the_item_and_the_pile_lie_in_the_room",
+    "test_look_leaves_the_contents",
+    "test_harvest_leaves_the_contents",
+    "test_a_player_arriving_leaves_the_contents",
+    "test_a_refused_move_goes_home_and_is_not_deleted",
+]
+
+[[mutant]]
+id = "DLM17"
+# The pile deleted with a room.
+file = "typeclasses/corpse.py"
+old = '''                try:
+                    if obj.move_to(room, quiet=True):
+'''
+new = '''                try:
+                    if obj.is_typeclass(_COIN_PILE, exact=False):
+                        obj.delete()
+                    elif obj.move_to(room, quiet=True):
+'''
+expect = [
+    "test_the_item_and_the_pile_lie_in_the_room",
+    "test_a_refused_move_goes_home_and_is_not_deleted",
+]
+
+[[mutant]]
+id = "DLM18"
+# The clause for an empty body.
+file = "typeclasses/corpse.py"
+old = '''            held = ", and what it held lies where it fell" if contents else ""
+'''
+new = '''            held = ", and what it held lies where it fell"
+'''
+expect = ["test_an_empty_corpse_claims_nothing_was_left"]
+
+[[mutant]]
+id = "DLM19"
+# A body with no room: the pile not swept.
+file = "typeclasses/corpse.py"
+old = '''                if obj.delete() and not is_pile:
+'''
+new = '''                if not is_pile and obj.delete():
+'''
+expect = ["test_a_body_with_no_room_sweeps_the_pile"]

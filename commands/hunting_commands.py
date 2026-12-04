@@ -245,8 +245,8 @@ class CmdHarvest(Command):
 
         # 4. Lazy expiry: a fully-spent corpse crumbles instead of being
         #    harvested. `is_expired` decides; `Corpse.crumble()` -- the single
-        #    writer for expiry -- deletes the contents, then the body, and says
-        #    so to the room (the harvester included).
+        #    writer for expiry -- leaves the contents in the room, deletes the
+        #    body, and says so to the room (the harvester included).
         if corpse.is_expired:
             corpse.crumble()
             return

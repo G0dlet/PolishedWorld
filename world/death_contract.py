@@ -140,7 +140,7 @@ def help_text():
         f"|wYour body|n keeps your belongings for at least "
         f"{format_game_span(keep)} (about {format_real_span(keep)}); longer in "
         "the cold, shorter in summer heat and rain. Then it crumbles, and "
-        "whatever is still inside is lost.\n\n"
+        "whatever is still inside lies where it fell, for anyone to take.\n\n"
         f"|wYour claim|n: for the first {format_game_span(grace)} (about "
         f"{format_real_span(grace)}) only you may take from your body. After "
         "that, anyone who finds it may. In a haven, only you may take from it, "

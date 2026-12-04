@@ -8,16 +8,19 @@ entering the room (`Room.at_object_receive`) decide nothing themselves beyond
 
 Each class pressures one bug:
 
-- TestCrumbleIsTheSingleWriter -- deleting the body before its contents. That
-  is the bug harvest had: `DefaultObject.delete()` teleports contents to their
-  `home` instead of deleting them. Even when the contents are deleted
-  afterwards, the teleport has already announced itself in the home room, so
-  that line is asserted absent as well. Also the double-delete crash on a
-  stale reference.
+- TestCrumbleIsTheSingleWriter -- deleting the body before its contents have
+  left it. That is the bug harvest had: `DefaultObject.delete()` teleports
+  contents to their `home`, which announces itself in the home room, so the
+  loot must reach the floor (DL1) before the carcass goes, and the home line
+  is asserted absent. Also the double-delete crash on a stale reference.
 - TestEveryPathReachesCrumble -- a call site that keeps its own deletion or
   its own message, i.e. a second writer creeping back in.
-- TestHarvestDestroysPlayerLoot -- the observed in-game bug, unmocked, with the
-  same expressions as the in-game protocol.
+- TestHarvestLeavesPlayerLoot -- the observed in-game bug's road, unmocked,
+  with the same expressions as the in-game protocol; since slice DL the loot
+  is left on the floor, not destroyed.
+- TestCrumbleLeavesWhatItHeld -- DL1, DLD16-DLD18: the items and a pile reach
+  the room, a stranger takes the pile, each caller leaves the contents, a body
+  with no room sweeps its pile, a refused move goes home and is never deleted.
 - TestRoomSweep -- the lazy sweep: expired corpses only, puppeted arrivals
   only, and wired into `move_to` for real.
 - TestSweepMethod -- `Room.sweep_expired_corpses()` called directly, as any
@@ -95,17 +98,19 @@ class _CorpseFixture:
 
 
 class TestCrumbleIsTheSingleWriter(_CorpseFixture, EvenniaTest):
-    """`crumble()` itself: destroy, don't relocate; say it once; never crash twice."""
+    """`crumble()` itself: leave the loot on the floor, not at its home; say it once; never crash twice."""
 
-    def test_contents_are_destroyed_not_relocated(self):
+    def test_contents_are_left_in_the_room(self):
+        # DL1. Pressured by DLM16 (an item still deleted).
         corpse = self.make_corpse("janitorcorpse")
         ring = self.make_ring(corpse, home=self.room2)
         corpse_id, ring_id = corpse.id, ring.id
 
         self.assertTrue(corpse.crumble())
 
-        self.assertFalse(exists(ring_id))
+        self.assertTrue(exists(ring_id))
         self.assertFalse(exists(corpse_id))
+        self.assertTrue(ObjectDB.objects.filter(id=ring_id, db_location=self.room1).exists())
         self.assertFalse(ObjectDB.objects.filter(db_location=self.room2, db_key="janitorring").exists())
 
     def test_loot_never_passes_through_its_home(self):
@@ -122,6 +127,7 @@ class TestCrumbleIsTheSingleWriter(_CorpseFixture, EvenniaTest):
             corpse.crumble()
 
         self.assertFalse(any("arrives" in m for m in seen), seen)
+        self.assertTrue(ObjectDB.objects.filter(db_location=self.room1, db_key="janitorring").exists())
 
     def test_room_hears_one_line_with_the_held_clause(self):
         corpse = self.make_corpse("janitorcorpse")
@@ -132,9 +138,14 @@ class TestCrumbleIsTheSingleWriter(_CorpseFixture, EvenniaTest):
 
         lines = [m for m in seen if "crumbles to dust" in m]
         self.assertEqual(len(lines), 1)
-        self.assertIn("what it held is lost with it", lines[0])
+        # The whole line, held inside the captured (text, kwargs) tuple.
+        self.assertIn(
+            "|xThe janitorcorpse finally crumbles to dust, and what it held lies where it fell.|n",
+            lines[0],
+        )
 
-    def test_an_empty_corpse_claims_nothing_was_lost(self):
+    def test_an_empty_corpse_claims_nothing_was_left(self):
+        # DL8 (2), DLD17. Pressured by DLM18 (the clause for an empty body).
         corpse = self.make_corpse("deercorpse", typeclass=CORPSE)
 
         with captured_messages(self.char1) as seen:
@@ -142,7 +153,7 @@ class TestCrumbleIsTheSingleWriter(_CorpseFixture, EvenniaTest):
 
         lines = [m for m in seen if "crumbles to dust" in m]
         self.assertEqual(len(lines), 1)
-        self.assertNotIn("lost with it", lines[0])
+        self.assertIn("|xThe deercorpse finally crumbles to dust.|n", lines[0])
 
     def test_a_second_call_on_a_stale_reference_is_a_quiet_noop(self):
         corpse = self.make_corpse("janitorcorpse")
@@ -186,10 +197,10 @@ class TestEveryPathReachesCrumble(_CorpseFixture, EvenniaCommandTest):
         self.assert_only_crumble_acted()
 
 
-class TestHarvestDestroysPlayerLoot(_CorpseFixture, EvenniaCommandTest):
-    """The bug seen in-game on c49b19f: harvest teleported the loot home."""
+class TestHarvestLeavesPlayerLoot(_CorpseFixture, EvenniaCommandTest):
+    """The bug seen in-game on c49b19f: harvest teleported the loot home. Since DL it is left on the floor."""
 
-    def test_harvesting_an_expired_player_corpse_destroys_what_it_held(self):
+    def test_harvesting_an_expired_player_corpse_leaves_what_it_held(self):
         corpse = self.make_corpse("janitorcorpse")
         ring = self.make_ring(corpse, home=self.room1)
         ring_id = ring.id
@@ -203,7 +214,7 @@ class TestHarvestDestroysPlayerLoot(_CorpseFixture, EvenniaCommandTest):
                 ObjectDB.objects.filter(id=ring_id).exists(),
                 ObjectDB.objects.filter(id=ring_id, db_location=self.room1).exists(),
             ),
-            (False, False),
+            (True, True),
         )
 
 
@@ -302,7 +313,8 @@ class TestSweepMethod(_CorpseFixture, EvenniaTest):
 class TestCrumbleIsLogged(ActivityLogMixin, _CorpseFixture, EvenniaTest):
     """
     Launch Minimum L2.2: a crumble writes one line, the corpse as its own
-    actor, naming what was lost with it. Written before the carcass is
+    actor, naming what it left in the room and what was lost for want of one
+    (DLD18). Written before the carcass is
     deleted, so the dbref is real and the room is known; a repeated crumble is
     a no-op and writes nothing more.
     """
@@ -315,8 +327,8 @@ class TestCrumbleIsLogged(ActivityLogMixin, _CorpseFixture, EvenniaTest):
         self.assertTrue(corpse.crumble())
         (entry,) = self.activity_records("crumble")
         self.assertEqual(
-            (entry["actor"], entry["room"], entry["owner"], entry["lost"]),
-            ([ref, "logcorpse"], self.room1.dbref, self.char1.id, ["janitorring"]),
+            (entry["actor"], entry["room"], entry["owner"], entry["left"], entry["lost"]),
+            ([ref, "logcorpse"], self.room1.dbref, self.char1.id, ["janitorring"], []),
         )
 
     def test_a_second_crumble_writes_nothing_more(self):
@@ -324,4 +336,133 @@ class TestCrumbleIsLogged(ActivityLogMixin, _CorpseFixture, EvenniaTest):
         self.assertTrue(corpse.crumble())
         self.assertFalse(corpse.crumble())
         (entry,) = self.activity_records("crumble")
-        self.assertEqual((entry["owner"], entry["lost"]), (None, []))
+        self.assertEqual((entry["owner"], entry["left"], entry["lost"]), (None, [], []))
+
+
+# ---------------------------------------------------------------------------
+# Coin Decomposition DL-T5 -- the body leaves what it held (DL1, DLD16-DLD19)
+# ---------------------------------------------------------------------------
+
+from django.test import SimpleTestCase, override_settings  # noqa: E402
+
+from commands.inventory_commands import CmdGet  # noqa: E402
+from tests.test_currency import LedgerIsolationMixin  # noqa: E402
+from typeclasses.coin import CoinPile  # noqa: E402
+from typeclasses.treasury import TREASURY_DBREF_SETTING, Treasury  # noqa: E402
+from world import death_contract, economy_log  # noqa: E402
+
+
+class TestCrumbleLeavesWhatItHeld(
+    ActivityLogMixin, LedgerIsolationMixin, _CorpseFixture, EvenniaCommandTest
+):
+    """
+    A player's body, owned by `char2`, holding a ring and a pile of 10203
+    copper (minted to `char2` and moved in, as a death does). `char1` is a
+    stranger. No Treasury unless a test makes one.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.corpse = self.make_corpse("janitorcorpse")
+        self.corpse.db.owner = self.char2.id
+        self.ring = self.make_ring(self.corpse, home=self.room2)
+        self.pile = create_object(CoinPile, location=self.corpse, home=self.room1)
+        self.char2.currency.add(10203, source="crypto_exchange")
+        self.assertTrue(self.char2.currency.transfer_to(self.pile, 10203))
+
+    def entry(self):
+        (entry,) = self.activity_records("crumble")
+        return entry
+
+    def assert_both_on_the_floor(self):
+        self.assertEqual(self.ring.location, self.room1)
+        self.assertEqual(self.pile.location, self.room1)
+        self.assertTrue(exists(self.ring.id))
+        self.assertTrue(exists(self.pile.id))
+        self.assertFalse(exists(self.corpse.id))
+
+    def test_the_item_and_the_pile_lie_in_the_room(self):
+        # DL1, DLD16, DLD18. Pressured by DLM16 and DLM17 (the pile deleted).
+        self.assertTrue(self.corpse.crumble())
+        self.assert_both_on_the_floor()
+        self.assertEqual(self.pile.currency.value, 10203)
+        self.assertTrue(economy_log.audit()["ok"])
+        self.assertEqual(self.activity_records("sweep"), [])
+        self.assertEqual(
+            (sorted(self.entry()["left"]), self.entry()["lost"]),
+            (["coins", "janitorring"], []),
+        )
+
+    def test_a_stranger_takes_the_pile_from_the_floor(self):
+        # DL7 (2): no grace on the floor.
+        self.corpse.crumble()
+        out = self.call(CmdGet(), "coins", caller=self.char1)
+        self.assertIn("You count 1 Gold, 2 Silver, 3 Copper into your purse.", out)
+        self.assertEqual(self.char1.currency.value, 10203)
+
+    def test_look_leaves_the_contents(self):
+        self.corpse.return_appearance(self.char1)
+        self.assert_both_on_the_floor()
+
+    def test_harvest_leaves_the_contents(self):
+        self.call(CmdHarvest(), "janitorcorpse", caller=self.char1)
+        self.assert_both_on_the_floor()
+
+    def test_a_player_arriving_leaves_the_contents(self):
+        self.room1.at_object_receive(self.char1, self.room2)
+        self.assert_both_on_the_floor()
+
+    def test_a_body_with_no_room_sweeps_the_pile(self):
+        # DL8 (4), DLD18. Pressured by DLM19 (the pile not swept).
+        treasury = create_object(Treasury, key="treasury", location=self.room1, home=self.room1)
+        pile_id = self.pile.id
+        self.corpse.location = None  # assignment runs no move hook
+        with override_settings(**{TREASURY_DBREF_SETTING: treasury.dbref}):
+            self.assertTrue(self.corpse.crumble())
+        self.assertFalse(exists(self.ring.id))
+        self.assertFalse(exists(pile_id))
+        self.assertEqual(treasury.currency.value, 10203)
+        self.assertEqual(len(self.activity_records("sweep")), 1)
+        self.assertEqual((self.entry()["left"], self.entry()["lost"]), ([], ["janitorring"]))
+        self.assertTrue(economy_log.audit()["ok"])
+
+    def test_no_room_and_no_treasury_send_the_pile_home(self):
+        # The guard refuses (DL7 (4)); the carcass's delete sends the pile home.
+        self.corpse.location = None
+        with override_settings(**{TREASURY_DBREF_SETTING: None}):
+            self.assertTrue(self.corpse.crumble())
+        self.assertEqual(self.pile.location, self.room1)
+        self.assertEqual(self.pile.currency.value, 10203)
+        self.assertEqual(self.entry()["lost"], ["janitorring"])
+        self.assertTrue(economy_log.audit()["ok"])
+
+    def test_a_refused_move_goes_home_and_is_not_deleted(self):
+        # DLD16 (3).
+        real = self.ring.move_to
+
+        def refuse_the_floor(destination, *args, **kwargs):
+            if destination == self.room1:
+                return False
+            return real(destination, *args, **kwargs)
+
+        with mock.patch.object(self.ring, "move_to", side_effect=refuse_the_floor), \
+                mock.patch("typeclasses.corpse.logger") as log:
+            self.corpse.crumble()
+        self.assertEqual(self.ring.location, self.room2)
+        self.assertEqual(self.entry()["left"], ["coins"])
+        self.assertTrue(
+            any("janitorring" in str(c) for c in log.log_err.call_args_list), log.mock_calls
+        )
+
+
+class TestHelpDeathSaysWhatIsLeft(SimpleTestCase):
+    """DLD19: `help death`'s crumbling sentence."""
+
+    def test_the_sentence(self):
+        text = death_contract.help_text()
+        self.assertIn(
+            "Then it crumbles, and whatever is still inside lies where it fell, "
+            "for anyone to take.",
+            text,
+        )
+        self.assertNotIn("is lost", text)
