@@ -1,0 +1,60 @@
+# DL-T3 -- the taking (Coin decomposition §6).
+# Run: python3 tools/mutate.py tools/mutants/dl_t3.toml --parallel 2
+#
+# Predicted fail counts (worked through the cases before the run, lesson 497):
+#   DLM9   3 -- the pile is still there: from the floor, from the owner's
+#              body, and the overloaded taker
+#   DLM10  1 -- the room hears the sum (the taker still does, through the room)
+#   DLM11  2 -- the overloaded taker is refused; a carried pile weighs
+#   DLM12  1 -- give, teleport and a plain move are let into a character
+
+modules = ["tests.test_coin"]
+
+[[mutant]]
+id = "DLM9"
+# The pile not deleted after the transfer.
+file = "typeclasses/coin.py"
+old = '''            getter.msg(TAKEN.format(sum=format_copper(amount)))
+        self.delete()
+'''
+new = '''            getter.msg(TAKEN.format(sum=format_copper(amount)))
+'''
+expect = [
+    "test_from_the_floor",
+    "test_from_the_owners_body",
+    "test_an_overloaded_taker_is_not_refused",
+]
+
+[[mutant]]
+id = "DLM10"
+# The sum in the room's line.
+file = "typeclasses/coin.py"
+old = '''            getter.msg(TAKEN.format(sum=format_copper(amount)))
+'''
+new = '''            getter.location.msg_contents(TAKEN.format(sum=format_copper(amount)))
+'''
+expect = ["test_the_room_sees_no_sum"]
+
+[[mutant]]
+id = "DLM11"
+# `_is_skipped` not knowing the pile.
+file = "world/encumbrance.py"
+old = '''        or inherits_from(obj, _CHARACTER_PATH)
+        or inherits_from(obj, _PILE_PATH)
+'''
+new = '''        or inherits_from(obj, _CHARACTER_PATH)
+'''
+expect = [
+    "test_an_overloaded_taker_is_not_refused",
+    "test_a_pile_carried_weighs_nothing",
+]
+
+[[mutant]]
+id = "DLM12"
+# `at_pre_move` admitting a character for any move_type.
+file = "typeclasses/coin.py"
+old = '''            allowed = move_type == "get"
+'''
+new = '''            allowed = True
+'''
+expect = ["test_not_given_teleported_or_moved_into_a_character"]

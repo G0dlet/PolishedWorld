@@ -25,6 +25,7 @@ import inflect
 from evennia import AttributeProperty
 from evennia.objects.models import ObjectDB
 from evennia.objects.objects import DefaultObject
+from evennia.utils import logger
 
 from world import gametime_utils
 from world import haven
@@ -33,6 +34,9 @@ from world import weather as weather_logic
 from .objects import ObjectParent
 
 _INFLECT = inflect.engine()
+
+# Known by its path, as `world/encumbrance.py` knows it: no import of the class.
+_COIN_PILE = "typeclasses.coin.CoinPile"
 
 
 # Decay stage indices.
@@ -171,8 +175,8 @@ class Corpse(ObjectParent, DefaultObject):
 
     def crumble(self):
         """
-        Destroy this corpse and everything inside it. The single writer (P-2)
-        for corpse expiry.
+        End this corpse, leaving what it held in its room (DL1). The single
+        writer (P-2) for corpse expiry.
 
         Callers decide *whether* the corpse has expired (`is_expired`); this
         method only carries that decision out, and it is the only code that
@@ -181,19 +185,25 @@ class Corpse(ObjectParent, DefaultObject):
         and `Room.at_object_receive` (a player entering the room). There is no
         ticker.
 
-        Contents are deleted *before* the body. `DefaultObject.delete()` does
-        not delete what an object holds: `clear_contents()` teleports each item
-        to its `home`. Deleting the body first therefore relocates the loot
-        instead of destroying it -- the bug harvest had before this method
-        existed.
+        With a room, each held object -- an item or a `CoinPile` -- is moved
+        to the room with `move_to(room, quiet=True)` and its hooks (DLD16): the
+        room's `at_object_receive` pushes its viewers (W4.2) and sweeps only
+        for an arrival with an account, so nothing here re-enters a sweep; a
+        pile's `at_pre_move` admits a room (DL7 (3)). Only the carcass is
+        deleted. An object that will not move is logged and stays inside, and
+        the carcass's `delete()` sends it to its `home` (`clear_contents`):
+        misplaced, never destroyed.
 
-        The room line is decided by state, not by which path called: the
-        "lost with it" clause appears only when something was actually held.
-        It is true today because a corpse holds only items. The death policy
-        (roadmap, Death-consequence policy (ii)) says currency is never
-        deleted, so once a `CoinPile` can lie in a corpse (Stage 5) this method
-        must sweep it instead of deleting it, and the clause must stop claiming
-        coin is lost (BACKLOG: `CoinPile` vs the corpse's atomic content delete).
+        With no room there is no floor (DL8 (4)): each object is deleted. A
+        pile is deleted through its own guard, which hands its coin to the
+        Treasury and writes a `sweep` line; with no Treasury the guard refuses,
+        and the pile goes to its `home` with the carcass's deletion.
+
+        The room's line is decided by state, not by which path called: the
+        clause *what it held lies where it fell* appears only when something
+        was held (DLD17). The `crumble` line carries `left`, what reached the
+        room, and `lost`, what was deleted for want of one; a pile is never in
+        `lost`, since its coin is swept and its `sweep` line says so (DLD18).
 
         Multiplayer note: commands run one at a time on the reactor, so the
         risk is not parallel deletion but a stale reference -- a look and a
@@ -208,25 +218,43 @@ class Corpse(ObjectParent, DefaultObject):
         if not self.pk:
             return False
         contents = list(self.contents)
-        if self.location:
-            held = ", and what it held is lost with it" if contents else ""
-            self.location.msg_contents(
-                f"|xThe {self.key} finally crumbles to dust{held}.|n"
-            )
-        # Contents first, then the carcass (see docstring). Per-item decay
-        # (loot lingering after the body is gone) is a BACKLOG refinement; it
-        # would land here, once.
-        lost = [obj.key for obj in contents]  # read before delete()
+        room = self.location
+        if room:
+            held = ", and what it held lies where it fell" if contents else ""
+            room.msg_contents(f"|xThe {self.key} finally crumbles to dust{held}.|n")
+        # What happens to an item that then lies on the floor is OQ-DL1
+        # (BACKLOG *Decay for an item that lies*): its own end, not the body's.
+        left, lost = [], []
         for obj in contents:
-            obj.delete()
+            key = obj.key  # read before a move or a delete
+            if room:
+                try:
+                    if obj.move_to(room, quiet=True):
+                        left.append(key)
+                    else:
+                        logger.log_err(
+                            f"Corpse {self.dbref} crumbling: {obj} ({obj.dbref}) "
+                            f"refused the move to {room.dbref}; it goes to its "
+                            f"home {obj.home}."
+                        )
+                except Exception:
+                    logger.log_trace(
+                        f"Corpse {self.dbref} crumbling: moving {obj} to "
+                        f"{room.dbref} failed; it goes to its home."
+                    )
+            else:
+                is_pile = obj.is_typeclass(_COIN_PILE, exact=False)
+                if obj.delete() and not is_pile:
+                    lost.append(key)
         # Launch Minimum L2.2: the corpse is its own actor (no player caused
         # this), so the line is written while it still has an id and a room --
-        # after the contents, the sink the report counts, and before the
-        # carcass itself: a deleted object's dbref reads "#None".
+        # after the contents, and before the carcass itself: a deleted
+        # object's dbref reads "#None".
         activity_log.record(
             "crumble",
             self,
             owner=self.db.owner,
+            left=left,
             lost=lost,
         )
         self.delete()

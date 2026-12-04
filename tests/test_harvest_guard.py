@@ -113,12 +113,13 @@ class TestExpiryStillComesFirst(_GuardFixture, EvenniaCommandTest):
 
         self.assertIn("crumbles to dust", output)
         self.assertNotIn(REFUSAL, output)
+        # The body is gone; what it held lies in the room (DL1, Coin DL-T5).
         self.assertEqual(
             (
                 ObjectDB.objects.filter(id=corpse_id).exists(),
-                ObjectDB.objects.filter(id=ring_id).exists(),
+                ObjectDB.objects.filter(id=ring_id, db_location=self.room1).exists(),
             ),
-            (False, False),
+            (False, True),
         )
 
 

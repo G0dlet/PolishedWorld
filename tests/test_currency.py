@@ -33,6 +33,7 @@ template) even though this particular module would survive without it.
         tests.test_currency.TestSplitDenominations.test_round_trip_is_exact
 """
 
+from django.test import override_settings
 from evennia.utils.test_resources import EvenniaTest, EvenniaTestCase
 
 from world import economy_log
@@ -722,15 +723,17 @@ class TestAudit(LedgerIsolationMixin, EvenniaTest):
         self.char1.currency.add(500, source="crypto_exchange")
         self.assertEqual(economy_log.audit()["wallet_count"], before + 1)
 
+    @override_settings(TREASURY_DBREF=None)
     def test_treasury_is_none_when_unconfigured(self):
         # Reported as None, never as 0. None means "not separately
         # identifiable"; 0 would be a claim about a Treasury that exists.
         #
         # Renamed from test_treasury_is_none_before_component_c: the Treasury
         # typeclass now EXISTS (C.1), so the old name promised something that had
-        # stopped being true while the assertion stayed correct. What actually
-        # holds this green is that settings.TREASURY_DBREF ships unset -- see
-        # tests/test_treasury.py for the configured-Treasury counterparts.
+        # stopped being true while the assertion stayed correct. What holds this
+        # green is TREASURY_DBREF being unset, forced here so a local setting
+        # cannot change it -- see tests/test_treasury.py for the
+        # configured-Treasury counterparts.
         self.assertIsNone(economy_log.audit()["treasury"])
 
     def test_report_renders_and_names_the_failure(self):

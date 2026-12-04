@@ -62,10 +62,10 @@ yield -> docs/BACKLOG.md.
 WHY PAYMENT IS SAME-ROOM, PERMANENTLY
 -------------------------------------
 Not an MVP shortcut. Coin is carried on the body, and the death policy (roadmap,
-Death-consequence policy (ii)) sends it into the corpse with everything else
-once it is a `CoinPile` (Stage 5): the owner gets first claim for a grace
-window, then whoever finds the body may loot it. Today the wallet is an
-Attribute and stays with the character through death -- `help death` says so.
+Death-consequence policy (ii)) sends it into the corpse with everything else,
+as a `CoinPile` (`at_character_death()`, Coin Decomposition DL-T4): the owner
+gets first claim for a grace window, then whoever finds the body may loot it.
+`help death` says so.
 Carrying a lot is meant to be a real risk a player chooses to take. A global
 `pay` would cancel that risk outright -- empty your pockets remotely before
 walking into the forest and the decision costs nothing. The intended answer to
@@ -101,9 +101,9 @@ class CmdWallet(Command):
     Shows the coin on your person, largest denomination first. Only you can see
     this.
 
-    What you carry, you carry: there is nowhere else to keep coin, it goes with
-    you wherever you go, and if you die it stays with your remains for whoever
-    finds them first.
+    What you carry, you carry: there is nowhere else to keep coin, and it goes
+    with you wherever you go. If you die it goes into your body with everything
+    else, yours to take back first and anyone's after. See |whelp death|n.
     """
 
     key = "wallet"

@@ -118,10 +118,12 @@ class TestEconomyPermissions(EconomyCommandTestBase):
 class TestEconomyOverview(EconomyCommandTestBase):
     """The bare `@economy` view."""
 
+    @override_settings(**{TREASURY_DBREF_SETTING: None})
     def test_unconfigured_treasury_names_the_setting_and_the_fix(self):
         # The error message is the documentation (this is an admin's first
         # contact with the system), so it must name the settings key rather than
-        # just reporting an absence.
+        # just reporting an absence. Forced unset, as it ships, whatever a local
+        # setting says.
         output = self.call(CmdEconomy(), "")
         self.assertIn(TREASURY_DBREF_SETTING, output)
         self.assertIn("typeclasses.treasury.Treasury", output)
@@ -278,9 +280,10 @@ class TestEconomyMintRefusals(EconomyCommandTestBase):
         self.assertIn("Usage", output)
         self.assertEqual(economy_log.total_minted(), 0)
 
+    @override_settings(**{TREASURY_DBREF_SETTING: None})
     def test_unconfigured_treasury_refuses_rather_than_minting_anywhere(self):
-        # No override here: TREASURY_DBREF ships unset. The refusal must NOT fall
-        # back to the caller's own wallet.
+        # Forced unset, as it ships, whatever a local setting says. The refusal
+        # must NOT fall back to the caller's own wallet.
         output = self.call(CmdEconomy(), "mint 100 gold confirm")
         self.assertIn("Cannot mint", output)
         self.assertEqual(economy_log.total_minted(), 0)

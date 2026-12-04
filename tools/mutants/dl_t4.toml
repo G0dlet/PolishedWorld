@@ -1,0 +1,55 @@
+# DL-T4 -- a death fills a pile (Coin decomposition §7; DLD12).
+# Run: python3 tools/mutate.py tools/mutants/dl_t4.toml --parallel 2
+#
+# Predicted fail counts (worked through the cases before the run, lesson 497):
+#   DLM13  2 -- the sum less one: the body's pile and the wallet, and the pile
+#              sent home by a body deleted by another road
+#   DLM14  1 -- a pile made for an empty wallet: transfer_to(0) raises, the
+#              empty pile is deleted, and the traceback is logged at every
+#              death of a character with no coin
+#   DLM15  1 -- the transfer's failure not caught: the death raises
+
+modules = ["tests.test_coin"]
+
+[[mutant]]
+id = "DLM13"
+# The transfer of the sum less one.
+file = "typeclasses/characters.py"
+old = '''            moved = self.currency.transfer_to(pile, amount, reason="death")
+'''
+new = '''            moved = self.currency.transfer_to(pile, amount - 1, reason="death")
+'''
+expect = [
+    "test_the_body_holds_the_sum_and_the_wallet_is_empty",
+    "test_a_body_deleted_by_another_road_leaves_the_pile_on_its_floor",
+]
+
+[[mutant]]
+id = "DLM14"
+# A pile made for an empty wallet.
+file = "typeclasses/characters.py"
+old = '''        amount = self.currency.value
+        if not amount:
+            return
+        try:
+            pile = create_object(
+'''
+new = '''        amount = self.currency.value
+        try:
+            pile = create_object(
+'''
+expect = ["test_an_empty_wallet_leaves_no_pile_and_logs_nothing"]
+
+[[mutant]]
+id = "DLM15"
+# The transfer's failure not caught.
+file = "typeclasses/characters.py"
+old = '''        except Exception:
+            logger.log_trace(
+                f"at_character_death: transfer of {amount} copper to "
+'''
+new = '''        except ZeroDivisionError:
+            logger.log_trace(
+                f"at_character_death: transfer of {amount} copper to "
+'''
+expect = ["test_a_transfer_that_raises"]

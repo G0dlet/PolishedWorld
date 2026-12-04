@@ -244,7 +244,7 @@ class TestCensus(_FileTest):
 
     def test_missing_and_unknown(self):
         census = self.agg["census"]
-        self.assertEqual(census["missing"], ["dismantle", "repair", "treat"])
+        self.assertEqual(census["missing"], ["dismantle", "repair", "sweep", "treat"])
         self.assertEqual(census["unknown"], ["haggle"])
         self.assertEqual(len(census["seen"]), 8)
         self.assertEqual(self.agg["kinds"]["haggle"], 1)
@@ -301,7 +301,7 @@ class TestRender(_FileTest):
         text = activity_report.render(self.agg, "fixture.jsonl")
         self.assertIn("median 12", text)
         self.assertIn("trades: 4 priced · 1 mixed", text)
-        self.assertIn("census: 8 of 11 kinds seen; missing: dismantle, repair, treat", text)
+        self.assertIn("census: 8 of 12 kinds seen; missing: dismantle, repair, sweep, treat", text)
 
     def test_aggregates_are_json(self):
         self.assertEqual(json.loads(json.dumps(self.agg)), self.agg)

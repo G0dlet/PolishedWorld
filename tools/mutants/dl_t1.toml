@@ -1,0 +1,48 @@
+# DL-T1 -- CoinPile, an object with a wallet of its own (Coin decomposition §6).
+# Run: python3 tools/mutate.py tools/mutants/dl_t1.toml --parallel 2
+#
+# Predicted fail counts (worked through the cases before the run, lesson 497):
+#   DLM1  1 -- the audit test: the sum lies where the audit does not look
+#   DLM2  2 -- no denomination among the aliases; `copper` finds the pile too
+#   DLM3  4 -- singular and plural, the room's list, the name after a fill,
+#              and the name line of `look`
+
+modules = ["tests.test_coin"]
+
+[[mutant]]
+id = "DLM1"
+# The handler on another Attribute than `wallet`.
+file = "typeclasses/coin.py"
+old = '''        return CurrencyHandler(self, db_attribute="wallet")
+'''
+new = '''        return CurrencyHandler(self, db_attribute="purse")
+'''
+expect = ["test_the_audit_counts_a_filled_pile"]
+
+[[mutant]]
+id = "DLM2"
+# An alias `copper`.
+file = "typeclasses/coin.py"
+old = '''PILE_ALIASES = ("coin", "pile")
+'''
+new = '''PILE_ALIASES = ("coin", "pile", "copper")
+'''
+expect = [
+    "test_no_denomination_among_the_aliases",
+    "test_found_by_its_words_and_not_by_a_denomination",
+]
+
+[[mutant]]
+id = "DLM3"
+# The sum in the name.
+file = "typeclasses/coin.py"
+old = '''        return PILE_NAME
+'''
+new = '''        return f"{PILE_NAME} ({self.currency.format()})"
+'''
+expect = [
+    "test_singular_and_plural",
+    "test_the_room_lists_it_as_a_pile_of_coins",
+    "test_the_name_does_not_change_with_the_sum",
+    "test_the_name_line_holds_no_sum",
+]

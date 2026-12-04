@@ -54,6 +54,7 @@ KINDS = frozenset(
         "crumble",
         "improve",
         "treat",
+        "sweep",
     }
 )
 
