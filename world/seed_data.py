@@ -60,6 +60,11 @@ ROOM FIELDS
                     a room without the Attribute is no haven (HV2, HV3)
     spawn_creatures None, or {creature prototype_key: target count}; the
                     seeder also adds the tag CreatureSpawnScript queries
+    spawn_wait      None, or the real seconds of the server's runtime a
+                    species must have been missing before the room is filled
+                    again (Dangerous Rooms DRD8 (3)). Written only when given;
+                    a room without the Attribute is filled as soon as it is
+                    short (typeclasses/scripts.py:CreatureSpawnScript)
 
 SCROLL FIELDS (Launch Minimum L3.3)
 -----------------------------------
@@ -94,6 +99,7 @@ ROOMS = (
         "thermal_regime": None,
         "is_haven": True,
         "spawn_creatures": None,
+        "spawn_wait": None,
     },
     {
         "seed_id": "alpha.room.clearing",
@@ -108,6 +114,7 @@ ROOMS = (
         "thermal_regime": None,
         "is_haven": False,
         "spawn_creatures": None,
+        "spawn_wait": None,
     },
     {
         "seed_id": "alpha.room.meadow",
@@ -121,6 +128,7 @@ ROOMS = (
         "thermal_regime": None,
         "is_haven": False,
         "spawn_creatures": {"rabbit": 3},
+        "spawn_wait": None,
     },
     {
         "seed_id": "alpha.room.brook",
@@ -134,6 +142,7 @@ ROOMS = (
         "thermal_regime": None,
         "is_haven": False,
         "spawn_creatures": None,
+        "spawn_wait": None,
     },
     {
         "seed_id": "alpha.room.woods",
@@ -148,6 +157,7 @@ ROOMS = (
         "thermal_regime": None,
         "is_haven": False,
         "spawn_creatures": {"rabbit": 1},
+        "spawn_wait": None,
     },
     {
         "seed_id": "alpha.room.ridge",
@@ -161,6 +171,7 @@ ROOMS = (
         "thermal_regime": None,
         "is_haven": False,
         "spawn_creatures": None,
+        "spawn_wait": None,
     },
 )
 

@@ -25,6 +25,7 @@ WHAT IS WORTH TESTING HERE
 6. **The data is sound before it is built**: unique seed_ids, every node
    prototype resolves, every room carries its desc, is_indoor,
    thermal_regime and is_haven (the flag written on the haven alone, HV-T1),
+   and spawn_wait (written only where the seed gives one, DR-T3),
    every exit joins the rooms it names, every room can be
    reached from Limbo and every passage leads back, and a missing
    Limbo stops the seeder before it creates anything.
@@ -215,8 +216,24 @@ class TestSeedData(SeedingBase):
                 # as `@set here/is_haven =` leaves one. (`has` answers [] for
                 # a missing key, not False: Evennia Reference.)
                 self.assertIs(bool(room.attributes.has("is_haven")), spec["is_haven"])
+                # Written where the seed gives a wait alone (DR-T3's STOPP 0):
+                # a room without one is filled as before (DRD8 (3)).
+                self.assertIs(bool(room.attributes.has("spawn_wait")),
+                              bool(spec["spawn_wait"]))
+                self.assertEqual(room.attributes.get("spawn_wait"), spec["spawn_wait"])
         # What is_indoor is for: the temple is temperate whatever the season.
         self.assertEqual(thermal_regime(find_seeded("alpha.room.temple")), "temperate")
+
+    def test_a_room_given_a_wait_in_the_seed_carries_it(self):
+        # No shipped room has a wait until the den (DR-T19); a copy of the
+        # rooms with one on the meadow keeps the seeder's branch honest.
+        rooms = [dict(spec) for spec in seed_data.ROOMS]
+        meadow = next(r for r in rooms if r["seed_id"] == "alpha.room.meadow")
+        meadow["spawn_wait"] = 600
+        with mock.patch.object(seed_data, "ROOMS", rooms):
+            self.seed()
+        self.assertEqual(find_seeded("alpha.room.meadow").db.spawn_wait, 600)
+        self.assertFalse(find_seeded("alpha.room.brook").attributes.has("spawn_wait"))
 
     def test_a_reseed_leaves_the_haven_flags_as_staff_left_them(self):
         # Skip, never sync (HV3): staff who take the flag off the temple and

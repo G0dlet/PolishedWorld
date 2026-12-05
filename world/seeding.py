@@ -156,6 +156,10 @@ def _seed_rooms(counts):
         if spec["spawn_creatures"]:
             attributes.append(("spawn_creatures", dict(spec["spawn_creatures"])))
             tags.append(SPAWN_TAG)
+        # Where the seed gives a wait alone (DRD8 (3)); a room without the
+        # Attribute is filled as soon as it is short.
+        if spec["spawn_wait"]:
+            attributes.append(("spawn_wait", spec["spawn_wait"]))
         create_object(
             typeclass=ROOM_TYPECLASS,
             key=spec["key"],

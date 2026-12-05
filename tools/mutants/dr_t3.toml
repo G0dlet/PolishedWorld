@@ -1,0 +1,90 @@
+# DR-T3 -- a room's wait before it is filled again (Dangerous Rooms
+# Decomposition §6; DRD8 (3)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497). The seven
+# are TestARoomWaitsBeforeItIsFilled's; the room without a wait passes under
+# every mutant, and the seeder's test reads no script:
+#   DRM11 6 -- the wait never read: every room is filled as soon as it is
+#          short and nothing is stamped. Only the room without a wait reads
+#          the same.
+#   DRM12 4 -- the stamp written anew each tick: it never ages, so nothing
+#          is filled; the stamp read after a second tick has moved, and the
+#          hare's tick moves the rabbit's too. The count found whole still
+#          removes the stamp, and the two rooms that fill nothing or at once
+#          never stamp.
+#   DRM13 3 -- the stamp kept after the fill: the fill that should leave no
+#          stamp leaves the rabbit's, and the second rabbit is filled at the
+#          next tick. The stamp written once and the count found whole never
+#          fill.
+#   DRM14 5 -- the wall clock: every stamp is WALL, not RUN, and the wall
+#          clock stands still, so no wait passes.
+# Run (2026-12-05): DRM11 6, DRM12 4, DRM13 3, DRM14 5; all killed, as
+# predicted; baseline 129 OK in 66 s.
+
+modules = [
+    "tests.test_creature_spawn",
+    "tests.test_client_state",
+    "tests.test_seeding",
+]
+
+[[mutant]]
+id = "DRM11"
+file = "typeclasses/scripts.py"
+old = '''        wait = room.attributes.get(SPAWN_WAIT)
+'''
+new = '''        wait = None
+'''
+expect = [
+    "test_nothing_is_filled_before_the_wait_and_one_after_it",
+    "test_the_stamp_is_written_once_at_the_runtimes_size",
+    "test_a_second_creature_missing_while_the_first_wait_runs",
+    "test_a_count_found_whole_removes_the_stamp",
+    "test_a_wait_that_is_no_number_fills_nothing_and_writes_nothing",
+    "test_two_species_in_a_room_wait_each_on_its_own_stamp",
+]
+
+[[mutant]]
+id = "DRM12"
+file = "typeclasses/scripts.py"
+old = '''        if since is None:
+'''
+new = '''        if True:
+'''
+expect = [
+    "test_nothing_is_filled_before_the_wait_and_one_after_it",
+    "test_the_stamp_is_written_once_at_the_runtimes_size",
+    "test_a_second_creature_missing_while_the_first_wait_runs",
+    "test_two_species_in_a_room_wait_each_on_its_own_stamp",
+]
+
+[[mutant]]
+id = "DRM13"
+file = "typeclasses/scripts.py"
+old = '''        del stamps[species]
+        CreatureSpawnScript._write_stamps(room, stamps)
+        return True
+'''
+new = '''        return True
+'''
+expect = [
+    "test_nothing_is_filled_before_the_wait_and_one_after_it",
+    "test_a_second_creature_missing_while_the_first_wait_runs",
+    "test_two_species_in_a_room_wait_each_on_its_own_stamp",
+]
+
+[[mutant]]
+id = "DRM14"
+file = "typeclasses/scripts.py"
+old = '''    return gametime.runtime()
+'''
+new = '''    return __import__("time").time()
+'''
+expect = [
+    "test_nothing_is_filled_before_the_wait_and_one_after_it",
+    "test_the_stamp_is_written_once_at_the_runtimes_size",
+    "test_a_second_creature_missing_while_the_first_wait_runs",
+    "test_a_count_found_whole_removes_the_stamp",
+    "test_two_species_in_a_room_wait_each_on_its_own_stamp",
+]

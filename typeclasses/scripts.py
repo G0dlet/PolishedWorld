@@ -14,7 +14,7 @@ just overloads its hooks to have it perform its function.
 
 from collections.abc import Mapping
 from evennia.scripts.scripts import DefaultScript
-from evennia.utils import logger
+from evennia.utils import gametime, logger
 from evennia.prototypes.spawner import spawn
 from evennia.utils.search import search_tag
 from world import client_state
@@ -147,6 +147,23 @@ class WeatherScript(Script):
             logger.log_trace()
 
 
+# A room's wait before it is filled again (Dangerous Rooms DRD8 (3), DR-T3):
+# the seconds a species must have been missing, and when each first was.
+SPAWN_WAIT = "spawn_wait"
+MISSING_SINCE = "spawn_missing_since"
+
+
+def _now():
+    """
+    The server's runtime, `gametime.runtime()`: the clock a room's wait is
+    counted in (DRD8 (3)). Evennia saves it every minute and at a stop, so a
+    reload or a restart does not start a wait again; it stands still while
+    the server is down, as the wound clocks' does (HL11), so a wait is time
+    the world was up. Tests move `gametime.SERVER_RUNTIME`, not this.
+    """
+    return gametime.runtime()
+
+
 class CreatureSpawnScript(Script):
     """
     Global respawn ticker. Registered via settings.GLOBAL_SCRIPTS, so it is
@@ -175,6 +192,19 @@ class CreatureSpawnScript(Script):
 
     Spawning is *sparse*: at most one creature per species per room per tick, so
     a depleted room refills gradually instead of a whole herd popping in at once.
+
+    A room may also wait before it is filled again (Dangerous Rooms DRD8 (3),
+    DR-T3): `room.db.spawn_wait`, in real seconds of the server's runtime
+    (`_now`). The first tick that finds a species short stamps it in
+    `room.db.spawn_missing_since` ({species: runtime}) and fills nothing; a
+    tick fills once the wait has passed and removes the stamp, so a species
+    still short waits a whole wait again, from the tick that stamps it anew:
+    one creature per species per wait. A tick that finds the count whole
+    removes the stamp too. The stamp is an Attribute, so a restart does not
+    start a wait again. A room without the Attribute, or with 0, is filled as
+    soon as it is short and has no stamp read or written; a wait that is no
+    number of seconds (negative, text, True) fills nothing. No hook at a
+    death: the wait counts from the tick that finds the creature missing.
     """
 
     def at_script_creation(self):
@@ -191,7 +221,8 @@ class CreatureSpawnScript(Script):
                 for prototype_key, target in config.items():
                     if not isinstance(target, int) or target <= 0:
                         continue
-                    if self._count_species(room, prototype_key) < target:
+                    short = self._count_species(room, prototype_key) < target
+                    if self._may_fill(room, prototype_key, short):
                         self._spawn_one(prototype_key, room)
         except Exception:
             # One bad room must never kill the ticker for everyone else.
@@ -204,6 +235,45 @@ class CreatureSpawnScript(Script):
         they stand: one query, never a walk of the world or of the room.
         """
         return search_tag(species, category="creature").filter(db_home=room).count()
+
+    @staticmethod
+    def _may_fill(room, species, short):
+        """
+        Whether a tick may fill `room` with one `species` now: when it is
+        `short` and the room has no wait, or has been short for its wait
+        (DRD8 (3)). Writes and removes the species' stamp as it goes.
+        """
+        wait = room.attributes.get(SPAWN_WAIT)
+        if wait is None or (wait == 0 and not isinstance(wait, bool)):
+            return short
+        if isinstance(wait, bool) or not isinstance(wait, (int, float)) or wait < 0:
+            return False
+        stamps = dict(room.attributes.get(MISSING_SINCE) or {})
+        if species not in stamps and not short:
+            return False
+        if not short:
+            del stamps[species]
+            CreatureSpawnScript._write_stamps(room, stamps)
+            return False
+        now = _now()
+        since = stamps.get(species)
+        if since is None:
+            stamps[species] = now
+            CreatureSpawnScript._write_stamps(room, stamps)
+            return False
+        if now - since < wait:
+            return False
+        del stamps[species]
+        CreatureSpawnScript._write_stamps(room, stamps)
+        return True
+
+    @staticmethod
+    def _write_stamps(room, stamps):
+        """Store a room's stamps, or remove the Attribute when none is left."""
+        if stamps:
+            room.attributes.add(MISSING_SINCE, stamps)
+        else:
+            room.attributes.remove(MISSING_SINCE)
 
     @staticmethod
     def _spawn_one(species, room):

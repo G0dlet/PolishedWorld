@@ -1,6 +1,7 @@
 """
 Unit tests for `CreatureSpawnScript`'s home and count (Dangerous Rooms DR-T2;
-Combat Design DR7 (4), (5); closes OQ-HV2 in code).
+Combat Design DR7 (4), (5); closes OQ-HV2 in code), and a room's wait before
+it is filled again (Dangerous Rooms DR-T3; DRD8 (3)).
 
 A spawned creature's home is the room it was spawned in, and the script counts
 a room's creatures by home -- the species tag and `db_home`, one query per
@@ -19,9 +20,25 @@ WHAT EACH CLASS PRESSURES
    that lies OUT or DYING is counted (DRM10, a count that reads the state).
 3. TestEverySpeciesCarriesItsTag -- every creature prototype carries its own
    key as a tag in the category `creature`, the tag the count reads.
+4. TestARoomWaitsBeforeItIsFilled -- a room's `spawn_wait`, in real seconds
+   of the server's runtime: the first tick that finds a species short writes
+   its stamp in `spawn_missing_since` and fills nothing; a tick fills when the
+   wait has passed (DRM11: the wait never read), and the stamp stays as it
+   was written (DRM12: written anew each tick); a fill removes the stamp, so
+   a second creature missing while the first wait ran waits a whole wait
+   from that fill (DRM13: the stamp kept after the fill); a count found
+   whole removes it too; the stamp is at the runtime's size (DRM14: the wall
+   clock). A room without the field, or with 0, is filled as before DR-T3; a
+   wait that is no number fills nothing and writes nothing; two species in a
+   room wait each on its own stamp.
 
 Red before green (DR-T2): against `47b43b6` a spawned rabbit's home is not the
-room, and a room whose rabbit was moved out is filled again.
+room, and a room whose rabbit was moved out is filled again. (DR-T3): against
+`6516114` a room with a wait is filled at the first tick.
+
+Time in class 4 is moved as `tests/test_wound_runtime.py` moves it: the wall
+clock stands still and `gametime.SERVER_RUNTIME` is set forward, so a script
+that read the wall clock would never see the wait pass.
 
 The script is made with `autostart=False`, so no ticker runs; `at_repeat` is
 called by hand, one call one tick. Every room the script finds is made here,
@@ -29,9 +46,11 @@ and none is `settings.DEFAULT_HOME` (checked), so a creature left at the
 default home is never at home in one of them by accident.
 """
 
+from unittest import mock
+
 from django.conf import settings
 from evennia.prototypes.prototypes import search_prototype
-from evennia.utils import create
+from evennia.utils import create, gametime
 from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaTest
 
@@ -41,6 +60,10 @@ from world import creature_wounds
 
 CREATURE = "typeclasses.creatures.Creature"
 ROOM = "typeclasses.rooms.Room"
+
+WALL = 1_800_000_000.0   # the wall clock, standing still
+RUN = 5_000.0            # the server's runtime at `at(0)`
+WAIT = 600               # a room's wait, in seconds
 
 
 class _SpawnRooms(EvenniaTest):
@@ -156,3 +179,130 @@ class TestEverySpeciesCarriesItsTag(EvenniaTest):
             with self.subTest(prototype=proto["prototype_key"]):
                 tags = [tuple(tag[:2]) for tag in proto.get("tags", [])]
                 self.assertIn((proto["prototype_key"], "creature"), tags)
+
+
+class TestARoomWaitsBeforeItIsFilled(_SpawnRooms):
+    """`self.meadow` waits WAIT seconds; `at(s)` sets the runtime to RUN + s."""
+
+    def setUp(self):
+        super().setUp()
+        self.meadow.db.spawn_wait = WAIT
+        for patcher in (mock.patch("time.time", return_value=WALL),
+                        mock.patch.object(gametime, "SERVER_RUNTIME", RUN),
+                        mock.patch.object(gametime, "SERVER_RUNTIME_LAST_UPDATED", WALL)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def at(self, seconds):
+        gametime.SERVER_RUNTIME = RUN + seconds
+
+    def stamps(self):
+        found = self.meadow.attributes.get("spawn_missing_since")
+        return dict(found) if found else {}
+
+    def at_home(self):
+        return len(self.rabbits(db_home=self.meadow))
+
+    def test_nothing_is_filled_before_the_wait_and_one_after_it(self):
+        # The red test (DRM11): at `6516114` the first tick fills the room.
+        self.at(0)
+        self.tick()
+        self.assertEqual(self.at_home(), 0)
+        self.at(WAIT - 1)
+        self.tick()
+        self.assertEqual(self.at_home(), 0)
+        self.at(WAIT)
+        self.tick()
+        self.assertEqual(self.at_home(), 1)
+        self.assertEqual(self.stamps(), {})
+
+    def test_the_stamp_is_written_once_at_the_runtimes_size(self):
+        # DRM12: written anew each tick, the stamp never ages. DRM14: the
+        # wall clock's stamp is WALL, not RUN.
+        self.at(0)
+        self.tick()
+        self.assertEqual(self.stamps(), {"rabbit": RUN})
+        self.at(300)
+        self.tick()
+        self.assertEqual(self.stamps(), {"rabbit": RUN})
+
+    def test_a_second_creature_missing_while_the_first_wait_runs(self):
+        # DRM13: a stamp kept after the fill fills the second at the next
+        # tick, after 400 seconds missing; removed, the second waits a whole
+        # wait from the tick that finds the room short again.
+        self.meadow.db.spawn_creatures = {"rabbit": 2}
+        first = self.stray("rabbit a", home=self.meadow)
+        second = self.stray("rabbit b", home=self.meadow)
+        first.delete()
+        self.at(0)
+        self.tick()
+        second.delete()
+        self.at(300)
+        self.tick()
+        self.assertEqual(self.at_home(), 0)
+        self.at(WAIT)
+        self.tick()
+        self.assertEqual(self.at_home(), 1)
+        self.assertEqual(self.stamps(), {})
+        self.at(WAIT + 300)
+        self.tick()
+        self.assertEqual(self.at_home(), 1)
+        self.assertEqual(self.stamps(), {"rabbit": RUN + WAIT + 300})
+        self.at(WAIT + 300 + WAIT - 1)
+        self.tick()
+        self.assertEqual(self.at_home(), 1)
+        self.at(WAIT + 300 + WAIT)
+        self.tick()
+        self.assertEqual(self.at_home(), 2)
+        self.assertEqual(self.stamps(), {})
+
+    def test_a_count_found_whole_removes_the_stamp(self):
+        # A builder's creature, or a lowered target: whole without a fill.
+        self.at(0)
+        self.tick()
+        self.assertEqual(self.stamps(), {"rabbit": RUN})
+        self.stray("builder's rabbit", home=self.meadow)
+        self.at(300)
+        self.tick()
+        self.assertEqual(self.at_home(), 1)
+        self.assertEqual(self.stamps(), {})
+
+    def test_a_room_without_a_wait_is_filled_at_the_first_tick(self):
+        for wait in (None, 0):
+            with self.subTest(wait=wait):
+                if wait is None:
+                    self.meadow.attributes.remove("spawn_wait")
+                else:
+                    self.meadow.db.spawn_wait = wait
+                self.at(0)
+                self.tick()
+                self.assertEqual(self.at_home(), 1)
+                self.assertFalse(self.meadow.attributes.has("spawn_missing_since"))
+                for rabbit in self.rabbits():
+                    rabbit.delete()
+
+    def test_a_wait_that_is_no_number_fills_nothing_and_writes_nothing(self):
+        for wait in (-5, "6h", True):
+            with self.subTest(wait=wait):
+                self.meadow.db.spawn_wait = wait
+                for seconds in (0, WAIT, 10 * WAIT):
+                    self.at(seconds)
+                    self.tick()
+                self.assertEqual(self.at_home(), 0)
+                self.assertFalse(self.meadow.attributes.has("spawn_missing_since"))
+
+    def test_two_species_in_a_room_wait_each_on_its_own_stamp(self):
+        # STOPP 0, choice 1. The hare is never due here, so no hare is spawned
+        # (there is no hare prototype).
+        self.meadow.db.spawn_creatures = {"rabbit": 1, "hare": 1}
+        hare = self.stray("hare", tag="hare", home=self.meadow)
+        self.at(0)
+        self.tick()
+        hare.delete()
+        self.at(300)
+        self.tick()
+        self.assertEqual(self.stamps(), {"rabbit": RUN, "hare": RUN + 300})
+        self.at(WAIT)
+        self.tick()
+        self.assertEqual(self.at_home(), 1)
+        self.assertEqual(self.stamps(), {"hare": RUN + 300})
