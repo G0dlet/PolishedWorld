@@ -2,10 +2,13 @@
 world/activity_report.py (Launch Minimum L2.3).
 
 Plain ``TestCase``: the report is a file reader with no Evennia or Django in
-it, so nothing here needs a database. The one exception is
-``TestKindsPinned.test_copy_matches_activity_log``, which imports
-``world.activity_log`` inside the test (Django is configured under
-``evennia test``) to pin the report's copy of ``KINDS`` to the original.
+it, so nothing here needs a database. The exceptions are the two pins of the
+report's copies: ``TestKindsPinned.test_copy_matches_activity_log``, which
+imports ``world.activity_log`` inside the test (Django is configured under
+``evennia test``) to pin ``KINDS`` to the original, and
+``TestNotSpeciesPinned``, an ``EvenniaTest`` that drives
+``characters._cause_of`` down every road that names no species to pin
+``NOT_SPECIES`` (DR-T6).
 
 The fixture is twenty lines in exactly the shapes the sixteen sites write
 (L2.2, read live from the protocols), over three game-months chosen so that
@@ -16,10 +19,20 @@ on the month number alone would merge them. Trades: three priced hoods in
 sides in 0229-02, which the price list must skip and count as *mixed*.
 ``dismantle`` and ``repair`` are absent on purpose, so the census has something
 to report; so is ``treat`` (Healing HL-T11, the seventeenth site), which the
-report counts as it counts any kind and has no view of its own for; and so are
-``sweep`` (Coin DL-T2) and ``death`` (Dangerous Rooms DR-T4), whose views are
-DR-T6's. The fixture's years all have three digits, which hid an ordering bug
-the live clock (year 1) exposed; ``TestMonthOrder`` crosses the digit boundary.
+report counts as it counts any kind and has no view of its own for, as it has
+none for ``sweep`` (Coin DL-T2); and so are ``death`` and ``slay`` (Dangerous
+Rooms DR-T4, DR-T5), so the fixture is also the file from before DR, whose
+three new sections read ``(none)`` (``TestOldFile``). The fixture's years all
+have three digits, which hid an ordering bug the live clock (year 1) exposed;
+``TestMonthOrder`` crosses the digit boundary.
+
+``DR_LINES`` is a second fixture, thirteen lines in the shapes DR-T4 and DR-T5
+write, for DR-T6's three views (DR13; DRD10 (4)): deaths per room and cause,
+creatures slain per species and how, and the pair for each species -- players
+killed against creatures slain in a fight, OQ-DR3's question. Ann dies twice,
+in two rooms, so a count by actor shows (DRM26); two of the wolf's three
+deaths are by the clock, ``blood`` with ``after`` (DRM27); two of the rabbit's
+three are hunts (DRM28). Choices at DR-T6's STOPP 0 (2026-12-05).
 
 Mutations LM-R1-R7 (STOPP 0, 2026-11-01) and LM-R8 (STOPP 1, 2026-11-02) name
 the class that kills each.
@@ -32,6 +45,8 @@ import subprocess
 import sys
 import tempfile
 from unittest import TestCase
+
+from evennia.utils.test_resources import EvenniaTest
 
 from world import activity_report
 
@@ -101,6 +116,45 @@ FIXTURE = [
     _line("improve", ANN, M1, skill="survival", old=34, new=35, xp=6),
     _line("improve", ANN, M2, skill="survival", old=35, new=36, xp=7),
     _line("improve", BO, M3, skill="craft", old=41, new=42, xp=6),
+]
+
+CY = ["#9", "Cy"]
+WOLF = ["#60", "wolf"]
+RABBIT = ["#61", "rabbit"]
+DEN = "#50"
+PATH = "#51"
+
+
+def _death(actor, room, cause, **fields):
+    """A ``death`` line as DR-T4 writes it; the room is the envelope's."""
+    entry = json.loads(_line("death", actor, M1, cause=cause, **fields))
+    entry["room"] = room
+    return json.dumps(entry, ensure_ascii=False)
+
+
+def _slay(actor, room, species, by, how):
+    """A ``slay`` line as DR-T5 writes it; the actor is the creature."""
+    entry = json.loads(_line("slay", actor, M1, species=species, by=by, how=how))
+    entry["room"] = room
+    return json.dumps(entry, ensure_ascii=False)
+
+
+DR_LINES = [
+    # death x7
+    _death(ANN, DEN, "wolf"),
+    _death(BO, DEN, "blood", after="wolf"),
+    _death(ANN, PATH, "blood", after="wolf"),
+    _death(BO, "#2", "thirst"),
+    _death(BO, "#2", "character"),
+    _death(CY, DEN, "blood", after=None),
+    _death(CY, "#10", "hunger+thirst"),
+    # slay x6
+    _slay(WOLF, DEN, "wolf", ANN, "blow"),
+    _slay(WOLF, PATH, "wolf", None, "wounds"),
+    _slay(RABBIT, "#2", "rabbit", ANN, "hunt"),
+    _slay(RABBIT, "#2", "rabbit", BO, "hunt"),
+    _slay(RABBIT, "#2", "rabbit", BO, "blow"),
+    _slay(["#62", "thing"], "#2", "unknown", ANN, "blow"),
 ]
 
 
@@ -266,6 +320,7 @@ class TestEmptyFile(_FileTest):
         self.assertEqual(agg["trades"], {"priced": 0, "mixed": 0})
         self.assertEqual(agg["work"], {"by_actor": {}, "by_task": {}})
         self.assertEqual(agg["improve"], {})
+        self.assertEqual((agg["deaths"], agg["slain"], agg["pair"]), ({}, {}, {}))
         self.assertEqual(agg["census"]["missing"], sorted(activity_report.KINDS))
 
     def test_render_does_not_raise(self):
@@ -307,6 +362,186 @@ class TestRender(_FileTest):
 
     def test_aggregates_are_json(self):
         self.assertEqual(json.loads(json.dumps(self.agg)), self.agg)
+
+
+class TestDeaths(_FileTest):
+    """Deaths per room and cause. Pressured by DRM26 (counted by actor)."""
+
+    LINES = DR_LINES
+
+    def test_per_room_and_cause(self):
+        self.assertEqual(
+            self.agg["deaths"],
+            {
+                "#2": {"character": 1, "thirst": 1},
+                "#10": {"hunger+thirst": 1},
+                DEN: {"blood (?)": 1, "blood (wolf)": 1, "wolf": 1},
+                PATH: {"blood (wolf)": 1},
+            },
+        )
+
+    def test_rooms_in_dbref_order(self):
+        self.assertEqual(list(self.agg["deaths"]), ["#2", "#10", DEN, PATH])
+
+
+class TestSlain(_FileTest):
+    """Creatures slain per species and how; every ``how``, the hunt too."""
+
+    LINES = DR_LINES
+
+    def test_per_species_and_how(self):
+        self.assertEqual(
+            self.agg["slain"],
+            {
+                "rabbit": {"blow": 1, "hunt": 2},
+                "unknown": {"blow": 1},
+                "wolf": {"blow": 1, "wounds": 1},
+            },
+        )
+
+
+class TestPair(_FileTest):
+    """
+    Players killed against creatures slain in a fight, per species (OQ-DR3).
+    Pressured by DRM27 (``after`` not counted) and DRM28 (the hunt counted).
+    """
+
+    LINES = DR_LINES
+
+    def test_the_pair(self):
+        self.assertEqual(
+            self.agg["pair"],
+            {
+                "rabbit": {"killed": 0, "slain": 1},
+                "wolf": {"killed": 3, "slain": 2},
+            },
+        )
+
+    def test_blood_after_a_species_counts_for_it(self):
+        self.assertEqual(self.agg["pair"]["wolf"]["killed"], 3)
+
+    def test_a_hunt_is_not_a_fight(self):
+        self.assertEqual(self.agg["pair"]["rabbit"]["slain"], 1)
+
+    def test_an_unbeaten_species_has_its_row(self):
+        agg = activity_report.aggregate([_death(ANN, DEN, "wolf")])
+        self.assertEqual(agg["pair"], {"wolf": {"killed": 1, "slain": 0}})
+
+    def test_causes_that_are_no_species_have_no_row(self):
+        pair = self.agg["pair"]
+        for word in activity_report.NOT_SPECIES:
+            self.assertNotIn(word, pair)
+
+    def test_a_new_cause_shows_as_its_own_row(self):
+        agg = activity_report.aggregate([_death(ANN, DEN, "fall")])
+        self.assertEqual(agg["pair"], {"fall": {"killed": 1, "slain": 0}})
+
+    def test_text(self):
+        text = activity_report.render(self.agg, "dr.jsonl")
+        self.assertIn(f"  {DEN:<20} blood (?) 1 · blood (wolf) 1 · wolf 1", text)
+        self.assertIn(f"  {'wolf':<20} blow 1 · wounds 1", text)
+        self.assertIn(f"  {'wolf':<20} killed 3 · slain 2", text)
+        self.assertIn(f"  {'rabbit':<20} killed 0 · slain 1", text)
+
+    def test_aggregates_are_json(self):
+        self.assertEqual(json.loads(json.dumps(self.agg)), self.agg)
+
+
+class TestOddFields(TestCase):
+    """
+    A line whose envelope is whole and whose field is missing or odd is
+    counted and shown as ``str()`` of the value, and never makes a species.
+    """
+
+    def test_missing_fields_read_as_none(self):
+        no_cause = json.loads(_death(ANN, DEN, "x"))
+        del no_cause["cause"]
+        no_how = json.loads(_slay(WOLF, DEN, "wolf", ANN, "blow"))
+        del no_how["how"]
+        no_species = json.loads(_slay(WOLF, DEN, "wolf", ANN, "blow"))
+        del no_species["species"]
+        agg = activity_report.aggregate(
+            json.dumps(entry) for entry in (no_cause, no_how, no_species)
+        )
+        self.assertEqual(agg["malformed"], 0)
+        self.assertEqual(agg["deaths"], {DEN: {"None": 1}})
+        self.assertEqual(agg["slain"], {"None": {"blow": 1}, "wolf": {"None": 1}})
+        self.assertEqual(agg["pair"], {})
+
+    def test_odd_after_reads_as_unknown_source(self):
+        lines = [
+            _death(ANN, DEN, "blood"),                    # after missing
+            _death(BO, DEN, "blood", after=["wolf"]),     # after not a string
+            _death(CY, DEN, "blood", after=""),           # after empty
+        ]
+        agg = activity_report.aggregate(lines)
+        self.assertEqual(agg["deaths"], {DEN: {"blood (?)": 3}})
+        self.assertEqual(agg["pair"], {})
+
+    def test_odd_types_make_no_species(self):
+        lines = [
+            _death(ANN, DEN, ["wolf"]),
+            _death(ANN, DEN, ""),
+            _slay(WOLF, DEN, ["wolf"], ANN, "blow"),
+            _slay(WOLF, DEN, "wolf", ANN, ["blow"]),
+        ]
+        agg = activity_report.aggregate(lines)
+        self.assertEqual(agg["malformed"], 0)
+        self.assertEqual(agg["pair"], {})
+
+    def test_a_line_without_a_room(self):
+        agg = activity_report.aggregate([_death(ANN, None, "thirst")])
+        self.assertEqual(agg["deaths"], {"None": {"thirst": 1}})
+        self.assertEqual(json.loads(json.dumps(agg)), agg)
+
+
+class TestOldFile(_FileTest):
+    """A file with neither kind: every section as before, the three new ones empty."""
+
+    NEW = (
+        "deaths (per room and cause)",
+        "slain (per species and how)",
+        "pair (players killed · slain in a fight)",
+    )
+
+    def test_sections_in_order_and_empty(self):
+        lines = activity_report.render(self.agg, "fixture.jsonl").split("\n")
+        order = [
+            "per kind", "per game-month",
+            "price list (copper; one item against coin only)",
+            "work (copper paid)", "improve (ticks per skill)", *self.NEW,
+        ]
+        indices = [lines.index(header) for header in order]
+        self.assertEqual(indices, sorted(indices))
+        for header in self.NEW:
+            self.assertEqual(lines[lines.index(header) + 1], "  (none)")
+        self.assertTrue(lines[-1].startswith("census: "))
+        self.assertEqual(
+            (self.agg["deaths"], self.agg["slain"], self.agg["pair"]), ({}, {}, {})
+        )
+
+
+class TestNotSpeciesPinned(EvenniaTest):
+    """
+    The report's copy of the causes that are no species is what
+    ``characters._cause_of`` answers down every road that names none.
+    """
+
+    def test_copy_matches_the_cause_reader(self):
+        from typeclasses.characters import _cause_of
+
+        hunger, thirst = self.char1.traits.hunger, self.char1.traits.thirst
+        answers = set()
+        for at_floor in ((), (hunger,), (thirst,), (hunger, thirst)):
+            for trait in (hunger, thirst):
+                trait.current = trait.max
+            for trait in at_floor:
+                trait.current = trait.min
+            answers.add(_cause_of("survival", self.char1))
+        answers.add(_cause_of("wound", self.char1))
+        answers.add(_cause_of(None, self.char1))
+        answers.add(_cause_of(self.char1, self.char1))
+        self.assertEqual(answers, activity_report.NOT_SPECIES)
 
 
 class TestKindsPinned(TestCase):

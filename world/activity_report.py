@@ -10,7 +10,10 @@ move?*; this module answers it from the file alone, on any machine:
 It reports counts per kind and per game-month, the price list (every trade
 where one side gave exactly one item and no coin and the other side gave coin
 only), copper paid by ``work`` per actor and per task, skill-improvement ticks
-per skill, and a census of the kinds seen against ``KINDS``.
+per skill, a census of the kinds seen against ``KINDS``, and three views of
+the dangerous rooms (DR13; DRD10 (4)): ``death`` lines per room and cause,
+``slay`` lines per species and how, and the pair for each species -- players
+killed against creatures slain in a fight, OQ-DR3's question.
 
 Design notes:
 
@@ -29,7 +32,17 @@ Design notes:
 * **A malformed line is counted and skipped, never fatal.** The envelope is
   checked (a JSON object with a string ``kind`` and integer ``gt.year`` /
   ``gt.month``); payload fields are read defensively, so a trade with odd
-  field types lands in *mixed* rather than raising.
+  field types lands in *mixed* rather than raising. A ``death`` or ``slay``
+  field that is missing or odd shows as its ``str()`` (``None``) and never
+  makes a species.
+* **The pair (DR-T6's STOPP 0).** A species' *killed* counts ``death`` lines
+  whose ``cause`` is the species, and ``blood`` lines whose ``after`` is: a
+  wolf's bite often kills by the clock, rooms away (ML14). Its *slain* counts
+  ``slay`` lines whose ``how`` is in ``PAIR_HOW``: a hunt is no fight. A
+  species is a non-empty string outside ``NOT_SPECIES`` -- a copy of the
+  words ``typeclasses.characters._cause_of`` gives that name no species, for
+  the reason ``KINDS`` is a copy -- so a new cause shows as its own row. The
+  pair lists a species with a count on either side.
 * Standard library only, plain text to stdout.
 """
 
@@ -59,6 +72,17 @@ KINDS = frozenset(
         "slay",
     }
 )
+
+# Copy of the causes typeclasses.characters._cause_of gives that name no
+# species (DR-T4); tests/test_activity_report.py drives _cause_of down each
+# road to pin it. Anything else a `death` line names is read as a species.
+NOT_SPECIES = frozenset(
+    {"blood", "character", "hunger", "thirst", "hunger+thirst", "survival", "unknown"}
+)
+BLOOD = "blood"
+
+# The `slay` lines that count as a creature slain in a fight, in the pair.
+PAIR_HOW = frozenset({"blow", "wounds"})
 
 
 def _is_int(value):
@@ -160,6 +184,37 @@ def _actor_label(actor):
     return str(actor)
 
 
+def _is_species(value):
+    """A cause or ``after`` that names a species: a non-empty string not in ``NOT_SPECIES``."""
+    return isinstance(value, str) and bool(value) and value not in NOT_SPECIES
+
+
+def _is_slain_species(value):
+    """A ``slay`` line's species, for the pair: a non-empty string, not ``unknown``."""
+    return isinstance(value, str) and bool(value) and value != "unknown"
+
+
+def _death_label(entry):
+    """The cause as the per-room view shows it; ``blood`` names its ``after``."""
+    cause = entry.get("cause")
+    if cause != BLOOD:
+        return str(cause)
+    after = entry.get("after")
+    return f"blood ({after})" if isinstance(after, str) and after else "blood (?)"
+
+
+def _room_order(room):
+    """Sort key for a room: ``#2`` before ``#10``; anything else after, by name."""
+    if room.startswith("#") and room[1:].isdigit():
+        return (0, int(room[1:]), "")
+    return (1, 0, room)
+
+
+def _cells(counts):
+    """``"a 1 · b 2"`` from a mapping of label to count."""
+    return " · ".join(f"{label} {count}" for label, count in counts.items())
+
+
 def _spread(values):
     """Count, min, median and max of a list of copper amounts."""
     return {
@@ -181,7 +236,9 @@ def aggregate(lines):
     Returns:
         dict: Plain JSON-serializable aggregates -- ``lines`` (well-formed
         lines), ``malformed``, ``kinds``, ``months``, ``prices``, ``trades``,
-        ``work``, ``improve`` and ``census``.
+        ``work``, ``improve``, ``deaths`` (room -> cause -> count),
+        ``slain`` (species -> how -> count), ``pair`` (species ->
+        ``{"killed", "slain"}``) and ``census``.
     """
     total = 0
     malformed = 0
@@ -192,6 +249,10 @@ def aggregate(lines):
     work_actor = Counter()
     work_task = Counter()
     improve = defaultdict(lambda: {"ticks": 0, "xp": 0})
+    deaths = defaultdict(Counter)
+    slain = defaultdict(Counter)
+    killed = Counter()
+    slain_in_fight = Counter()
 
     for raw in lines:
         if not raw.strip():
@@ -225,6 +286,18 @@ def aggregate(lines):
             xp = entry.get("xp")
             if _is_number(xp):
                 row["xp"] += xp
+        elif kind == "death":
+            deaths[str(entry.get("room"))][_death_label(entry)] += 1
+            cause, after = entry.get("cause"), entry.get("after")
+            if _is_species(cause):
+                killed[cause] += 1
+            elif cause == BLOOD and _is_species(after):
+                killed[after] += 1
+        elif kind == "slay":
+            species, how = entry.get("species"), entry.get("how")
+            slain[str(species)][str(how)] += 1
+            if _is_slain_species(species) and isinstance(how, str) and how in PAIR_HOW:
+                slain_in_fight[species] += 1
 
     seen = set(kinds)
     return {
@@ -242,6 +315,15 @@ def aggregate(lines):
             "by_task": dict(sorted(work_task.items())),
         },
         "improve": {skill: improve[skill] for skill in sorted(improve)},
+        "deaths": {
+            room: dict(sorted(deaths[room].items()))
+            for room in sorted(deaths, key=_room_order)
+        },
+        "slain": {species: dict(sorted(slain[species].items())) for species in sorted(slain)},
+        "pair": {
+            species: {"killed": killed[species], "slain": slain_in_fight[species]}
+            for species in sorted(set(killed) | set(slain_in_fight))
+        },
         "census": {
             "seen": sorted(seen & KINDS),
             "missing": sorted(KINDS - seen),
@@ -307,6 +389,27 @@ def render(agg, source=""):
         out.append("  (none)")
     for skill, row in agg["improve"].items():
         out.append(f"  {skill:<20} ticks {row['ticks']}  xp {row['xp']}")
+
+    out.append("")
+    out.append("deaths (per room and cause)")
+    if not agg["deaths"]:
+        out.append("  (none)")
+    for room, counts in agg["deaths"].items():
+        out.append(f"  {room:<20} {_cells(counts)}")
+
+    out.append("")
+    out.append("slain (per species and how)")
+    if not agg["slain"]:
+        out.append("  (none)")
+    for species, counts in agg["slain"].items():
+        out.append(f"  {species:<20} {_cells(counts)}")
+
+    out.append("")
+    out.append("pair (players killed · slain in a fight)")
+    if not agg["pair"]:
+        out.append("  (none)")
+    for species, row in agg["pair"].items():
+        out.append(f"  {species:<20} killed {row['killed']} · slain {row['slain']}")
 
     census = agg["census"]
     out.append("")
