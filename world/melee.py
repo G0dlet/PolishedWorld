@@ -38,8 +38,13 @@ beside ML6's three, of which ML-T13a writes the first there.
 WHAT IS FOUGHT WITH (MLD6, ML11, ML13)
 --------------------------------------
     fighting_with(body)   -> FightingWith(style, main, second, outside)
+    from_hands(body)      -> the same, read from what `body` holds
 
-One reader answers the style, the main weapon and the second hand, from
+`fighting_with` asks the body, `body.fighting_with()` (MLD8; Dangerous
+Rooms DRD5 (1), DR-T9). A character answers `from_hands(self)`; a creature
+answers the row of its highest skill (Combat Design DR8 (2)), as below.
+
+`from_hands` answers the style, the main weapon and the second hand, from
 `gear.held` alone, so a useless arm is already an empty hand (GR22). An
 item's kind is its weapon row (`gear.weapon`), never its class. The rules,
 in the order they are read:
@@ -64,8 +69,13 @@ in the order they are read:
    a torch, a knife beside a club. What to tell the player of it is
    the caller's (ML-T14).
 
-A creature holds nothing and is Unarmed. No trait is made here: the caller
-that rolls calls `skill_base.ensure_style`.
+A creature answers `FightingWith(None, row, None, ())`: `row` the natural
+weapon of its highest skill, ties to the first in its prototype's order,
+made by `gear.natural_weapon` -- a weapon row with no item (OQ-DR8), which
+`gear` answers for as its own row, usable, and worn by nothing. With no
+row `main` is None: a species with no natural weapon cannot attack (DR8
+(2)), which the exchange reads. No trait is made here: the caller that
+rolls calls `skill_base.ensure_style`.
 
 THE POOL (CT4, ML8 (3), ML11, MLD7)
 -----------------------------------
@@ -112,9 +122,10 @@ defence. Three rows:
 1. `_physical` -- each body's `physical_modifier()` on its own side (ML13).
 2. `_minimum` -- MINIMUM_PENALTY, -5, a point of STR and of DEX under the
    item's row, when attacking and parrying with it (core p. 101): the
-   attacker's for `weapon`, the defender's for `parry`. A characteristic is
-   read as `gear._meets` and `body.derived` read it, `int(stat.value)`; a
-   minimum of None, no item, no row or no `stats` is 0.
+   attacker's for `weapon`, the defender's for `parry`. The points short
+   are `gear.short_of`'s, the one reader `gear`'s own lines use too; a
+   minimum of None, no item, no row or no `stats` is 0. A natural weapon's
+   row has no minimum (OQ-DR8).
 3. `_surprised` -- SURPRISED_BONUS, +20, to the attack while the
    defender's `ndb.melee_surprised_until` is after `_now()` (HB3; core
    p. 135, *Target surprised*). ML-T24 writes the stamp, a round long;
@@ -141,7 +152,10 @@ One blow between two bodies, in one synchronous call: no `yield` and no
 tests/test_melee_census.py). In this order:
 
 1. What the attacker fights with, `fighting_with`: the style, or None for
-   Unarmed, and the weapon, or None.
+   Unarmed, and the weapon -- an item, a natural weapon's row, or None. A
+   body with nothing in hand and no Unarmed value, a creature with no
+   natural weapon, cannot attack (DR8 (2)): the answer is None and nothing
+   is written.
 2. The attacker's Combat Action, `spend`. None left: the answer is None and
    nothing is written. Who checks a pool before striking is the caller's.
 3. The defence, chosen before the die (ML12): HELPLESS for a body
@@ -161,6 +175,7 @@ tests/test_melee_census.py). In this order:
    reader that writes nothing; the defence is chosen from the first read.
 5. The rolls (MLD3). A style is made a trait at its first use (BD3,
    `skill_base.ensure_style`) and read by `value_of`; Unarmed is `unarmed`;
+   a natural weapon's row gives its own `skill` (DR8 (2));
    Evade is the defender's `evade_value()`. HELPLESS rolls nothing: a hit,
    the attacker's, two levels (critical over failure). EVADE is
    `opposed_check`, which takes the over-100 excess off both; its winner
@@ -360,6 +375,16 @@ a fall or a death the attacker does not read how the blow went in; and a
 character's clock line, to the wounded alone, comes before the exchange's,
 which only DR's bodies reach.
 
+A blow's verb and noun are its weapon's (DRD7 (1)): a natural weapon's row
+carries them, and everything else -- an item, Unarmed -- strikes a blow,
+`VERB` and `NOUN`. `MISS` and `STRIKE` have the verb's slot, `{verb}`,
+inside `$conj()`; `DODGED`, `PARRIED`, `GLANCES`, `HURT` and `WOUNDED` the
+noun's, `{noun}`. `_say` fills them with `str.format` before
+`msg_contents`, since Evennia parses `$conj()` before it formats the
+mapping (`evennia/objects/objects.py:1150`, `:1160`): a word given in the
+mapping would be conjugated as the slot's own text. `_line` answers the
+template.
+
 Every line goes through `$You()` with role keys, `mapping={"attacker":
 ..., "defender": ...}`, each a `names.InSentence`, so each receiver reads
 their own name for each body and a statue or a creature takes its article
@@ -448,12 +473,11 @@ NOT HERE YET
                     no caller in play before DR (§12 of the
                     decomposition): ML12's choice for a character, and
                     the setting's pace under attack, are held by tests
-    a creature's attack
-                    DR's (ML1): a creature holding a weapon would reach
-                    `ensure_style` with no `skills`, and its Unarmed reads
-                    None, and `opening_wait` reads Strike Rank from
-                    `derived`, which a creature has not. DR gives the body
-                    its own reader, as MLD8 does.
+    a creature's Strike Rank
+                    `opening_wait` reads Strike Rank from `derived`, which
+                    a creature has not: DR-T10 gives the body its own
+                    reader, as MLD8 does. A creature strikes with its
+                    natural weapon from DR-T9.
 
 Each task takes its line out when it lands.
 """
@@ -523,10 +547,24 @@ def _best_shield_style(body):
 
 def fighting_with(body):
     """
-    The style, the main item, the second hand and what is held outside them.
+    What a body fights with: its own answer (MLD8; Dangerous Rooms DR-T9).
 
     Args:
         body (Object): a character or a creature.
+
+    Returns:
+        FightingWith: a character's from what it holds (`from_hands`); a
+            creature's with its natural weapon's row as `main`, or None.
+    """
+    return body.fighting_with()
+
+
+def from_hands(body):
+    """
+    The style, the main item, the second hand and what is held outside them.
+
+    Args:
+        body (Object): a body with hands, a character (`gear.held`).
 
     Returns:
         FightingWith: `style` a key of `combat_styles.STYLES` or None for
@@ -700,22 +738,19 @@ def _under_minimum(body, item):
     """
     The points of STR and DEX `body` lacks for `item`'s weapon row, summed.
 
-    Read as `gear._meets` and `body.derived` read a characteristic,
-    `int(stat.value)`. Nothing to compare -- no item, no row, a minimum of
-    None, no `stats` (a creature) or no such characteristic -- is 0.
+    Each is `gear.short_of`'s (BACKLOG *Close combat's small remnants* (3)).
+    Nothing to compare -- no item, no row, a minimum of None (a natural
+    weapon's, OQ-DR8), no `stats` (a creature) or no such characteristic --
+    is 0.
     """
     row = gear.weapon(item) if item is not None else None
     if row is None:
         return 0
-    stats = getattr(body, "stats", None)
-    if stats is None:
-        return 0
     points = 0
     for key, field in _MINIMA:
         need = row[field]
-        stat = stats.get(key) if need is not None else None
-        if stat is not None:
-            points += max(0, need - int(stat.value))
+        if need is not None:
+            points += gear.short_of(body, key, need)
     return points
 
 
@@ -1301,11 +1336,15 @@ class Exchange(NamedTuple):
     defender_blows: tuple = ()
 
 
-def _skill_value(body, style):
+def _skill_value(body, style, weapon=None):
     """
     The value a body rolls with a style, or Unarmed for None. A style is made
-    a trait at its first use (BD3); `value_of` then reads it.
+    a trait at its first use (BD3); `value_of` then reads it. A natural
+    weapon's row gives its own `skill` (Combat Design DR8 (2)).
     """
+    row = gear.weapon(weapon) if weapon is not None else None
+    if row is not None and row.get("skill") is not None:
+        return row["skill"]
     if style is None:
         return skill_base.value_of(body, _UNARMED)
     skill_base.ensure_style(body, style)
@@ -1450,11 +1489,16 @@ def exchange(attacker, defender):
         defender (Object): who is struck.
 
     Returns:
-        Exchange or None: None, and nothing written, when the attacker has no
-            Combat Action left; else the record the lines are written from.
+        Exchange or None: None, and nothing written, when the attacker has
+            nothing to strike with (DR8 (2)) or no Combat Action left; else
+            the record the lines are written from.
     """
     held = fighting_with(attacker)
     style, weapon = held.style, held.main
+    # DR8 (2): a creature with no natural weapon has nothing in hand and no
+    # Unarmed. `value_of` writes nothing; `ensure_style` waits for the roll.
+    if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
+        return None
     if not spend(attacker):
         return None
     room = attacker.location
@@ -1463,7 +1507,7 @@ def exchange(attacker, defender):
     # blow has the +20 too, and before the door (ML6).
     _surprise(defender, defence)
     mods = modifiers(attacker, defender, weapon, parry)
-    value = _skill_value(attacker, style)
+    value = _skill_value(attacker, style, weapon)
 
     attack = defended = made = None
     if defence == HELPLESS:
@@ -1599,17 +1643,21 @@ STOPPED = "$You() $conj(stop) fighting."
 
 # The exchange's lines (ML5, TR3; ML-T15's STOPP 0): three whole lines to
 # the two, and a hit as an opening and an ending. No number, no game word,
-# no weapon and no place (Tone Guide §5, §7).
-MISS = "$You(attacker) $conj(strike) at $you(defender) and $conj(miss)."
-DODGED = "$You(defender) $conj(twist, defender) aside from $your(attacker) blow."
-PARRIED = ("$You(defender) $conj(catch, defender) $your(attacker) blow "
+# no item and no place (Tone Guide §5, §7). The blow's own words go in the
+# slots, `{verb}` and `{noun}` (DRD7 (1)): a natural weapon's row's, else
+# VERB and NOUN; `_say` fills them.
+VERB = "strike"
+NOUN = "blow"
+MISS = "$You(attacker) $conj({verb}) at $you(defender) and $conj(miss)."
+DODGED = "$You(defender) $conj(twist, defender) aside from $your(attacker) {noun}."
+PARRIED = ("$You(defender) $conj(catch, defender) $your(attacker) {noun} "
            "and $conj(turn, defender) it aside.")
-STRIKE = "$You(attacker) $conj(strike) $you(defender)"
+STRIKE = "$You(attacker) $conj({verb}) $you(defender)"
 THROUGH = "$You(attacker) $conj(beat) down $your(defender) guard"
 NO_WEIGHT = ", but there is no weight behind it."
-GLANCES = ", but the blow glances off."
-HURT = ", and the blow goes home."
-WOUNDED = ", and the blow goes deep."
+GLANCES = ", but the {noun} glances off."
+HURT = ", and the {noun} goes home."
+WOUNDED = ", and the {noun} goes deep."
 
 
 @dataclass(slots=True, eq=False)
@@ -1975,6 +2023,14 @@ def _gave_way(room, holder, other, item):
         exclude=[obj for obj in room.contents if obj != holder and obj != other])
 
 
+def _words(weapon):
+    """A blow's verb and noun (DRD7 (1)): its natural weapon's, else a strike's."""
+    row = gear.weapon(weapon) if weapon is not None else None
+    if row is None:
+        return VERB, NOUN
+    return row.get("verb", VERB), row.get("noun", NOUN)
+
+
 def _say(attacker, defender, record, room):
     """
     The exchange's line, to the two or to the room (ML5, TR3), then a line
@@ -1987,6 +2043,8 @@ def _say(attacker, defender, record, room):
     chosen = _line(record)
     if chosen is not None and room is not None:
         text, to_room = chosen
+        verb, noun = _words(record.weapon)
+        text = text.format(verb=verb, noun=noun)
         others = None if to_room else [
             obj for obj in room.contents if obj != attacker and obj != defender]
         room.msg_contents(

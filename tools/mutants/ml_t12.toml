@@ -41,12 +41,14 @@ expect = [
     "test_the_rows_add",
 ]
 
+# DR-T9: the points short are `gear.short_of`'s (BACKLOG *Close combat's
+# small remnants* (3)); the same fault, a point for any shortfall, there.
 [[mutant]]
 id = "MLM42"
-file = "world/melee.py"
-old = '''            points += max(0, need - int(stat.value))
+file = "world/gear.py"
+old = '''    return 0 if stat is None else max(0, need - int(stat.value))
 '''
-new = '''            points += 1 if int(stat.value) < need else 0
+new = '''    return 0 if stat is None else (1 if int(stat.value) < need else 0)
 '''
 expect = [
     "test_three_points_under_str_is_three_penalties",

@@ -1,0 +1,137 @@
+# DR-T9 -- what a creature strikes with (Dangerous Rooms Decomposition §7;
+# DR8 (2), DRD5, DRD7 (1); OQ-DR8).
+# Run: python3 tools/mutate.py tools/mutants/dr_t9.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by searching tests/ for what
+# each mutant changes -- a natural row's `skill`, `size` and `damage`, its
+# wear, the verb's slot, `outside`, the refusal -- and not for test names
+# (lessons 567, 644). A weapon in hand has no `skill` in its row, so DRM38,
+# DRM39 and DRM41 leave every item's blow as it was: test_melee_exchange
+# and test_melee_lines are run, and neither is predicted to fall.
+#   DRM37 5 -- the lower skill chosen: the wolf claws. The choice itself;
+#          the skill's target (30); the dice called for 1D3; the parry, S
+#          against S, takes all 6; the record's verb. The tie, at 60 each,
+#          still goes to the first row.
+#   DRM38 1 -- Unarmed's dice for a natural row: the call for 1D8 alone;
+#          every other test's dice are given whatever their sides.
+#   DRM39 1 -- the row's size not read: the parry stops all of the bite.
+#   DRM40 4 -- a row asked for as an item in the wear (its prototype tag):
+#          gear's own test, and the three exchanges that hit -- the dice,
+#          the parry and the one that wears nothing. The skill's test misses.
+#   DRM41 4 -- the verb's slot left *strike*: the miss, the glance, the
+#          bite that hurts and the one that wounds; the dodge and the parry
+#          carry the noun alone.
+#   DRM42 8 -- a character's answer changed (`outside` dropped), through
+#          `melee.fighting_with`: the eight tests of test_melee_fighting_with
+#          that hold something outside -- the right before the left, a
+#          broken weapon, a bow, a sling, a knife beside a club, a broken
+#          shield, two shields and a torch. test_melee_natural's club has
+#          nothing outside.
+#   DRM43 1 -- the refusal never true: the rabbit strikes with no value and
+#          the roll errors; no other test has a creature with no row attack.
+# Run (2026-12-05): DRM37 5, DRM38 1, DRM39 1, DRM40 4, DRM41 4, DRM42 8,
+# DRM43 1; all killed, as predicted. Baseline 115 OK in 85 s. DRM38 first
+# ran no test: a backslash in a TOML literal string is two, and the mutant
+# did not parse; rewritten on one line and run alone.
+
+modules = [
+    "tests.test_melee_natural",
+    "tests.test_melee_fighting_with",
+    "tests.test_melee_lines",
+    "tests.test_melee_exchange",
+    "tests.test_creature_species",
+]
+
+[[mutant]]
+id = "DRM37"
+file = "typeclasses/creatures.py"
+old = '''            if best is None or fields["skill"] > best[1]["skill"]:
+'''
+new = '''            if best is None or fields["skill"] < best[1]["skill"]:
+'''
+expect = [
+    "test_the_bite_over_the_claw",
+    "test_the_skill_is_the_rows",
+    "test_the_dice_are_the_rows",
+    "test_the_parry_reads_the_rows_size",
+    "test_nothing_is_worn",
+]
+
+[[mutant]]
+id = "DRM38"
+file = "world/melee.py"
+old = '''    return UNARMED_DAMAGE if weapon is None else gear.weapon(weapon)["damage"]
+'''
+new = '''    return UNARMED_DAMAGE if weapon is None or "skill" in gear.weapon(weapon) else gear.weapon(weapon)["damage"]
+'''
+expect = ["test_the_dice_are_the_rows"]
+
+[[mutant]]
+id = "DRM39"
+file = "world/melee.py"
+old = '''    return SIZES.index(UNARMED_SIZE if item is None else gear.weapon(item)["size"])
+'''
+new = '''    return SIZES.index(UNARMED_SIZE if item is None or "skill" in gear.weapon(item)
+                       else gear.weapon(item)["size"])
+'''
+expect = ["test_the_parry_reads_the_rows_size"]
+
+[[mutant]]
+id = "DRM40"
+file = "world/gear.py"
+old = '''    row = weapon(obj)
+    if row is None:
+        raise ValueError(NO_WEAPON_ROW.format(
+'''
+new = '''    row = WEAPONS.get(_prototype_key(obj))
+    if row is None:
+        raise ValueError(NO_WEAPON_ROW.format(
+'''
+expect = [
+    "test_neither_a_use_nor_a_blow_wears_it",
+    "test_the_dice_are_the_rows",
+    "test_the_parry_reads_the_rows_size",
+    "test_nothing_is_worn",
+]
+
+[[mutant]]
+id = "DRM41"
+file = "world/melee.py"
+old = '''        text = text.format(verb=verb, noun=noun)
+'''
+new = '''        text = text.format(verb=VERB, noun=noun)
+'''
+expect = [
+    "test_a_miss",
+    "test_the_armour_takes_it",
+    "test_a_bite_that_hurts_reaches_the_room",
+    "test_a_bite_that_wounds",
+]
+
+[[mutant]]
+id = "DRM42"
+file = "typeclasses/characters.py"
+old = '''        return melee.from_hands(self)
+'''
+new = '''        return melee.from_hands(self)._replace(outside=())
+'''
+expect = [
+    "test_the_right_hand_before_the_left",
+    "test_a_broken_weapon_is_passed_over",
+    "test_a_bow_has_no_close_style",
+    "test_a_sling_in_the_right_hand_leaves_the_club_in_the_left",
+    "test_a_knife_beside_a_club_is_held_outside",
+    "test_a_broken_shield_is_not_the_second_hand",
+    "test_two_shields_have_no_second_hand",
+    "test_a_torch_is_held_outside",
+]
+
+[[mutant]]
+id = "DRM43"
+file = "world/melee.py"
+old = '''    if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
+'''
+new = '''    if weapon is None and attacker.fighting_with() is None:
+'''
+expect = ["test_a_creature_with_no_row_strikes_nothing_and_writes_nothing"]

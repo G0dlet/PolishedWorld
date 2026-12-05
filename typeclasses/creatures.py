@@ -36,8 +36,9 @@ A Creature carries the data the downstream tasks read:
     athletics        -- Athletics %, read for Knockback (DR-T21) and the
                         leap (DR-T22).
     natural_weapons  -- the natural weapons' rows, name -> skill, damage
-                        and size in the weapon rows' keys (DR8 (2)); what a
-                        row is to the fight is DR-T9's.
+                        and size in the weapon rows' keys (DR8 (2)), and a
+                        verb and a noun if the species gives them; read by
+                        `fighting_with` (DR-T9).
     leaps            -- whether the species opens a fight with a leap
                         (DR11 (1); DR-T22). All five are set by the
                         prototype, and a read writes no row (DR-T8).
@@ -47,7 +48,8 @@ Dangerous Rooms DRD5 (2)), False on `ObjectParent` as `is_body` is: a
 creature is never prey (`is_prey`), and answers `has_temper` by its field.
 
 What the fight asks a body (Close Combat MLD8) a creature answers by a
-character's names: `armour_at`, `evade_value`, `combat_actions_max`,
+character's names: `fighting_with` (its natural weapon of the highest
+skill, Dangerous Rooms DR-T9), `armour_at`, `evade_value`, `combat_actions_max`,
 `is_helpless` (OUT or DYING), `physical_modifier` (0), and `note_fought`
 and `attempt_skill_improvement`, which do nothing here -- a creature is
 not stamped and has no skills to improve. `world/melee.py` never asks for
@@ -82,7 +84,7 @@ from .objects import ObjectParent
 from evennia.utils import logger
 from evennia.utils.create import create_object
 
-from world import activity_log, body, creature_wounds, gametime_utils, melee, names, wounds
+from world import activity_log, body, creature_wounds, gametime_utils, gear, melee, names, wounds
 from typeclasses.corpse import Corpse
 
 
@@ -200,6 +202,25 @@ class Creature(ObjectParent, DefaultObject):
                 f"unknown Hit Location {location!r}; expected one of {body.LOCATIONS}"
             )
         return creature_wounds.armour_points_of(self)
+
+    def fighting_with(self):
+        """
+        What the creature strikes with (Combat Design DR8 (2); MLD8): the
+        natural weapon of its highest skill, ties to the first in the
+        prototype's order, as `gear.natural_weapon`'s row -- an item it is
+        not (Dangerous Rooms OQ-DR8). It holds nothing, so it has no style
+        and no second hand. It reads its field and writes nothing.
+
+        Returns:
+            melee.FightingWith: `main` the row, or None for a species with no
+                natural weapon, which cannot attack.
+        """
+        best = None
+        for name, fields in (self.natural_weapons or {}).items():
+            if best is None or fields["skill"] > best[1]["skill"]:
+                best = (name, fields)
+        row = gear.natural_weapon(*best) if best is not None else None
+        return melee.FightingWith(None, row, None, ())
 
     def evade_value(self):
         """

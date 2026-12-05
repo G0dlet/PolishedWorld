@@ -200,7 +200,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     (NM11), and the search is the project's (`get_search_result`, NM9/NM10).
     tests/test_names_character.py asserts the order by name.
 
-    Close combat (Close Combat MLD8): the fight asks a body `armour_at`,
+    Close combat (Close Combat MLD8): the fight asks a body `fighting_with`
+    (Dangerous Rooms DR-T9), `armour_at`,
     `evade_value`, `combat_actions_max`, `is_helpless`,
     `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
     and `Creature` answers the same questions by the same names, so
@@ -1192,6 +1193,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # `world/melee.py` never asks which kind of body it holds (the census in
     # tests/test_melee_census.py). `physical_modifier` above is one of them;
     # the improvement's call is `attempt_skill_improvement` below.
+
+    def fighting_with(self):
+        """
+        What this body fights with: what it holds, read by
+        `melee.from_hands` (MLD6; Dangerous Rooms DR-T9). A creature answers
+        its natural weapon by the same name.
+
+        Returns:
+            melee.FightingWith
+        """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module (BACKLOG *`world/melee.py` reaches `typeclasses/characters.py`
+        # through `world/names.py`, and back*).
+        from world import melee
+
+        return melee.from_hands(self)
 
     def armour_at(self, location):
         """
