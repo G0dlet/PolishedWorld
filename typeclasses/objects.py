@@ -63,6 +63,31 @@ class ObjectParent:
         """
         return False
 
+    def is_prey(self):
+        """
+        Whether a creature with a temper may go for this (Combat Design DR4
+        (2); Dangerous Rooms DRD5 (2), DR-T8): no. `Character` answers for
+        itself -- a character that is no statue; a creature is never prey.
+        Asked of anything in a room, as `is_body` is, so the creature's turn
+        asks no class. The guard is asked apart, for both rooms (HV7). A
+        method, as `is_body` is.
+
+        Returns:
+            bool: False.
+        """
+        return False
+
+    def has_temper(self):
+        """
+        Whether this goes for prey by itself (DR4 (1); DRD5 (2), DR-T8): no.
+        `Creature` answers by its `temper` field; `hunt` asks it too, and
+        refuses a species that has one (DR8 (5)).
+
+        Returns:
+            bool: False.
+        """
+        return False
+
     def at_pre_put_in(self, putter, target, **kwargs):
         """
         Refuse `put` into anything that is not a container (W4.2 Q3).

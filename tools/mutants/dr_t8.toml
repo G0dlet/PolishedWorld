@@ -1,0 +1,107 @@
+# DR-T8 -- a species' fields, and two questions for anything in a room
+# (Dangerous Rooms Decomposition §7; DR4, DR6, DR8, DRD5).
+# Run: python3 tools/mutate.py tools/mutants/dr_t8.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by searching tests/ for what
+# each mutant changes -- `is_prey`, `has_temper`, the `temper` row -- and
+# not for test names (lessons 567, 644). Nothing in production asks either
+# question yet, so only tests that call them, or that read a creature's
+# rows, can see a mutant. test_creature_wounds lists a rabbit's rows before
+# and after a blow and test_melee_creature asks ML's two rows: both are
+# run, and neither is predicted to fall.
+#   DRM32 1 -- a statue as prey (a character always prey): the statue alone;
+#          the puppeted body and the clocked body are prey either way.
+#   DRM33 1 -- a creature as prey (any body is prey): the creature; a stone
+#          is no body, and a character answers for itself.
+#   DRM34 4 -- a temper on the class: the bare creature's five, the
+#          rabbit's five, the bare creature's question and the rabbit's.
+#          The creature given a temper, and the character and the stone,
+#          answer as before.
+#   DRM35 3 -- a read that writes (autocreate=True): the row is written at
+#          creation too (`init_evennia_properties` reads every
+#          AttributeProperty), so the bare creature's rows, the rabbit's rows
+#          and the question's row. test_creature_wounds compares a rabbit's
+#          rows before and after a blow, and both hold `temper`.
+#   DRM36 1 -- a logged-out body with a running clock not prey (prey is a
+#          player): the clocked body alone.
+# Run (2026-12-05): DRM32 1, DRM33 1, DRM34 4, DRM35 3, DRM36 1; all killed, as
+# predicted. Baseline 91 OK in 58 s.
+
+modules = [
+    "tests.test_creature_species",
+    "tests.test_creature_wounds",
+    "tests.test_melee_creature",
+]
+
+[[mutant]]
+id = "DRM32"
+file = "typeclasses/characters.py"
+old = '''
+        return not self.is_statue
+'''
+new = '''
+        return True
+'''
+expect = "test_a_statue_is_not_prey"
+
+[[mutant]]
+id = "DRM33"
+file = "typeclasses/objects.py"
+old = '''
+            bool: False.
+        """
+        return False
+
+    def has_temper(self):
+'''
+new = '''
+            bool: False.
+        """
+        return self.is_body()
+
+    def has_temper(self):
+'''
+expect = "test_a_creature_is_not_prey"
+
+[[mutant]]
+id = "DRM34"
+file = "typeclasses/creatures.py"
+old = '''
+    temper = AttributeProperty(default=False, autocreate=False)
+'''
+new = '''
+    temper = AttributeProperty(default=True, autocreate=False)
+'''
+expect = [
+    "test_the_class_answers_and_a_read_writes_no_row",
+    "test_the_rabbit_answers_as_the_class_and_holds_no_row",
+    "test_a_bare_creature_has_none_and_asking_writes_no_row",
+    "test_the_rabbit_has_none",
+]
+
+[[mutant]]
+id = "DRM35"
+file = "typeclasses/creatures.py"
+old = '''
+    temper = AttributeProperty(default=False, autocreate=False)
+'''
+new = '''
+    temper = AttributeProperty(default=False, autocreate=True)
+'''
+expect = [
+    "test_the_class_answers_and_a_read_writes_no_row",
+    "test_the_rabbit_answers_as_the_class_and_holds_no_row",
+    "test_a_bare_creature_has_none_and_asking_writes_no_row",
+]
+
+[[mutant]]
+id = "DRM36"
+file = "typeclasses/characters.py"
+old = '''
+        return not self.is_statue
+'''
+new = '''
+        return bool(self.has_account)
+'''
+expect = "test_a_body_with_no_player_whose_clock_runs_is_prey"

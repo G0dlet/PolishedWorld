@@ -1,11 +1,12 @@
 """
 Creature typeclass.
 
-Passive, non-puppetable fauna that players can hunt for food and crafting
-materials. A Creature has no AI and does not fight back -- hunting is resolved as
-a single Mongoose Legend skill check (commands/hunting_commands.py, Task H2.2),
-not as combat rounds. This keeps the hunt -> corpse -> harvest loop decoupled
-from a combat system that does not exist yet.
+Non-puppetable fauna that players hunt and fight: `hunt` is one Mongoose
+Legend skill check (commands/hunting_commands.py, Task H2.2), `attack` is close
+combat (world/melee.py), in which a creature defends with Evade. A Creature
+takes no turn of its own -- it neither strikes nor flees -- until slice DR's
+turn (Dangerous Rooms DRD3); what that turn will read is the species' data
+below.
 
 A Creature carries the data the downstream tasks read:
 
@@ -26,6 +27,24 @@ A Creature carries the data the downstream tasks read:
                         not defend (Close Combat ML2); the fight reads them
                         through `evade_value` and `combat_actions_max`
                         (ML-T9), the hunt never does.
+    temper           -- whether the species goes for prey by itself (DR4);
+                        False on the class, the rabbit's answer. Read by
+                        `has_temper`, and by the turn (DR-T16) and `hunt`
+                        (DR-T11).
+    strike_rank      -- the species' Strike Rank (DR6 (2)), read for the
+                        opening beat (DR-T10).
+    athletics        -- Athletics %, read for Knockback (DR-T21) and the
+                        leap (DR-T22).
+    natural_weapons  -- the natural weapons' rows, name -> skill, damage
+                        and size in the weapon rows' keys (DR8 (2)); what a
+                        row is to the fight is DR-T9's.
+    leaps            -- whether the species opens a fight with a leap
+                        (DR11 (1); DR-T22). All five are set by the
+                        prototype, and a read writes no row (DR-T8).
+
+What a creature's turn asks of anything in a room (Combat Design DR4;
+Dangerous Rooms DRD5 (2)), False on `ObjectParent` as `is_body` is: a
+creature is never prey (`is_prey`), and answers `has_temper` by its field.
 
 What the fight asks a body (Close Combat MLD8) a creature answers by a
 character's names: `armour_at`, `evade_value`, `combat_actions_max`,
@@ -71,7 +90,8 @@ class Creature(ObjectParent, DefaultObject):
     """
     A passive, huntable creature.
 
-    Stationary and non-aggressive. It exists to be found in a room, hunted via a
+    Stationary, and it strikes no one until DR's turn reads its `temper` (DR4).
+    It exists to be found in a room, hunted via a
     skill check, and converted into a harvestable corpse on death. It is a plain
     object (not a Character): no account, no cmdset, no per-creature AI ticker --
     renewability is handled centrally by CreatureSpawnScript (H1.3), which is far
@@ -101,6 +121,17 @@ class Creature(ObjectParent, DefaultObject):
     # hunt's and stays apart (CE10).
     evade = AttributeProperty(default=None, autocreate=False)
     combat_actions = AttributeProperty(default=None, autocreate=False)
+
+    # --- The species (Combat Design DR4, DR6, DR8; Dangerous Rooms DR-T8) ----
+    # autocreate=False for `con`'s reason: the class's value is the answer
+    # for a species that has none, and a read must not write a row, so a
+    # creature made before these existed reads as one made after. Figures
+    # and rows are None, flags False; only the prototype writes them.
+    temper = AttributeProperty(default=False, autocreate=False)
+    strike_rank = AttributeProperty(default=None, autocreate=False)
+    athletics = AttributeProperty(default=None, autocreate=False)
+    natural_weapons = AttributeProperty(default=None, autocreate=False)
+    leaps = AttributeProperty(default=False, autocreate=False)
 
     def at_object_creation(self):
         """Lock the creature so it cannot be picked up, given, or traded."""
@@ -230,6 +261,17 @@ class Creature(ObjectParent, DefaultObject):
             bool: True.
         """
         return True
+
+    def has_temper(self):
+        """
+        Whether this creature goes for prey by itself (DR4 (1); DRD5 (2),
+        DR-T8): its `temper` field, False on the class. A word one day is
+        still a yes (BACKLOG *Animals as individuals*). It writes nothing.
+
+        Returns:
+            bool
+        """
+        return bool(self.temper)
 
     def physical_modifier(self):
         """

@@ -1261,6 +1261,19 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return True
 
+    def is_prey(self):
+        """
+        Whether a creature with a temper may go for this body (Combat Design
+        DR4 (2); Dangerous Rooms DR-T8): while it is no statue. `is_statue`
+        reads `wounds.holds_body`, so a body whose player has gone and whose
+        clock runs is prey (WN4), and like it this only reads. The guard is
+        asked apart (HV7). `is_statue` is a property, not a call.
+
+        Returns:
+            bool
+        """
+        return not self.is_statue
+
     def note_fought(self):
         """
         Stamp this body as having fought now (ML13; MLD8), through
