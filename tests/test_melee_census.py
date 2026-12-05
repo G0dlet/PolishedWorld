@@ -2,7 +2,8 @@
 The fight never asks for the class (Close Combat Decomposition ML-T9;
 MLD8: the fourth guard beside ML6's three), and it runs in one thread
 (ML-T13a; ML6's census (1)), and `web/` does not import it (ML-T14a; ML6's
-census (2)), and it names no body by its key (ML-T15; TR3, TR4).
+census (2)), and it names no body by its key (ML-T15; TR3, TR4), and the
+slot asks the body as the fight does (Dangerous Rooms DR-T1; DR2, DRD5).
 
 A body answers for itself (`Character` and `Creature` carry the same
 readers, tests/test_melee_body.py), so the fight's modules have no reason
@@ -39,6 +40,12 @@ nothing.
 takes `.key` or `.name`* by saying so at ML-T15's STOPP 0: the two modules
 read neither, and a line names a body through `$You()` and
 `names.InSentence`.
+
+`account_reads` holds DR2 in `world/timed_actions.py` and the fight's two
+files: every read of `.has_account`, which the body answers through
+`may_hold_slot()` instead. In `world/timed_actions.py` the three class
+questions are flagged as well, by `class_questions`. Prose that names
+`has_account` -- the slot's docstring does -- is a string, never flagged.
 
 WHAT IT DOES NOT READ
 ---------------------
@@ -218,3 +225,43 @@ class TestNoBodyByKey(TestCase):
         for source, expected in planted.items():
             with self.subTest(source=source):
                 self.assertEqual(key_reads(source), expected)
+
+
+SLOT = "world/timed_actions.py"
+ACCOUNT_NAMES = frozenset({"has_account"})
+
+
+def account_reads(source):
+    """Every read of `.has_account` in `source`, as 'line: text'."""
+    return sorted(
+        f"{node.lineno}: {ast.unparse(node)}"
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute) and node.attr in ACCOUNT_NAMES
+    )
+
+
+class TestTheSlotAsksTheBody(TestCase):
+    def test_the_slot_asks_for_no_class(self):
+        self.assertEqual(
+            class_questions((ROOT / SLOT).read_text(encoding="utf-8")), [],
+            "DR2: the slot asks the body, never its class",
+        )
+
+    def test_neither_the_slot_nor_the_fight_reads_has_account(self):
+        self.assertEqual(
+            {rel: account_reads((ROOT / rel).read_text(encoding="utf-8"))
+             for rel in (SLOT,) + FIGHT},
+            {rel: [] for rel in (SLOT,) + FIGHT},
+            "DR2: who may hold the slot is the body's answer, `may_hold_slot()`",
+        )
+
+    def test_a_planted_line_is_found(self):
+        planted = {
+            "if not char.has_account:\n    pass\n": ["1: char.has_account"],
+            "ok = bool(obj.has_account)\n": ["1: obj.has_account"],
+            'doc = "every entry point checks has_account"\n': [],
+            "if not char.may_hold_slot():\n    pass\n": [],
+        }
+        for source, expected in planted.items():
+            with self.subTest(source=source):
+                self.assertEqual(account_reads(source), expected)

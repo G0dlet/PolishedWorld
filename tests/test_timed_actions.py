@@ -17,6 +17,16 @@ WHAT EACH CLASS PRESSURES
    no-op-when-idle contract `at_pre_move` depends on.
 7. TestDeletedCharacter       -- a callback outliving its character refuses
    instead of raising.
+8. TestTheBodyAnswers         -- DR2 (Dangerous Rooms DR-T1): `may_hold_slot`
+   and `start_refusal` stand in both bodies' own classes, the first on
+   `ObjectParent` too; what each body answers, a senseless character woken
+   by the refusal's read when its time has passed.
+9. TestACreatureHoldsTheSlot  -- a creature starts, is current, claims and is
+   interrupted; one OUT or DYING begins nothing, one DYING keeps what it
+   holds; a deleted creature or character is refused at `start`.
+
+Red before green (DR-T1): against `7bf069b` the readers do not exist, and a
+creature's `start` followed by `is_current` is False.
 
 ⚠️ THE DELAY IS NOT DRIVEN THROUGH THE REACTOR
 -----------------------------------------------
@@ -44,7 +54,10 @@ from unittest import mock
 from evennia.utils import create
 from evennia.utils.test_resources import EvenniaTest
 
-from world import timed_actions
+from typeclasses.characters import Character
+from typeclasses.creatures import Creature
+from typeclasses.objects import ObjectParent
+from world import creature_wounds, timed_actions, wounds
 from world.timed_actions import (
     claim,
     interrupt,
@@ -349,3 +362,139 @@ class TestModuleLayering(TimedActionTestBase):
         )
         self.assertNotIn("commands", code)
         self.assertNotIn("typeclasses", code)
+
+
+NOW = 1_000_000.0
+
+
+class _Creature(TimedActionTestBase):
+    """`self.beast`, a bare creature in room1; `world.wounds._now` fixed."""
+
+    def setUp(self):
+        super().setUp()
+        self.beast = create.create_object(Creature, key="testbeast", location=self.room1)
+        clock = mock.patch("world.wounds._now", return_value=NOW)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def lie(self, kind):
+        self.beast.attributes.add(creature_wounds.STATE, {"kind": kind, "due": NOW + 60})
+
+
+class TestTheBodyAnswers(_Creature):
+
+    def test_both_bodies_answer_both_questions_themselves(self):
+        self.assertEqual(
+            {kind.__name__: [name for name in ("may_hold_slot", "start_refusal")
+                             if name not in vars(kind)]
+             for kind in (Character, Creature)},
+            {"Character": [], "Creature": []},
+        )
+
+    def test_anything_else_may_not_hold_and_is_asked_no_refusal(self):
+        self.assertIn("may_hold_slot", vars(ObjectParent))
+        self.assertNotIn("start_refusal", vars(ObjectParent))
+        stone = create.create_object("typeclasses.objects.Object", key="stone",
+                                     location=self.room1)
+        self.assertFalse(stone.may_hold_slot())
+
+    def test_a_character_holds_while_puppeted(self):
+        self.assertTrue(self.char1.may_hold_slot())
+        self.assertFalse(self.char2.may_hold_slot())
+
+    def test_a_creature_holds_while_it_lives_and_not_once_deleted(self):
+        # DRM1: the creature that holds while deleted. The three entry points
+        # ask `pk` first, so only the reader itself can say it.
+        self.assertTrue(self.beast.may_hold_slot())
+        self.beast.delete()
+        self.assertFalse(self.beast.may_hold_slot())
+
+    def test_a_dying_creature_still_holds(self):
+        self.lie(creature_wounds.DYING)
+        self.assertTrue(self.beast.may_hold_slot())
+
+    def test_a_character_awake_is_not_refused(self):
+        self.assertIsNone(self.char1.start_refusal())
+
+    def test_a_senseless_character_is_told_out_cold(self):
+        self.char1.db.wound_unconscious = {"location": "head", "until": NOW + 60}
+        self.assertEqual(self.char1.start_refusal(), wounds.OUT_COLD)
+
+    def test_a_character_whose_time_has_passed_is_woken_and_not_refused(self):
+        # DRM4: the refusal read without waking (`lies_senseless`) would answer
+        # None too, and leave the record for the next reader.
+        self.char1.db.wound_unconscious = {"location": "head", "until": NOW - 1}
+        with captured_messages(self.char1) as seen:
+            self.assertIsNone(self.char1.start_refusal())
+        self.assertFalse(self.char1.attributes.has("wound_unconscious"))
+        self.assertTrue(seen)
+
+    def test_a_creature_out_or_dying_is_told_out_cold(self):
+        for kind in (creature_wounds.OUT, creature_wounds.DYING):
+            with self.subTest(kind=kind):
+                self.lie(kind)
+                self.assertEqual(self.beast.start_refusal(), wounds.OUT_COLD)
+
+    def test_a_creature_standing_or_unhurt_is_not_refused(self):
+        self.assertIsNone(self.beast.start_refusal())
+        self.lie(creature_wounds.STANDING)
+        self.assertIsNone(self.beast.start_refusal())
+
+
+class TestACreatureHoldsTheSlot(_Creature):
+
+    def test_a_creature_starts_and_is_current(self):
+        # The red test: False against `7bf069b`, which asked `has_account`.
+        marker, mocked = self.start_action(char=self.beast)
+        self.assertIsNotNone(marker)
+        mocked.assert_called_once_with(20, _noop, self.beast, marker)
+        self.assertTrue(is_current(self.beast, marker))
+        self.assertIs(is_busy(self.beast).marker, marker)
+
+    def test_a_creature_claims_once(self):
+        marker, _ = self.start_action(char=self.beast)
+        self.assertTrue(claim(self.beast, marker))
+        self.assertIsNone(is_busy(self.beast))
+        self.assertFalse(claim(self.beast, marker))
+
+    def test_a_creature_is_interrupted_and_its_hook_runs(self):
+        fired = []
+        self.start_action(char=self.beast, on_interrupt=fired.append)
+        self.assertTrue(interrupt(self.beast))
+        self.assertIsNone(is_busy(self.beast))
+        self.assertEqual(fired, [self.beast])
+
+    def test_a_creature_out_or_dying_begins_nothing(self):
+        # DRM2: the OUT creature that begins. Its `msg` takes the line and
+        # drops it; nothing raises.
+        for kind in (creature_wounds.OUT, creature_wounds.DYING):
+            with self.subTest(kind=kind):
+                self.lie(kind)
+                marker, mocked = self.start_action(char=self.beast)
+                self.assertIsNone(marker)
+                self.assertIsNone(is_busy(self.beast))
+                mocked.assert_not_called()
+
+    def test_a_creature_that_falls_dying_keeps_what_it_holds(self):
+        marker, _ = self.start_action(char=self.beast)
+        self.lie(creature_wounds.DYING)
+        self.assertTrue(is_current(self.beast, marker))
+
+    def test_a_deleted_creature_is_refused_at_start(self):
+        # Its `ndb` outlives the delete, so a slot written would stand.
+        self.beast.delete()
+        marker, mocked = self.start_action(char=self.beast)
+        self.assertIsNone(marker)
+        self.assertIsNone(is_busy(self.beast))
+        mocked.assert_not_called()
+
+    def test_a_deleted_character_is_refused_at_start_and_told_nothing(self):
+        ghost = create.create_object(self.char1.typeclass_path, key="ghost",
+                                     location=self.room1)
+        ghost.delete()
+        with captured_messages(ghost) as seen:
+            marker, mocked = self.start_action(char=ghost)
+        self.assertIsNone(marker)
+        self.assertIsNone(is_busy(ghost))
+        mocked.assert_not_called()
+        self.assertEqual(seen, [])

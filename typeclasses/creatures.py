@@ -35,6 +35,11 @@ not stamped and has no skills to improve. `world/melee.py` never asks for
 the class (tests/test_melee_census.py). `attack` asks `is_body` first,
 True here and on a character, False on everything else (ML-T14b).
 
+What the slot asks a body (Combat Design DR2; Dangerous Rooms DR-T1) a
+creature answers by a character's names too: `may_hold_slot` (while it
+lives) and `start_refusal` (OUT or DYING), so it holds the slot a
+character holds.
+
 What the creature's hurt stores -- `general_damage` and `damage_source` --
 is not declared here: world.creature_wounds owns it, writes it only in its
 door, and reads it through `damage_of` (CE-T2). `look` at a hurt creature
@@ -53,7 +58,7 @@ from evennia.objects.objects import DefaultObject
 from .objects import ObjectParent
 from evennia.utils.create import create_object
 
-from world import body, creature_wounds, gametime_utils, melee, names
+from world import body, creature_wounds, gametime_utils, melee, names, wounds
 from typeclasses.corpse import Corpse
 
 
@@ -259,6 +264,36 @@ class Creature(ObjectParent, DefaultObject):
         Returns:
             None: as a character's gated-out attempt answers.
         """
+        return None
+
+    # --- The slot: what it asks (Combat Design DR2) ---------------------------
+    # A character answers the same two questions by the same names, so
+    # `world/timed_actions.py` never asks which kind of body it holds.
+
+    def may_hold_slot(self):
+        """
+        Whether the creature may hold the timed-action slot (DR2; Dangerous
+        Rooms DR-T1): while it lives. A creature dies by `at_death`, which
+        deletes it, so a deleted one answers False; one that lies DYING
+        lives, holds what it holds and begins nothing (`start_refusal`).
+
+        Returns:
+            bool
+        """
+        return bool(self.pk)
+
+    def start_refusal(self):
+        """
+        The line the creature is told when it may begin nothing, or None
+        (DR2; DR-T1): `wounds.OUT_COLD`, a character's line for the same
+        thing, while it lies OUT or DYING -- the state `is_helpless` reads.
+        Its `msg` drops the line: nobody plays a creature.
+
+        Returns:
+            str or None
+        """
+        if self.is_helpless():
+            return wounds.OUT_COLD
         return None
 
     def apply_health_damage(self, amount, *, location, source=None, made=None):

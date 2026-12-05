@@ -157,7 +157,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     and `Creature` answers the same questions by the same names, so
     `world/melee.py` never asks for the class (tests/test_melee_census.py).
     `attack` asks `is_body` first, which both answer True and
-    `ObjectParent` False (ML-T14b).
+    `ObjectParent` False (ML-T14b). The slot asks `may_hold_slot` and
+    `start_refusal` the same way (Combat Design DR2; Dangerous Rooms
+    DR-T1), so `world/timed_actions.py` never asks for the class either.
     """
 
     @lazy_property
@@ -1228,6 +1230,37 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             bool: True.
         """
         return True
+
+    # --- The slot: what it asks (Combat Design DR2) ---------------------------
+    # `Creature` answers the same two questions by the same names, so
+    # `world/timed_actions.py` never asks which kind of body it holds.
+
+    def may_hold_slot(self):
+        """
+        Whether this body may hold the timed-action slot (DR2; Dangerous
+        Rooms DR-T1): while it is puppeted. A statue's slot is emptied by
+        whoever asks (Timed Actions T3), and `melee.attackers_of` passes it
+        over. "Is puppeted" is `has_account`, a count of sessions.
+
+        Returns:
+            bool
+        """
+        return bool(self.has_account)
+
+    def start_refusal(self):
+        """
+        The line this body is told when it may begin nothing, or None (DR2;
+        DR-T1): `wounds.OUT_COLD` while a wound keeps it out (Wounds WN-T9).
+        Read through `wounds.unconscious`, the reader that wakes: a body
+        whose time has passed comes to here and begins. A collapse is not
+        asked: its recovery holds the slot, and `start`'s busy line answers.
+
+        Returns:
+            str or None
+        """
+        if wounds.unconscious(self):
+            return wounds.OUT_COLD
+        return None
 
     def snapshot_skill_baseline(self):
         """

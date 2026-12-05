@@ -26,6 +26,10 @@ CE9 gave them `apply_health_damage`:
     rolls_fumble_table()  -> True; False on a creature, whose fumble is a
                              plain failure (ML9)
 
+`attackers_of` asks one of the slot's readers, `may_hold_slot()`
+(world/timed_actions.py; DR2), in place of `has_account`. The census
+holds the fight's two modules and the slot's free of `has_account`.
+
 This module never asks for the class. A census,
 tests/test_melee_census.py, holds it and commands/melee_commands.py free
 of `isinstance`, `inherits_from` and `is_typeclass`: the fourth guard
@@ -1641,8 +1645,10 @@ def intent_of(body):
 
 def attackers_of(target):
     """
-    Who attacks `target`, read from the room (ML8 (2), MLD7): those present,
-    puppeted, whose intent names it, in the room's order.
+    Who attacks `target`, read from the room (ML8 (2), MLD7): those present
+    that may hold the slot -- a character puppeted, a creature that lives
+    (DR2) -- whose intent names it, in the room's order. Everything in the
+    room is asked, so `ObjectParent` answers False.
 
     Args:
         target (Object): the body asked about.
@@ -1655,7 +1661,7 @@ def attackers_of(target):
         return []
     found = []
     for obj in room.contents:
-        if obj is target or not obj.has_account:
+        if obj is target or not obj.may_hold_slot():
             continue
         intent = intent_of(obj)
         if intent is not None and intent.target is target:

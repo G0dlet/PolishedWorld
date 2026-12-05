@@ -50,6 +50,19 @@ class ObjectParent:
         """
         return False
 
+    def may_hold_slot(self):
+        """
+        Whether this may hold the timed-action slot (Combat Design DR2;
+        Dangerous Rooms DR-T1): no. `Character` and `Creature` answer for
+        themselves; `melee.attackers_of` asks everything in a room, as
+        `attack` asks `is_body`. Only the bodies answer `start_refusal`:
+        `timed_actions.start` is handed nothing else.
+
+        Returns:
+            bool: False.
+        """
+        return False
+
     def at_pre_put_in(self, putter, target, **kwargs):
         """
         Refuse `put` into anything that is not a container (W4.2 Q3).

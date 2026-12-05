@@ -11,7 +11,9 @@ ML3, ML8, ML19, MLD2, MLD7).
   it, as the attacker, the target and a bystander read the line; a busy slot
   writes nothing (MLD2); the Initiative rolled once.
 - **TestTheIntent** -- no record, an old marker, `attackers_of` reading the
-  room, and a logged-out attacker not counted (ML8 (2), MLD7).
+  room, and a logged-out attacker not counted (ML8 (2), MLD7); a creature
+  whose intent names the target counted, and a stone in the room asked
+  (Dangerous Rooms DR-T1; DR2).
 - **TestTheBeat** -- one exchange and the next call at the beat; no
   Initiative at a beat; a senseless target struck on (HB1); a hold that
   strikes nothing and calls again at its time; an empty pool that goes on.
@@ -40,6 +42,8 @@ has no `begin`, `opening_wait`, `intent_of`, `attackers_of` or `_beat`.
 
 from contextlib import contextmanager
 from unittest import mock
+
+from evennia.utils.create import create_object
 
 from world import melee, timed_actions
 from tests.test_melee_exchange import START, _Exchange
@@ -204,6 +208,25 @@ class TestTheIntent(_Beat):
         with mock.patch.object(type(self.char1), "has_account",
                                new_callable=mock.PropertyMock, return_value=False):
             self.assertEqual(melee.attackers_of(self.target), [])
+
+    def test_a_creature_whose_intent_names_the_target_is_counted(self):
+        # DRM5: `attackers_of` still asking `has_account`. Against `7bf069b`
+        # a creature was passed over. Its intent is written by hand: the
+        # creature's own beginning is DR-T17's.
+        beast = self.rabbit()
+        with mock.patch("world.timed_actions.delay"):
+            marker = timed_actions.start(beast, "attack", 5, lambda *args: None)
+        setattr(beast.ndb, "melee", melee.Intent(marker, self.char1))
+        self.assertEqual(melee.attackers_of(self.char1), [beast])
+        beast.delete()
+        self.assertEqual(melee.attackers_of(self.char1), [])
+
+    def test_a_stone_in_the_room_is_asked_and_passed_over(self):
+        # `ObjectParent.may_hold_slot` answers False for everything that is
+        # no body; without it the read raises.
+        self.begin()
+        create_object("typeclasses.objects.Object", key="stone", location=self.room1)
+        self.assertEqual(melee.attackers_of(self.target), [self.char1])
 
 
 class TestTheBeat(_Beat):

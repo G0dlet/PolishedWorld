@@ -88,11 +88,19 @@ expect = ["test_a_haven", "test_another_player_character",
 [[mutant]]
 id = "MLM63c"
 file = "typeclasses/objects.py"
-old = '''            bool: False.
+# Dangerous Rooms DR-T1: `may_hold_slot` ends as `is_body` does, so the line
+# before is quoted too.
+old = '''        left without `()` would be a bound method, always true.
+
+        Returns:
+            bool: False.
         """
         return False
 '''
-new = '''            bool: False.
+new = '''        left without `()` would be a bound method, always true.
+
+        Returns:
+            bool: False.
         """
         return True
 '''
