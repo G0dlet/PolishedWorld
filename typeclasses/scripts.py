@@ -162,7 +162,16 @@ class CreatureSpawnScript(Script):
     search_tag, never the whole world -- important as the map grows toward the
     long-term Daggerfall-scale vision. The dict key is a creature prototype_key,
     which by convention equals that creature's species tag (rabbit carries
-    tags=[("rabbit", "creature")]), so a species can be counted cheaply.
+    tags=[("rabbit", "creature")]; tests/test_creature_spawn.py holds every
+    creature prototype to it), so a species can be counted cheaply.
+
+    A room counts its creatures by home, not by presence (Combat Design DR7
+    (4), (5); Dangerous Rooms DR-T2): a creature spawned here has this room
+    for its home, and is counted wherever it stands, so a room is not filled
+    again while its rabbit hides in the temple or its wolf is out (OQ-HV2).
+    A creature whose home is Limbo or nothing is no room's. A dead one has
+    been deleted by `at_death` and is in no query; one that lies OUT or
+    DYING is still there, and counted.
 
     Spawning is *sparse*: at most one creature per species per room per tick, so
     a depleted room refills gradually instead of a whole herd popping in at once.
@@ -190,11 +199,11 @@ class CreatureSpawnScript(Script):
 
     @staticmethod
     def _count_species(room, species):
-        """Living creatures of `species` (by species tag) currently in `room`."""
-        return sum(
-            1 for obj in room.contents
-            if obj.tags.has(species, category="creature")
-        )
+        """
+        Creatures of `species` (by species tag) whose home is `room`, wherever
+        they stand: one query, never a walk of the world or of the room.
+        """
+        return search_tag(species, category="creature").filter(db_home=room).count()
 
     @staticmethod
     def _spawn_one(species, room):
@@ -203,8 +212,11 @@ class CreatureSpawnScript(Script):
         if not spawned:
             logger.log_err(f"CreatureSpawnScript: unknown prototype '{species}'")
             return
-        # Direct location set = silent placement (no 'a rabbit arrives' spam every
-        # interval). Bypassing move hooks is intentional for ambient spawning.
+        # Home first: the spawner gives settings.DEFAULT_HOME, and the room
+        # counts by home (DR7 (4)). Then a direct location set = silent
+        # placement (no 'a rabbit arrives' spam every interval). Bypassing
+        # move hooks is intentional for ambient spawning.
+        spawned[0].home = room
         spawned[0].location = room
         # W4.2b: silent in the text, not in the panel -- the room's viewers
         # still get the new list. Soon, so a top-up of several spawns into
