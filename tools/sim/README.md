@@ -1,0 +1,38 @@
+# tools/sim — models and probes of the fight
+
+Scripts that were run to put a figure beside a design decision. They are a
+record and a workbench, not part of the game: nothing in `world/`,
+`typeclasses/`, `commands/`, `server/` or `web/` imports them, the suite's
+discovery (`test*.py`) never finds them, and no census reads this folder.
+
+| File | What it is | Run | Decided with it |
+| --- | --- | --- | --- |
+| `wolf_sim.py` | A rough model of one character against one or two wolves, on the project's own dice (`world/skillcheck.py`, `world/body.py`). **Not the game's code.** | `python3 -I tools/sim/wolf_sim.py .` | Combat Design DR12 (2026-12-05, read at `6abe9ec`) |
+| `party.py` | Parties of two to four on the same model; reads `wolf_sim.py` beside it. | `python3 -I tools/sim/party.py .` | Combat Design DR12 |
+| `probe_dr1.py` | The game's own `melee.exchange`, `_defence`, pool, hold and `_may_attack`, driven by a loop that mirrors `_beat`; the wolf as an attacker is patched in. | `PROBE_N=150 evennia test --settings settings.py tools.sim.probe_dr1.TestRows.test_22_shield_guarded` | Dangerous Rooms Decomposition DRD4, §4 (2026-12-05, read at `0cd13d6`) |
+
+## Reading a figure from here
+
+- **A model is not the game.** `wolf_sim.py` said a wolf that Evades never
+  bites; `probe_dr1.py`, on the game's own code, found that it bites in nearly
+  every fight. Where the two disagree the probe is right, and where there is no
+  probe the model's figure is a guess with a method.
+- **A model's first answer is traced blow by blow before it is reported.**
+  `wolf_sim.py`'s first run had a shield do worse than no shield: a blow that
+  had been put off was not moved to the end of the hold.
+- **A figure belongs to the commit it was read at.** `probe_dr1.py` patches
+  private names of `world/melee.py` and leans on `tests/test_melee_exchange.py`;
+  it is expected to break as the fight changes, and is mended only when
+  someone wants its figures again. `wolf_sim.py` and `party.py` need only the
+  two dice modules.
+- **Each docstring says what is modelled and what is left out.** None of the
+  three has Hero Points; the models have no fumble tables, wear or spear; the
+  probe has no leap, prone state or pursuit.
+
+## Adding one
+
+A new script says, in its docstring: what question it answers, which commit
+it was read at, what is the game's own code and what is the script's, what is
+left out, and the line that runs it. A row is added to the table above. A
+probe that needs the test database is run by its dotted label, as
+`probe_dr1.py` is, and is never named `test*.py`.
