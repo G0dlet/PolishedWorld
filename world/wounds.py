@@ -604,6 +604,7 @@ def heal(char, points):
         char.db.body_damage = left
     else:
         char.attributes.remove("body_damage")
+        char.attributes.remove("wound_source")   # DR-T4: the source goes with the damage
     # *Disabled* lasts until the location is above 0 Hit Points again
     # (p. 145); healing is what raises a location, so healing clears it.
     states = states_of(char)
@@ -721,6 +722,7 @@ def mend(char, location, points):
         char.db.body_damage = left
     else:
         char.attributes.remove("body_damage")
+        char.attributes.remove("wound_source")   # DR-T4: the source goes with the damage
     states = states_of(char)
     if (states.get(location) == DISABLED
             and hit_points(maxima[location], left.get(location, 0)) > 0):
@@ -827,6 +829,7 @@ def restore_at_respawn(char):
     char.attributes.remove("wound_unconscious")
     char.attributes.remove("wound_clocks")
     char.attributes.remove("wound_tended")
+    char.attributes.remove("wound_source")   # DR-T4: read by the death line first
     states = states_of(char)
     kept = {key: state for key, state in states.items() if state != DISABLED}
     if kept != states:
@@ -834,6 +837,23 @@ def restore_at_respawn(char):
             char.db.wound_states = kept
         else:
             char.attributes.remove("wound_states")
+
+
+def note_source(char, cause):
+    """
+    Note what last wounded the body (DRD10 (2); Dangerous Rooms DR-T4):
+    `cause` is the string a `death` line would name, a species' key or
+    `character`, never the object. Written by `Character.apply_health_damage`
+    for an object's blow that landed; removed by `heal` and `mend` when no
+    damage is left, and by `restore_at_respawn`. Read only at a death
+    (`source_of`). No door: the panel shows no source.
+    """
+    char.db.wound_source = cause
+
+
+def source_of(char):
+    """What last wounded the body, as `note_source` wrote it, or None."""
+    return char.attributes.get("wound_source") if hasattr(char, "attributes") else None
 
 
 def _now():

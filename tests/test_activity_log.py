@@ -177,9 +177,10 @@ class TestWriteFailureNeverRaises(_LogDirTest):
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
 
-# Every activity_log.record( call in production code, per file: nineteen.
+# Every activity_log.record( call in production code, per file: twenty.
 # L2.2a landed the ten production sites, L2.2b the six circulation sites,
-# Healing HL-T11 the treatment, HL-T12b the operation and Coin DL-T2 the sweep.
+# Healing HL-T11 the treatment, HL-T12b the operation, Coin DL-T2 the sweep
+# and Dangerous Rooms DR-T4 the death.
 SITES = {
     "commands/consumption_commands.py": 3,  # eat, drink, drink at a source (Survival Loop S1.1)
     "commands/crafting_commands.py": 6,     # dismantle, inscribe, scribe, learn x3
@@ -188,7 +189,7 @@ SITES = {
     "commands/hunting_commands.py": 1,      # harvest
     "commands/repair_commands.py": 1,       # repair
     "commands/work_commands.py": 1,         # work (paid path)
-    "typeclasses/characters.py": 1,         # improve (attempt_skill_improvement)
+    "typeclasses/characters.py": 2,         # improve (attempt_skill_improvement), death (_record_death; DR-T4)
     "typeclasses/coin.py": 1,               # sweep (CoinPile.at_object_delete; Coin DL-T2)
     "typeclasses/corpse.py": 1,             # crumble
     "world/barter.py": 1,                   # trade (_finish_and_clear)

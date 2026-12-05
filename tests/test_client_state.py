@@ -1113,8 +1113,12 @@ class TestPushCensus(EvenniaTest):
     # same reason. `mend` gained a second rule to serve, surgery's critical,
     # and kept one caller: `treatment._mend`, which both rules call and which
     # pushes, so the writes under it moved from `first_aid` to `_mend`.
+    # Dangerous Rooms DR-T4: what last wounded the body, `wound_source`
+    # (DRD10 (2)). `note_source` is no door -- the panel shows no source -- so
+    # its write is NOT_PANEL; the three removals stand in doors and go under
+    # those doors' callers, as `wound_tended`'s do.
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
-                        "wound_tended")
+                        "wound_tended", "wound_source")
     DOOR_WRITES = {
         ("world/wounds.py", "damage", "char.db.body_damage"):
             ("typeclasses/characters.py", "Character.apply_health_damage", "char"),
@@ -1163,6 +1167,13 @@ class TestPushCensus(EvenniaTest):
             ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "mend", "char.attributes.remove('wound_tended')"):
             ("world/treatment.py", "_mend", "char"),
+        # Dangerous Rooms DR-T4: the source goes with the damage.
+        ("world/wounds.py", "heal", "char.attributes.remove('wound_source')"):
+            ("world/healing.py", "accrue", "char"),
+        ("world/wounds.py", "mend", "char.attributes.remove('wound_source')"):
+            ("world/treatment.py", "_mend", "char"),
+        ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_source')"):
+            ("typeclasses/characters.py", "Character.at_character_death", "char"),
     }
 
     # Healing HL-T8: the one thing the wound module keeps in `ndb`, the
@@ -1191,6 +1202,8 @@ class TestPushCensus(EvenniaTest):
         # does; the snapshot shows the damage and not the state.
         ("world/wounds.py", "cure_maimed", "char.db.wound_states"),
         ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"),
+        # Dangerous Rooms DR-T4: the source, written by the door's caller.
+        ("world/wounds.py", "note_source", "char.db.wound_source"),
     }
 
     def setUp(self):

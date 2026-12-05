@@ -55,6 +55,7 @@ KINDS = frozenset(
         "improve",
         "treat",
         "sweep",
+        "death",
     }
 )
 

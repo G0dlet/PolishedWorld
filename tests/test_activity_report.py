@@ -16,7 +16,9 @@ on the month number alone would merge them. Trades: three priced hoods in
 sides in 0229-02, which the price list must skip and count as *mixed*.
 ``dismantle`` and ``repair`` are absent on purpose, so the census has something
 to report; so is ``treat`` (Healing HL-T11, the seventeenth site), which the
-report counts as it counts any kind and has no view of its own for. The fixture's years all have three digits, which hid an ordering bug
+report counts as it counts any kind and has no view of its own for; and so are
+``sweep`` (Coin DL-T2) and ``death`` (Dangerous Rooms DR-T4), whose views are
+DR-T6's. The fixture's years all have three digits, which hid an ordering bug
 the live clock (year 1) exposed; ``TestMonthOrder`` crosses the digit boundary.
 
 Mutations LM-R1-R7 (STOPP 0, 2026-11-01) and LM-R8 (STOPP 1, 2026-11-02) name
@@ -244,7 +246,7 @@ class TestCensus(_FileTest):
 
     def test_missing_and_unknown(self):
         census = self.agg["census"]
-        self.assertEqual(census["missing"], ["dismantle", "repair", "sweep", "treat"])
+        self.assertEqual(census["missing"], ["death", "dismantle", "repair", "sweep", "treat"])
         self.assertEqual(census["unknown"], ["haggle"])
         self.assertEqual(len(census["seen"]), 8)
         self.assertEqual(self.agg["kinds"]["haggle"], 1)
@@ -301,7 +303,7 @@ class TestRender(_FileTest):
         text = activity_report.render(self.agg, "fixture.jsonl")
         self.assertIn("median 12", text)
         self.assertIn("trades: 4 priced · 1 mixed", text)
-        self.assertIn("census: 8 of 12 kinds seen; missing: dismantle, repair, sweep, treat", text)
+        self.assertIn("census: 8 of 13 kinds seen; missing: death, dismantle, repair, sweep, treat", text)
 
     def test_aggregates_are_json(self):
         self.assertEqual(json.loads(json.dumps(self.agg)), self.agg)

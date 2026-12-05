@@ -1,0 +1,320 @@
+# DR-T4 -- `death`, with its cause (Dangerous Rooms Decomposition §6; DR13;
+# DRD10 (1), (2)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t4.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497). Every
+# test named is tests/test_death_log.py's but DRM18's second, the wound
+# census in tests/test_client_state.py:
+#   DRM15 1 -- the line after the relocation: written in the room the body
+#          comes back to. The gauges and the source are still read before
+#          the restore, so only the room's test sees it. The `old` runs from
+#          the line's block to `reset_pose()` (one span per mutant; DR-T4's
+#          STOPP 0, sixth choice): a later task that touches the corpse, the
+#          items or the move re-quotes it.
+#   DRM16 2 -- `hunger` for every gauge at its floor: thirst alone and both
+#          read `hunger`; hunger alone and no gauge at all read right.
+#   DRM17 3 -- `after` missing: both clock deaths, and the death that reads
+#          `after` before it checks the source is gone.
+#   DRM18 2 -- the source kept through a death: the death that removes it,
+#          and the census, which misses a write it names.
+#   DRM19 1 -- the line before the guard: a second call while the guard
+#          stands writes one. Every other death calls once.
+#   DRM20 5 -- the object in place of the key: the five tests that read the
+#          stored value. Not the clock after the rabbit's blow, nor the death
+#          that removes it: the log writes an object as `str()`, its key, so
+#          the line reads `rabbit` either way.
+# Run (2026-12-05): DRM15 1, DRM16 2, DRM17 3, DRM18 2, DRM19 1, DRM20 5; all
+# killed, as predicted; baseline 144 OK in 40 s.
+
+modules = [
+    "tests.test_death_log",
+    "tests.test_activity_log",
+    "tests.test_activity_report",
+    "tests.test_client_state",
+]
+
+[[mutant]]
+id = "DRM15"
+file = "typeclasses/characters.py"
+old = '''
+            # DR-T4 (DR13, DRD10 (1)): the `death` line first, after the guard
+            # and before anything is moved or restored, so its room is where
+            # the body fell and the gauges still stand where they stood.
+            # Guarded as the steps below are: the log must never strand a
+            # body at 0 HP.
+            try:
+                self._record_death(killer)
+            except Exception:
+                logger.log_trace(f"at_character_death: death line failed for {self}")
+            # D7: end any timed action FIRST. The relocation below moves with
+            # move_hooks=False, so at_pre_move -- the hook that normally does
+            # this -- never runs, and a rest would otherwise keep ticking at the
+            # respawn point. First, so an action's on_interrupt (a rest's "gets
+            # up") never sees a half-moved body or an emptied inventory.
+            # Not silenced (T13): the actor hears the action's interrupt_msg
+            # just before "You have died.", which is true.
+            # Guarded like the corpse spawn below: a failing interrupt must not
+            # abort the death sequence and strand the character at 0 HP.
+            # interrupt() empties the slot before it messages anyone, so the
+            # slot is clear even when this logs.
+            try:
+                timed_actions.interrupt(self)
+            except Exception:
+                logger.log_trace(
+                    f"at_character_death: timed-action interrupt failed for {self}"
+                )
+
+            location = self.location
+
+            # Spawn the corpse where they fell. A character with no location is
+            # not in the world -- skip the corpse but still respawn/heal so we
+            # can never strand them in a dead state.
+            corpse = None
+            if location:
+                try:
+                    corpse = create_object(
+                        "typeclasses.corpse.PlayerCorpse",
+                        # Named per reader by PlayerCorpse.get_display_name;
+                        # the key names nobody (Names K3, NM-T11).
+                        key="corpse",
+                        aliases=["body"],
+                        location=location,
+                        attributes=[("owner", self.id)],
+                    )
+                except Exception:
+                    # A failed corpse spawn must not abort respawn. Log and fall
+                    # through: the player keeps their items rather than voiding
+                    # them -- the safe failure for a player-driven economy.
+                    logger.log_trace(
+                        f"at_character_death: PlayerCorpse spawn failed for {self}"
+                    )
+
+            # Drop inventory into the corpse. list() snapshots contents because
+            # we mutate it while iterating.
+            if corpse:
+                for obj in list(self.contents):
+                    if obj.tags.has("soulbound"):
+                        continue
+                    try:
+                        if obj.db.worn:
+                            obj.remove(self, quiet=True)
+                        # move_to returns False on failure WITHOUT raising, so a
+                        # silent stranding would otherwise vanish from the loot. Log
+                        # it and leave the item on the character (safe economic
+                        # failure: they keep it rather than it disappearing).
+                        if not obj.move_to(corpse, quiet=True, move_hooks=False):
+                            logger.log_err(
+                                f"at_character_death: {obj} (#{obj.id}) failed to "
+                                f"move to corpse of {self}; item retained on character."
+                            )
+                    except Exception:
+                        # One bad item must not abort the whole death sequence.
+                        logger.log_trace(
+                            f"at_character_death: failed to move {obj} to corpse"
+                        )
+                # Then the coin, as `help death` says it: everything carried
+                # goes in, and so does the purse (DL2, DLD12, DLD13). With no
+                # corpse this is never reached and the wallet stays, which is
+                # what the no-body death line says.
+                self._leave_coin_in(corpse)
+
+            # Relocate to respawn. respawn_location gets its temple default in
+            # H7.3; the fallback chain guarantees a valid destination today
+            # (self.home always exists).
+            destination = self._get_respawn_location()
+            if destination:
+                self.move_to(destination, quiet=True, move_hooks=False)
+                # The relocation runs without hooks, so at_post_move does not
+                # reset the pose (Names UP19, NM-T7): a body does not come
+                # back from death still warming its hands.
+                self.reset_pose()
+'''
+new = '''
+            # D7: end any timed action FIRST. The relocation below moves with
+            # move_hooks=False, so at_pre_move -- the hook that normally does
+            # this -- never runs, and a rest would otherwise keep ticking at the
+            # respawn point. First, so an action's on_interrupt (a rest's "gets
+            # up") never sees a half-moved body or an emptied inventory.
+            # Not silenced (T13): the actor hears the action's interrupt_msg
+            # just before "You have died.", which is true.
+            # Guarded like the corpse spawn below: a failing interrupt must not
+            # abort the death sequence and strand the character at 0 HP.
+            # interrupt() empties the slot before it messages anyone, so the
+            # slot is clear even when this logs.
+            try:
+                timed_actions.interrupt(self)
+            except Exception:
+                logger.log_trace(
+                    f"at_character_death: timed-action interrupt failed for {self}"
+                )
+
+            location = self.location
+
+            # Spawn the corpse where they fell. A character with no location is
+            # not in the world -- skip the corpse but still respawn/heal so we
+            # can never strand them in a dead state.
+            corpse = None
+            if location:
+                try:
+                    corpse = create_object(
+                        "typeclasses.corpse.PlayerCorpse",
+                        # Named per reader by PlayerCorpse.get_display_name;
+                        # the key names nobody (Names K3, NM-T11).
+                        key="corpse",
+                        aliases=["body"],
+                        location=location,
+                        attributes=[("owner", self.id)],
+                    )
+                except Exception:
+                    # A failed corpse spawn must not abort respawn. Log and fall
+                    # through: the player keeps their items rather than voiding
+                    # them -- the safe failure for a player-driven economy.
+                    logger.log_trace(
+                        f"at_character_death: PlayerCorpse spawn failed for {self}"
+                    )
+
+            # Drop inventory into the corpse. list() snapshots contents because
+            # we mutate it while iterating.
+            if corpse:
+                for obj in list(self.contents):
+                    if obj.tags.has("soulbound"):
+                        continue
+                    try:
+                        if obj.db.worn:
+                            obj.remove(self, quiet=True)
+                        # move_to returns False on failure WITHOUT raising, so a
+                        # silent stranding would otherwise vanish from the loot. Log
+                        # it and leave the item on the character (safe economic
+                        # failure: they keep it rather than it disappearing).
+                        if not obj.move_to(corpse, quiet=True, move_hooks=False):
+                            logger.log_err(
+                                f"at_character_death: {obj} (#{obj.id}) failed to "
+                                f"move to corpse of {self}; item retained on character."
+                            )
+                    except Exception:
+                        # One bad item must not abort the whole death sequence.
+                        logger.log_trace(
+                            f"at_character_death: failed to move {obj} to corpse"
+                        )
+                # Then the coin, as `help death` says it: everything carried
+                # goes in, and so does the purse (DL2, DLD12, DLD13). With no
+                # corpse this is never reached and the wallet stays, which is
+                # what the no-body death line says.
+                self._leave_coin_in(corpse)
+
+            # Relocate to respawn. respawn_location gets its temple default in
+            # H7.3; the fallback chain guarantees a valid destination today
+            # (self.home always exists).
+            destination = self._get_respawn_location()
+            if destination:
+                self.move_to(destination, quiet=True, move_hooks=False)
+                # The relocation runs without hooks, so at_post_move does not
+                # reset the pose (Names UP19, NM-T7): a body does not come
+                # back from death still warming its hands.
+                self.reset_pose()
+            # DR-T4 (DR13, DRD10 (1)): the `death` line first, after the guard
+            # and before anything is moved or restored, so its room is where
+            # the body fell and the gauges still stand where they stood.
+            # Guarded as the steps below are: the log must never strand a
+            # body at 0 HP.
+            try:
+                self._record_death(killer)
+            except Exception:
+                logger.log_trace(f"at_character_death: death line failed for {self}")
+'''
+expect = [
+    "test_the_room_is_where_the_body_fell",
+]
+
+[[mutant]]
+id = "DRM16"
+file = "typeclasses/characters.py"
+old = '''
+            return "+".join(floor) if floor else killer
+'''
+new = '''
+            return "hunger" if floor else killer
+'''
+expect = [
+    "test_a_death_of_thirst_reads_thirst",
+    "test_a_death_of_both_reads_hunger_then_thirst",
+]
+
+[[mutant]]
+id = "DRM17"
+file = "typeclasses/characters.py"
+old = '''
+            fields["after"] = wounds.source_of(self)
+'''
+new = '''
+            pass
+'''
+expect = [
+    "test_the_clock_after_a_rabbits_blow_is_blood_after_the_rabbit",
+    "test_the_clock_with_no_source_is_blood_after_nothing",
+    "test_a_death_removes_it",
+]
+
+[[mutant]]
+id = "DRM18"
+file = "world/wounds.py"
+old = '''
+    char.attributes.remove("wound_source")   # DR-T4: read by the death line first
+'''
+new = '''
+    pass
+'''
+expect = [
+    "test_a_death_removes_it",
+    "test_every_current_write_is_known",
+]
+
+[[mutant]]
+id = "DRM19"
+file = "typeclasses/characters.py"
+old = '''
+        if self.ndb._dying:
+            return
+        self.ndb._dying = True
+        try:
+            # DR-T4 (DR13, DRD10 (1)): the `death` line first, after the guard
+            # and before anything is moved or restored, so its room is where
+            # the body fell and the gauges still stand where they stood.
+            # Guarded as the steps below are: the log must never strand a
+            # body at 0 HP.
+            try:
+                self._record_death(killer)
+            except Exception:
+                logger.log_trace(f"at_character_death: death line failed for {self}")
+'''
+new = '''
+        try:
+            self._record_death(killer)
+        except Exception:
+            logger.log_trace(f"at_character_death: death line failed for {self}")
+        if self.ndb._dying:
+            return
+        self.ndb._dying = True
+        try:
+'''
+expect = [
+    "test_one_death_writes_one_line_and_a_second_call_none",
+]
+
+[[mutant]]
+id = "DRM20"
+file = "typeclasses/characters.py"
+old = '''
+            wounds.note_source(self, _cause_of(source, self))
+'''
+new = '''
+            wounds.note_source(self, source)
+'''
+expect = [
+    "test_the_door_stores_the_species_key_and_not_the_creature",
+    "test_the_door_stores_character_for_a_character",
+    "test_survival_leaves_the_source",
+    "test_heal_that_leaves_no_damage_removes_it_and_one_that_leaves_some_keeps_it",
+    "test_mend_that_leaves_no_damage_removes_it",
+]

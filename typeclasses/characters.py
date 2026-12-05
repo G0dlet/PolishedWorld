@@ -7,7 +7,7 @@ Includes survival mechanics (hunger, thirst, fatigue) and skill system.
 
 from evennia.contrib.game_systems.clothing import ClothedCharacter
 from evennia.contrib.rpg.rpsystem import ContribRPCharacter, RPSystemCmdSet
-from evennia.objects.objects import DefaultObject
+from evennia.objects.objects import DefaultCharacter, DefaultObject
 from evennia.utils import lazy_property
 from evennia.utils.utils import delay, inherits_from, make_iter
 from evennia.contrib.rpg.traits import TraitHandler
@@ -49,6 +49,55 @@ import re
 from django.conf import settings
 from django.utils.translation import gettext as _
 from evennia.utils import search
+
+
+# Dangerous Rooms DR-T4 (DR13; DRD10 (1), (2)): what a `death` line calls its
+# cause. A wound's clock kills with the string "wound", which the line reads
+# as blood; "survival" is read from the gauges (`_cause_of`).
+BLOOD = "blood"
+_STRING_CAUSES = {"wound": BLOOD}
+_GAUGES = ("hunger", "thirst")
+
+
+def _at_floor(char, key):
+    """A survival gauge at its floor, read as the ticker reads it."""
+    trait = char.traits.get(key)
+    return trait is not None and trait.current <= trait.min
+
+
+def _cause_of(killer, char):
+    """
+    The cause of a death, or of a wound, as a `death` line names it (DR-T4's
+    STOPP 0, second choice).
+
+    A string: "wound" is `blood`; "survival" is the gauges standing at their
+    floor in `char`, `hunger`, `thirst` or `hunger+thirst` in that order, and
+    `survival` itself when none does; any other string is read as itself, so
+    a new source shows in the report the day it is added. An object: its tag
+    in the category `creature`, the species' key (DR-T2's convention, held by
+    a test of every creature prototype); else `character` for any
+    `DefaultCharacter`; else `unknown`, as for None.
+
+    Args:
+        killer (Object | str | None): what the door or the hook was handed.
+        char (Character): the body; read only under "survival", before the
+            death restores the gauges.
+
+    Returns:
+        str: never None.
+    """
+    if isinstance(killer, str):
+        if killer == "survival":
+            floor = [key for key in _GAUGES if _at_floor(char, key)]
+            return "+".join(floor) if floor else killer
+        return _STRING_CAUSES.get(killer, killer)
+    if isinstance(killer, DefaultObject):
+        species = killer.tags.get(category="creature", return_list=True)
+        if species:
+            return species[0]
+        if isinstance(killer, DefaultCharacter):
+            return "character"
+    return "unknown"
 
 
 def capital(name):
@@ -1852,7 +1901,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 a key of `body.LOCATIONS`. Keyword-only with no default (WO5):
                 a damage source cannot leave out where it hits.
             source (Object | str | None): what dealt the damage; forwarded to
-                at_character_death as `killer` for future attribution/logging.
+                at_character_death as `killer`. An object's is noted as the
+                body's `wound_source` when the blow lands (DR-T4).
             made (dict | None): the attack roll's successful `skill_check`
                 dict, which a Serious or Major Wound is tested against
                 (p. 145). None for a source with no attack roll: no test
@@ -1879,6 +1929,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         outcome = wounds.damage(self, amount, location, made)
         if not outcome:
             return None
+        # DR-T4 (DRD10 (2)): an object's blow that landed is noted as what
+        # last wounded the body, by its cause's string and never the object,
+        # before a death can read it; a string source ("survival") leaves it.
+        if isinstance(source, DefaultObject):
+            wounds.note_source(self, _cause_of(source, self))
         if outcome["dies"]:
             # The blow's answer, not a read of the body: what WN-T9 and
             # WN-T10 carry out (unconsciousness, the clock) is in the same
@@ -1965,6 +2020,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                     f"{corpse.dbref} could not be deleted."
                 )
 
+    def _record_death(self, killer):
+        """
+        Write this death's line in the activity log (DR13; DRD10 (1); DR-T4).
+
+        `cause` is `_cause_of(killer)`; under `blood` the line always has
+        `after`, what last wounded the body (`wounds.source_of`), None when
+        nothing is kept. The room is `record`'s own, the body's location now:
+        the caller writes the line before the relocation.
+        """
+        fields = {"cause": _cause_of(killer, self)}
+        if fields["cause"] == BLOOD:
+            fields["after"] = wounds.source_of(self)
+        activity_log.record("death", self, **fields)
+
     def _get_respawn_location(self):
         """
         Resolve where this character respawns on death.
@@ -2011,8 +2080,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         sources resolving in one tick) so one death never spawns two corpses.
 
         Args:
-            killer (Object | str | None): whatever dealt the fatal blow, kept for
-                future logging / PvP attribution. Mechanically unused for now.
+            killer (Object | str | None): whatever dealt the fatal blow; read
+                into the `death` line's cause (DR-T4). Mechanically unused.
         """
         # Reentrancy guard. ndb (non-persistent) suffices: a death resolves
         # synchronously in one call, and a post-reload session can't be mid-death.
@@ -2021,6 +2090,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             return
         self.ndb._dying = True
         try:
+            # DR-T4 (DR13, DRD10 (1)): the `death` line first, after the guard
+            # and before anything is moved or restored, so its room is where
+            # the body fell and the gauges still stand where they stood.
+            # Guarded as the steps below are: the log must never strand a
+            # body at 0 HP.
+            try:
+                self._record_death(killer)
+            except Exception:
+                logger.log_trace(f"at_character_death: death line failed for {self}")
             # D7: end any timed action FIRST. The relocation below moves with
             # move_hooks=False, so at_pre_move -- the hook that normally does
             # this -- never runs, and a rest would otherwise keep ticking at the
