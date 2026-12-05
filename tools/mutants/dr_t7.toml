@@ -1,0 +1,87 @@
+# DR-T7 -- a knife beside a shield (Dangerous Rooms Decomposition §6;
+# DRD11 (1)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497). The five
+# modules are the ones whose tests turned at DR-T7's STOPP 0, choice 2.
+#   DRM29 9 -- the field left None: exactly the nine red against `13c1966`
+#          (the table; a knife and a shield, Knife the highest and the three
+#          shields alone in fighting_with; the pool's 3; the shield's parry;
+#          the attack that says nothing). The docstrings are all that differ.
+#   DRM30 3 -- the Combat Action counted from the style's row, not the hand,
+#          the likely slip once Knife names a shield: a stone knife alone, a
+#          shield alone (its style Knife) and a club alone (the size follows
+#          the hands) all read 3. Every other pool in the five modules is
+#          either a body holding nothing, a body of no pool, or read through
+#          pool_size on both sides of its assertion.
+#   DRM31 3 -- the second hand still outside: a club and a shield and a knife
+#          and a shield in fighting_with, and the attack's line about the
+#          shield. pool_size and _parry_with read `second`, which is unchanged.
+# Run (2026-12-05): DRM29 9, DRM30 3, DRM31 4; all killed. DRM29 and DRM30 as
+# predicted. DRM31's fourth is fighting_with's
+# test_a_shield_is_not_the_main_weapon_beside_a_club: the shield in the right
+# hand beside a club is a second hand too, and was not counted. Baseline
+# 135 OK in 48 s.
+
+modules = [
+    "tests.test_combat_styles",
+    "tests.test_melee_fighting_with",
+    "tests.test_melee_pool",
+    "tests.test_melee_defence",
+    "tests.test_melee_attack",
+]
+
+[[mutant]]
+id = "DRM29"
+file = "world/combat_styles.py"
+old = '''
+        "main": "knife", "hand": "1H", "second": "shield", "ranged": False,
+'''
+new = '''
+        "main": "knife", "hand": "1H", "second": None, "ranged": False,
+'''
+expect = [
+    "test_the_seven_styles_as_locked",
+    "test_a_knife_and_a_shield",
+    "test_knife_the_highest",
+    "test_none_trained_is_the_table_order",
+    "test_two_shields_have_no_second_hand",
+    "test_a_useless_right_arm_leaves_the_shield",
+    "test_a_stone_knife_and_a_shield_give_one_more",
+    "test_a_knife_beside_a_shield_parries_with_the_shield",
+    "test_a_shield_beside_a_knife_says_nothing",
+]
+
+[[mutant]]
+id = "DRM30"
+file = "world/melee.py"
+old = '''
+    return own + (1 if fighting_with(body).second is not None else 0)
+'''
+new = '''
+    held = fighting_with(body)
+    return own + (1 if held.style is not None
+                  and combat_styles.STYLES[held.style]["second"] is not None else 0)
+'''
+expect = [
+    "test_a_stone_knife_alone_gives_none",
+    "test_a_shield_alone_gives_none",
+    "test_the_size_follows_the_hands",
+]
+
+[[mutant]]
+id = "DRM31"
+file = "world/melee.py"
+old = '''
+    outside = tuple(obj for obj in items if obj is not main and obj is not second)
+'''
+new = '''
+    outside = tuple(obj for obj in items if obj is not main)
+'''
+expect = [
+    "test_a_shield_is_not_the_main_weapon_beside_a_club",
+    "test_a_club_and_a_shield",
+    "test_a_knife_and_a_shield",
+    "test_a_shield_beside_a_knife_says_nothing",
+]

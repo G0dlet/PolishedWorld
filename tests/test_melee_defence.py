@@ -3,8 +3,8 @@ The automatic defence, Evade's price and the setting (Close Combat
 Decomposition ML-T17; CT5, ML1, ML12, MLD7).
 
 - **TestTheLargest** -- the larger of the style's main item and its second
-  hand parries; the main one at the same size; an item outside the style
-  does not count (MLD6).
+  hand parries, a shield beside a club or a knife (DRD11); the main one at
+  the same size; an item outside the style does not count (MLD6).
 - **TestTheSizes** -- two sizes or more under the attacking weapon is an
   Evade, one under is a parry that stops half (core pp. 129, 136); empty
   hands and a creature Evade (ML1).
@@ -30,7 +30,8 @@ Combat Action, as the real one does, so the pool moves as in a fight.
 Red before green: against `55c4a4a` a shield beside a club does not parry,
 a knife parries a shield's blow, no hold is written, and the beat strikes
 at one Combat Action; `_parry_with`, `tactics_of` and the setting's words
-do not exist.
+do not exist. Against `13c1966` (DR-T7) a knife beside a shield parries
+with the knife.
 
     evennia test --settings settings.py tests.test_melee_defence
 """
@@ -60,10 +61,19 @@ class TestTheLargest(_Exchange):
         held = melee.FightingWith("bludgeon_shield", first, second, ())
         self.assertIs(melee._parry_with(held, None), first)
 
-    def test_a_knife_beside_a_shield_parries_with_the_knife(self):
+    def test_a_knife_beside_a_shield_parries_with_the_shield(self):
+        self.hold(self.char1, "club")
+        self.hold(self.char2, "stone_knife", value=DODGE)
+        shield = self.hold(self.char2, "target_shield", hand="left", value=DODGE)
+        record = self.strike(d100=(30, 20), dice=(5,))
+        self.assertEqual((record.defence, record.parry, record.parried), (melee.PARRY, shield, 5))
+
+    def test_a_spear_outside_the_style_does_not_parry(self):
+        # The knife is the main weapon, right before left; the spear, larger,
+        # is held outside *Knife* and does not count (MLD6).
         self.hold(self.char1, "club")
         knife = self.hold(self.char2, "stone_knife", value=DODGE)
-        self.hold(self.char2, "target_shield", hand="left", value=DODGE)
+        self.hold(self.char2, "spear", hand="left", value=DODGE)
         record = self.strike(d100=(30, 20), dice=(5,))
         self.assertEqual((record.defence, record.parry), (melee.PARRY, knife))
 

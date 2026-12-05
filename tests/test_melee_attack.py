@@ -18,8 +18,8 @@ HB2, MLD2, MLD6, MLD7, MLD11).
 - **TestBegins** -- the fight begun: the slot, the intent, the stamp and
   `BEGUN`; the guard read and not assumed.
 - **TestWhatIsHeld** -- after `BEGUN`, a line for each thing held outside
-  the style: a broken weapon (ML13), a shield beside a knife (MLD6), a
-  torch; none when nothing is.
+  the style: a broken weapon (ML13), a torch; none when nothing is, nor
+  for a shield beside a knife, its second hand (DRD11).
 - **TestIsBody** -- `is_body()`: a character and a creature are bodies, an
   item and an exit are not.
 
@@ -30,7 +30,8 @@ and a bystander's lines are each read; `world.melee.delay` and
 Red before green: against `009074a` the module does not import --
 `CmdAttack` does not exist -- so it is one import error, not red tests.
 Against `d4e14fe` (ML-T16) `test_a_shared_word_finds_the_other` is red: the
-caller is among the candidates and `youth` is a multimatch.
+caller is among the candidates and `youth` is a multimatch. Against
+`13c1966` (DR-T7) a shield beside a knife plays no part.
 """
 
 from unittest import mock
@@ -307,12 +308,10 @@ class TestWhatIsHeld(_Attack):
     def test_nothing_outside_says_nothing(self):
         self.assertEqual(self.lines_after(self.carried("club")), [])
 
-    def test_a_shield_beside_a_knife(self):
-        # MLD6's trap: the stone knife is the first weapon made.
-        shield = self.carried("target_shield")
-        lines = self.lines_after(self.carried("stone_knife"), shield)
-        self.assertEqual(lines, [cmds.NO_PART.format(
-            item=shield.get_display_name(self.char1))])
+    def test_a_shield_beside_a_knife_says_nothing(self):
+        # DRD11: the shield is the knife's second hand, so MLD6's trap is gone.
+        self.assertEqual(self.lines_after(
+            self.carried("stone_knife"), self.carried("target_shield")), [])
 
     def test_a_broken_club_alone(self):
         club = self.carried("club")

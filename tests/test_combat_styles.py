@@ -26,7 +26,7 @@ TWELVE = [
 
 # key: (name, main type, hand, second-hand type, ranged)
 SEVEN = {
-    "style_knife": ("Knife", "knife", "1H", None, False),
+    "style_knife": ("Knife", "knife", "1H", "shield", False),
     "style_mace_shield": ("Mace and Shield", "bludgeon", "1H", "shield", False),
     "style_axe_shield": ("Axe and Shield", "axe", "1H", "shield", False),
     "style_spear_shield": ("Spear and Shield", "spear", "1H", "shield", False),

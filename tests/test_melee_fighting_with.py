@@ -10,9 +10,10 @@ place fails. One class per rule:
   and has a close-combat style, the right hand before the left; a broken
   weapon, a shield beside a weapon and a bow or a sling are passed over.
 - **TestTheSecondHand** -- counted only for the style's `second` type,
-  usable: a club and a shield, not a knife and a shield.
+  usable: a club and a shield, a knife and a shield (DRD11).
 - **TestAShieldAlone** -- the best of the styles that name a shield, ties
-  in the table's order; another shield held outside; a useless arm.
+  in the table's order, so *Knife* when none is trained; *Knife* the
+  highest; another shield held outside; a useless arm.
 - **TestUnarmed** -- nothing usable is Unarmed; a creature holds nothing;
   no trait is made.
 - **TestTheNameLinesUp** -- a style's row in `sheet`, `skills` and
@@ -23,7 +24,10 @@ The weapons are spawned from their prototypes, so their rows are the real
 ones; a broken one has condition 0.
 
 Red before green: against `a4f7466` `fighting_with` does not exist; the
-knife and the shield are the first test written.
+knife and the shield are the first test written. Against `13c1966`
+(DR-T7) a knife and a shield have no second hand, a shield alone that
+nothing has trained is *Mace and Shield*, and a trained *Knife* is not a
+shield's style.
 
     evennia test --settings settings.py tests.test_melee_fighting_with
 """
@@ -41,6 +45,7 @@ from world.melee import FightingWith, fighting_with
 
 CHARACTER = "typeclasses.characters.Character"
 
+KNIFE = "style_knife"
 MACE = "style_mace_shield"
 SPEAR = "style_spear_shield"
 
@@ -114,9 +119,9 @@ class TestTheSecondHand(_Holding):
         self.assertEqual(self.holding(right="club", left="target_shield"),
                          FightingWith(MACE, self.right, self.left, ()))
 
-    def test_a_knife_and_a_shield_have_no_second_hand(self):
+    def test_a_knife_and_a_shield(self):
         self.assertEqual(self.holding(right="stone_knife", left="target_shield"),
-                         FightingWith("style_knife", self.right, None, (self.left,)))
+                         FightingWith(KNIFE, self.right, self.left, ()))
 
     def test_a_knife_beside_a_club_is_held_outside(self):
         self.assertEqual(self.holding(right="club", left="stone_knife"),
@@ -133,13 +138,19 @@ class TestAShieldAlone(_Holding):
         self.assertEqual(self.holding(left="target_shield"),
                          FightingWith(SPEAR, self.left, None, ()))
 
+    def test_knife_the_highest(self):
+        skill_base.ensure_style(self.char1, SPEAR).mod = 10
+        skill_base.ensure_style(self.char1, KNIFE).mod = 20
+        self.assertEqual(self.holding(left="target_shield"),
+                         FightingWith(KNIFE, self.left, None, ()))
+
     def test_none_trained_is_the_table_order(self):
         self.assertEqual(self.holding(left="target_shield"),
-                         FightingWith(MACE, self.left, None, ()))
+                         FightingWith(KNIFE, self.left, None, ()))
 
     def test_two_shields_have_no_second_hand(self):
         self.assertEqual(self.holding(right="target_shield", left="target_shield"),
-                         FightingWith(MACE, self.right, None, (self.left,)))
+                         FightingWith(KNIFE, self.right, None, (self.left,)))
 
     def test_a_useless_right_arm_leaves_the_shield(self):
         club, shield = self.carried("club"), self.carried("target_shield")
@@ -147,7 +158,7 @@ class TestAShieldAlone(_Holding):
         gear.hold(self.char1, shield, "left")
         self.char1.db.wound_states = {"right_arm": "maimed"}
         self.assertEqual(fighting_with(self.char1),
-                         FightingWith(MACE, shield, None, ()))
+                         FightingWith(KNIFE, shield, None, ()))
 
 
 class TestUnarmed(_Holding):

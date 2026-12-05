@@ -73,11 +73,13 @@ STYLE_PREFIX = "style_"
 # BD4: only types with an item today. `second` is the type in the other
 # hand, or None. A style holds for its main type in its hand (GR15): a club
 # is Mace and Shield, named for the combination before the shield exists,
-# and a quarterstaff, two-handed, is Staff.
+# and a quarterstaff, two-handed, is Staff. A knife's second is a shield
+# (DRD11): one skill, Knife, with a shield or without, and a second knife
+# row would never be chosen.
 STYLES = {
     "style_knife": {
         "name": "Knife",
-        "main": "knife", "hand": "1H", "second": None, "ranged": False,
+        "main": "knife", "hand": "1H", "second": "shield", "ranged": False,
     },
     "style_mace_shield": {
         "name": "Mace and Shield",

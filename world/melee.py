@@ -56,11 +56,12 @@ in the order they are read:
    the other item is of that type and usable (ML11).
 4. With no main weapon, a usable shield is the main item, right before
    left, and the style is the best by `skill_base.value_of` of those that
-   name a shield as `second`, ties in the table's order, a value of None
-   lowest. It has no second hand: another shield is held outside.
+   name a shield as `second`, ties in the table's order, so *Knife*, the
+   first row, for a body that has trained none; a value of None lowest. It
+   has no second hand: another shield is held outside.
 5. Nothing usable: style None, which is Unarmed (ML13).
 6. `outside` is everything else held, right before left: a broken weapon,
-   a torch, the shield beside a knife. What to tell the player of it is
+   a torch, a knife beside a club. What to tell the player of it is
    the caller's (ML-T14).
 
 A creature holds nothing and is Unarmed. No trait is made here: the caller
