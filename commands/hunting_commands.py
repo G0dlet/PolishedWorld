@@ -22,6 +22,7 @@ from world.skillcheck import (
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
+from world import creature_wounds
 from world import fatigue
 from world import haven
 
@@ -137,7 +138,7 @@ class CmdHunt(Command):
                 imp = caller.attempt_skill_improvement("hunting", result["attacker"])
                 # Caught. at_death() does its own kill messaging, spawns the
                 # corpse (from H3.2), and deletes the creature.
-                target.at_death(caller)
+                target.at_death(caller, how=creature_wounds.HOW_HUNT)
                 # C.1 tick-feedback AFTER the kill line: "you catch it" -> "you
                 # got better at hunting".
                 text = caller._improvement_feedback(imp)

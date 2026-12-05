@@ -119,7 +119,7 @@ class TestARoomCountsByHome(_SpawnRooms):
     def test_a_room_whose_rabbit_died_is_filled(self):
         self.tick()
         (rabbit,) = self.rabbits()
-        rabbit.at_death()
+        rabbit.at_death(how=creature_wounds.HOW_BLOW)
         self.assertEqual(self.rabbits(), [])
         self.tick()
         (again,) = self.rabbits()

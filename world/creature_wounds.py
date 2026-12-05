@@ -111,6 +111,13 @@ STANDING = "standing"   # at 0 or below; `due` is the next Resilience test
 DYING = "dying"         # senseless at 0 or below; `due` is its death
 OUT = "out"             # senseless with Hit Points left; `due` is its waking
 
+# How a creature died, as `Creature.at_death` is told by its three callers and
+# a `slay` line names it (Dangerous Rooms DR-T5; DR13, DRD10 (3)): the door's
+# blow, this module's alarm, `hunt`. The log's words, read by the report.
+HOW_BLOW = "blow"
+HOW_WOUNDS = "wounds"
+HOW_HUNT = "hunt"
+
 # The room's line when the test is lost (CE12; Tone Guide §5): what someone
 # there sees and hears, not the game's word. The death has its own line in
 # `Creature.at_death`. The creature through `$You(creature)`, which `_tell`
@@ -470,7 +477,8 @@ def _state_due(creature, kind, due):
     left. Then a STANDING creature tests again, an OUT one wakes -- no
     state, and the room is told -- and a DYING one dies: the stored source
     is its killer only if it is an object that stands in the creature's
-    room now (CE9), else nobody is.
+    room now (CE9), else nobody is. Its `slay` line names the stored source
+    wherever it stands (DRD10 (3); DR-T5): `by`, and the room's line kept.
     """
     if creature is None or not creature.pk:
         return
@@ -492,7 +500,7 @@ def _state_due(creature, kind, due):
     here = creature.location
     killer = (source if isinstance(source, DefaultObject)
               and here is not None and source.location == here else None)
-    creature.at_death(killer)
+    creature.at_death(killer, how=HOW_WOUNDS, by=source)
 
 
 def damage(creature, amount, location, made=None, *, source=None):

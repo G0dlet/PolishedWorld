@@ -72,6 +72,7 @@ KINDS = frozenset(
         "treat",
         "sweep",
         "death",
+        "slay",
     }
 )
 FILENAME = "activity.jsonl"

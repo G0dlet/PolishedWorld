@@ -46,6 +46,10 @@ door, and reads it through `damage_of` (CE-T2). `look` at a hurt creature
 gains one line after its description, from `creature_wounds.hurt_of`
 (CE12); its name, the search path, does not change.
 
+A creature's death leaves a `slay` line in the activity log, with its
+species, who struck and how (Combat Design DR13; Dangerous Rooms DR-T5):
+`at_death` is told how by its three callers.
+
 `at_death()` is intentionally a minimal stub here: it announces the kill and
 removes the creature. Task H3.2 overrides the body to spawn a Corpse first, once
 the Corpse typeclass (H3.1) exists. Defining the seam now lets the hunt command
@@ -56,9 +60,10 @@ from evennia import AttributeProperty
 from evennia.objects.objects import DefaultObject
 
 from .objects import ObjectParent
+from evennia.utils import logger
 from evennia.utils.create import create_object
 
-from world import body, creature_wounds, gametime_utils, melee, names, wounds
+from world import activity_log, body, creature_wounds, gametime_utils, melee, names, wounds
 from typeclasses.corpse import Corpse
 
 
@@ -329,10 +334,11 @@ class Creature(ObjectParent, DefaultObject):
         """
         outcome = creature_wounds.damage(self, amount, location, made, source=source)
         if outcome and outcome["dies"]:
-            self.at_death(source if isinstance(source, DefaultObject) else None)
+            self.at_death(source if isinstance(source, DefaultObject) else None,
+                          how=creature_wounds.HOW_BLOW)
         return outcome
 
-    def at_death(self, killer=None):
+    def at_death(self, killer=None, *, how, by=None):
         """
         Resolve this creature's death.
 
@@ -343,6 +349,19 @@ class Creature(ObjectParent, DefaultObject):
 
         Args:
             killer (Object or None): the hunter, for messaging/attribution.
+            how (str): how it died, for the `slay` line: one of
+                `creature_wounds.HOW_BLOW`, `HOW_WOUNDS`, `HOW_HUNT`, told by
+                the door, the alarm and `hunt` (DR-T5). Required, so a new
+                road to death cannot leave it out.
+            by (Object or None): who struck, for the `slay` line; None means
+                the killer. The alarm passes the stored source, which may
+                stand elsewhere while the room reads *dies* (DRD10 (3)).
+
+        The `slay` line is the last step before the delete, after the corpse,
+        so it is written exactly when the creature is deleted: here a step
+        that raises leaves the creature alive, where a character's death
+        guards each of its steps. Guarded itself: the log never stops the
+        delete.
 
         Guarded against double resolution: if two actions race to kill the same
         creature in one tick, only the first does the work. H2.2 adds a
@@ -385,4 +404,29 @@ class Creature(ObjectParent, DefaultObject):
                 ],
             )
 
+        try:
+            self._record_slay(how, killer if by is None else by)
+        except Exception:
+            logger.log_trace(f"at_death: slay line failed for {self}")
         self.delete()
+
+    def _species_of(self):
+        """
+        The species' key, its tag in the category `creature`, as the `death`
+        line's cause reads a creature (`characters._cause_of`; DR-T2's
+        convention); `unknown` without one. Never `key` (DR-T5).
+        """
+        species = self.tags.get(category="creature", return_list=True)
+        return species[0] if species else "unknown"
+
+    def _record_slay(self, how, by):
+        """
+        Write this death's `slay` line (DR13; DRD10 (3); DR-T5): `species`,
+        `by` as `[dbref, key]` -- the log's form for another body -- or None
+        when nothing that still exists struck, and `how`. The actor is the
+        creature, the room `record`'s own.
+        """
+        striker = ([by.dbref, by.key]
+                   if isinstance(by, DefaultObject) and by.pk else None)
+        activity_log.record("slay", self, species=self._species_of(),
+                            by=striker, how=how)

@@ -58,7 +58,7 @@ from tests.test_currency_commands import SecondSessionMixin
 from tests.test_work_command import WorkTestBase, _marker_of
 from typeclasses.characters import _collapse_tick, _rest_tick
 from world import fatigue as fatigue_rules
-from world import names
+from world import creature_wounds, names
 
 CHARACTER = "typeclasses.characters.Character"
 LABEL = "mia of the Ford"      # char4's recog of the actor, char1
@@ -277,7 +277,7 @@ class TestCreatureFelled(_Readers, EvenniaCommandTest):
     def test_the_killer(self):  # Creature.at_death
         hare = create_object("typeclasses.creatures.Creature", key="testhare",
                              location=self.room1)
-        hare.at_death(killer=self.char1)
+        hare.at_death(killer=self.char1, how=creature_wounds.HOW_HUNT)
         self.assert_read("fells the testhare.")
 
 
