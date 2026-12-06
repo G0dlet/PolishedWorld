@@ -5,8 +5,8 @@ Rooms Decomposition DR-T8; Combat Design DR4, DR6, DR8; DRD5).
 `Creature` gains five fields in `evade`'s form -- on the class, not
 autocreated, set by a prototype: `temper` and `leaps` False, `strike_rank`,
 `athletics` and `natural_weapons` None. A read must not write a row (MLM24's
-reason): a creature's answer is the class's until its prototype writes one,
-so a rabbit spawned today reads as an old rabbit on a database does.
+reason): a creature's answer is the class's until its prototype writes one.
+The rabbit's prototype writes one, the hawk's Strike Rank (DR-T10).
 
 Two questions are asked of anything in a room, False on `ObjectParent` as
 `is_body` is (DRD5 (2)): `is_prey()` -- a character that is no statue,
@@ -16,8 +16,8 @@ field. A creature is never prey; the guard is asked apart (DR4 (2)).
 
 - **TestTheFields** -- a bare creature answers False or None to the five
   and holds none of their rows; a creature given all five reads them back;
-  a spawned rabbit answers as the bare creature, with no rows (DR-T8's
-  STOPP 0, choice 4).
+  a spawned rabbit holds one row, `strike_rank` +19, and answers the other
+  four as the bare creature (DR-T8's STOPP 0, choice 4; DR-T10).
 - **TestPrey** -- a puppeted character is prey; a body with no player is a
   statue and not prey; the same body with a running clock, started through
   `wounds.start_clock`, is no statue and is prey; a creature and a stone are
@@ -83,12 +83,12 @@ class TestTheFields(EvenniaTest):
             (True, 12, 80, 60, "1D3", True),
         )
 
-    def test_the_rabbit_answers_as_the_class_and_holds_no_row(self):
-        # The prototype writes none of the five (choice 4): a rabbit spawned
-        # now is in the state of a rabbit made before DR-T8.
+    def test_the_rabbit_holds_its_strike_rank_alone(self):
+        # The prototype writes one of the five, the hawk's +19 (DR-T10); the
+        # rest are the class's (DR-T8's choice 4).
         rabbit = spawn("rabbit")[0]
-        self.assertEqual(_answers(rabbit), BARE)
-        self.assertEqual(_rows(rabbit), (False,) * 5)
+        self.assertEqual(_answers(rabbit), (False, 19, None, None, False))
+        self.assertEqual(_rows(rabbit), (False, True, False, False, False))
 
 
 class TestPrey(EvenniaTest):

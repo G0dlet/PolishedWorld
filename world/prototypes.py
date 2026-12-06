@@ -499,6 +499,12 @@ RABBIT = {
     # and rolls against `flee_skill`.
     "evade": 90,
     "combat_actions": 4,
+    # Strike Rank +19 is the hawk's too (Monsters of Legend p. 113; Combat
+    # Design DR9 (1)), read for the opening beat (DR6 (2); Dangerous Rooms
+    # DR-T10): 1.7 seconds to the floor's half second on ML3's scale. A
+    # rabbit spawned before this reads None and has no opening; DRD12's
+    # entry deletes every creature and seeds them again.
+    "strike_rank": 19,
     # Explicit even though it matches the default -- the rabbit is the canonical
     # owner of the "rabbit" harvest table (meat + a small hide, H4.2).
     "harvest_template": "rabbit",

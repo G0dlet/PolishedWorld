@@ -1,0 +1,66 @@
+# DR-T10 -- the body's Strike Rank (Dangerous Rooms Decomposition §7;
+# DR6 (2), DR9 (1); ML3).
+# Run: python3 tools/mutate.py tools/mutants/dr_t10.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by searching tests/ for what
+# each mutant changes -- `strike_rank_value`, `opening_wait(`, the rabbit's
+# figure and `OPENING_FLOOR` -- and not for test names (lessons 567, 644).
+# No test outside these four modules calls `opening_wait` or `begin` with a
+# creature; test_body, test_gear and test_gear_goods read `derived`, which
+# no mutant touches.
+#   DRM44 5 -- a creature's field ignored: the creature given +12 and the
+#          rabbit read None, and so do the three waits that read them -- +12,
+#          the rabbit's, and the rabbit's hold. A bare creature and `begin`
+#          for one already answer None; the species test reads the field.
+#   DRM45 3 -- the rabbit at the wolf's figure: its reader, its wait (13 at
+#          the die's 1, 2.83 s) and the species test's row. Its hold stands,
+#          4.0 s being later than 1.33.
+#   DRM46 2 -- the floor not kept: a character at +18 and the rabbit, each
+#          at the die's 10. test_melee_leave's wait is the hold's, 5 s.
+# Run (2026-12-06): DRM44 5, DRM45 3, DRM46 2; all killed, as predicted.
+# Baseline 78 OK in 50 s.
+
+modules = [
+    "tests.test_melee_strike_rank",
+    "tests.test_melee_beat",
+    "tests.test_melee_leave",
+    "tests.test_creature_species",
+]
+
+[[mutant]]
+id = "DRM44"
+file = "typeclasses/creatures.py"
+old = '''        return self.strike_rank
+'''
+new = '''        return None
+'''
+expect = [
+    "test_a_creature_reads_its_field",
+    "test_the_rabbit_has_the_hawks",
+    "test_plus_12",
+    "test_the_rabbit",
+    "test_a_creatures_hold_puts_the_first_blow_later",
+]
+
+[[mutant]]
+id = "DRM45"
+file = "world/prototypes.py"
+old = '''    "strike_rank": 19,
+'''
+new = '''    "strike_rank": 12,
+'''
+expect = [
+    "test_the_rabbit_has_the_hawks",
+    "test_the_rabbit",
+    "test_the_rabbit_holds_its_strike_rank_alone",
+]
+
+[[mutant]]
+id = "DRM46"
+file = "world/melee.py"
+old = '''    wait = max(OPENING_FLOOR, ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP)
+'''
+new = '''    wait = ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP
+'''
+expect = ["test_the_floor", "test_the_rabbit"]

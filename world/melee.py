@@ -17,6 +17,7 @@ CE9 gave them `apply_health_damage`:
 
     armour_at(location)   -> int, the Armour Points at one Hit Location
     evade_value()         -> Evade %, or None for a body that does not defend
+    strike_rank_value()   -> Strike Rank, or None: no opening (DR-T10)
     combat_actions_max()  -> the body's own pool, without a shield's one
     is_helpless()         -> collapsed or senseless, read without waking
     physical_modifier()   -> the roll's physical penalty; 0 for a creature
@@ -287,7 +288,7 @@ THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
 -----------------------------------------------------
     begin(attacker, target)    -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
-    opening_wait(body)         -> seconds before the first blow
+    opening_wait(body)         -> seconds before the first blow, or None
     tactics_of(body)           -> GUARDED or AGGRESSIVE
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
     intent_of(body)            -> Intent(marker, target), or None
@@ -473,11 +474,6 @@ NOT HERE YET
                     no caller in play before DR (§12 of the
                     decomposition): ML12's choice for a character, and
                     the setting's pace under attack, are held by tests
-    a creature's Strike Rank
-                    `opening_wait` reads Strike Rank from `derived`, which
-                    a creature has not: DR-T10 gives the body its own
-                    reader, as MLD8 does. A creature strikes with its
-                    natural weapon from DR-T9.
 
 Each task takes its line out when it lands.
 """
@@ -1772,15 +1768,21 @@ def opening_wait(body):
     The wait before the first blow (ML3, CT3): 1D10 + Strike Rank as the
     Initiative, `ROUND_SECONDS x (INITIATIVE_TOP - initiative) / INITIATIVE_TOP`,
     never under `OPENING_FLOOR` and never before the body's hold (MLD7).
+    The body answers for its Strike Rank, `strike_rank_value()` (MLD8;
+    Dangerous Rooms DR-T10): a character's from its characteristics, a
+    creature's its species' figure.
 
     Args:
-        body (Object): a character; a body without the five
-            characteristics does not attack before DR (ML1).
+        body (Object): a character or a creature.
 
     Returns:
-        float: seconds.
+        float or None: seconds; None for a body with no Strike Rank, which
+            has no opening, and no die is rolled.
     """
-    initiative = randint(1, 10) + derived(body)["strike_rank"]
+    strike_rank = body.strike_rank_value()
+    if strike_rank is None:
+        return None
+    initiative = randint(1, 10) + strike_rank
     wait = max(OPENING_FLOOR, ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP)
     until = getattr(body.ndb, _HOLD, None)
     if until is not None:
@@ -1876,14 +1878,18 @@ def begin(attacker, target):
     nothing: the bars are the command's and the beat's.
 
     Args:
-        attacker (Object): a character.
+        attacker (Object): a character or a creature.
         target (Object): what it attacks.
 
     Returns:
         object or None: the slot's marker; None when `start` refused, and
-            nothing written (the Initiative's die is thrown away).
+            nothing written (the Initiative's die is thrown away); None too,
+            before the slot is asked and with nothing written or said, for
+            a body with no Strike Rank (`opening_wait`; DR-T10).
     """
     wait = opening_wait(attacker)
+    if wait is None:
+        return None
     marker = timed_actions.start(
         attacker, _KEY, wait, _beat,
         label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)

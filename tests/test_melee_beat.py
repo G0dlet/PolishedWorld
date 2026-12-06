@@ -5,7 +5,9 @@ ML3, ML8, ML19, MLD2, MLD7).
 
 - **TestOpeningWait** -- the book's Initiative on the round's clock (ML3):
   Strike Rank 11, 4 and -4 at the die's two ends, the floor, and a hold
-  that puts the first blow later (MLD7).
+  that puts the first blow later (MLD7). A character's Strike Rank, read
+  through `body.derived` by its `strike_rank_value` (Dangerous Rooms
+  DR-T10); a creature's is tests/test_melee_strike_rank.py's.
 - **TestBegin** -- the slot taken at the wait with the fight's key and
   label; the intent, the attacker's stamp and the room's line written after
   it, as the attacker, the target and a bystander read the line; a busy slot
@@ -115,7 +117,7 @@ class _Beat(_Exchange):
 class TestOpeningWait(_Exchange):
 
     def wait(self, strike_rank, die):
-        with mock.patch("world.melee.derived", return_value={"strike_rank": strike_rank}), \
+        with mock.patch("world.body.derived", return_value={"strike_rank": strike_rank}), \
                 mock.patch(DIE, return_value=die):
             return melee.opening_wait(self.char1)
 

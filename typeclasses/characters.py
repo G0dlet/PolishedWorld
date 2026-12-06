@@ -202,7 +202,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     Close combat (Close Combat MLD8): the fight asks a body `fighting_with`
     (Dangerous Rooms DR-T9), `armour_at`,
-    `evade_value`, `combat_actions_max`, `is_helpless`,
+    `evade_value`, `strike_rank_value` (Dangerous Rooms DR-T10),
+    `combat_actions_max`, `is_helpless`,
     `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
     and `Creature` answers the same questions by the same names, so
     `world/melee.py` never asks for the class (tests/test_melee_census.py).
@@ -1237,6 +1238,19 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             int or float
         """
         return skill_base.value_of(self, "evade")
+
+    def strike_rank_value(self):
+        """
+        Strike Rank, read for the opening beat (ML3; Combat Design DR6 (2);
+        MLD8): from DEX, INT, the Armour Points worn and the fatigue word,
+        through `body.derived` as `sheet` reads it.
+
+        Returns:
+            int or None: None for a body without the five characteristics,
+                which has no opening.
+        """
+        numbers = body.derived(self)
+        return numbers["strike_rank"] if numbers else None
 
     def combat_actions_max(self):
         """

@@ -31,8 +31,8 @@ A Creature carries the data the downstream tasks read:
                         False on the class, the rabbit's answer. Read by
                         `has_temper`, and by the turn (DR-T16) and `hunt`
                         (DR-T11).
-    strike_rank      -- the species' Strike Rank (DR6 (2)), read for the
-                        opening beat (DR-T10).
+    strike_rank      -- the species' Strike Rank (DR6 (2)), read through
+                        `strike_rank_value` for the opening beat (DR-T10).
     athletics        -- Athletics %, read for Knockback (DR-T21) and the
                         leap (DR-T22).
     natural_weapons  -- the natural weapons' rows, name -> skill, damage
@@ -49,7 +49,8 @@ creature is never prey (`is_prey`), and answers `has_temper` by its field.
 
 What the fight asks a body (Close Combat MLD8) a creature answers by a
 character's names: `fighting_with` (its natural weapon of the highest
-skill, Dangerous Rooms DR-T9), `armour_at`, `evade_value`, `combat_actions_max`,
+skill, Dangerous Rooms DR-T9), `armour_at`, `evade_value`,
+`strike_rank_value` (its field, DR-T10), `combat_actions_max`,
 `is_helpless` (OUT or DYING), `physical_modifier` (0), and `note_fought`
 and `attempt_skill_improvement`, which do nothing here -- a creature is
 not stamped and has no skills to improve. `world/melee.py` never asks for
@@ -231,6 +232,18 @@ class Creature(ObjectParent, DefaultObject):
                 is 0, and the fight never asks.
         """
         return self.evade
+
+    def strike_rank_value(self):
+        """
+        Strike Rank, the field the prototype sets (Combat Design DR6 (2);
+        MLD8), read for the opening beat: the species' printed figure, never
+        worked out from characteristics a creature has not. It reads its
+        field and writes nothing.
+
+        Returns:
+            int or None: None for a species with none, which has no opening.
+        """
+        return self.strike_rank
 
     def combat_actions_max(self):
         """
