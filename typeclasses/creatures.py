@@ -85,7 +85,7 @@ from .objects import ObjectParent
 from evennia.utils import logger
 from evennia.utils.create import create_object
 
-from world import activity_log, body, creature_wounds, gametime_utils, gear, melee, names, wounds
+from world import activity_log, body, creature_turn, creature_wounds, gametime_utils, gear, melee, names, wounds
 from typeclasses.corpse import Corpse
 
 
@@ -306,6 +306,29 @@ class Creature(ObjectParent, DefaultObject):
             bool
         """
         return bool(self.temper)
+
+    def at_attacked(self, attacker):
+        """
+        An attack on this creature has begun (DR9; Dangerous Rooms DRD3,
+        DR-T13): `melee.begin` and `melee.turn_to` say so, and the creature's
+        turn decides -- one with no temper flees. `world/melee.py` never
+        imports `world/creature_turn.py`; this hook does.
+
+        Args:
+            attacker (Object): who attacks it.
+        """
+        creature_turn.attacked(self, attacker)
+
+    def may_be_surprised(self):
+        """
+        Whether HB3's surprise is read for this body: no (DR9 (3); DR-T13).
+        A creature's slot holds a flight, a pursuit or the walk home, never
+        a chore, and a blow must not break its flight off.
+
+        Returns:
+            bool: False.
+        """
+        return False
 
     def physical_modifier(self):
         """

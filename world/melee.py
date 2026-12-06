@@ -1401,8 +1401,12 @@ def _surprise(defender, defence):
     an intent (`intent_of`, the one reader of an attack in the slot); a
     collapse's recovery is HELPLESS and runs on. The slot is empty after,
     so a second blow in the round writes nothing and the round is never
-    stretched.
+    stretched. A body that cannot be surprised -- a creature, whose slot
+    holds a flight and never a chore (DR9 (3); Dangerous Rooms DR-T13) --
+    answers `may_be_surprised()` False, and nothing is read or written.
     """
+    if not defender.may_be_surprised():
+        return
     if (defence == HELPLESS or timed_actions.is_busy(defender) is None
             or intent_of(defender) is not None):
         return
@@ -1886,6 +1890,11 @@ def begin(attacker, target):
             nothing written (the Initiative's die is thrown away); None too,
             before the slot is asked and with nothing written or said, for
             a body with no Strike Rank (`opening_wait`; DR-T10).
+
+    Last, the target's body is told that an attack on it has begun,
+    `at_attacked` (DR9; Dangerous Rooms DRD3, DR-T13): a character does
+    nothing, a creature with no temper flees. This module never imports
+    the creature's turn; the body does.
     """
     wait = opening_wait(attacker)
     if wait is None:
@@ -1900,6 +1909,7 @@ def begin(attacker, target):
     if attacker.location:
         attacker.location.msg_contents(
             BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+    target.at_attacked(attacker)
     return marker
 
 
@@ -1908,7 +1918,9 @@ def turn_to(attacker, target):
     Change a running fight's target (ML8, MLD7): write the intent's `target`
     and say so to the room. Asks nothing -- the room and the guard are the
     command's -- and touches neither the slot nor the pending call, so the
-    next blow falls at its time, on `target`, with no new Initiative.
+    next blow falls at its time, on `target`, with no new Initiative. The new
+    target is told, as `begin` tells it (`at_attacked`; DR9, DR-T13): an
+    attack on it has begun.
 
     Args:
         attacker (Object): a character whose fight runs (`intent_of`).
@@ -1930,6 +1942,7 @@ def turn_to(attacker, target):
         else:
             room.msg_contents(
                 BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+    target.at_attacked(attacker)
     return True
 
 

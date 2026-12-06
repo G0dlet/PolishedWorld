@@ -153,7 +153,11 @@ class TestBegin(_Beat):
         self.assertIs(record.marker, marker)
         self.assertEqual((record.key, record.label), ("attack", "attacking"))
         self.assertEqual(record.interrupt_msg, melee.BROKEN_OFF)
-        timed_actions.delay.assert_called_once_with(2.5, melee._beat, self.char1, marker)
+        # char1's call, then the rabbit's flight at the same patched wait
+        # (Dangerous Rooms DR-T13).
+        self.assertEqual(timed_actions.delay.call_args_list[0],
+                         mock.call(2.5, melee._beat, self.char1, marker))
+        self.assertEqual(timed_actions.delay.call_count, 2)
 
     def test_the_intent_the_stamp_and_the_line(self):
         with heard(self.char1, self.char2) as seen:
@@ -182,6 +186,14 @@ class TestBegin(_Beat):
         self.assertEqual(seen[self.char2], [])
 
     def test_the_initiative_is_rolled_once(self):
+        # Once for char1; the second 1D10 is the rabbit's own, for its
+        # flight (Dangerous Rooms DR-T13). A rabbit that cannot flee rolls none.
+        with mock.patch(DIE, return_value=5) as die:
+            melee.begin(self.char1, self.target)
+        self.assertEqual(die.call_args_list, [mock.call(1, 10)] * 2)
+        self.target.strike_rank = None
+        for body in (self.char1, self.target):
+            timed_actions.interrupt(body)
         with mock.patch(DIE, return_value=5) as die:
             melee.begin(self.char1, self.target)
         die.assert_called_once_with(1, 10)

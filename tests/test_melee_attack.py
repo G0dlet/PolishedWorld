@@ -225,8 +225,10 @@ class TestTheChange(_Attack):
         self.assertIs(intent.target, other)
         self.assertIs(intent.marker, marker)
         self.assertIs(timed_actions.is_busy(self.char1).marker, marker)
-        self.die.assert_not_called()
-        slot.assert_not_called()
+        # No new Initiative and no new call for char1; the one die and the
+        # one call are the hare's, which flees the attack begun on it (DR-T13).
+        self.die.assert_called_once_with(1, 10)
+        self.assertEqual([c.args[2] for c in slot.call_args_list], [other])
         self.delay.assert_not_called()
         self.assertEqual(seen[self.char1], ["You leave the rabbit and go for the hare."])
         self.assertEqual(len(seen[self.target]), 1)
@@ -239,7 +241,10 @@ class TestTheChange(_Attack):
             marker = self.begin()
             other = self.hare()
             self.attack("hare")
-        slot.assert_called_once()                     # begin's call, and no other
+        # begin's call for char1, and no other for it; the rest are the
+        # rabbit's flight and the hare's (DR-T13).
+        self.assertEqual([c.args[2] for c in slot.call_args_list],
+                         [self.char1, self.target, other])
         self.beat(marker)
         self.exchange.assert_called_once_with(self.char1, other)
 
@@ -283,7 +288,8 @@ class TestBegins(_Attack):
         self.assertEqual((record.key, record.label), ("attack", "attacking"))
         self.assertIs(melee.intent_of(self.char1).target, self.target)
         self.assertIsNotNone(self.char1.db.fought_at)
-        self.die.assert_called_once_with(1, 10)
+        # char1's Initiative, then the rabbit's for its flight (DR-T13).
+        self.assertEqual(self.die.call_args_list, [mock.call(1, 10)] * 2)
         self.assertEqual(seen[self.char1], ["You go for the rabbit."])
 
     def test_a_bystander_hears_it(self):

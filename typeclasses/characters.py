@@ -1305,6 +1305,28 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return not self.is_statue
 
+    def at_attacked(self, attacker):
+        """
+        Nothing: an attack on a character begins with no answer from its
+        body (Dangerous Rooms DRD3, DR-T13). HB3 reads its slot at the blow
+        (`melee._surprise`), and its player answers the rest. `Creature`
+        carries the same hook, and flees by it (DR9).
+
+        Args:
+            attacker (Object): who attacks it.
+        """
+        return None
+
+    def may_be_surprised(self):
+        """
+        Whether HB3's surprise is read for this body: yes (ML-T24). A
+        creature answers no (DR9 (3); DR-T13).
+
+        Returns:
+            bool: True.
+        """
+        return True
+
     def note_fought(self):
         """
         Stamp this body as having fought now (ML13; MLD8), through
