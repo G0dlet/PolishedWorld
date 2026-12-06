@@ -95,10 +95,12 @@ class TestTheFlightBegins(_Flight):
         self.assertEqual(self.flight_calls(), [])
 
     def test_a_creature_with_a_temper_does_not_flee(self):
+        # DR-T17: it fights back at once (DR9 (2)), and no flight is set.
         self.target.temper = "aggressive"
         self.begin()
-        self.assertIsNone(timed_actions.is_busy(self.target))
-        self.assertEqual(self.flight_calls(), [])
+        self.assertIs(melee.intent_of(self.target).target, self.char1)
+        self.assertEqual([c for c in self.flight_calls()
+                          if c[1] is creature_turn._flee], [])
 
     def test_a_character_attacked_takes_nothing(self):
         self.begin(self.char2)

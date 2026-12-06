@@ -1,0 +1,184 @@
+# DR-T17 -- a creature attacks (Dangerous Rooms Decomposition §8; DR2, DR5,
+# DR6, DR7 (3), HB1, CT7, DRD3, DRD7; BACKLOG *No line says when a Hero
+# Point is spent on* Glancing Blow).
+# Run: python3 tools/mutate.py tools/mutants/dr_t17.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading what each test
+# asserts against what each mutant changes, and not by test names (lessons
+# 567, 644). The fixture's rabbit (`_Beat`'s `target`) stands in `room1`
+# and is no prey. `TestTheEnds` runs twice: in `test_melee_beat` and,
+# inherited, in `test_creature_turn_look`.
+#   DRM80 2 -- a creature's beat at a character's pace: the next beat at
+#          the target's pace. The wolf's bite against a char1 of three
+#          Combat Actions, and char1's beat against the rabbit of four.
+#   DRM81 1 -- a second warning in pursuit of the same prey: the body met
+#          unread by the look. Only the prey that steps out and back.
+#   DRM82 1 -- the fallen bitten while another stands: the beat never
+#          turns. Only the test in which another stands.
+#   DRM83 1 -- no critical on the fallen: HB1's branch passed over, the
+#          bite rolled as any other. Only the real bite on the fallen; the
+#          beat's senseless target meets a replaced exchange.
+#   DRM84 3 -- the intent kept after the prey died: the beat goes on after
+#          a death. The prey dies, and `test_a_death_by_the_blow_says_
+#          nothing_more` in both its modules.
+#   DRM85 5 -- a fight begun in a haven: `choose_prey` asks no guard, the
+#          one door to every beginning (an equivalent mutant planted in
+#          `_engage`, which the caller's choice already guarded). Two
+#          havens here, a haven and the guard's pairs in the choice, and
+#          the second read's prey in a haven.
+#   DRM86 1 -- the Glancing Blow line to the room: the bystander hears it.
+#          The real bite's struck body still hears it.
+#   DRM87 1 -- the line with no point spent: any wound says it. Only the
+#          test with a wound and no point.
+#   DRM88 1 -- `melee` importing `creature_turn`, at the call in `_over`.
+#          Only the import's census; the import itself works.
+#   DRM89 1 -- the creature's slot left held at the end: the room told,
+#          the slot not claimed and the body not told. Only the statue's.
+
+modules = [
+    "tests.test_creature_turn_attack",
+    "tests.test_creature_turn_prey",
+    "tests.test_creature_turn_look",
+    "tests.test_creature_turn_census",
+    "tests.test_creature_turn_flight",
+    "tests.test_creature_turn_home",
+    "tests.test_melee_beat",
+    "tests.test_melee_census",
+]
+
+[[mutant]]
+id = "DRM80"
+file = "world/melee.py"
+old = '''    seconds = beat_seconds(char)
+    if seconds is None:
+'''
+new = '''    seconds = beat_seconds(target)
+    if seconds is None:
+'''
+expect = [
+    "test_a_miss_and_the_next_bite_at_the_wolfs_beat",
+    "test_one_exchange_and_the_next_call_at_the_beat",
+]
+
+[[mutant]]
+id = "DRM81"
+file = "world/creature_turn.py"
+old = '''            if _met(creature, prey) or prey in melee.attackers_of(creature):
+'''
+new = '''            if prey in melee.attackers_of(creature):
+'''
+expect = [
+    "test_out_and_back_in_and_no_second_warning",
+]
+
+[[mutant]]
+id = "DRM82"
+file = "world/melee.py"
+old = '''    if chosen is not target:
+        turn_to(char, chosen)
+'''
+new = '''    if False:
+        turn_to(char, chosen)
+'''
+expect = [
+    "test_the_prey_falls_and_the_wolf_turns_to_one_that_stands",
+]
+
+[[mutant]]
+id = "DRM83"
+file = "world/melee.py"
+old = '''    if defence == HELPLESS:
+        made = _automatic_critical(int(value) + mods.attack)
+'''
+new = '''    if False:
+        made = _automatic_critical(int(value) + mods.attack)
+'''
+expect = [
+    "test_each_bite_on_the_fallen_is_a_critical",
+]
+
+[[mutant]]
+id = "DRM84"
+file = "world/melee.py"
+old = '''    if result is not None and result.outcome and result.outcome.get("dies"):
+        _over(char, marker)
+        return
+'''
+new = '''    if False:
+        _over(char, marker)
+        return
+'''
+expect = [
+    "test_the_prey_dies_and_the_intent_is_gone",
+    "test_a_death_by_the_blow_says_nothing_more",
+]
+
+[[mutant]]
+id = "DRM85"
+file = "world/creature_turn.py"
+old = '''                  if obj is not creature and obj.is_prey()
+                  and not haven.attack_refusal(creature, obj)]
+'''
+new = '''                  if obj is not creature and obj.is_prey()]
+'''
+expect = [
+    "test_in_a_haven_nothing_begins",
+    "test_a_haven_refuses_the_wolf_that_is_attacked",
+    "test_a_haven_refuses_every_body",
+    "test_the_guard_is_asked_with_the_creature_and_the_body",
+    "test_a_prey_in_a_haven_and_the_creature_looks_again",
+]
+
+[[mutant]]
+id = "DRM86"
+file = "world/melee.py"
+old = '''            defender.msg(GLANCING.format(noun=noun))
+'''
+new = '''            defender.location.msg_contents(GLANCING.format(noun=noun))
+'''
+expect = [
+    "test_a_point_spent_is_told_to_the_struck_body_alone",
+]
+
+[[mutant]]
+id = "DRM87"
+file = "world/melee.py"
+old = '''        if wound.get("glancing"):
+'''
+new = '''        if wound:
+'''
+expect = [
+    "test_no_point_spent_and_no_line",
+]
+
+[[mutant]]
+id = "DRM88"
+file = "world/melee.py"
+old = '''    timed_actions.claim(char, marker)
+    try:
+        char.at_fight_ended()
+'''
+new = '''    from world import creature_turn  # noqa: F401
+    timed_actions.claim(char, marker)
+    try:
+        char.at_fight_ended()
+'''
+expect = [
+    "test_the_fight_imports_no_creatures_turn",
+]
+
+[[mutant]]
+id = "DRM89"
+file = "world/melee.py"
+old = '''    if chosen is None:
+        _end(char, marker)
+        return
+'''
+new = '''    if chosen is None:
+        _announce_stopping(char)
+        return
+'''
+expect = [
+    "test_a_statue_ends_the_fight_and_the_room_looks",
+]

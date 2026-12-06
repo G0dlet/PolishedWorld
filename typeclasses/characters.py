@@ -1323,6 +1323,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return None
 
+    def next_target(self, current):
+        """
+        `current`: a character strikes the target its player chose
+        (Dangerous Rooms DR-T17). `melee._beat` asks at each beat;
+        `Creature` carries the same hook, and chooses again by it (DR5).
+
+        Args:
+            current (Object): the fight's target now.
+
+        Returns:
+            Object
+        """
+        return current
+
     def at_fight_ended(self):
         """
         Nothing: a character's fight ending asks nothing of its body

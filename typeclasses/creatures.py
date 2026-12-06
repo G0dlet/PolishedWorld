@@ -329,6 +329,21 @@ class Creature(ObjectParent, DefaultObject):
         """
         creature_turn.attacked(self, attacker)
 
+    def next_target(self, current):
+        """
+        Whom this creature strikes at a beat (DR5; Dangerous Rooms DR-T17):
+        `melee._beat` asks, and the creature's turn chooses again with
+        `current` kept -- another that stands when it has fallen, None when
+        nobody is left. `world/melee.py` never imports the turn; this does.
+
+        Args:
+            current (Object): the fight's target now.
+
+        Returns:
+            Object or None
+        """
+        return creature_turn.next_target(self, current)
+
     def at_fight_ended(self):
         """
         This creature's fight has ended (DR3's fourth event; Dangerous Rooms

@@ -1359,7 +1359,14 @@ def _parry_with(held, weapon):
     an Evade, when the hands hold nothing the style covers or that item is
     two sizes or more under the attacking weapon (core pp. 129, 136). A
     parry that stops half is a parry. Reads nothing but its arguments.
+
+    A parry is rolled with the style's skill, so a body with no style
+    Evades: a creature, whose natural weapons are no style (DR8 (3): a
+    creature never parries; DR-T17 found the bite chosen and the roll
+    given None).
     """
+    if held.style is None:
+        return None
     items = [obj for obj in (held.main, held.second) if obj is not None]
     if not items:
         return None
@@ -1634,12 +1641,15 @@ GUARDED = "guarded"
 AGGRESSIVE = "aggressive"
 _TACTICS = "tactics"
 
-# The lines of a fight's start and end (ML5, ML19).
-BEGUN = "$You() $conj(go) for $you(target)."
-TURNED = "$You() $conj(leave) $you(old) and $conj(go) for $you(target)."
+# The lines of a fight's start and end (ML5, ML19). The fighter is named
+# through its `mapping` key, as a sentence names it (MLD11): a bare `$You()`
+# reads the display name, and a creature would begin a line with no article
+# (DR-T17).
+BEGUN = "$You(attacker) $conj(go) for $you(target)."
+TURNED = "$You(attacker) $conj(leave) $you(old) and $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
-STOPPED = "$You() $conj(stop) fighting."
+STOPPED = "$You(attacker) $conj(stop) fighting."
 
 # The exchange's lines (ML5, TR3; ML-T15's STOPP 0): three whole lines to
 # the two, and a hit as an opening and an ending. No number, no game word,
@@ -1658,6 +1668,10 @@ NO_WEIGHT = ", but there is no weight behind it."
 GLANCES = ", but the {noun} glances off."
 HURT = ", and the {noun} goes home."
 WOUNDED = ", and the {noun} goes deep."
+# A Hero Point spent on *Glancing Blow* (HE1; BACKLOG, DRD11 (2), DR-T17): to
+# the struck body alone, no game word (Tone Guide §7); `status` shows the
+# points.
+GLANCING = "You twist at the last instant, and the {noun} that should have broken you only wounds."
 
 
 @dataclass(slots=True, eq=False)
@@ -1872,7 +1886,8 @@ def _may_attack(body):
 def _announce_stopping(char):
     """The room's half of a fight's end: `on_interrupt` for "attack"."""
     if char.location:
-        char.location.msg_contents(STOPPED, from_obj=char, exclude=char)
+        char.location.msg_contents(STOPPED, from_obj=char, exclude=char,
+                                   mapping={"attacker": names.InSentence(char)})
 
 
 def begin(attacker, target):
@@ -1908,7 +1923,8 @@ def begin(attacker, target):
     attacker.note_fought()
     if attacker.location:
         attacker.location.msg_contents(
-            BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+            BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
+                                               "target": names.InSentence(target)})
     target.at_attacked(attacker)
     return marker
 
@@ -1938,10 +1954,12 @@ def turn_to(attacker, target):
     if room is not None:
         if old.pk and old.location == room:
             room.msg_contents(TURNED, from_obj=attacker, mapping={
+                "attacker": names.InSentence(attacker),
                 "old": names.InSentence(old), "target": names.InSentence(target)})
         else:
             room.msg_contents(
-                BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+                BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
+                                                   "target": names.InSentence(target)})
     target.at_attacked(attacker)
     return True
 
@@ -2052,7 +2070,9 @@ def _words(weapon):
 
 def _say(attacker, defender, record, room):
     """
-    The exchange's line, to the two or to the room (ML5, TR3), then a line
+    The exchange's line, to the two or to the room (ML5, TR3), then
+    `GLANCING` to the struck body alone for each wound a Hero Point trimmed
+    (HE1, DR-T17), then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
@@ -2060,9 +2080,9 @@ def _say(attacker, defender, record, room):
     it: a fumbler its own blow killed stands elsewhere now (ML-T22).
     """
     chosen = _line(record)
+    verb, noun = _words(record.weapon)
     if chosen is not None and room is not None:
         text, to_room = chosen
-        verb, noun = _words(record.weapon)
         text = text.format(verb=verb, noun=noun)
         others = None if to_room else [
             obj for obj in room.contents if obj != attacker and obj != defender]
@@ -2070,6 +2090,9 @@ def _say(attacker, defender, record, room):
             text, from_obj=attacker, exclude=others,
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
+    for wound in (record.outcome or {}).get("wounds", ()):
+        if wound.get("glancing"):
+            defender.msg(GLANCING.format(noun=noun))
     if room is not None:
         _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
                       record.attacker_blows)
@@ -2111,6 +2134,11 @@ def _beat(char, marker):
     read again, then one exchange and its lines (`_say`), then the next
     call. Module level, in `_rest_tick`'s form; `timed_actions.start`
     calls it first, and each beat sets the next with `delay`.
+
+    Before the blow the body is asked whom it strikes (`next_target`,
+    MLD8's form; DR5, DR-T17): a character keeps its target, a creature
+    chooses again. Another body is turned to (`turn_to`); none ends the
+    fight, the room told.
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -2132,6 +2160,13 @@ def _beat(char, marker):
     if wounds.out_of_the_fight(char):
         _end(char, marker, wounds.BLEEDING_TOO_FAST)
         return
+    chosen = char.next_target(target)
+    if chosen is None:
+        _end(char, marker)
+        return
+    if chosen is not target:
+        turn_to(char, chosen)
+        target = chosen
     until = getattr(char.ndb, _HOLD, None)
     if until is not None and until > _now():
         delay(until - _now(), _beat, char, marker)

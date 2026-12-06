@@ -18,7 +18,8 @@ DRD7 (2)).
   of `WARNING_WAIT`; the line goes to the prey alone; two prey are one
   warning; a creature whose slot is taken warns nobody; a fallen body is
   warned too.
-- **TestTheSecondRead** -- `_after_warning`: the slot emptied first, then
+- **TestTheSecondRead** -- `_after_warning` (and, from DR-T17, the attack
+  it begins on the prey kept): the slot emptied first, then
   the prey kept while it is prey here, an attacker before it; a prey gone,
   in a haven or fallen while another stands makes the room look again; an
   old marker and a helpless creature do nothing; a fault is logged.
@@ -254,10 +255,13 @@ class TestTheSecondRead(_Prey):
         self.look()
 
     def test_the_prey_still_here_is_kept(self):
-        self.assertIs(self.fire_warning(), self.char1)
-        self.assertIsNone(timed_actions.is_busy(self.wolf))
+        # DR-T17: kept, and attacked -- the slot holds the fight, and the
+        # prey hears it begin (`BEGUN`).
+        with mock.patch(DIE, return_value=5):
+            self.assertIs(self.fire_warning(), self.char1)
+        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
         self.assertEqual(self.look_calls(self.room1)[1:], [])
-        self.assertEqual(self.seen[self.char1], [])
+        self.assertEqual(self.seen[self.char1], ["The wolf goes for you."])
 
     def test_a_later_arrival_takes_nothing_from_the_prey(self):
         self.walk_in(self.char2)

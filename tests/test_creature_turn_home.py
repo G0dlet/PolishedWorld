@@ -264,9 +264,10 @@ class TestAnAttackOnTheWay(_Home):
         self.assertEqual(self.target.location, self.room2)
 
     def test_a_creature_with_a_temper_stands(self):
+        # DR-T17: its walk ended, it fights back (DR9 (2)) and stays.
         self.target.temper = "aggressive"
         self.attack()
-        self.assertIsNone(timed_actions.is_busy(self.target))
+        self.assertIs(melee.intent_of(self.target).target, self.char2)
         self.go_home()
         self.assertEqual(self.target.location, self.room2)
 
