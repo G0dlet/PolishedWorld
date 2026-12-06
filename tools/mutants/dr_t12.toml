@@ -1,0 +1,88 @@
+# DR-T12 -- the wolf, its template and its meat (Dangerous Rooms
+# Decomposition §7; DR8 (1), (6); DRD4, DRD9).
+# Run: python3 tools/mutate.py tools/mutants/dr_t12.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by searching tests/ for what
+# each mutant changes -- the prototype `wolf`, `"wolf"` as a template, and
+# `world.prototypes` read as a module -- and not for test names (lessons
+# 567, 644). Only tests/test_wolf.py spawns a wolf or reads its template;
+# the species test and the natural weapons' test build their wolf from
+# fixtures, and the creature census in tests/test_creature_wounds.py reads
+# only `con`, which no mutant touches.
+#   DRM49 3 -- the word left out: the wolf's tactics read *guarded*; the
+#          census names it; and the planted wolf's census names two, the
+#          wolf first in the module's order.
+#   DRM50 1 -- the claw's skill above the bite's: the row struck with is
+#          the claw, and the claw's own row reads 61.
+#   DRM51 1 -- the hide a new prototype: the corpse's yield names it.
+#   DRM52 3 -- the yield at the rabbit's SIZ: the row (SIZ 4), the figures
+#          (9 General Hit Points, (14 + 4) / 2), and the corpse's yield,
+#          which reads the SIZ the corpse carries (2, 1, 1).
+#   DRM53 1 -- Resilience stored: the 52 stored reads as the 52 worked out,
+#          so only the row's absence fails.
+# Run (2026-12-06): DRM49 3, DRM50 1, DRM51 1, DRM52 3, DRM53 1; all killed,
+# as predicted. Baseline 11 OK in 10 s.
+
+modules = ["tests.test_wolf"]
+
+[[mutant]]
+id = "DRM49"
+file = "world/prototypes.py"
+old = '''    "tactics": "aggressive",
+'''
+new = ''''''
+expect = [
+    "test_its_tactics_are_aggressive",
+    "test_no_species_with_a_temper_stands_guarded",
+    "test_a_planted_guarded_wolf_is_named",
+]
+
+[[mutant]]
+id = "DRM50"
+file = "world/prototypes.py"
+old = '''        "claw": {"skill": 30, "damage": "1D3", "size": "M"},
+'''
+new = '''        "claw": {"skill": 61, "damage": "1D3", "size": "M"},
+'''
+expect = ["test_it_strikes_with_its_bite"]
+
+[[mutant]]
+id = "DRM51"
+file = "world/harvest_templates.py"
+old = '''            "yield_divisor": 3,        # SIZ 10 -> 3 hides
+            "max_stage": STALE,
+            "prototype": "raw_hide",
+'''
+new = '''            "yield_divisor": 3,        # SIZ 10 -> 3 hides
+            "max_stage": STALE,
+            "prototype": "wolf_hide",
+'''
+expect = ["test_the_corpse_yields_at_siz_ten"]
+
+[[mutant]]
+id = "DRM52"
+file = "world/prototypes.py"
+old = '''    "siz": 10,
+    "con": 14,
+'''
+new = '''    "siz": 4,
+    "con": 14,
+'''
+expect = [
+    "test_the_books_row",
+    "test_its_figures_by_ce4_and_ce7",
+    "test_the_corpse_yields_at_siz_ten",
+]
+
+[[mutant]]
+id = "DRM53"
+file = "world/prototypes.py"
+old = '''    "siz": 10,
+    "con": 14,
+'''
+new = '''    "siz": 10,
+    "con": 14,
+    "resilience": 52,
+'''
+expect = ["test_resilience_is_worked_out_not_stored"]

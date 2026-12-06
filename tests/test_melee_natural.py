@@ -20,9 +20,9 @@ Design DR8 (2), Dangerous Rooms DRD5, DRD7 (1); OQ-DR8).
   *strike* and *blow* (tests/test_melee_lines.py).
 
 The wolf is the rabbit given the wolf's row (Monsters of Legend p. 122):
-Evade 55 %, 2 Combat Actions, a bite at 60 % for 1D8 and size M, and a
-claw at 30 % for 1D3 and size S, as tests/test_creature_species.py gives
-them; DR-T12 makes the prototype.
+Evade 55 %, 2 Combat Actions, a bite at 60 % for 1D8 and a claw at 30 %
+for 1D3, both size M, as tests/test_creature_species.py gives them and the
+prototype `wolf` has them (DR-T12).
 
 Red before green: against `e6179d5` the exchange with the wolf as the
 attacker rolls with no value -- a creature has no Unarmed -- and every test
@@ -39,7 +39,7 @@ from tests.test_melee_beat import heard
 from tests.test_melee_lines import _Lines, cap, hit, parried, record
 
 BITE = {"skill": 60, "damage": "1D8", "size": "M"}
-CLAW = {"skill": 30, "damage": "1D3", "size": "S"}
+CLAW = {"skill": 30, "damage": "1D3", "size": "M"}
 ROWS = {"claw": CLAW, "bite": BITE}      # the bite second: the order is no rule
 
 

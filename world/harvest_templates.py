@@ -88,6 +88,36 @@ HARVEST_TEMPLATES = {
             "prototype": "bone",
         },
     },
+    # The wolf (Dangerous Rooms DRD9): the rabbit's three parts with the
+    # rabbit's divisors, SIZ carrying the difference -- at SIZ 10, five of
+    # meat, three hides and two bones. Its skin is fur by the book (*Fur,
+    # Hide*, Monsters of Legend p. 122), which nothing consumes yet (Creature
+    # Harvesting HTP5, HTQ3), so until a hide is its own item a larger
+    # animal's is `raw_hide`, more of it (HTP10). No `fur` and no `tooth`:
+    # a part enters a template after its sink (HTP3).
+    "wolf": {
+        "meat": {
+            "skill": "hunting",
+            "difficulty": 20,          # Easy, as the rabbit's
+            "yield_divisor": 2,        # SIZ 10 -> 5 portions
+            "max_stage": STALE,
+            "prototype": "wolf_meat",
+        },
+        "hide": {
+            "skill": "craft",
+            "difficulty": 0,
+            "yield_divisor": 3,        # SIZ 10 -> 3 hides
+            "max_stage": STALE,
+            "prototype": "raw_hide",
+        },
+        "bone": {
+            "skill": "craft",
+            "difficulty": 0,
+            "yield_divisor": 4,        # SIZ 10 -> 2 bones
+            "max_stage": SKELETON,
+            "prototype": "bone",
+        },
+    },
 }
 
 

@@ -39,15 +39,15 @@ from world import wounds
 FIELDS = ("temper", "strike_rank", "athletics", "natural_weapons", "leaps")
 BARE = (False, None, None, None, False)
 
-# The wolf's row (Monsters of Legend p. 122), as DR-T12's prototype will
-# give it; any values different from the class's would do.
+# The wolf's row (Monsters of Legend p. 122), as DR-T12's prototype gives
+# it; any values different from the class's would do.
 WOLF = {
     "temper": True,
     "strike_rank": 12,
     "athletics": 80,
     "natural_weapons": {
         "bite": {"skill": 60, "damage": "1D8", "size": "M"},
-        "claw": {"skill": 30, "damage": "1D3", "size": "S"},
+        "claw": {"skill": 30, "damage": "1D3", "size": "M"},
     },
     "leaps": True,
 }

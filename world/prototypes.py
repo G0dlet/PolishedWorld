@@ -515,6 +515,50 @@ RABBIT = {
     # difficulty knob is tuned at H2.2, not baked into the prototype here.
 }
 
+WOLF = {
+    "prototype_key": "wolf",
+    "typeclass": "typeclasses.creatures.Creature",
+    "key": "wolf",
+    "desc": (
+        "A lean grey wolf, long in the leg, its coat coarse and darker along "
+        "the spine. It stands with its head low and its weight forward. It "
+        "smells of wet fur."
+    ),
+    # The book's row whole (Monsters of Legend p. 122; Combat Design DR8 (1)).
+    # SIZ 10 and CON 14 give 12 General Hit Points, a Critical Wound rating
+    # of 6 and Resilience 52 (Creatures CE4, CE7) -- the figure printed, so
+    # no `resilience` is stored. SIZ drives the harvest too: five of meat,
+    # three hides and two bones (Dangerous Rooms DRD9).
+    "siz": 10,
+    "con": 14,
+    # Fur and hide, 2 at every location the book gives; one figure, since
+    # General Hit Points have no locations (CE4, CE9).
+    "natural_ap": 2,
+    # Evade 55 % and 2 Combat Actions, printed and not worked out (ML2).
+    "evade": 55,
+    "combat_actions": 2,
+    "strike_rank": 12,
+    # Read for Knockback (DR-T21) and the leap (DR-T22); nothing reads them
+    # before.
+    "athletics": 80,
+    "leaps": True,
+    # It goes for every prey it sees (DR4 (1)); `hunt` refuses it (DR-T11).
+    "temper": True,
+    # The book's two rows, both size M. It strikes with the bite, the higher
+    # skill (DR8 (2)); each name is its own verb and noun (DRD7 (1)).
+    "natural_weapons": {
+        "bite": {"skill": 60, "damage": "1D8", "size": "M"},
+        "claw": {"skill": 30, "damage": "1D3", "size": "M"},
+    },
+    # `melee.AGGRESSIVE`, written out: the spawner stores it as `db.tactics`,
+    # the row `melee.tactics_of` reads (DRD4). A species with a temper and
+    # two Combat Actions must not stand on the default *guarded*, which asks
+    # for a full pool before a blow (tests/test_wolf.py).
+    "tactics": "aggressive",
+    "harvest_template": "wolf",
+    "tags": [("wolf", "creature")],
+}
+
 # --- Tailoring: woven cloth (intermediate material) + sewing tool ---
 # CLOTH is the middle of the tailoring chain: plant fibre -> cloth -> garment.
 # Its tag-key "cloth" is what garment recipes list in consumable_tags. Source =
@@ -1093,6 +1137,24 @@ RABBIT_MEAT = {
     # to db.restore_amount / db.consume_message, exactly what CmdEat reads.
     "restore_amount": 15,
     "consume_message": "You eat {key}. Gamey and tough raw, but it takes the edge off your hunger.",
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# SOURCE: the harvest command, from the wolf's template (Dangerous Rooms
+# DRD9). SINK: eaten (CmdEat), as rabbit_meat is.
+WOLF_MEAT = {
+    "prototype_key": "wolf_meat",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "raw wolf meat",
+    "aliases": ["meat", "wolf meat"],
+    "desc": (
+        "A heavy portion of raw wolf meat, dark and lean, with a rank smell. "
+        "Edible as it is, though stringy -- it would want long cooking."
+    ),
+    # The rabbit's restore (DRD9): a raw portion is a raw portion, and the
+    # larger payoff waits for cooking.
+    "restore_amount": 15,
+    "consume_message": "You eat {key}. Rank and stringy raw, but it takes the edge off your hunger.",
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
