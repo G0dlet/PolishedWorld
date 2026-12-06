@@ -34,6 +34,8 @@
 #          alone, the rabbit standing.
 #   DRM79 1 -- a warning to a body the creature already attacks: the line
 #          before the slot is asked. Only the test whose wolf fights.
+# DR-T18: DRM76's `old` takes the test after it, the pursuit's arrival
+# choosing with the same line; the mutant is the same.
 
 modules = [
     "tests.test_creature_turn_prey",
@@ -105,8 +107,10 @@ expect = [
 id = "DRM76"
 file = "world/creature_turn.py"
 old = '''        chosen = choose_prey(creature, kept=prey)
+        if chosen is not None and (chosen is prey
 '''
 new = '''        chosen = prey
+        if chosen is not None and (chosen is prey
 '''
 expect = [
     "test_a_prey_gone_and_the_creature_looks_again",

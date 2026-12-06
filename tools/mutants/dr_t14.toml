@@ -27,6 +27,8 @@
 #          the walk that never moves, its move, and its fault.
 # Run (2026-12-06): DRM60 3, DRM61 13, DRM62 3, DRM63 4; all killed, each
 # as predicted. Baseline 53 OK in 25 s.
+# DR-T18: DRM62's `old` takes the slot's question after it, the pursuit's
+# arrival ending a walk with the same two lines; the mutant is the same.
 
 modules = [
     "tests.test_creature_turn_home",
@@ -77,8 +79,10 @@ id = "DRM62"
 file = "world/creature_turn.py"
 old = '''        if going_home(creature):
             timed_actions.interrupt(creature)
+        if timed_actions.is_busy(creature) is not None:
 '''
-new = ''
+new = '''        if timed_actions.is_busy(creature) is not None:
+'''
 expect = [
     "test_an_attack_turns_the_walk_to_flight",
     "test_a_creature_with_a_temper_stands",

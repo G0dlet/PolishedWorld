@@ -423,7 +423,11 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
 
     def at_object_leave(self, moved_obj, target_location, move_type="move", **kwargs):
         """
-        Push the room to everyone left in it (W4.2, WC8).
+        Push the room to everyone left in it (W4.2, WC8), and let the
+        creatures that fight a body walking out follow it (DR7 (1); Dangerous
+        Rooms DR-T18): an exit hands its `exit_obj` (objects.py:1210), and
+        `creature_turn.left` sets each pursuit's delayed call. An item does
+        not ask.
 
         `move_to` calls this before `moved_obj` has moved (objects.py:1290;
         the location is set at :1305), so the push is scheduled for the next
@@ -439,6 +443,9 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
             moved_obj, target_location, move_type=move_type, **kwargs
         )
         client_state.push_room_soon(self)
+        is_body = getattr(moved_obj, "is_body", None)
+        if is_body is not None and is_body():
+            creature_turn.left(moved_obj, self, kwargs.get("exit_obj"))
 
     def sweep_expired_corpses(self):
         """

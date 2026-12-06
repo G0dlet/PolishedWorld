@@ -162,6 +162,20 @@ _MET = "creature_met"
 # creature is named as a sentence names it, *The rabbit* (MLD11).
 FLED = "$You(creature) $conj(bolt, creature) {exit}."
 
+# The slot's key and label for a pursuit (DR7 (1); DR-T18).
+PURSUE = "pursue"
+FOLLOWING = "following"
+
+# A creature's range (DR7 (2), DRD8 (2)): a tag on rooms in this category,
+# read from the creature's home. DR-T19's seed field writes it; a home with
+# none -- the rabbit's -- follows nobody.
+RANGE_CATEGORY = "creature_range"
+
+# The room left behind is told when a creature follows its prey out; the
+# room entered hears `melee.BEGUN` (DRD7). Both named as a sentence names
+# them (MLD11).
+FOLLOWED = "$You(creature) $conj(go, creature) {exit} after $you(prey)."
+
 
 def attacked(creature, attacker):
     """
@@ -273,9 +287,9 @@ def arrived(creature):
     """
     `creature` has arrived somewhere (DR7 (4)): one away from home, with
     nothing in the slot, takes it with the walk home for `HOME_WAIT`
-    seconds. Called by `Creature.at_post_move` and by the hunt's flight,
-    which moves with no hook. It sets a delayed call and nothing else
-    (DRD3).
+    seconds. Called by `Creature.at_post_move`, by the hunt's flight,
+    which moves with no hook, and by the look for a creature that finds
+    nobody (DR-T18). It sets a delayed call and nothing else (DRD3).
 
     Args:
         creature (Object): the body that arrived.
@@ -356,8 +370,10 @@ def _look_about(room):
     read once, everyone in. Each creature there with a temper and an empty
     slot chooses its prey and warns it (DR-T16), in the room's order, each
     for itself -- or attacks it at once, with no warning, when the prey
-    attacks it or is a body it has fought (`_met`; DR-T17). A room gone
-    meanwhile finds nothing.
+    attacks it or is a body it has fought (`_met`; DR-T17). One that finds
+    nobody and stands away from home sets its walk (`arrived`; DR-T18): a
+    pursuit's arrival ends the walk, and a fight's end sets none. A room
+    gone meanwhile finds nothing.
 
     Returns:
         list: the creatures that looked, in the room's order.
@@ -375,6 +391,7 @@ def _look_about(room):
         try:
             prey = choose_prey(creature)
             if prey is None:
+                arrived(creature)
                 continue
             if _met(creature, prey) or prey in melee.attackers_of(creature):
                 _engage(creature, prey)
@@ -558,6 +575,130 @@ def next_target(creature, current):
     except Exception:
         logger.log_trace(f"creature_turn: a target could not be chosen for {creature.dbref}")
         return current
+
+
+def _range_tags(room):
+    """The keys of `room`'s tags in `RANGE_CATEGORY`, as a set."""
+    return set(room.tags.get(category=RANGE_CATEGORY, return_list=True) or ())
+
+
+def range_of(creature):
+    """
+    The range `creature` follows inside (DR7 (2), DRD8 (2)): the keys of
+    its home's tags in `RANGE_CATEGORY`. Reads only.
+
+    Args:
+        creature (Object): the body asked.
+
+    Returns:
+        set: empty for a home with none, or no home -- it follows nobody.
+    """
+    home = creature.home
+    if _gone(home):
+        return set()
+    return _range_tags(home)
+
+
+def _inside(creature, room):
+    """Whether `room` is in `creature`'s range: a key shared, and no haven."""
+    if _gone(room) or haven.is_haven(room):
+        return False
+    return bool(range_of(creature) & _range_tags(room))
+
+
+def left(body, room, exit_obj=None):
+    """
+    `body` walks out of `room` (DR7 (1); DR-T18): each creature there whose
+    fight names it, that has a temper and whose range holds the exit's
+    destination, gives up the fight -- its slot claimed, nothing said -- and
+    takes the slot with a pursuit one of its beats long (`beat_seconds`).
+    Called by `Room.at_object_leave` for a body, after its free blows (SR3,
+    `at_pre_move`) and before it has moved. Only a walk through an exit of
+    `room` is followed: a teleport, `home` and a death's move are not. A
+    warning is not followed (DR6 (3)). It sets delayed calls and nothing
+    else (DRD3), and never raises.
+
+    Args:
+        body (Object): the body walking out.
+        room (Object): the room it leaves.
+        exit_obj (Object, optional): the exit it walks through.
+
+    Returns:
+        list: the pursuits' markers.
+    """
+    started = []
+    try:
+        if exit_obj is None or exit_obj.location != room:
+            return started
+        destination = exit_obj.destination
+        followers = [obj for obj in melee.attackers_of(body)
+                     if obj.has_temper() and _inside(obj, destination)]
+    except Exception:
+        logger.log_trace(f"creature_turn: a pursuit could not be read for {body!r}")
+        return started
+    for creature in followers:
+        try:
+            seconds = melee.beat_seconds(creature)
+            if seconds is None:
+                continue
+            record = timed_actions.is_busy(creature)
+            if record is not None:
+                timed_actions.claim(creature, record.marker)
+            marker = timed_actions.start(creature, PURSUE, seconds, _pursue,
+                                         body, exit_obj, label=FOLLOWING)
+            if marker is not None:
+                started.append(marker)
+        except Exception:
+            logger.log_trace(f"creature_turn: a pursuit failed to begin for {creature.dbref}")
+    return started
+
+
+def _pursue(creature, prey, exit_, marker):
+    """
+    The pursuit's delayed call (DR7 (1), (3); ML6 (3)): the slot emptied
+    first, then everything read again. A creature helpless or nowhere
+    stays. One whose exit is gone, no longer in its room or not passable,
+    whose prey no longer stands beyond it, or whose range no longer holds
+    the room there stays too, and its room looks about. Otherwise it walks
+    through as a traverse -- `Creature.at_pre_move` gives each attacker its
+    free blow (SR3) and refuses the walk when one fells it -- and the room
+    left is told. Arrived, it chooses with the prey kept: nobody leaves the
+    walk home its arrival set; a body met or an attacker is gone for at
+    once, the walk ended first (DR-T14), with a new Initiative and no
+    warning (`_engage`); any other is the arrival's look's to warn.
+
+    Returns:
+        object or None: the fight's marker, or None when none began.
+    """
+    try:
+        if not timed_actions.claim(creature, marker):
+            return None
+        room = creature.location
+        if room is None or creature.is_helpless():
+            return None
+        destination = None if _gone(exit_) else exit_.destination
+        if (destination is None or exit_.location != room or _gone(prey)
+                or prey.location != destination or not _inside(creature, destination)
+                or not exit_.access(creature, "traverse")):
+            look_about_soon(room)
+            return None
+        if not creature.move_to(destination, quiet=True, move_type="traverse",
+                                exit_obj=exit_):
+            return None
+        room.msg_contents(FOLLOWED, from_obj=creature, mapping={
+            "creature": names.InSentence(creature), "prey": names.InSentence(prey),
+            "exit": exit_})
+        chosen = choose_prey(creature, kept=prey)
+        if chosen is None:
+            return None
+        if going_home(creature):
+            timed_actions.interrupt(creature)
+        if _met(creature, chosen) or chosen in melee.attackers_of(creature):
+            return _engage(creature, chosen)
+        return None
+    except Exception:
+        logger.log_trace(f"creature_turn: a pursuit failed for {creature.dbref}")
+        return None
 
 
 def _has_temper(prototype):
