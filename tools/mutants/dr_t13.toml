@@ -31,6 +31,8 @@
 # patches `world.creature_turn.logger.log_trace`, which is Evennia's logger
 # module and so `melee`'s too; the mutant's own `disengage`, with no die
 # left, logs its exchange's error there, and the trace is called twice.
+# DR-T14: DRM58's `old` takes the two lines after the claim, the walk
+# home's `_go_home` claiming first too; the mutant is the same.
 
 modules = ["tests.test_creature_turn_flight", "tests.test_creature_turn_census"]
 
@@ -92,8 +94,12 @@ expect = [
 id = "DRM58"
 file = "world/creature_turn.py"
 old = '''        if not timed_actions.claim(creature, marker):
+            return
+        room = creature.location
 '''
 new = '''        if not timed_actions.is_current(creature, marker):
+            return
+        room = creature.location
 '''
 expect = [
     "test_the_slot_is_empty_after",

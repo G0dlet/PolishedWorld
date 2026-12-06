@@ -1,0 +1,103 @@
+# DR-T14 -- a creature goes home (Dangerous Rooms Decomposition §8;
+# DR7 (4), (5), DR9 (4); DRD3, DRD5).
+# Run: python3 tools/mutate.py tools/mutants/dr_t14.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading what each test
+# asserts against what each mutant changes, and not by test names (lessons
+# 567, 644). The flight's module runs with the home's: its rabbits are at
+# home in `#2`, which carries no spawn flag, so none of them walks.
+#   DRM60 3 -- the walk from home: `_away` no longer asks whether the
+#          creature stands at home -- a rabbit at home starts a walk, one
+#          found home at the call is moved there again, and the arrival
+#          home sets a second walk, so the slot is not empty after.
+#   DRM61 13 -- no slot taken: the walk is a bare `delay`, so `claim`
+#          finds nothing and it never moves. Every test that reads the
+#          slot's record (the walk's key, its marker, the hunt's, an old
+#          marker), the walk that should move or fault, the fault planted
+#          in `start`, and all five of the attack's, whose setUp reads the
+#          walk's marker.
+#   DRM62 3 -- a walk that goes on after an attack began: `attacked` ends
+#          no walk, so it starts nothing -- the flight, the temper and the
+#          creature with no Strike Rank each find the walk still held. The
+#          two that end the walk by hand do not see it.
+#   DRM63 4 -- the room's count grown meanwhile: the creature takes the
+#          room it arrived in as its home while the walk waits, so its own
+#          room counts it no longer and would be filled. The count, and
+#          the walk that never moves, its move, and its fault.
+# Run (2026-12-06): DRM60 3, DRM61 13, DRM62 3, DRM63 4; all killed, each
+# as predicted. Baseline 53 OK in 25 s.
+
+modules = [
+    "tests.test_creature_turn_home",
+    "tests.test_creature_turn_flight",
+    "tests.test_creature_turn_census",
+]
+
+[[mutant]]
+id = "DRM60"
+file = "world/creature_turn.py"
+old = '''    if room is None or room == home:
+'''
+new = '''    if room is None:
+'''
+expect = [
+    "test_a_creature_at_home_starts_nothing",
+    "test_one_already_home_does_not_move",
+    "test_the_slot_is_empty_after_and_no_walk_follows",
+]
+
+[[mutant]]
+id = "DRM61"
+file = "world/creature_turn.py"
+old = '''        marker = timed_actions.start(creature, HOME, HOME_WAIT, _go_home,
+                                     label=GOING_HOME)
+'''
+new = '''        marker = object()
+        timed_actions.delay(HOME_WAIT, _go_home, creature, marker)
+'''
+expect = [
+    "test_a_fled_rabbit_takes_the_slot_with_the_walk",
+    "test_the_wait_is_the_constant",
+    "test_the_hunts_flight_starts_it_too",
+    "test_a_fault_is_logged_and_the_move_stands",
+    "test_the_rabbit_is_home_after_the_wait",
+    "test_one_quiet_move_with_hooks_as_a_teleport",
+    "test_an_old_marker_does_nothing",
+    "test_a_fault_is_logged_and_the_slot_empty",
+    "test_going_home_reads_the_walks_marker",
+    "test_a_flight_is_not_the_walk",
+    "test_an_attack_turns_the_walk_to_flight",
+    "test_a_creature_with_a_temper_stands",
+    "test_a_creature_with_no_strike_rank_stands",
+]
+
+[[mutant]]
+id = "DRM62"
+file = "world/creature_turn.py"
+old = '''        if going_home(creature):
+            timed_actions.interrupt(creature)
+'''
+new = ''
+expect = [
+    "test_an_attack_turns_the_walk_to_flight",
+    "test_a_creature_with_a_temper_stands",
+    "test_a_creature_with_no_strike_rank_stands",
+]
+
+[[mutant]]
+id = "DRM63"
+file = "world/creature_turn.py"
+old = '''        marker = timed_actions.start(creature, HOME, HOME_WAIT, _go_home,
+                                     label=GOING_HOME)
+'''
+new = '''        creature.home = creature.location
+        marker = timed_actions.start(creature, HOME, HOME_WAIT, _go_home,
+                                     label=GOING_HOME)
+'''
+expect = [
+    "test_the_rabbit_is_home_after_the_wait",
+    "test_one_quiet_move_with_hooks_as_a_teleport",
+    "test_a_fault_is_logged_and_the_slot_empty",
+    "test_its_room_counts_it_while_it_is_out",
+]

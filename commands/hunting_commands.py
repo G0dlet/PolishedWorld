@@ -23,6 +23,7 @@ from world.skillcheck import (
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
+from world import creature_turn
 from world import creature_wounds
 from world import fatigue
 from world import haven
@@ -189,7 +190,9 @@ class CmdHunt(Command):
 
         Prefers moving it through a random traversable exit so it stays in the
         world (the spawn cap then self-heals naturally via CreatureSpawnScript).
-        Despawns it only when the room has no exit to flee through.
+        Despawns it only when the room has no exit to flee through. A
+        creature that fled sets its walk home (DR7 (4), DR-T14): the move
+        runs no hook, so `creature_turn.arrived` is called here.
         """
         name = creature.get_display_name(caller)
         caller.msg(f"{name} breaks away and bolts before you can close in.")
@@ -202,6 +205,7 @@ class CmdHunt(Command):
             # move_hooks=False: a passive animal has no traversal hooks worth
             # firing, and we don't want enter/leave spam in the destination room.
             creature.move_to(choice(exits).destination, quiet=True, move_hooks=False)
+            creature_turn.arrived(creature)
         else:
             creature.delete()
 

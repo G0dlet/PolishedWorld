@@ -269,6 +269,16 @@ class Creature(ObjectParent, DefaultObject):
             return False
         return super().at_pre_move(destination, move_type=move_type, **kwargs)
 
+    def at_post_move(self, source_location, move_type="move", **kwargs):
+        """
+        A creature that arrives away from home sets its walk home (DR7 (4);
+        Dangerous Rooms DR-T14): `creature_turn.arrived` decides, and sets a
+        delayed call or nothing. The hunt's flight moves with
+        `move_hooks=False` and calls it itself.
+        """
+        super().at_post_move(source_location, move_type=move_type, **kwargs)
+        creature_turn.arrived(self)
+
     def is_helpless(self):
         """
         Whether a blow at the creature is a critical with no roll (HB1;
