@@ -412,8 +412,10 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         # DR3 (Dangerous Rooms DR-T15): a body that walks in -- a character
         # or a creature -- makes the creatures here look about, on the next
         # reactor turn, after the arrival's own `look`. An item does not.
+        # DR4 (3) (DR-T16): it is stamped first, so the last in is known.
         is_body = getattr(moved_obj, "is_body", None)
         if is_body is not None and is_body():
+            creature_turn.came_in(moved_obj, self)
             creature_turn.look_about_soon(self)
         if not moved_obj.has_account:
             return

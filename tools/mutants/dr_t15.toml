@@ -34,6 +34,9 @@
 #          line, and the spawn script's row in the table.
 # Run (2026-12-06): DRM64 16, DRM65 2, DRM66 1, DRM67 1, DRM68 1, DRM69 1,
 # DRM70 1, DRM71 2; all killed, each as predicted. Baseline 96 OK in 32 s.
+# DR-T16 (Rev 18): DRM66's `old` and `new` take the arrival's stamp,
+# `creature_turn.came_in`, written between the `if` and the look; the
+# mutant is the same.
 
 modules = [
     "tests.test_creature_turn_look",
@@ -86,9 +89,11 @@ expect = [
 id = "DRM66"
 file = "typeclasses/rooms.py"
 old = '''        if is_body is not None and is_body():
+            creature_turn.came_in(moved_obj, self)
             creature_turn.look_about_soon(self)
 '''
 new = '''        if True:
+            creature_turn.came_in(moved_obj, self)
             creature_turn.look_about_soon(self)
 '''
 expect = [

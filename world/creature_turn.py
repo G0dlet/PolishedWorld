@@ -44,6 +44,19 @@ creature's comes before the room (DR3). The server's start sends home too
 every creature that stands away from a flagged home (OQ-DR9): its walk, a
 delayed call, was lost.
 
+DR-T16 builds the choice and the warning (DR4, DR5, DR6 (3), DRD7 (2)).
+Each creature the look finds chooses its prey (`choose_prey`): whoever
+attacks it, then prey that stands, the last in first, then a body that
+lies -- each asked `is_prey` and the guard, both rooms (HV7). The last in
+is read from a stamp `Room.at_object_receive` writes (`came_in`); a body
+with none counts as first in. The creature takes the slot with a wait of
+one round, `WARNING_WAIT`, and only then tells the prey alone that it has
+been seen, so a creature warns one prey at a time and a busy one warns
+nobody. The wait's call (`_after_warning`) reads everything again (ML6
+(3)): the prey is kept while it is prey here, an attacker before it;
+otherwise the room looks again. What the creature then begins is
+DR-T17's.
+
 Three rules hold the module, and tests/test_creature_turn_census.py reads
 them off its source:
 
@@ -58,6 +71,7 @@ Every entry point is guarded: a fault here is logged and never breaks the
 attacker's fight or the delayed call that runs it.
 """
 
+from itertools import count
 from random import choice
 
 from django.db.models import F
@@ -66,7 +80,8 @@ from evennia.utils import logger
 from evennia.utils.search import search_tag
 from evennia.utils.utils import delay
 
-from world import melee, names, timed_actions
+from typeclasses.characters import capital
+from world import haven, melee, names, timed_actions
 
 # The slot's key and label for a flight (D3: the busy line, *You are already
 # fleeing.*, is dropped by a creature's `msg`).
@@ -100,6 +115,26 @@ CREATURE_TAG_CATEGORY = "creature"
 # when it falls due, so a burst of arrivals is one look. A reload loses the
 # flag and the call together.
 _LOOK_PENDING = "creature_look_pending"
+
+# A body's arrival (DR4 (3), DR-T16): its room and a number that only
+# grows, in `ndb`, written by `Room.at_object_receive`. It counts only in
+# the room it names, as a marker counts only while the slot holds it; a
+# reload loses the stamps and the count together.
+_CAME_IN = "creature_came_in"
+_ARRIVALS = count(1)
+
+# The slot's key and label for the warning's wait (DR6 (3)).
+WARN = "warn"
+WATCHING = "watching"
+
+# The wait between the warning and what follows, in real seconds: one
+# round, as ML's `ROUND_SECONDS` stood at the lock (DR6 (3)). A calibration
+# constant of its own: the round's dial changes the fight, not this window.
+WARNING_WAIT = 5
+
+# The warning (DRD7 (2)), to the prey alone: the creature as a sentence
+# names it, at the start of a line.
+WARNING = "{creature}'s head comes up. It has seen you, and it does not look away."
 
 # The room left behind is told, once the creature is through the exit; the
 # room entered hears nothing, as for the hunt's flight (DR9, DRD7). The
@@ -291,22 +326,143 @@ def look_about_soon(room):
 def _look_about(room):
     """
     The look's delayed call (DR3): the room's flag cleared, then the room
-    read once, everyone in. It finds the creatures there with a temper and
-    an empty slot, and does nothing more: what they do is DR-T16's. A room
-    gone meanwhile finds nothing.
+    read once, everyone in. Each creature there with a temper and an empty
+    slot chooses its prey and warns it (DR-T16), in the room's order, each
+    for itself. A room gone meanwhile finds nothing.
 
     Returns:
-        list: the creatures that would look, in the room's order.
+        list: the creatures that looked, in the room's order.
     """
     try:
         if _gone(room):
             return []
         setattr(room.ndb, _LOOK_PENDING, False)
-        return [obj for obj in room.contents
-                if obj.has_temper() and timed_actions.is_busy(obj) is None]
+        found = [obj for obj in room.contents
+                 if obj.has_temper() and timed_actions.is_busy(obj) is None]
     except Exception:
         logger.log_trace(f"creature_turn: a look failed in {room!r}")
         return []
+    for creature in found:
+        try:
+            prey = choose_prey(creature)
+            if prey is not None:
+                warn(creature, prey)
+        except Exception:
+            logger.log_trace(f"creature_turn: a choice failed for {creature.dbref}")
+    return found
+
+
+def came_in(body, room):
+    """
+    Stamp `body` as come into `room` now (DR4 (3)): called by
+    `Room.at_object_receive` for a body, before the look. Writes `ndb`
+    only, and never raises.
+    """
+    try:
+        setattr(body.ndb, _CAME_IN, (room, next(_ARRIVALS)))
+    except Exception:
+        logger.log_trace(f"creature_turn: an arrival could not be stamped for {body!r}")
+
+
+def _arrival(body):
+    """`body`'s stamp in the room it stands in; 0 when it has none there."""
+    stamp = getattr(body.ndb, _CAME_IN, None)
+    if not stamp or stamp[0] != body.location:
+        return 0
+    return stamp[1]
+
+
+def _latest(bodies, kept):
+    """`kept` if it is among `bodies`, else the last in; None for none."""
+    if kept is not None and kept in bodies:
+        return kept
+    latest = None
+    for body in bodies:                         # the room's order breaks a tie
+        if latest is None or _arrival(body) >= _arrival(latest):
+            latest = body
+    return latest
+
+
+def choose_prey(creature, kept=None):
+    """
+    The body `creature` goes for (DR4 (2), (3); DR5), read from its room:
+    prey (`is_prey`, so never a statue nor a creature) that the guard lets
+    through, both rooms (HV7). Among them, whoever attacks the creature
+    (`melee.attackers_of`); then one that stands, the last in first; then
+    one that lies senseless or collapsed (`is_helpless`), the last in first.
+    Reads only.
+
+    Args:
+        creature (Object): the creature that chooses.
+        kept (Object, optional): a body that keeps its place within its
+            step -- the prey already warned (DR4 (3)).
+
+    Returns:
+        Object or None
+    """
+    room = creature.location
+    if room is None:
+        return None
+    candidates = [obj for obj in room.contents
+                  if obj is not creature and obj.is_prey()
+                  and not haven.attack_refusal(creature, obj)]
+    if not candidates:
+        return None
+    attackers = [obj for obj in melee.attackers_of(creature) if obj in candidates]
+    standing = [obj for obj in candidates if not obj.is_helpless()]
+    lying = [obj for obj in candidates if obj.is_helpless()]
+    for step in (attackers, standing, lying):
+        chosen = _latest(step, kept)
+        if chosen is not None:
+            return chosen
+    return None
+
+
+def warn(creature, prey):
+    """
+    `creature` has seen `prey` (DR6 (3), DRD7 (2)): it takes the slot with
+    a wait of one round, and only then the prey alone is told -- a creature
+    whose slot holds anything warns nobody, so it warns one prey at a time.
+
+    Returns:
+        object or None: the wait's marker, or None when none began.
+    """
+    marker = timed_actions.start(creature, WARN, WARNING_WAIT, _after_warning,
+                                 prey, label=WATCHING)
+    if marker is None:
+        return None
+    prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+    return marker
+
+
+def _after_warning(creature, prey, marker):
+    """
+    The wait's delayed call (DR6 (3), ML6 (3)): the slot is emptied first,
+    then everything is read again. A creature helpless or nowhere does
+    nothing. The prey warned is kept while it is still the creature's
+    choice -- prey here, let through by the guard, and not fallen while
+    another stands -- and an attacker of the creature comes before it.
+    Otherwise the room looks again, and another may be warned.
+
+    Returns:
+        Object or None: the body the creature would now attack -- DR-T17's
+            to begin -- or None.
+    """
+    try:
+        if not timed_actions.claim(creature, marker):
+            return None
+        room = creature.location
+        if room is None or creature.is_helpless():
+            return None
+        chosen = choose_prey(creature, kept=prey)
+        if chosen is not None and (chosen is prey
+                                   or chosen in melee.attackers_of(creature)):
+            return chosen
+        look_about_soon(room)
+        return None
+    except Exception:
+        logger.log_trace(f"creature_turn: a warning's wait failed for {creature.dbref}")
+        return None
 
 
 def _has_temper(prototype):
