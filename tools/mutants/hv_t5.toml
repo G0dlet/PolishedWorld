@@ -7,6 +7,10 @@
 # cooldown speaks before the guard in all three:
 #   HVM16  3 -- the line alone, the refusal that costs nothing, P3's road
 #   HVM17  1 -- the refusal that costs nothing: the claim is left set
+#          Re-pointed at DR-T11 (Dangerous Rooms), whose temper question
+#          stands between the guard and the claim: the same fault, the guard
+#          moved past both. Killed by 2 since: DR-T11's haven test too, the
+#          temper's line speaking before the haven's.
 #   HVM18  3 -- the line alone, the refusal that costs nothing, P3's road
 #   HVM18b 1 -- the cooldown read after the guard (HV-T5's STOPP 0, choice 1)
 
@@ -38,6 +42,13 @@ old = '''        refusal = haven.attack_refusal(caller, target)
             caller.msg(refusal)
             return
 
+        # 3c. Quarry is a creature with no temper (Dangerous Rooms DR-T11;
+        #     DR8 (5)). Asked after the guard, so a haven speaks first, and
+        #     before the claim, so the refusal costs nothing either.
+        if target.has_temper():
+            caller.msg(NO_QUARRY.format(name=capital(target.name_in_sentence(caller))))
+            return
+
         # 4. Race guard: claim the creature for this hunt. ndb is per-process and
         #    set+checked synchronously within this single reactor tick, so two
         #    hunters cannot both pass this gate for the same creature. The
@@ -49,7 +60,14 @@ old = '''        refusal = haven.attack_refusal(caller, target)
             return
         target.ndb.hunted_by = caller
 '''
-new = '''        # 4. Race guard: claim the creature for this hunt. ndb is per-process and
+new = '''        # 3c. Quarry is a creature with no temper (Dangerous Rooms DR-T11;
+        #     DR8 (5)). Asked after the guard, so a haven speaks first, and
+        #     before the claim, so the refusal costs nothing either.
+        if target.has_temper():
+            caller.msg(NO_QUARRY.format(name=capital(target.name_in_sentence(caller))))
+            return
+
+        # 4. Race guard: claim the creature for this hunt. ndb is per-process and
         #    set+checked synchronously within this single reactor tick, so two
         #    hunters cannot both pass this gate for the same creature. The
         #    Creature.at_death() pk-check is a second line of defence.
@@ -64,7 +82,10 @@ new = '''        # 4. Race guard: claim the creature for this hunt. ndb is per-p
             caller.msg(refusal)
             return
 '''
-expect = ["test_a_refused_hunt_costs_nothing"]
+expect = [
+    "test_a_refused_hunt_costs_nothing",
+    "test_in_a_haven_the_haven_speaks_first",
+]
 
 [[mutant]]
 id = "HVM18"

@@ -17,6 +17,7 @@ from evennia.prototypes.spawner import spawn
 from evennia.utils import logger
 
 from commands.command import Command
+from typeclasses.characters import capital
 from world.skillcheck import (
     opposed_check, skill_check, ATTACKER, DEFENDER, CRITICAL, FUMBLE,
 )
@@ -29,6 +30,11 @@ from world import haven
 HUNT_COOLDOWN = 30      # real seconds between hunt attempts, per character
 HARVEST_COOLDOWN = 30   # real seconds between harvest attempts, per character
 HARVEST_TOOL_BONUS = 10  # circumstance bonus when a knife is carried (no penalty if absent)
+
+# What `hunt` says of a species that fights (Dangerous Rooms DR-T11; DR8 (5),
+# DRD7 (4)): why, and no command. `{name}` is the creature as the hunter reads
+# it in a sentence, with its capital.
+NO_QUARRY = "{name} is no quarry. It would turn on you."
 
 
 class CmdHunt(Command):
@@ -95,6 +101,13 @@ class CmdHunt(Command):
         refusal = haven.attack_refusal(caller, target)
         if refusal:
             caller.msg(refusal)
+            return
+
+        # 3c. Quarry is a creature with no temper (Dangerous Rooms DR-T11;
+        #     DR8 (5)). Asked after the guard, so a haven speaks first, and
+        #     before the claim, so the refusal costs nothing either.
+        if target.has_temper():
+            caller.msg(NO_QUARRY.format(name=capital(target.name_in_sentence(caller))))
             return
 
         # 4. Race guard: claim the creature for this hunt. ndb is per-process and

@@ -1,0 +1,48 @@
+# DR-T11 -- `hunt` refuses a species that fights (Dangerous Rooms
+# Decomposition §7; DR8 (5), DRD7 (4)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t11.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading every test in the
+# module that runs `CmdHunt` and asking whether it reaches the temper
+# question and what it asserts after it (lessons 567, 644). The haven's
+# tests and the cooldown's never reach the question: the cooldown and the
+# guard speak first.
+#   DRM47 1 -- the refusal after the cooldown: the cooldown written and then
+#          the line. Only the refusal that costs nothing; the line and the
+#          creature standing are as before.
+#   DRM48 4 -- a rabbit refused: the question answers yes for every
+#          creature. The three hunts under the corrected opposed test, each
+#          asserting two dice and rolling none, and P3's road, whose first
+#          hunt is outside a haven. DR-T11's own three pass, the beast
+#          having a temper anyway.
+# Run (2026-12-06): DRM47 1, DRM48 4; both killed, as predicted. HVM17,
+# re-pointed, 2 as predicted. Baseline 10 OK in 13 s.
+
+modules = ["tests.test_hunt_resolution"]
+
+[[mutant]]
+id = "DRM47"
+file = "commands/hunting_commands.py"
+old = '''        if target.has_temper():
+            caller.msg(NO_QUARRY.format(name=capital(target.name_in_sentence(caller))))
+'''
+new = '''        if target.has_temper():
+            caller.cooldowns.add("hunt", HUNT_COOLDOWN)
+            caller.msg(NO_QUARRY.format(name=capital(target.name_in_sentence(caller))))
+'''
+expect = ["test_the_refusal_costs_nothing"]
+
+[[mutant]]
+id = "DRM48"
+file = "commands/hunting_commands.py"
+old = '''        if target.has_temper():
+'''
+new = '''        if True:
+'''
+expect = [
+    "test_an_automatic_success_outside_the_skill_does_not_fell_the_quarry",
+    "test_a_quarrys_success_is_lost_to_the_hunters_excess",
+    "test_the_excess_turns_a_flight_into_a_kill",
+    "test_a_quarry_that_flees_into_a_haven_is_refused_there",
+]
