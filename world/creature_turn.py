@@ -29,6 +29,21 @@ creature at home in Limbo, in nothing or in a thing stays where it is.
 The walk's marker lies beside the slot (`going_home`, MLD7's form), and
 an attack ends the walk before it does anything else.
 
+DR-T15 builds the look (DR3, DRD6). Every event that can put prey and a
+creature in one room calls `look_about_soon(room)`, which only sets a
+delayed call, on the next reactor turn and once per room however often it
+is asked before then: a body that walks in (`Room.at_object_receive`), a
+statue that wakes (`Character.at_post_puppet`), a fight's end
+(`at_fight_ended`, which `melee` tells the body at each end of `_beat`),
+the server's start (`at_start`) and the four places that move a body with
+no hook (tests/test_creature_turn_census.py holds the list). The delayed
+call, `_look_about`, reads the room once all are in and finds the
+creatures there with a temper and an empty slot; what they do is DR-T16's.
+The call runs after the arriving player's `look`, so no line of the
+creature's comes before the room (DR3). The server's start sends home too
+every creature that stands away from a flagged home (OQ-DR9): its walk, a
+delayed call, was lost.
+
 Three rules hold the module, and tests/test_creature_turn_census.py reads
 them off its source:
 
@@ -45,7 +60,11 @@ attacker's fight or the delayed call that runs it.
 
 from random import choice
 
+from django.db.models import F
+from evennia.prototypes.prototypes import search_prototype
 from evennia.utils import logger
+from evennia.utils.search import search_tag
+from evennia.utils.utils import delay
 
 from world import melee, names, timed_actions
 
@@ -73,6 +92,14 @@ _HOMEWARD = "creature_homeward"
 # (`typeclasses/scripts.py`, `CreatureSpawnScript`).
 SPAWN_FLAG = "creature_spawn"
 SPAWN_FLAG_CATEGORY = "room_flag"
+
+# A creature's species is its tag in this category (`world/prototypes.py`).
+CREATURE_TAG_CATEGORY = "creature"
+
+# The room's look waits in `ndb` (DRD6): set when the call is set, cleared
+# when it falls due, so a burst of arrivals is one look. A reload loses the
+# flag and the call together.
+_LOOK_PENDING = "creature_look_pending"
 
 # The room left behind is told, once the creature is through the exit; the
 # room entered hears nothing, as for the hunt's flight (DR9, DRD7). The
@@ -227,3 +254,113 @@ def _go_home(creature, marker):
         creature.move_to(home, quiet=True, move_type="teleport")
     except Exception:
         logger.log_trace(f"creature_turn: a walk home failed for {creature.dbref}")
+
+
+def _gone(obj):
+    """True when `obj` is None or has been deleted."""
+    return obj is None or getattr(obj, "id", None) is None
+
+
+def look_about_soon(room):
+    """
+    Something has changed in `room` that can put prey and a creature
+    together (DR3): the creatures there look about on the next reactor
+    turn, once however often this is asked before then (DRD6). It sets a
+    delayed call and nothing else, and never raises. Called by
+    `Room.at_object_receive` for a body, `Character.at_post_puppet`,
+    `Creature.at_fight_ended`, `at_start` and the four places that move a
+    body with no hook.
+
+    Args:
+        room (Object or None): where the change happened; None and a
+            deleted room set nothing.
+    """
+    try:
+        if _gone(room) or getattr(room.ndb, _LOOK_PENDING, False):
+            return
+        setattr(room.ndb, _LOOK_PENDING, True)
+        delay(0, _look_about, room)
+    except Exception:
+        logger.log_trace(f"creature_turn: a look could not be set for {room!r}")
+        try:
+            setattr(room.ndb, _LOOK_PENDING, False)
+        except Exception:
+            pass
+
+
+def _look_about(room):
+    """
+    The look's delayed call (DR3): the room's flag cleared, then the room
+    read once, everyone in. It finds the creatures there with a temper and
+    an empty slot, and does nothing more: what they do is DR-T16's. A room
+    gone meanwhile finds nothing.
+
+    Returns:
+        list: the creatures that would look, in the room's order.
+    """
+    try:
+        if _gone(room):
+            return []
+        setattr(room.ndb, _LOOK_PENDING, False)
+        return [obj for obj in room.contents
+                if obj.has_temper() and timed_actions.is_busy(obj) is None]
+    except Exception:
+        logger.log_trace(f"creature_turn: a look failed in {room!r}")
+        return []
+
+
+def _has_temper(prototype):
+    """
+    Whether `prototype` gives its creature a temper: Evennia's loading puts
+    a top-level field such as `temper` among `attrs`, as
+    (key, value, category, locks).
+    """
+    if prototype.get("temper"):
+        return True
+    return any(attr[0] == "temper" and attr[1] for attr in prototype.get("attrs") or ())
+
+
+def _temper_species():
+    """The species whose prototype carries a temper, by their creature tag."""
+    species = set()
+    for prototype in search_prototype():
+        if not _has_temper(prototype):
+            continue
+        for tag in prototype.get("tags") or ():
+            # A tag is (key, category[, data]); a bare string's second
+            # letter is never the category, and the module asks no class.
+            if len(tag) > 1 and tag[1] == CREATURE_TAG_CATEGORY:
+                species.add(tag[0])
+    return species
+
+
+def at_start():
+    """
+    The server has started, after a reload as after a cold start (DR3's
+    fifth event; `server/conf/at_server_startstop.py`). Two sweeps, each by
+    tag and never over the world:
+
+    - every room that holds a creature with a temper looks about -- its
+      species found by the prototypes that carry one, and each creature
+      asked `has_temper` too;
+    - every creature whose home carries the spawn flag and that stands
+      elsewhere sets its walk home again (OQ-DR9), its delayed call lost
+      with the server: `arrived` decides, as at any arrival.
+
+    Each part logs its own fault and never stops the start.
+    """
+    try:
+        for species in sorted(_temper_species()):
+            for creature in search_tag(species, category=CREATURE_TAG_CATEGORY):
+                if creature.has_temper():
+                    look_about_soon(creature.location)
+    except Exception:
+        logger.log_trace("creature_turn: the look at the server's start failed")
+    try:
+        homes = search_tag(SPAWN_FLAG, category=SPAWN_FLAG_CATEGORY)
+        away = search_tag(category=CREATURE_TAG_CATEGORY).filter(
+            db_home__in=homes).exclude(db_location=F("db_home"))
+        for creature in away:
+            arrived(creature)
+    except Exception:
+        logger.log_trace("creature_turn: the walks home at the server's start failed")

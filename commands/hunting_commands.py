@@ -206,6 +206,9 @@ class CmdHunt(Command):
             # firing, and we don't want enter/leave spam in the destination room.
             creature.move_to(choice(exits).destination, quiet=True, move_hooks=False)
             creature_turn.arrived(creature)
+            # DR3, HQ2's note (Dangerous Rooms DR-T15, DRD6): the move runs no
+            # hook, so the flight calls the look in the room it reached.
+            creature_turn.look_about_soon(creature.location)
         else:
             creature.delete()
 

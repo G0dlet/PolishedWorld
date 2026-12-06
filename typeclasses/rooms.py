@@ -49,6 +49,7 @@ from evennia.contrib.grid.extended_room import ExtendedRoom
 from .objects import ObjectParent
 
 from world import client_state
+from world import creature_turn
 from world import room_text
 from world import gametime_utils
 from world import weather as weather_logic
@@ -408,6 +409,12 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         )
         # W4.2: every viewer's room list changed, whatever arrived (WC8).
         client_state.push_room_soon(self)
+        # DR3 (Dangerous Rooms DR-T15): a body that walks in -- a character
+        # or a creature -- makes the creatures here look about, on the next
+        # reactor turn, after the arrival's own `look`. An item does not.
+        is_body = getattr(moved_obj, "is_body", None)
+        if is_body is not None and is_body():
+            creature_turn.look_about_soon(self)
         if not moved_obj.has_account:
             return
         self.sweep_expired_corpses()

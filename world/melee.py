@@ -2084,9 +2084,22 @@ def _say(attacker, defender, record, room):
             _lesson(defender, wound["test"].get("improved"))
 
 
+def _over(char, marker):
+    """
+    The fight is over (DRD3, MLD8): the slot cleared first, then the body
+    told -- a character answers nothing, a creature looks about (DR3's
+    fourth event). Every end of `_beat` comes through here.
+    """
+    timed_actions.claim(char, marker)
+    try:
+        char.at_fight_ended()
+    except Exception:
+        logger.log_trace(f"melee: the end of a fight was not told to {char.dbref}")
+
+
 def _end(char, marker, line=None):
     """Clear the slot first, then the attacker's line and the room's."""
-    timed_actions.claim(char, marker)
+    _over(char, marker)
     if line:
         char.msg(line)
     _announce_stopping(char)
@@ -2103,7 +2116,7 @@ def _beat(char, marker):
         return
     intent = intent_of(char)
     if intent is None:
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     target = intent.target
     if not target.pk or char.location is None or target.location != char.location:
@@ -2114,7 +2127,7 @@ def _beat(char, marker):
         _end(char, marker, refusal)
         return
     if char.is_helpless():
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     if wounds.out_of_the_fight(char):
         _end(char, marker, wounds.BLEEDING_TOO_FAST)
@@ -2137,10 +2150,10 @@ def _beat(char, marker):
     if not timed_actions.is_current(char, marker):
         return
     if result is not None and result.outcome and result.outcome.get("dies"):
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     seconds = beat_seconds(char)
     if seconds is None:
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     delay(seconds, _beat, char, marker)

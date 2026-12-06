@@ -18,6 +18,7 @@ from evennia.utils import gametime, logger
 from evennia.prototypes.spawner import spawn
 from evennia.utils.search import search_tag
 from world import client_state
+from world import creature_turn
 from world import gametime_utils
 from world import weather as weather_logic
 
@@ -292,6 +293,9 @@ class CreatureSpawnScript(Script):
         # still get the new list. Soon, so a top-up of several spawns into
         # one room sends one snapshot per viewer.
         client_state.push_room_soon(room)
+        # DR3 (Dangerous Rooms DR-T15, DRD6): placed with no hook, it calls
+        # the look itself.
+        creature_turn.look_about_soon(room)
 
 
 class EconomyLedgerScript(Script):

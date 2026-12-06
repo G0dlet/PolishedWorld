@@ -1,0 +1,155 @@
+# DR-T15 -- a creature looks about, and a census (Dangerous Rooms
+# Decomposition §8; DR3; DRD3, DRD5, DRD6; OQ-DR9).
+# Run: python3 tools/mutate.py tools/mutants/dr_t15.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading what each test
+# asserts against what each mutant changes, and not by test names (lessons
+# 567, 644). `TestEachEndOfTheBeatTellsTheBody` runs `test_melee_beat`'s
+# `TestTheEnds` again, so its inherited tests are counted under this
+# module's name.
+#   DRM64 16 -- a hook that looks at once: `look_about_soon` calls
+#          `_look_about` itself, and no delay is set. Seven of the look's
+#          (every one that reads or fires a call, and the fault planted in
+#          `delay`), six of the events' (all but the item and the
+#          character's fight), and three of the start's: the two rooms
+#          that look, and the creatures asked, the wolf now asked twice.
+#   DRM65 2 -- two pending calls for a room: the room's flag is no longer
+#          read, so ten arrivals are ten calls, and two wolves two.
+#   DRM66 1 -- a call for a dropped item: `at_object_receive` asks no
+#          `is_body`. Only the item's test moves one.
+#   DRM67 1 -- the puppet's event missing: the statue that wakes.
+#   DRM68 1 -- the server's sweep over every creature: the creature tag
+#          is searched without its species, so every rabbit is asked
+#          `has_temper` too. The rooms that look are the same, so only the
+#          test that counts who is asked sees it.
+#   DRM69 1 -- an end of `_beat` that does not tell the body: the death
+#          by the blow claims the slot and tells nothing. Only the
+#          inherited death test reaches it.
+#   DRM70 1 -- a site taken out of the table: the arrival's row. The table
+#          against the source fails; the look's check reads the table, and
+#          has one site fewer to read.
+#   DRM71 2 -- the planted line not found: the reader asks for
+#          `db_location`, so no `.location = ` is found -- the planted
+#          line, and the spawn script's row in the table.
+# Run (2026-12-06): DRM64 16, DRM65 2, DRM66 1, DRM67 1, DRM68 1, DRM69 1,
+# DRM70 1, DRM71 2; all killed, each as predicted. Baseline 96 OK in 32 s.
+
+modules = [
+    "tests.test_creature_turn_look",
+    "tests.test_creature_turn_census",
+    "tests.test_creature_turn_flight",
+    "tests.test_creature_turn_home",
+]
+
+[[mutant]]
+id = "DRM64"
+file = "world/creature_turn.py"
+old = '''        setattr(room.ndb, _LOOK_PENDING, True)
+        delay(0, _look_about, room)
+'''
+new = '''        setattr(room.ndb, _LOOK_PENDING, True)
+        _look_about(room)
+'''
+expect = [
+    "test_one_call_on_the_next_turn",
+    "test_ten_arrivals_are_one_call",
+    "test_a_call_fallen_due_lets_the_next_one_be_set",
+    "test_each_room_has_its_own_call",
+    "test_the_look_finds_the_creatures_with_a_temper_and_an_empty_slot",
+    "test_a_room_gone_finds_nothing",
+    "test_a_fault_is_logged_and_the_flag_cleared",
+    "test_a_character_walking_in",
+    "test_a_creature_walking_in",
+    "test_a_statue_waking",
+    "test_a_creatures_fight_ending",
+    "test_the_hunts_flight",
+    "test_the_spawn_script",
+    "test_a_room_with_a_creature_with_a_temper_looks",
+    "test_two_wolves_in_one_room_are_one_look",
+    "test_only_the_creatures_of_a_species_with_a_temper_are_asked",
+]
+
+[[mutant]]
+id = "DRM65"
+file = "world/creature_turn.py"
+old = '''        if _gone(room) or getattr(room.ndb, _LOOK_PENDING, False):
+'''
+new = '''        if _gone(room):
+'''
+expect = [
+    "test_ten_arrivals_are_one_call",
+    "test_two_wolves_in_one_room_are_one_look",
+]
+
+[[mutant]]
+id = "DRM66"
+file = "typeclasses/rooms.py"
+old = '''        if is_body is not None and is_body():
+            creature_turn.look_about_soon(self)
+'''
+new = '''        if True:
+            creature_turn.look_about_soon(self)
+'''
+expect = [
+    "test_an_item_dropped_sets_nothing",
+]
+
+[[mutant]]
+id = "DRM67"
+file = "typeclasses/characters.py"
+old = '''        from world import creature_turn
+        creature_turn.look_about_soon(self.location)
+'''
+new = '''        from world import creature_turn
+'''
+expect = [
+    "test_a_statue_waking",
+]
+
+[[mutant]]
+id = "DRM68"
+file = "world/creature_turn.py"
+old = '''            for creature in search_tag(species, category=CREATURE_TAG_CATEGORY):
+'''
+new = '''            for creature in search_tag(category=CREATURE_TAG_CATEGORY):
+'''
+expect = [
+    "test_only_the_creatures_of_a_species_with_a_temper_are_asked",
+]
+
+[[mutant]]
+id = "DRM69"
+file = "world/melee.py"
+old = '''    if result is not None and result.outcome and result.outcome.get("dies"):
+        _over(char, marker)
+'''
+new = '''    if result is not None and result.outcome and result.outcome.get("dies"):
+        timed_actions.claim(char, marker)
+'''
+expect = [
+    "test_a_death_by_the_blow_says_nothing_more",
+]
+
+[[mutant]]
+id = "DRM70"
+file = "tests/test_creature_turn_census.py"
+old = '''    ("world/arrival.py", "arrive", "character"): BODY,
+'''
+new = '''    # the arrival taken out
+'''
+expect = [
+    "test_every_hookless_move_is_in_the_table",
+]
+
+[[mutant]]
+id = "DRM71"
+file = "tests/test_creature_turn_census.py"
+old = '''                if isinstance(target, ast.Attribute) and target.attr == "location":
+'''
+new = '''                if isinstance(target, ast.Attribute) and target.attr == "db_location":
+'''
+expect = [
+    "test_a_planted_line_is_found",
+    "test_every_hookless_move_is_in_the_table",
+]

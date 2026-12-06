@@ -698,6 +698,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # push never raises. Sent in chargen too -- chargen's end pushes
         # again with the final values (W4.2, chargen_menu).
         client_state.push(self, *client_state.DOMAINS)
+        # DR3 (Dangerous Rooms DR-T15): a statue that wakes is prey again,
+        # so the creatures in its room look about. At the call:
+        # `world.creature_turn` imports `world.melee`, which imports this
+        # module through `world.names`.
+        from world import creature_turn
+        creature_turn.look_about_soon(self.location)
         # W4.2: the others in the room see the statue wake (WC8).
         client_state.push_room_soon(self.location)
 
@@ -1314,6 +1320,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         Args:
             attacker (Object): who attacks it.
+        """
+        return None
+
+    def at_fight_ended(self):
+        """
+        Nothing: a character's fight ending asks nothing of its body
+        (Dangerous Rooms DRD3, DRD5 (1), DR-T15). `melee` tells the body at
+        each end of `_beat`; `Creature` carries the same hook, and looks
+        about by it (DR3).
         """
         return None
 
@@ -2247,6 +2262,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 # reset the pose (Names UP19, NM-T7): a body does not come
                 # back from death still warming its hands.
                 self.reset_pose()
+                # DR3 (Dangerous Rooms DR-T15, DRD6): a body moved with no
+                # hook calls the look itself (at the call; see at_post_puppet).
+                from world import creature_turn
+                creature_turn.look_about_soon(destination)
 
             # Restore vitals (decision 2: reset hunger/thirst -- fed and watered).
             # The body through the wound module (WN9; Wounds WN-T4).

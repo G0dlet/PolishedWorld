@@ -329,6 +329,14 @@ class Creature(ObjectParent, DefaultObject):
         """
         creature_turn.attacked(self, attacker)
 
+    def at_fight_ended(self):
+        """
+        This creature's fight has ended (DR3's fourth event; Dangerous Rooms
+        DRD3, DR-T15): `melee` says so at each end of `_beat`, the slot
+        already empty, and the creatures in its room look about.
+        """
+        creature_turn.look_about_soon(self.location)
+
     def may_be_surprised(self):
         """
         Whether HB3's surprise is read for this body: no (DR9 (3); DR-T13).
