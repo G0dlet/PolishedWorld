@@ -24,6 +24,9 @@
 #   MLM61 1 -- the beat striking a target in another room: a target anywhere
 #         counts. Only the other room's test; a deleted target is `pk`'s.
 #   MLM62 1 -- the stamp before the slot. Only the busy slot's test.
+#         Re-pointed at DR-T10 (Dangerous Rooms), whose `if wait is None`
+#         stands between the wait and the slot: the same fault, the stamp
+#         written after that line and before `start`.
 # Run (2026-12-02): baseline 33 OK; MLM55-MLM62 killed by 2, 1, 2, 1, 1, 3, 1
 # and 1, each as predicted.
 
@@ -102,9 +105,11 @@ expect = ["test_a_target_in_another_room_is_not_struck"]
 [[mutant]]
 id = "MLM62"
 file = "world/melee.py"
-old = '''    wait = opening_wait(attacker)
+old = '''    if wait is None:
+        return None
     marker = timed_actions.start('''
-new = '''    wait = opening_wait(attacker)
+new = '''    if wait is None:
+        return None
     attacker.note_fought()
     marker = timed_actions.start('''
 expect = ["test_a_busy_slot_writes_nothing"]
