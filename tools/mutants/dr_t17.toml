@@ -35,6 +35,28 @@
 #          Only the import's census; the import itself works.
 #   DRM89 1 -- the creature's slot left held at the end: the room told,
 #          the slot not claimed and the body not told. Only the statue's.
+#
+# The fix after the in-game check (DR-T17's second commit): every body met is
+# kept, and the Glancing Blow line stands alone when the exchange's was not
+# said. DRM81 and DRM86 are predicted again, their new tests read too:
+#   DRM81 2 -- (again) the prey out and back, and the fallen body bitten
+#          before another, both warned a second time.
+#   DRM86 2 -- (again) the bystander hears the line said with the
+#          exchange's, and the line alone. The real bite's struck body
+#          still hears it.
+#   DRM137 2 -- only the last body kept: the fallen body bitten before
+#          another, and the deleted body's list.
+#   DRM138 2 -- the twist to a body whose line was not said: the spoken
+#          blow by `_say`, and the real bite that knocks out.
+#   DRM139 1 -- a deleted body kept among those met: only the list's test.
+#
+# Run (2026-12-06, at `c978565`): baseline 203 OK in 142 s; DRM80-DRM89
+# killed by 2, 1, 1, 1, 3, 5, 1, 1, 1 and 1, each as predicted -- DRM84's
+# three are two names, `TestTheEnds` running in two modules.
+# Run (2026-12-06, the fix): baseline 206 OK in 129 s; all thirteen killed,
+# by 2, 2, 2, 1, 4, 5, 2, 1, 1, 1, 2, 2 and 1. DRM82 (2) and DRM84 (4) were
+# not predicted again, and the new test of the fallen body kills both, its
+# premise being the turn and its second beat a death; the rest as predicted.
 
 modules = [
     "tests.test_creature_turn_attack",
@@ -70,6 +92,7 @@ new = '''            if prey in melee.attackers_of(creature):
 '''
 expect = [
     "test_out_and_back_in_and_no_second_warning",
+    "test_a_fallen_body_fought_before_is_not_warned_again",
 ]
 
 [[mutant]]
@@ -133,12 +156,13 @@ expect = [
 [[mutant]]
 id = "DRM86"
 file = "world/melee.py"
-old = '''            defender.msg(GLANCING.format(noun=noun))
+old = '''            defender.msg(glancing.format(noun=noun))
 '''
-new = '''            defender.location.msg_contents(GLANCING.format(noun=noun))
+new = '''            defender.location.msg_contents(glancing.format(noun=noun))
 '''
 expect = [
     "test_a_point_spent_is_told_to_the_struck_body_alone",
+    "test_a_spoken_blow_takes_the_line_alone",
 ]
 
 [[mutant]]
@@ -181,4 +205,39 @@ new = '''    if chosen is None:
 '''
 expect = [
     "test_a_statue_ends_the_fight_and_the_room_looks",
+]
+
+[[mutant]]
+id = "DRM137"
+file = "world/creature_turn.py"
+old = '''    setattr(creature.ndb, _MET, kept + [body])
+'''
+new = '''    setattr(creature.ndb, _MET, [body])
+'''
+expect = [
+    "test_a_fallen_body_fought_before_is_not_warned_again",
+    "test_a_deleted_body_is_dropped_from_those_met",
+]
+
+[[mutant]]
+id = "DRM138"
+file = "world/melee.py"
+old = '''    glancing = GLANCING if chosen is not None and room is not None else GLANCING_ALONE
+'''
+new = '''    glancing = GLANCING
+'''
+expect = [
+    "test_a_spoken_blow_takes_the_line_alone",
+    "test_a_real_bite_that_knocks_out_says_the_line_alone",
+]
+
+[[mutant]]
+id = "DRM139"
+file = "world/creature_turn.py"
+old = '''            if met is not body and not _gone(met)]
+'''
+new = '''            if met is not body]
+'''
+expect = [
+    "test_a_deleted_body_is_dropped_from_those_met",
 ]

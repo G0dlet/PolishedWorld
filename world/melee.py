@@ -1672,6 +1672,10 @@ WOUNDED = ", and the {noun} goes deep."
 # the struck body alone, no game word (Tone Guide §7); `status` shows the
 # points.
 GLANCING = "You twist at the last instant, and the {noun} that should have broken you only wounds."
+# The same, when the exchange's own line was not said -- the body spoke of
+# the blow itself, knocked out or already senseless -- so the line stands
+# alone and asks nothing of a body that cannot move (DR-T17's in-game check).
+GLANCING_ALONE = "The {noun} that should have broken you only wounds."
 
 
 @dataclass(slots=True, eq=False)
@@ -2072,7 +2076,8 @@ def _say(attacker, defender, record, room):
     """
     The exchange's line, to the two or to the room (ML5, TR3), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
-    (HE1, DR-T17), then a line
+    (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
+    said -- then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
@@ -2090,9 +2095,10 @@ def _say(attacker, defender, record, room):
             text, from_obj=attacker, exclude=others,
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
+    glancing = GLANCING if chosen is not None and room is not None else GLANCING_ALONE
     for wound in (record.outcome or {}).get("wounds", ()):
         if wound.get("glancing"):
-            defender.msg(GLANCING.format(noun=noun))
+            defender.msg(glancing.format(noun=noun))
     if room is not None:
         _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
                       record.attacker_blows)

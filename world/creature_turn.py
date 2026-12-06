@@ -67,10 +67,11 @@ At every beat the fight asks the body whom it strikes (`next_target`): the
 creature chooses again with its target kept, so it turns to one that
 stands when its target falls (DR5), goes on alone with the fallen -- each
 blow a critical, HB1, which the exchange already makes -- and stops when
-nobody is left that it may strike, a statue among them. The body it fights
-is kept in `ndb` (`_MET`), so neither the look after a fight nor a prey
-that steps out and back is warned a second time (DR7 (3)); a reload loses
-it with the fight (CT7), and the server's look warns again.
+nobody is left that it may strike, a statue among them. Every body it
+fights is kept in `ndb` (`_MET`), so neither the look after a fight -- a
+fallen body it bit before another, among them -- nor a prey that steps out
+and back is warned a second time (DR7 (3)); a reload loses them with the
+fight (CT7), and the server's look warns again.
 
 Three rules hold the module, and tests/test_creature_turn_census.py reads
 them off its source:
@@ -151,8 +152,9 @@ WARNING_WAIT = 5
 # names it, at the start of a line.
 WARNING = "{creature}'s head comes up. It has seen you, and it does not look away."
 
-# The body a creature fights or fought last (DR-T17): written when an attack
-# begins and at each beat, read by the look, lost at a reload (CT7).
+# The bodies a creature has fought (DR-T17): a list, added to when an attack
+# begins and at each beat, read by the look, lost at a reload (CT7). A body
+# deleted is dropped at each write; nothing else is ever removed.
 _MET = "creature_met"
 
 # The room left behind is told, once the creature is through the exit; the
@@ -354,7 +356,7 @@ def _look_about(room):
     read once, everyone in. Each creature there with a temper and an empty
     slot chooses its prey and warns it (DR-T16), in the room's order, each
     for itself -- or attacks it at once, with no warning, when the prey
-    attacks it or is the body it fought last (`_met`; DR-T17). A room gone
+    attacks it or is a body it has fought (`_met`; DR-T17). A room gone
     meanwhile finds nothing.
 
     Returns:
@@ -500,8 +502,19 @@ def _after_warning(creature, prey, marker):
 
 
 def _met(creature, body):
-    """Whether `body` is the one `creature` fights or fought last."""
-    return getattr(creature.ndb, _MET, None) is body
+    """Whether `creature` has fought `body` since the server started."""
+    return any(met is body for met in getattr(creature.ndb, _MET, None) or ())
+
+
+def _remember(creature, body):
+    """
+    Keep `body` among those `creature` has fought (DR-T17): once, and with
+    every body since deleted dropped, so the list is no longer than the
+    bodies it met that still exist.
+    """
+    kept = [met for met in getattr(creature.ndb, _MET, None) or ()
+            if met is not body and not _gone(met)]
+    setattr(creature.ndb, _MET, kept + [body])
 
 
 def _engage(creature, prey):
@@ -509,14 +522,14 @@ def _engage(creature, prey):
     `creature` attacks `prey` (DR2, DR6 (2); DR-T17): `melee.begin`, the
     Initiative the species', the room told by `BEGUN`. Asks nothing -- the
     caller chose `prey` through `choose_prey`, the guard asked -- and keeps
-    `prey` as the body met when the slot is taken.
+    `prey` among the bodies met when the slot is taken.
 
     Returns:
         object or None: the fight's marker, or None when none began.
     """
     marker = melee.begin(creature, prey)
     if marker is not None:
-        setattr(creature.ndb, _MET, prey)
+        _remember(creature, prey)
     return marker
 
 
@@ -527,7 +540,8 @@ def next_target(creature, current):
     with `current` kept, so an attacker comes first, one that stands
     before one that lies, and `current` holds its place within its step.
     None when nobody is left it may strike -- a statue, a body in a haven
-    -- and the fight ends. Writes the body met. A fault keeps `current`.
+    -- and the fight ends. Keeps the body chosen among those met. A fault
+    keeps `current`.
 
     Args:
         creature (Object): the creature whose fight beats.
@@ -539,7 +553,7 @@ def next_target(creature, current):
     try:
         chosen = choose_prey(creature, kept=current)
         if chosen is not None:
-            setattr(creature.ndb, _MET, chosen)
+            _remember(creature, chosen)
         return chosen
     except Exception:
         logger.log_trace(f"creature_turn: a target could not be chosen for {creature.dbref}")

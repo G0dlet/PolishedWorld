@@ -18,9 +18,11 @@ when a Hero Point is spent on* Glancing Blow):
   fallen, each bite a critical (HB1), passes over a fallen attacker, and
   stops at a statue; the prey dies; the wolf dies; the prey walks out and
   is bitten (SR3); out and back in, no second warning; a reload ends the
-  fight and the server's look warns again (CT7).
+  fight and the server's look warns again (CT7); a fallen body bitten
+  before another is not warned again, and a deleted body leaves those met.
 - **TestTheGlancingLine** -- a Hero Point spent on *Glancing Blow* is told
-  to the struck body alone, and only when one was spent.
+  to the struck body alone, and only when one was spent; standing alone,
+  with no *twist*, when the exchange's line was not said.
 - **TestTheBodyAnswers** -- `next_target` on both kinds of body, a fault
   keeping the target, and `world/melee.py` importing no creature's turn
   (DRD3).
@@ -41,8 +43,11 @@ import pathlib
 from contextlib import contextmanager
 from unittest import mock
 
+from evennia.utils.create import create_object
+
 from world import creature_turn, hero_points, melee, timed_actions, wounds
 from tests.test_creature_turn_flight import TRACE
+from tests.test_creature_turn_look import OBJECT
 from tests.test_creature_turn_prey import LINE, _Prey
 from tests.test_melee_beat import DIE, heard
 from tests.test_melee_exchange import D100, DICE, FUMBLE_DIE
@@ -51,6 +56,7 @@ from tests.test_melee_lines import hit
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GLANCED = ("You twist at the last instant, and the bite that should have "
            "broken you only wounds.")
+ALONE = "The bite that should have broken you only wounds."
 
 
 class _Attack(_Prey):
@@ -126,7 +132,7 @@ class TestTheAttackBegins(_Attack):
 
     def test_the_body_met_is_kept(self):
         self.fall_due()
-        self.assertIs(self.wolf.ndb.creature_met, self.char1)
+        self.assertEqual(self.wolf.ndb.creature_met, [self.char1])
 
     def test_a_wolf_attacked_with_an_empty_slot_fights_back_at_once(self):
         timed_actions.claim(self.wolf, timed_actions.is_busy(self.wolf).marker)
@@ -291,6 +297,28 @@ class TestTheTurn(_Attack):
         self.assertNotIn(LINE, self.seen[self.char1])
         self.assertIs(melee.intent_of(self.wolf).target, self.char1)
 
+    def test_a_fallen_body_fought_before_is_not_warned_again(self):
+        # DR-T17's in-game check: char1 falls, the wolf turns to char2 and
+        # kills it; alone with char1 it bites on, with no second warning.
+        self.walk_in(self.char2)
+        self.char1.db.collapsed = True
+        self.beat(self.marker, exchange=melee.Exchange(**_quiet()))
+        self.assertIs(melee.intent_of(self.wolf).target, self.char2)   # premise
+        record = melee.Exchange(**{**_quiet(), "hit": True, "outcome": {"dies": True}})
+        self.beat(self.marker, exchange=record)
+        self.char2.move_to(self.room2, quiet=True, move_hooks=False)   # its body taken
+        with mock.patch(DIE, return_value=5):
+            self.look()
+        self.assertEqual(self.seen[self.char1], ["The wolf goes for you."])
+        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+
+    def test_a_deleted_body_is_dropped_from_those_met(self):
+        stone = create_object(OBJECT, key="stone", location=self.room2)
+        creature_turn._remember(self.wolf, stone)
+        stone.delete()
+        creature_turn._remember(self.wolf, self.char2)
+        self.assertEqual(self.wolf.ndb.creature_met, [self.char1, self.char2])
+
     def test_a_reload_ends_the_fight_and_the_servers_look_warns_again(self):
         for body in (self.wolf, self.char1):
             body.nattributes.clear()
@@ -327,11 +355,20 @@ class TestTheGlancingLine(_Attack):
         self.assertNotIn(GLANCED, seen[self.char2])
         self.assertEqual(len(seen[self.char2]), 1)
 
+    def test_a_spoken_blow_takes_the_line_alone(self):
+        rec = hit(weapon=self.bite, rolled=8, through=8, outcome={"dies": False, "wounds": [{
+            "location": "chest", "level": "serious", "test": None, "state": None,
+            "unconscious": True, "minutes": None, "clock": False, "dies": False,
+            "glancing": True}]})
+        with heard(self.char1, self.char2) as seen:
+            melee._say(self.wolf, self.char1, rec, self.room1)
+        self.assertEqual((seen[self.char1], seen[self.char2]), ([ALONE], []))
+
     def test_no_point_spent_and_no_line(self):
         seen = self.say(False)
         self.assertEqual(seen[self.char1], ["The wolf bites you, and the bite goes deep."])
 
-    def test_a_point_spent_in_a_real_bite(self):
+    def test_a_real_bite_that_knocks_out_says_the_line_alone(self):
         self.char1.db.hero_points = 1
         head = wounds.maxima_of(self.char1)["head"]
         self.char1.db.body_damage = {"head": head}                # a Serious Wound
@@ -340,7 +377,8 @@ class TestTheGlancingLine(_Attack):
         with self.dice(d100=(30, 95, 90, 90), dice=(8,), where=20):
             melee._beat(self.wolf, marker)
         self.assertEqual(hero_points.points(self.char1), 0)
-        self.assertIn(GLANCED, self.seen[self.char1])
+        lines = [line for line in self.seen[self.char1] if line]
+        self.assertEqual(lines, ["The pain closes over you, and the world goes dark.", ALONE])
 
 
 class TestTheBodyAnswers(_Attack):
