@@ -36,6 +36,13 @@ WHAT IS WORTH TESTING HERE
    while the seeded scroll exists anywhere, and refuses a recipe with no row.
    The counts are written by hand (lesson 74). That every gated recipe has a
    source is `tests/test_recipe_sources.py`'s job.
+8. **The dangerous rooms** (Dangerous Rooms DR-T19; DR12, DRD8): the trail,
+   the hollow and the den, their six exits, their range on the three and on
+   none of the six older rooms or any haven, the den's wolf and its wait and
+   nobody else's, and the six older texts unchanged but for one sentence in
+   Edge of the Woods -- all written by hand, so that a mutant of the data
+   meets a figure it did not write. A wolf the spawn script places in the
+   den reads the three as its range through `creature_turn.range_of`.
 
 HOW TO RUN
 ----------
@@ -51,7 +58,8 @@ from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.crafting_commands import CmdLearn
-from world import seed_data
+from typeclasses.scripts import CreatureSpawnScript
+from world import creature_turn, seed_data, seeding
 from world.haven import is_haven
 from world.thermal import thermal_regime
 from world.seeding import (
@@ -209,7 +217,7 @@ class TestSeedData(SeedingBase):
                 self.assertEqual(room.db.desc, spec["desc"])
                 self.assertEqual(room.db.is_indoor, spec["is_indoor"])
                 self.assertEqual(room.db.thermal_regime, spec["thermal_regime"])
-                # Through the one reader (HV2): the haven and the five that are not.
+                # Through the one reader (HV2): the haven and the rooms that are not.
                 self.assertIs(is_haven(room), spec["is_haven"])
                 # Written on the haven alone (HV-T1's STOPP 0): a room that is
                 # no haven holds no Attribute, as a hand-built room does and
@@ -225,8 +233,8 @@ class TestSeedData(SeedingBase):
         self.assertEqual(thermal_regime(find_seeded("alpha.room.temple")), "temperate")
 
     def test_a_room_given_a_wait_in_the_seed_carries_it(self):
-        # No shipped room has a wait until the den (DR-T19); a copy of the
-        # rooms with one on the meadow keeps the seeder's branch honest.
+        # The den is the one shipped room with a wait (DR-T19); a copy of the
+        # rooms with one on the meadow too keeps the seeder's branch honest.
         rooms = [dict(spec) for spec in seed_data.ROOMS]
         meadow = next(r for r in rooms if r["seed_id"] == "alpha.room.meadow")
         meadow["spawn_wait"] = 600
@@ -285,6 +293,211 @@ class TestSeedData(SeedingBase):
         with self.assertRaises(RuntimeError):
             seed_world()
         self.assertEqual(seeded_objects(), [])
+
+
+# Dangerous Rooms DR-T19 (DR12, DRD8): the trail, the hollow and the den,
+# written here by hand, so that a mutant of the seed meets a figure it did
+# not write (lesson 74).
+DEN_RANGE = "alpha.range.den"
+NEW_ROOMS = {
+    "alpha.room.trail": "Game Trail",
+    "alpha.room.hollow": "The Hollow",
+    "alpha.room.den": "The Den",
+}
+# (seed_id, key, aliases, from, to): three passages, one exit each way.
+NEW_EXITS = (
+    ("alpha.exit.woods.west", "west", ["w"], "alpha.room.woods", "alpha.room.trail"),
+    ("alpha.exit.trail.east", "east", ["e"], "alpha.room.trail", "alpha.room.woods"),
+    ("alpha.exit.trail.west", "west", ["w"], "alpha.room.trail", "alpha.room.hollow"),
+    ("alpha.exit.hollow.east", "east", ["e"], "alpha.room.hollow", "alpha.room.trail"),
+    ("alpha.exit.hollow.north", "north", ["n"], "alpha.room.hollow", "alpha.room.den"),
+    ("alpha.exit.den.south", "south", ["s"], "alpha.room.den", "alpha.room.hollow"),
+)
+# The six rooms that stood before DR, with their texts as they stood
+# (`d9af451`). One sentence is added to Edge of the Woods (DRD8 (5)); a
+# database that exists gets it by the Alpha Runbook's line (DRD12).
+OLDER_DESCS = {
+    "alpha.room.temple": (
+        "Weathered stone pillars hold up a roof of old timber, and the air "
+        "inside is still and dry. An altar of grey stone stands at the far "
+        "end, worn smooth by many hands. Daylight falls through the open "
+        "doorway onto the flagstones."
+    ),
+    "alpha.room.clearing": (
+        "A wide clearing opens before the temple steps. Paths of trodden "
+        "earth lead north into tall grass, east towards the sound of "
+        "running water and west under the trees. A berry bush grows at the "
+        "edge, and fallen branches lie where the wind has left them."
+    ),
+    "alpha.room.meadow": (
+        "Tall grass and wildflowers sway across an open meadow. Fibrous "
+        "plants grow thick among the grass, and a gourd vine trails over "
+        "the ground. Small tracks wind between the tussocks."
+    ),
+    "alpha.room.brook": (
+        "A clear brook runs over pebbles here, fed by a spring that wells "
+        "up between mossy stones. Its bank is a slope of grey clay, slick "
+        "where the water has worked at it."
+    ),
+    "alpha.room.woods": (
+        "Old trees stand close together, their branches meeting overhead. "
+        "The ground is soft with fallen leaves. To the north it rises "
+        "towards bare rock; to the east the clearing shows between the "
+        "trunks."
+    ),
+    "alpha.room.ridge": (
+        "The trees give way to a bare ridge of broken rock. Stone juts from "
+        "the hillside in rough outcrops, and dark nodules of flint lie "
+        "scattered among the scree."
+    ),
+}
+WOODS_WEST = "To the west a narrow game trail slips away into deeper shade."
+
+
+def range_keys(room):
+    """The keys of `room`'s tags in the category a creature reads its range in."""
+    return room.tags.get(category=creature_turn.RANGE_CATEGORY, return_list=True) or []
+
+
+class TestTheDangerousRooms(SeedingBase):
+    """Three rooms west of Edge of the Woods, their range and the den's wolf."""
+
+    def test_the_den_is_seeded(self):
+        # The task's red: no seed has a den before DR-T19.
+        self.seed()
+        den = find_seeded("alpha.room.den")
+        self.assertIsNotNone(den)
+        self.assertEqual(den.key, "The Den")
+
+    def test_the_three_rooms_are_outdoors_and_none_is_a_haven(self):
+        self.seed()
+        for seed_id, key in NEW_ROOMS.items():
+            with self.subTest(room=seed_id):
+                room = find_seeded(seed_id)
+                self.assertEqual(room.key, key)
+                self.assertIs(room.db.is_indoor, False)
+                self.assertIsNone(room.db.thermal_regime)
+                self.assertIs(is_haven(room), False)
+                self.assertTrue(room.tags.has(AREA_TAG[0], category=AREA_TAG[1]))
+
+    def test_no_node_stands_in_the_three(self):
+        self.seed()
+        for seed_id in NEW_ROOMS:
+            with self.subTest(room=seed_id):
+                nodes = [o for o in find_seeded(seed_id).contents
+                         if o.is_typeclass(NODE_TYPECLASS, exact=False)]
+                self.assertEqual(nodes, [])
+
+    def test_the_six_exits_join_them_both_ways(self):
+        self.seed()
+        for seed_id, key, aliases, source, destination in NEW_EXITS:
+            with self.subTest(exit=seed_id):
+                ex = find_seeded(seed_id)
+                self.assertEqual(ex.key, key)
+                self.assertEqual(sorted(ex.aliases.all()), aliases)
+                self.assertEqual(ex.location, find_seeded(source))
+                self.assertEqual(ex.destination, find_seeded(destination))
+        # The den is a dead end: its one way out is the way in.
+        self.assertEqual([ex.key for ex in find_seeded("alpha.room.den").exits], ["south"])
+
+    def test_the_area_has_nine_rooms_and_seventeen_exits(self):
+        summary = self.seed()
+        self.assertEqual(summary["rooms"], {"created": 9, "skipped": 0})
+        self.assertEqual(summary["exits"], {"created": 17, "skipped": 0})
+        self.assertEqual(len(list(search_tag(AREA_TAG[0], category=AREA_TAG[1]))), 9)
+
+    def test_a_second_seed_makes_none_of_them_again(self):
+        self.seed()
+        summary = self.seed()
+        self.assertEqual(summary["rooms"], {"created": 0, "skipped": 9})
+        self.assertEqual(summary["exits"], {"created": 0, "skipped": 17})
+        for seed_id in list(NEW_ROOMS) + [row[0] for row in NEW_EXITS]:
+            with self.subTest(seed_id=seed_id):
+                self.assertEqual(len(list(search_tag(seed_id, category=SEED_CATEGORY))), 1)
+
+    def test_the_range_is_on_the_three_and_on_none_of_the_six(self):
+        self.seed()
+        for seed_id in NEW_ROOMS:
+            with self.subTest(room=seed_id):
+                self.assertEqual(range_keys(find_seeded(seed_id)), [DEN_RANGE])
+        for seed_id in OLDER_DESCS:
+            with self.subTest(room=seed_id):
+                self.assertEqual(range_keys(find_seeded(seed_id)), [])
+
+    def test_no_haven_carries_a_range(self):
+        # DR7 (2): a haven is never in one -- `_inside` says so too, but the
+        # seed must not ask it to.
+        self.seed()
+        havens = [r for r in (find_seeded(s["seed_id"]) for s in seed_data.ROOMS)
+                  if is_haven(r)]
+        self.assertTrue(havens)  # vacuity guard: the temple
+        for room in havens:
+            with self.subTest(room=room.key):
+                self.assertEqual(range_keys(room), [])
+
+    def test_the_seeder_writes_the_category_creatures_read(self):
+        # Two copies of one string, so that the seeder imports nothing of the
+        # creatures (DR-T19's STOPP 0), as SPAWN_TAG is the script's query.
+        self.assertEqual(getattr(seeding, "RANGE_CATEGORY", None),
+                         creature_turn.RANGE_CATEGORY)
+
+    def test_the_den_holds_one_wolf_and_waits_six_hours(self):
+        self.seed()
+        den = find_seeded("alpha.room.den")
+        self.assertEqual(dict(den.db.spawn_creatures), {"wolf": 1})
+        self.assertTrue(den.tags.has(SPAWN_TAG[0], category=SPAWN_TAG[1]))
+        # 21 600 real seconds, one game day at TIME_FACTOR 4 (DRD8 (4)).
+        self.assertEqual(den.attributes.get("spawn_wait"), 21600)
+
+    def test_no_other_room_has_a_wait(self):
+        self.seed()
+        for spec in seed_data.ROOMS:
+            if spec["seed_id"] == "alpha.room.den":
+                continue
+            with self.subTest(room=spec["seed_id"]):
+                self.assertFalse(find_seeded(spec["seed_id"]).attributes.has("spawn_wait"))
+
+    def test_the_wolf_is_the_dens_alone(self):
+        self.seed()
+        for spec in seed_data.ROOMS:
+            if spec["seed_id"] == "alpha.room.den":
+                continue
+            with self.subTest(room=spec["seed_id"]):
+                creatures = find_seeded(spec["seed_id"]).db.spawn_creatures or {}
+                self.assertNotIn("wolf", creatures)
+        for seed_id in ("alpha.room.trail", "alpha.room.hollow"):
+            with self.subTest(room=seed_id):
+                room = find_seeded(seed_id)
+                self.assertFalse(room.attributes.has("spawn_creatures"))
+                self.assertFalse(room.tags.has(SPAWN_TAG[0], category=SPAWN_TAG[1]))
+
+    def test_a_wolf_spawned_at_the_den_ranges_the_three_and_no_further(self):
+        # The seed and DR-T18's reader together: the spawn script's own
+        # placement makes the den the wolf's home, and the home its range.
+        self.seed()
+        den = find_seeded("alpha.room.den")
+        with mock.patch("world.client_state.push_room_soon"), \
+                mock.patch("world.creature_turn.look_about_soon"):
+            CreatureSpawnScript._spawn_one("wolf", den)
+        wolf = next(o for o in den.contents if o.tags.has("wolf", category="creature"))
+        self.assertEqual(wolf.home, den)
+        self.assertEqual(creature_turn.range_of(wolf), {DEN_RANGE})
+        for seed_id in NEW_ROOMS:
+            with self.subTest(room=seed_id):
+                self.assertTrue(creature_turn._inside(wolf, find_seeded(seed_id)))
+        for seed_id in OLDER_DESCS:
+            with self.subTest(room=seed_id):
+                self.assertFalse(creature_turn._inside(wolf, find_seeded(seed_id)))
+
+    def test_the_older_rooms_texts_are_unchanged_but_the_woods(self):
+        self.seed()
+        for seed_id, desc in OLDER_DESCS.items():
+            if seed_id == "alpha.room.woods":
+                continue
+            with self.subTest(room=seed_id):
+                self.assertEqual(find_seeded(seed_id).db.desc, desc)
+        self.assertEqual(find_seeded("alpha.room.woods").db.desc,
+                         OLDER_DESCS["alpha.room.woods"] + " " + WOODS_WEST)
 
 
 def scrolls_tagged(seed_id):

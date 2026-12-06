@@ -3,7 +3,7 @@ Build the alpha's authored area from `world/seed_data.py`. Alpha content epic,
 Task AC3.1.
 
     from world.seeding import seed_world
-    seed_world()   # -> {"rooms": {"created": 6, "skipped": 0}, "exits": ..., "nodes": ...,
+    seed_world()   # -> {"rooms": {"created": 9, "skipped": 0}, "exits": ..., "nodes": ...,
                    #     "scrolls": ...}
 
     from world.seeding import reseed_scroll
@@ -75,6 +75,12 @@ AREA_TAG = ("alpha_area", "seed_area")
 # What CreatureSpawnScript.at_repeat queries (typeclasses/scripts.py); a test
 # runs the script's own query against the seeded rooms.
 SPAWN_TAG = ("creature_spawn", "room_flag")
+# A creature's range (Dangerous Rooms DR7 (2), DRD8 (2)): a room's
+# `creature_range` is written as a tag in this category, which
+# world/creature_turn.py reads as RANGE_CATEGORY. A copy and not an import,
+# so that the seeder loads nothing of the creatures; a test holds the two
+# equal, as one runs the script's own query against SPAWN_TAG.
+RANGE_CATEGORY = "creature_range"
 
 ROOM_TYPECLASS = "typeclasses.rooms.Room"
 EXIT_TYPECLASS = "typeclasses.exits.Exit"
@@ -160,6 +166,10 @@ def _seed_rooms(counts):
         # Attribute is filled as soon as it is short.
         if spec["spawn_wait"]:
             attributes.append(("spawn_wait", spec["spawn_wait"]))
+        # Where the seed gives a range alone (DRD8 (2)); a room without the
+        # tag is in none, and a creature whose home has none follows nobody.
+        if spec["creature_range"]:
+            tags.append((spec["creature_range"], RANGE_CATEGORY))
         create_object(
             typeclass=ROOM_TYPECLASS,
             key=spec["key"],

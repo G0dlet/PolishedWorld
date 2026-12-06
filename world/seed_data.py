@@ -65,6 +65,11 @@ ROOM FIELDS
                     again (Dangerous Rooms DRD8 (3)). Written only when given;
                     a room without the Attribute is filled as soon as it is
                     short (typeclasses/scripts.py:CreatureSpawnScript)
+    creature_range  None, or the key of the range the room lies in: a tag in
+                    the category `world/creature_turn.py` reads, so that a
+                    creature whose home lies in it follows its prey inside it
+                    (Dangerous Rooms DR7 (2), DRD8 (2)). A haven is never in
+                    one. Written only when given
 
 SCROLL FIELDS (Launch Minimum L3.3)
 -----------------------------------
@@ -100,6 +105,7 @@ ROOMS = (
         "is_haven": True,
         "spawn_creatures": None,
         "spawn_wait": None,
+        "creature_range": None,
     },
     {
         "seed_id": "alpha.room.clearing",
@@ -115,6 +121,7 @@ ROOMS = (
         "is_haven": False,
         "spawn_creatures": None,
         "spawn_wait": None,
+        "creature_range": None,
     },
     {
         "seed_id": "alpha.room.meadow",
@@ -129,6 +136,7 @@ ROOMS = (
         "is_haven": False,
         "spawn_creatures": {"rabbit": 3},
         "spawn_wait": None,
+        "creature_range": None,
     },
     {
         "seed_id": "alpha.room.brook",
@@ -143,6 +151,7 @@ ROOMS = (
         "is_haven": False,
         "spawn_creatures": None,
         "spawn_wait": None,
+        "creature_range": None,
     },
     {
         "seed_id": "alpha.room.woods",
@@ -151,13 +160,16 @@ ROOMS = (
             "Old trees stand close together, their branches meeting overhead. "
             "The ground is soft with fallen leaves. To the north it rises "
             "towards bare rock; to the east the clearing shows between the "
-            "trunks."
+            "trunks. To the west a narrow game trail slips away into deeper "
+            "shade."
         ),
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
         "spawn_creatures": {"rabbit": 1},
         "spawn_wait": None,
+        # Outside the den's range: the pursuit ends at the edge (DRD8).
+        "creature_range": None,
     },
     {
         "seed_id": "alpha.room.ridge",
@@ -172,6 +184,62 @@ ROOMS = (
         "is_haven": False,
         "spawn_creatures": None,
         "spawn_wait": None,
+        "creature_range": None,
+    },
+    # Dangerous Rooms DR12, DRD8: three rooms in a row west of Edge of the
+    # Woods, the den a dead end, the three one range. The player chooses the
+    # danger twice before meeting it, and a pursuit ends at the edge.
+    {
+        "seed_id": "alpha.room.trail",
+        "key": "Game Trail",
+        "desc": (
+            "No bird sings here. A narrow trail runs west between the trunks, "
+            "trodden by something lower than a man. Tufts of grey hair hang "
+            "on the bramble at knee height. The prints in the soft ground are "
+            "a dog's, and larger."
+        ),
+        "is_indoor": False,
+        "thermal_regime": None,
+        "is_haven": False,
+        "spawn_creatures": None,
+        "spawn_wait": None,
+        "creature_range": "alpha.range.den",
+    },
+    {
+        "seed_id": "alpha.room.hollow",
+        "key": "The Hollow",
+        "desc": (
+            "A sour, musky smell hangs under the trees. The ground drops into "
+            "a hollow thick with fern. Bones lie in the leaf mould, cracked "
+            "for the marrow. To the north a track through the fern is beaten "
+            "flat."
+        ),
+        "is_indoor": False,
+        "thermal_regime": None,
+        "is_haven": False,
+        "spawn_creatures": None,
+        "spawn_wait": None,
+        "creature_range": "alpha.range.den",
+    },
+    {
+        "seed_id": "alpha.room.den",
+        "key": "The Den",
+        "desc": (
+            "It smells of wet fur and old meat. A shelf of rock leans out over "
+            "bare, trampled earth. Gnawed bone lies about a low opening under "
+            "the stone."
+        ),
+        "is_indoor": False,
+        "thermal_regime": None,
+        "is_haven": False,
+        "spawn_creatures": {"wolf": 1},
+        # A calibration constant (DRD8 (4)): six real hours, one game day at
+        # TIME_FACTOR 4 -- time to fetch the fallen's bodies and coin after a
+        # win (DL1), and a new source of hide, bone and meat not to be ground.
+        # The first wolf waits it too: the script stamps the room the first
+        # time it finds the wolf missing (DRD8 (3)).
+        "spawn_wait": 21600,
+        "creature_range": "alpha.range.den",
     },
 )
 
@@ -212,6 +280,21 @@ EXITS = (
      "from": "alpha.room.woods", "to": "alpha.room.ridge"},
     {"seed_id": "alpha.exit.ridge.south", "key": "south", "aliases": ["s"],
      "from": "alpha.room.ridge", "to": "alpha.room.woods"},
+
+    {"seed_id": "alpha.exit.woods.west", "key": "west", "aliases": ["w"],
+     "from": "alpha.room.woods", "to": "alpha.room.trail"},
+    {"seed_id": "alpha.exit.trail.east", "key": "east", "aliases": ["e"],
+     "from": "alpha.room.trail", "to": "alpha.room.woods"},
+
+    {"seed_id": "alpha.exit.trail.west", "key": "west", "aliases": ["w"],
+     "from": "alpha.room.trail", "to": "alpha.room.hollow"},
+    {"seed_id": "alpha.exit.hollow.east", "key": "east", "aliases": ["e"],
+     "from": "alpha.room.hollow", "to": "alpha.room.trail"},
+
+    {"seed_id": "alpha.exit.hollow.north", "key": "north", "aliases": ["n"],
+     "from": "alpha.room.hollow", "to": "alpha.room.den"},
+    {"seed_id": "alpha.exit.den.south", "key": "south", "aliases": ["s"],
+     "from": "alpha.room.den", "to": "alpha.room.hollow"},
 )
 
 # One node of each of the nine node prototypes. The stone axe's three inputs
