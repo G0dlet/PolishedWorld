@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 130 · 2026-12-06** — one row changed, docs only, with Lessons Rev 25 (lessons 661–677, slice DR's candidates 52–78 and one unnumbered, appended between close-outs at Adam's request): the Lessons register's row reads *1–677* (it read *1–660* since Rev 129). No document added or removed; catalogue loop 74/0.
 > **Rev 129 · 2026-12-06** — one row changed, docs only, with Lessons Rev 24 (lessons 653–660, slice DR's candidates 39–51, appended between close-outs at Adam's request): the Lessons register's row reads *1–660* (it read *1–652* since Rev 128). No document added or removed; catalogue loop 74/0.
 > **Rev 128 · 2026-12-05** — one row changed, docs only, with Lessons Rev 23 (lessons 633–652, slice DR's candidates 1–38, appended between close-outs at Adam's request): the Lessons register's row reads *1–652* (it read *1–632* since Rev 124). No document added or removed; catalogue loop 74/0.
 > **Rev 127 · 2026-12-05** — no row changed, in the commit that puts the fight's models and the probe in git (`tools/sim/`, with a README of its own, which is outside `docs/` and so outside this index), with Dangerous Rooms Decomposition Rev 2 and Combat Design Rev 26, a dated note each. No document added or removed; catalogue loop 74/0.
@@ -181,7 +182,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Testing reference | reference (`@py` idioms & gotchas) | `docs/PolishedWorld_Testing_Reference.md` |
 | Art style guide | reference (pixel art palette & production rules) | `docs/PolishedWorld_Art_Style_Guide.md` |
 | Tone guide (hard roads, warm hearths — writing and review rules) | reference (tone and writing) | `docs/PolishedWorld_Tone_Guide.md` |
-| Lessons register | reference (numbered working lessons, 1–660) | `docs/PolishedWorld_Lessons.md` |
+| Lessons register | reference (numbered working lessons, 1–677) | `docs/PolishedWorld_Lessons.md` |
 | Consolidated backlog | tactical (deferrals — canonical home) | `docs/BACKLOG.md` |
 | Recipe knowledge decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Knowledge_Decomposition.md` |
 | Hunting decomposition | tactical (feature tasks) | `docs/PolishedWorld_Hunting_Decomposition.md` |
