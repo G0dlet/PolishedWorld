@@ -116,9 +116,9 @@ THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3)
 
 One function sums the situational rows that apply to a blow (ML10). A row
 is a function of the same four arguments answering `(attack, defence)`,
-and `_ROWS` sums them in order; DR adds *prone* as a row (OQ-ML1). What is
-not a number is not a row: prone's *no Evade* belongs to the choice of
-defence. Three rows:
+and `_ROWS` sums them in order; DR adds *prone* as two (DR10 (2); Dangerous
+Rooms DR-T20). What is not a number is not a row: prone's *no Evade*
+belongs to the choice of defence. Five rows:
 
 1. `_physical` -- each body's `physical_modifier()` on its own side (ML13).
 2. `_minimum` -- MINIMUM_PENALTY, -5, a point of STR and of DEX under the
@@ -132,6 +132,11 @@ defence. Three rows:
    p. 135, *Target surprised*). ML-T24 writes the stamp, a round long;
    until then this row reads a stamp nobody sets. It only reads: an old
    stamp is harmless, and expires by being read (MLD7's form).
+4. `_target_lies` -- PRONE_BONUS, +20, to the attack and PRONE_PENALTY,
+   -20, to the defence while the defender `lies` (DR10 (2); core p. 135,
+   *Close Combat Situational Modifiers*).
+5. `_striker_lies` -- PRONE_PENALTY, -20, to the attack while the attacker
+   `lies`. Both lying: the attack's two cancel, the defence keeps its -20.
 
 `helpless` is the defender's `is_helpless()`, read once: a critical with
 no roll (HB1), not a number. The sums are counted all the same, and it
@@ -169,8 +174,10 @@ tests/test_melee_census.py). In this order:
    one, and a parry spends it even against a miss (p. 128; p. 129's choice
    to withhold it is a player's). A creature holds nothing and Evades
    (ML1). An EVADE, won, lost or a stalemate, puts the defender's next
-   attack off a beat (`_put_off`, the hold; p. 136, MLD7). No body is
-   prone before DR (ML10), so nothing here forbids an Evade.
+   attack off a beat (`_put_off`, the hold; p. 136, MLD7). A body that
+   `lies` has no Evade (DR10 (2)): with an item to parry with it parries,
+   at -20 (`_target_lies`), and with none it is NONE and spends nothing,
+   so a creature that lies is undefended.
 4. `modifiers(attacker, defender, weapon, parry)`, now that the parry is
    known. `is_helpless` is read again inside it, at the same moment, by a
    reader that writes nothing; the defence is chosen from the first read.
@@ -449,7 +456,8 @@ rest is dropped and logged.
                       exchange's room. No manoeuvre, parry or wear. The day
                       PV1 opens, the row needs its ally, which is not
                       built: it is rolled again
-    Stumble           not built until the prone state is (OQ-ML1, ML10)
+    Stumble           not built until Dangerous Rooms DR-T21 lays the
+                      body down with `fall` (DR10 (5))
 
 Drop Weapon and Damage Weapon ask for the item still in the hand and
 usable, so in a *Doomed* a dropped item is not struck and a broken one not
@@ -467,6 +475,36 @@ item is named to each reader (`{item}`); the piece of armour is not.
 weapon or a parrying item the exchange broke, by a use or by *Damage
 Weapon*, says `GIVES_WAY` to the two (ML13, ML19): the next blow is
 Unarmed. A fumble teaches nothing.
+
+THE PRONE STATE (DR10, DRD7 (3); Dangerous Rooms DR-T20)
+---------------------------------------------------------
+    fall(body, extra=0)    the stamp's one writer
+    lies(body)             -> bool, read and nothing written
+
+A body lies until a time, `ndb.melee_prone_until`, on `_now()`'s clock:
+a stamp that expires by being read (ML8 (4)), so nothing cleans it and a
+reload stands everybody up (CT7). Both kinds of body lie alike.
+
+`fall` takes the Combat Action the body pays to get up (*Change Stance*,
+core p. 127) and the `extra` a source forfeits (*forfeit 1D3*, DR10 (3)),
+`1 + extra` through `forfeit`, never below 0; and lays the body down for
+`1 + extra` beats of its own. A body with no pool has no beat, and lies a
+round a beat, a pool of one's (ROUND_SECONDS). The later time wins, as
+the hold's does: a fall while lying takes its Combat Action again and
+moves the time only when its own is later. The room is told the fall,
+`FELL`, only when the body stood; and a delayed call, `_got_up`, tells it
+the body getting up, `ROSE`, at the stamp's time -- if the stamp still
+holds that time, the body is still in a room and not helpless. A read
+says nothing. There is no command: the body gets up by itself (CT1).
+
+What it does: `_target_lies` and `_striker_lies` among the rows; no Evade
+in `_defence`; no walk out of the room -- `Character.at_pre_move` says
+`STILL_DOWN` and `Creature.at_pre_move` refuses in silence, a traverse
+only, so a teleport and a death move it (DR10 (4)); the pursuit and the
+walk home ask it (`creature_turn`). `look` shows it in one line, `LIES`
+for a character and `LIES_IT` for a creature, unless the body already
+shows as lying senseless. The sources are DR-T21's; `py` lays a body
+down meanwhile.
 
 NOT HERE YET
 ------------
@@ -774,9 +812,28 @@ def _surprised(attacker, defender, weapon, parry):
     return (SURPRISED_BONUS if until is not None and _now() < until else 0), 0
 
 
-# The rows that apply to a blow, summed in this order (ML10). DR adds *prone*
-# as a row (OQ-ML1).
-_ROWS = (_physical, _minimum, _surprised)
+# Core p. 135, *Close Combat Situational Modifiers*: a target prone, and
+# fighting while prone (DR10 (2)).
+PRONE_BONUS = 20
+PRONE_PENALTY = -20
+
+
+def _target_lies(attacker, defender, weapon, parry):
+    """
+    +20 to the attack on a body that lies, and -20 to its defence (DR10 (2)).
+    It only reads `lies`, and the stamp expires by being read (ML8 (4)).
+    """
+    return (PRONE_BONUS, PRONE_PENALTY) if lies(defender) else (0, 0)
+
+
+def _striker_lies(attacker, defender, weapon, parry):
+    """-20 to the attack of a body that lies (DR10 (2))."""
+    return (PRONE_PENALTY, 0) if lies(attacker) else (0, 0)
+
+
+# The rows that apply to a blow, summed in this order (ML10); prone's two
+# last (DR10 (2)).
+_ROWS = (_physical, _minimum, _surprised, _target_lies, _striker_lies)
 
 
 def modifiers(attacker, defender, weapon, parry=None):
@@ -1379,19 +1436,23 @@ def _parry_with(held, weapon):
 def _defence(defender, weapon):
     """
     The defence `weapon` meets, chosen before the die (ML12, MLD3), as
-    `(defence, parry, style)`: HELPLESS, which spends nothing; NONE when no
-    Combat Action is left; PARRY with the item `_parry_with` gives; else
-    EVADE. PARRY and EVADE have spent their Combat Action, and a parry
+    `(defence, parry, style)`: HELPLESS, which spends nothing; NONE, which
+    spends nothing, for a body that `lies` with no item to parry with, since
+    it has no Evade (DR10 (2)); NONE when no Combat Action is left; PARRY
+    with the item `_parry_with` gives; else EVADE. PARRY and EVADE have
+    spent their Combat Action, and a parry
     spends it whether or not the blow misses (core p. 128: a parry declared
     ahead *cannot be converted back*; p. 129's choice to withhold one is a
     player's, and the defence here has no player).
     """
     if defender.is_helpless():
         return HELPLESS, None, None
-    if not spend(defender):
-        return NONE, None, None
     held = fighting_with(defender)
     item = _parry_with(held, weapon)
+    if item is None and lies(defender):
+        return NONE, None, None
+    if not spend(defender):
+        return NONE, None, None
     if item is not None:
         return PARRY, item, held.style
     return EVADE, None, None
@@ -1636,6 +1697,9 @@ _LABEL = "attacking"
 _INTENT = "melee"
 _HOLD = "melee_hold_until"
 
+# DR10 (1): the prone state, a time on `_now()`'s clock; `fall` writes it.
+_PRONE = "melee_prone_until"
+
 # CT5, ML12: the setting's two words, at `db.tactics`; guarded by default.
 GUARDED = "guarded"
 AGGRESSIVE = "aggressive"
@@ -1650,6 +1714,16 @@ TURNED = "$You(attacker) $conj(leave) $you(old) and $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
 STOPPED = "$You(attacker) $conj(stop) fighting."
+
+# The prone state's lines (DR10, DRD7 (3); Dangerous Rooms DR-T20): the fall
+# and the getting up to the whole room, the body reading *you*; a walk
+# refused, to the body; and `look`'s line, a character's named as the looker
+# reads it, a creature's in the form of its other lines (CE12).
+FELL = "$You(body) $conj(go) down."
+ROSE = "$You(body) $conj(scramble) up."
+STILL_DOWN = "You are still on the ground."
+LIES = "{name} lies on the ground."
+LIES_IT = "It lies on the ground."
 
 # The exchange's lines (ML5, TR3; ML-T15's STOPP 0): three whole lines to
 # the two, and a hit as an opening and an ending. No number, no game word,
@@ -1836,6 +1910,72 @@ def _put_off(body, beats):
     if seconds is None:
         return
     _hold_until(body, _now() + beats * seconds)
+
+
+def lies(body):
+    """
+    Whether `body` lies on the ground (DR10 (1)): its stamp is after
+    `_now()`. Only reads: an old stamp is harmless, and expires by being
+    read (ML8 (4)); nothing is cleaned and nothing is said.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        bool
+    """
+    until = getattr(body.ndb, _PRONE, None)
+    return until is not None and _now() < until
+
+
+def fall(body, extra=0):
+    """
+    Lay `body` down (DR10 (1), (3)): the stamp's one writer. Takes the
+    Combat Action that getting up costs and `extra` more (*forfeit 1D3*),
+    never below 0, and lays the body down for `1 + extra` beats of its own,
+    a round a beat for a body with no pool. The later time wins. The room
+    is told the fall when the body stood, and the getting up at the
+    stamp's time by `_got_up`.
+
+    Args:
+        body (Object): a character or a creature.
+        extra (int): the Combat Actions, and beats, a source forfeits.
+
+    Returns:
+        float: the stamp's time after the call.
+    """
+    stood = not lies(body)
+    forfeit(body, 1 + extra)
+    beat = beat_seconds(body) or ROUND_SECONDS
+    until = _now() + (1 + extra) * beat
+    current = getattr(body.ndb, _PRONE, None)
+    if current is None or until > current:
+        setattr(body.ndb, _PRONE, until)
+        delay(until - _now(), _got_up, body, until)
+    else:
+        until = current
+    if stood and body.location:
+        body.location.msg_contents(FELL, from_obj=body,
+                                   mapping={"body": names.InSentence(body)})
+    return until
+
+
+def _got_up(body, until):
+    """
+    The fall's delayed call, at module level as `_beat` is: the room is
+    told the body gets up (`ROSE`) when the stamp still holds `until` -- a
+    later fall has its own call -- and the body is still in a room and not
+    helpless. Writes nothing: the stamp has expired by its own time.
+    """
+    try:
+        if not body.pk or getattr(body.ndb, _PRONE, None) != until:
+            return
+        room = body.location
+        if room is None or body.is_helpless():
+            return
+        room.msg_contents(ROSE, from_obj=body, mapping={"body": names.InSentence(body)})
+    except Exception:
+        logger.log_trace(f"melee: getting up failed for {body.dbref}")
 
 
 def tactics_of(body):

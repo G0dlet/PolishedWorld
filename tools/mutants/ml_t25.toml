@@ -22,6 +22,8 @@
 #           too, `None != None` is False and the line is said.
 #   MLM115d 1 -- *you* gone: the target reads its own key.
 #   MLM115e 1 -- the fight's line before the held line: the order.
+#           (Dangerous Rooms DR-T20: the lying line joined the tuple, last;
+#           the spec widened to it, the swap and the test unchanged.)
 
 modules = ["tests.test_melee_look"]
 
@@ -82,8 +84,8 @@ expect = ["test_the_target_reads_you"]
 [[mutant]]
 id = "MLM115e"
 file = "typeclasses/characters.py"
-old = '''        return "\n".join([desc] + [text for text in (line, fight) if text])
+old = '''        return "\n".join([desc] + [text for text in (line, fight, lying) if text])
 '''
-new = '''        return "\n".join([desc] + [text for text in (fight, line) if text])
+new = '''        return "\n".join([desc] + [text for text in (fight, line, lying) if text])
 '''
 expect = ["test_the_line_comes_after_the_clothes_and_the_held_line"]

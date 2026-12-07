@@ -314,7 +314,10 @@ def _go_home(creature, marker):
     """
     The walk's delayed call (DR7 (4)): the slot is emptied first, then
     everything is read again (ML6 (3)) -- a helpless body, a home gone or
-    no longer flagged, and one already home stay. Otherwise one quiet
+    no longer flagged, and one already home stay. One that lies on the
+    ground does not go (DR10 (4); DR-T20): the teleport asks nothing, so the
+    walk asks, and takes the slot again with a whole walk (`arrived`).
+    Otherwise one quiet
     `move_to` home, a teleport with its hooks: no exit, no path, no free
     blow (SR3 asks a traverse), and nobody on the way sees it (OQ-DR4).
     Its arrival home starts nothing.
@@ -323,6 +326,9 @@ def _go_home(creature, marker):
         if not timed_actions.claim(creature, marker):
             return
         if creature.is_helpless():
+            return
+        if melee.lies(creature):
+            arrived(creature)
             return
         home = _away(creature)
         if home is None:
@@ -657,9 +663,10 @@ def _pursue(creature, prey, exit_, marker):
     """
     The pursuit's delayed call (DR7 (1), (3); ML6 (3)): the slot emptied
     first, then everything read again. A creature helpless or nowhere
-    stays. One whose exit is gone, no longer in its room or not passable,
-    whose prey no longer stands beyond it, or whose range no longer holds
-    the room there stays too, and its room looks about. Otherwise it walks
+    stays. One that lies on the ground (DR10 (4); DR-T20), whose exit is
+    gone, no longer in its room or not passable, whose prey no longer
+    stands beyond it, or whose range no longer holds the room there stays
+    too, and its room looks about. Otherwise it walks
     through as a traverse -- `Creature.at_pre_move` gives each attacker its
     free blow (SR3) and refuses the walk when one fells it -- and the room
     left is told. Arrived, it chooses with the prey kept: nobody leaves the
@@ -677,7 +684,8 @@ def _pursue(creature, prey, exit_, marker):
         if room is None or creature.is_helpless():
             return None
         destination = None if _gone(exit_) else exit_.destination
-        if (destination is None or exit_.location != room or _gone(prey)
+        if (melee.lies(creature) or destination is None
+                or exit_.location != room or _gone(prey)
                 or prey.location != destination or not _inside(creature, destination)
                 or not exit_.access(creature, "traverse")):
             look_about_soon(room)

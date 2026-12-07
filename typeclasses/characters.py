@@ -1014,8 +1014,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         The contrib's description and its line of clothes, then one line of
         what the hands hold (Gear GR-T9, GR5), then one line of whom this
-        body is attacking (Close Combat ML-T25, ML16, MLD10), every name the
-        looker's.
+        body is attacking (Close Combat ML-T25, ML16, MLD10), then one line
+        when it lies on the ground (DR10, DRD7 (3); Dangerous Rooms DR-T20),
+        every name the looker's.
 
         A statue never reaches this: `return_appearance` answers for it
         first, so a statue shows nothing held and no fight. A useless hand
@@ -1024,7 +1025,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         desc = super().get_display_desc(looker, **kwargs)
         line = self._held_line(looker)
         fight = self._attacking_line(looker)
-        return "\n".join([desc] + [text for text in (line, fight) if text])
+        lying = self._lying_line(looker)
+        return "\n".join([desc] + [text for text in (line, fight, lying) if text])
 
     def _held_line(self, looker):
         """*X is holding a in the right hand and b in the left hand.*, or ""."""
@@ -1071,6 +1073,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             return ""
         whom = "you" if looker == target else target.name_in_sentence(looker)
         return f"{capital(self.get_display_name(looker))} is attacking {whom}."
+
+    def _lying_line(self, looker):
+        """
+        *X lies on the ground.*, or "" (DR10, DRD7 (3); Dangerous Rooms
+        DR-T20): read from `melee.lies`, which writes nothing. A body a wound
+        keeps out shows nothing more: its *senseless* already lies (ML16,
+        `wounds.lies_senseless`, which wakes no one).
+        """
+        # At the call, as `_attacking_line` imports it.
+        from world import melee
+
+        if not melee.lies(self) or wounds.lies_senseless(self):
+            return ""
+        return melee.LIES.format(name=capital(self.get_display_name(looker)))
 
     def get_display_things(self, looker, **kwargs):
         """
@@ -2526,6 +2542,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         `location =` assignment. Death relocates with `move_hooks=False`, which
         is why `at_character_death()` calls `interrupt()` itself (D7).
 
+        A body that lies on the ground does not walk out of the room (DR10
+        (4); Dangerous Rooms DR-T20): after the collapse's refusal, a
+        traverse is refused with `melee.STILL_DOWN`, before any free blow
+        and before the interrupt; a teleport, a bare `move` and death's
+        `move_hooks=False` go through.
+
         A collapsed body cannot walk (S3.4, SL11): an exit's move
         (`move_type="traverse"`) is refused BEFORE the interrupt, so the
         collapse's own recovery in the slot runs on. Only the walk is refused
@@ -2547,6 +2569,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         from world import melee
 
         if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+        if move_type == "traverse" and melee.lies(self):
+            self.msg(melee.STILL_DOWN)
             return False
         if move_type == "traverse" and not melee.disengage(self):
             return False

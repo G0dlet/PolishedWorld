@@ -147,13 +147,22 @@ class Creature(ObjectParent, DefaultObject):
     def get_display_desc(self, looker, **kwargs):
         """
         The description, then one line of how the creature fares (Creatures
-        CE12), as `typeclasses/durable.py` adds its condition. An unhurt
-        creature, and one without CON (CE13), gets the description back
-        unchanged. It reads and writes nothing else, so any number of
-        lookers may look at once.
+        CE12), as `typeclasses/durable.py` adds its condition, then one line
+        when it lies on the ground, `melee.LIES_IT` (DR10, DRD7 (3);
+        Dangerous Rooms DR-T20). A creature OUT or DYING already lies and
+        gets no second line; STANDING's *still on its feet* gives way to it.
+        An unhurt creature, and one without CON (CE13), that does not lie
+        gets the description back unchanged. It reads and writes nothing
+        else, so any number of lookers may look at once.
         """
         base = super().get_display_desc(looker, **kwargs)
-        line = creature_wounds.LOOK_LINES.get(creature_wounds.hurt_of(self))
+        hurt = creature_wounds.hurt_of(self)
+        lying = melee.lies(self) and hurt not in (creature_wounds.OUT, creature_wounds.DYING)
+        lines = [] if lying and hurt == creature_wounds.STANDING else [
+            creature_wounds.LOOK_LINES.get(hurt)]
+        if lying:
+            lines.append(melee.LIES_IT)
+        line = " ".join(text for text in lines if text)
         if not line:
             return base
         return f"{base}\n\n{line}" if base else line
@@ -262,9 +271,13 @@ class Creature(ObjectParent, DefaultObject):
         """
         A creature that walks out under attack takes every attacker's free
         exchange (SR3, Close Combat ML-T24), as a character does; one that
-        falls stays. Only a traverse: the hunt's flight moves with
-        `move_hooks=False` and never reaches this, and a teleport is free.
+        falls stays. One that lies on the ground does not walk out, and
+        nothing is said (DR10 (4); Dangerous Rooms DR-T20). Only a traverse:
+        the hunt's flight moves with `move_hooks=False` and never reaches
+        this, and a teleport is free.
         """
+        if move_type == "traverse" and melee.lies(self):
+            return False
         if move_type == "traverse" and not melee.disengage(self):
             return False
         return super().at_pre_move(destination, move_type=move_type, **kwargs)

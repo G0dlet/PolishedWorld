@@ -484,13 +484,15 @@ class TestOneSlotOneBranch(RestTestBase):
         for module in (characters, consumption_commands):
             self.assertNotIn("ndb.resting", inspect.getsource(module), module.__name__)
 
-    def test_at_pre_move_branches_only_on_its_two_gates(self):
+    def test_at_pre_move_branches_only_on_its_three_gates(self):
         # D1: no branch on WHICH action holds the slot -- `interrupt()` is
-        # called unconditionally. Two branches are allowed, in this order,
-        # neither about the slot's contents: Survival Loop S3.4's gate,
-        # which refuses a collapsed body's walk (lock J1), and SR3's free
-        # exchanges, which call off the walk of a body they fell (Close
-        # Combat ML-T24; ML19) -- both before the interrupt.
+        # called unconditionally. Three branches are allowed, in this order,
+        # none about the slot's contents: Survival Loop S3.4's gate, which
+        # refuses a collapsed body's walk (lock J1); DR10 (4)'s, which
+        # refuses the walk of a body that lies on the ground (Dangerous
+        # Rooms DR-T20); and SR3's free exchanges, which call off the walk
+        # of a body they fell (Close Combat ML-T24; ML19) -- all before the
+        # interrupt.
         source = inspect.getsource(characters.Character.at_pre_move)
         tree = ast.parse(textwrap.dedent(source))
         branches = [node for node in ast.walk(tree) if isinstance(node, ast.If)]
@@ -501,9 +503,10 @@ class TestOneSlotOneBranch(RestTestBase):
             and node.func.attr == "interrupt"
         ]
         self.assertTrue(calls, "at_pre_move no longer calls interrupt()")
-        self.assertEqual(len(branches), 2)
+        self.assertEqual(len(branches), 3)
         self.assertIn("refuse_if_collapsed", ast.unparse(branches[0].test))
-        self.assertIn("disengage", ast.unparse(branches[1].test))
+        self.assertIn("melee.lies", ast.unparse(branches[1].test))
+        self.assertIn("disengage", ast.unparse(branches[2].test))
         for branch in branches:
             inside = {id(n) for n in ast.walk(branch)}
             self.assertTrue(all(id(call) not in inside for call in calls),

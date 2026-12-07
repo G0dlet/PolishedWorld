@@ -27,11 +27,13 @@ class Exit(ObjectParent, DefaultExit):
 
     def at_failed_traverse(self, traversing_object, **kwargs):
         """
-        Say nothing to a collapsed body (Survival Loop S3.4, lock B1), or to
-        one a wound has knocked out (Wounds WN-T9).
+        Say nothing to a collapsed body (Survival Loop S3.4, lock B1), to
+        one a wound has knocked out (Wounds WN-T9), or to one that lies on
+        the ground (DR10 (4); Dangerous Rooms DR-T20).
 
         `Character.at_pre_move` refused its walk and already said why (*Your
-        legs will not carry you.*, *You lie senseless where you fell.*);
+        legs will not carry you.*, *You lie senseless where you fell.*,
+        *You are still on the ground.*);
         Evennia's *You cannot go there.* after it would be a second, wrong
         reason. Every other failure keeps it. A body no longer standing by
         the exit -- a free exchange killed it, and its death moved or
@@ -43,5 +45,11 @@ class Exit(ObjectParent, DefaultExit):
         if traversing_object.attributes.get("collapsed"):
             return
         if wounds.unconscious(traversing_object):
+            return
+        # At the call: `world.melee` imports `world.names`, which imports the
+        # characters' module, which imports this one.
+        from world import melee
+
+        if melee.lies(traversing_object):
             return
         super().at_failed_traverse(traversing_object, **kwargs)

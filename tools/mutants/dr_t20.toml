@@ -1,0 +1,175 @@
+# DR-T20 -- the prone state (Dangerous Rooms Decomposition §9; DR10 (1)-(4),
+# DRD7 (3)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t20.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run against the tests as
+# written (lessons 567, 644):
+#   DRM100 29 -- the stamp in `db`. `lies` reads `ndb` and finds nothing, so
+#          every test that needs a body lying fails: the stamp's eight (all
+#          but a body never laid down), the Combat Action never below
+#          nothing, the rows' four (not the rows gone at the time), the
+#          defence's three (not the Evade after the time), the walk's three
+#          refusals (not the teleports, the death or the walk after), the
+#          pursuit, the walk home that stays (not the one home after), the
+#          lines' four that need the stamp (no second fall, getting up at
+#          the time, the later fall's call, the shorter fall's), and the
+#          look's four that show the line.
+#   DRM101 4 -- the +20 and -20 read from the striker. The target lying,
+#          the striker lying (0 and -20, not -20 and 0), the rabbit lying,
+#          and the parry's record; both lying still sums to 0 and -20.
+#   DRM102 2 -- an Evade while lying. The unarmed body and the rabbit Evade
+#          and roll a second die the test does not give.
+#   DRM103 4 -- no Combat Action taken. One at the fall, a source's more, a
+#          fall while lying, and the parry that leaves none.
+#   DRM104 2 -- a walk allowed. The character walks out, and is not told
+#          and takes the free blow's call.
+#   DRM105 1 -- every move refused while lying, `move_type` not asked. The
+#          teleport. A death moves with `move_hooks=False` and asks nothing,
+#          so no mutant of `at_pre_move` refuses it (STOPP 0's seventh
+#          choice: DRM105 reworded).
+#   DRM106 1 -- the line said by a read after the time. A read says nothing;
+#          the walk after the time reads it inside `heard` but asks only
+#          where the body stands.
+#   DRM107 2 -- the later time not winning. The later time wins, and a
+#          shorter fall sets no call; a later fall moves it anyway.
+#   DRM108 1 -- a body with no pool lies for ever. Its own test.
+
+modules = [
+    "tests.test_melee_prone",
+]
+
+[[mutant]]
+id = "DRM100"
+file = "world/melee.py"
+old = '''        setattr(body.ndb, _PRONE, until)
+'''
+new = '''        setattr(body.db, _PRONE, until)
+'''
+expect = [
+    "test_it_is_in_ndb_and_nothing_in_db",
+    "test_it_lies_before_its_time_and_not_at_it",
+    "test_nothing_is_cleaned_when_it_is_read_after",
+    "test_one_beat_of_its_own",
+    "test_a_source_that_forfeits_adds_as_many_beats",
+    "test_a_body_with_no_pool_lies_a_round_and_gets_up",
+    "test_the_later_time_wins",
+    "test_a_later_fall_moves_it",
+    "test_never_below_nothing",
+    "test_a_body_that_lies_is_struck_at_plus_twenty_and_defends_at_minus",
+    "test_a_body_that_lies_attacks_at_minus_twenty",
+    "test_both_lying",
+    "test_a_rabbit_that_lies_on_either_side",
+    "test_no_evade_for_a_body_that_lies_and_nothing_spent",
+    "test_a_rabbit_that_lies_is_undefended",
+    "test_with_an_item_it_parries_at_minus_twenty",
+    "test_a_character_that_lies_does_not_walk_out",
+    "test_it_is_told_once_and_takes_no_free_blow",
+    "test_a_creature_that_lies_does_not_walk_out",
+    "test_a_wolf_that_lies_does_not_follow_and_its_room_looks",
+    "test_a_creature_that_lies_stays_and_walks_again",
+    "test_no_second_fall_while_it_lies",
+    "test_it_gets_up_at_the_stamps_time",
+    "test_a_later_fall_silences_the_earlier_call",
+    "test_a_shorter_fall_sets_no_call",
+    "test_a_character_that_lies_shows_one_line",
+    "test_a_rabbit_that_lies",
+    "test_after_its_hurt_line",
+    "test_standing_gives_way",
+]
+
+[[mutant]]
+id = "DRM101"
+file = "world/melee.py"
+old = '''    return (PRONE_BONUS, PRONE_PENALTY) if lies(defender) else (0, 0)
+'''
+new = '''    return (PRONE_BONUS, PRONE_PENALTY) if lies(attacker) else (0, 0)
+'''
+expect = [
+    "test_a_body_that_lies_is_struck_at_plus_twenty_and_defends_at_minus",
+    "test_a_body_that_lies_attacks_at_minus_twenty",
+    "test_a_rabbit_that_lies_on_either_side",
+    "test_with_an_item_it_parries_at_minus_twenty",
+]
+
+[[mutant]]
+id = "DRM102"
+file = "world/melee.py"
+old = '''    if item is None and lies(defender):
+'''
+new = '''    if item is None and False:
+'''
+expect = [
+    "test_no_evade_for_a_body_that_lies_and_nothing_spent",
+    "test_a_rabbit_that_lies_is_undefended",
+]
+
+[[mutant]]
+id = "DRM103"
+file = "world/melee.py"
+old = '''    forfeit(body, 1 + extra)
+'''
+new = '''    forfeit(body, extra)
+'''
+expect = [
+    "test_one_is_taken_at_the_fall",
+    "test_a_source_that_forfeits_takes_as_many_more",
+    "test_a_fall_while_lying_takes_another",
+    "test_with_an_item_it_parries_at_minus_twenty",
+]
+
+[[mutant]]
+id = "DRM104"
+file = "typeclasses/characters.py"
+old = '''        if move_type == "traverse" and melee.lies(self):
+'''
+new = '''        if move_type == "traverse" and False:
+'''
+expect = [
+    "test_a_character_that_lies_does_not_walk_out",
+    "test_it_is_told_once_and_takes_no_free_blow",
+]
+
+[[mutant]]
+id = "DRM105"
+file = "typeclasses/characters.py"
+old = '''        if move_type == "traverse" and melee.lies(self):
+'''
+new = '''        if melee.lies(self):
+'''
+expect = ["test_a_teleport_moves_it"]
+
+[[mutant]]
+id = "DRM106"
+file = "world/melee.py"
+old = '''    return until is not None and _now() < until
+'''
+new = '''    if until is not None and _now() >= until and body.location:
+        body.location.msg_contents(ROSE, from_obj=body,
+                                   mapping={"body": names.InSentence(body)})
+    return until is not None and _now() < until
+'''
+expect = ["test_a_read_says_nothing"]
+
+[[mutant]]
+id = "DRM107"
+file = "world/melee.py"
+old = '''    if current is None or until > current:
+        setattr(body.ndb, _PRONE, until)
+'''
+new = '''    if True:
+        setattr(body.ndb, _PRONE, until)
+'''
+expect = [
+    "test_the_later_time_wins",
+    "test_a_shorter_fall_sets_no_call",
+]
+
+[[mutant]]
+id = "DRM108"
+file = "world/melee.py"
+old = '''    beat = beat_seconds(body) or ROUND_SECONDS
+'''
+new = '''    beat = beat_seconds(body) or float("inf")
+'''
+expect = ["test_a_body_with_no_pool_lies_a_round_and_gets_up"]
