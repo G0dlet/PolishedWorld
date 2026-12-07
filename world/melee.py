@@ -232,10 +232,16 @@ tests/test_melee_census.py). In this order:
    its next blow off 1D3 beats (`_put_off`), defence untouched -- a
    Serious Wound from a fumble too, since the book's rule is the wound's.
    The die is the wound's own, `_wound_die`. Nothing for a blow that
-   kills or a body gone from the room. The other keys wait for DR.
+   kills or a body gone from the room. The rest of a creature's table
+   (DR11 (2), (3); Dangerous Rooms DR-T23): `dazed` puts its next attack
+   off 1D3 beats, *Falter*'s form; `prone` is the first of what fells a
+   body, below; `leg_disabled` and `arm_disabled` leave it
+   lame (`creature_wounds.make_lame`) and spend a leap its fight has not
+   made; `knocked_back` and `drops_held` are read and do nothing.
 9. Then what fells a body (DR10 (5), (6); Dangerous Rooms DR-T21), after
    every door as `_shaken`'s writes are, so a blow that kills lays no new
-   life down: each *Stumble* the tables gave, the attacker's then the
+   life down: a creature's table's `prone` (DR-T23), the target's door's
+   first; each *Stumble* the tables gave, the attacker's then the
    defender's, and last *Knockback* -- a hit whose damage as rolled, before
    the parry and the armour (`rolled`), is more than the defender's
    `size_value()` calls for its Athletics, `skill_check` on
@@ -591,7 +597,8 @@ from evennia.utils.utils import delay
 
 from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
 from world.body import LOCATIONS, derived
-from world.creature_wounds import STUNNED
+from world.creature_wounds import (
+    ARM_DISABLED, DAZED, LEG_DISABLED, PRONE, STUNNED, make_lame)
 
 _SHIELD = "shield"
 
@@ -1423,20 +1430,38 @@ def _land(body, room, blows):
     return tuple(landed)
 
 
+# Rows 15 and 16 both name a leg on a body with General Hit Points (DR11 (3)).
+_LAMING = (LEG_DISABLED, ARM_DISABLED)
+
+
 def _shaken(body, room, outcome):
     """
-    What one door's answer does to its body's next blows (ML-T23):
-    *Stunned* among a creature's `effects` forfeits 1D3 Combat Actions, the
-    pool and the defence with it (ML18, MLD7); each Serious Wound among a
+    What one door's answer does to its body's next blows (ML-T23, DR-T23).
+    Of a creature's `effects` (ML18, DR11 (2), (3)): *Stunned* forfeits 1D3
+    Combat Actions, the pool and the defence with it (MLD7); `dazed` puts
+    its next attack off 1D3 beats, defence untouched, *Falter*'s form;
+    `leg_disabled` and `arm_disabled` leave it lame
+    (`creature_wounds.make_lame`) and spend the leap its fight has not yet
+    made. `prone` is what fells a body, read after this (`_table_fells`);
+    `knocked_back` and `drops_held` are read and do nothing: a room has no
+    distance, and a creature holds nothing. Each Serious Wound among a
     character's `wounds` puts its next blow off 1D3 beats, defence
-    untouched (ML14), whatever made it -- a blow on oneself too. The other
-    keys wait for DR. Nothing for no answer, a blow that kills, or a body
-    no longer in the exchange's room: a death moves it, as in `_land`.
+    untouched (ML14), whatever made it -- a blow on oneself too. Nothing
+    for no answer, a blow that kills, or a body no longer in the exchange's
+    room: a death moves it, as in `_land`.
     """
     if outcome is None or outcome.get("dies") or not body.pk or body.location != room:
         return
-    if STUNNED in outcome.get("effects", ()):
+    effects = outcome.get("effects", ())
+    if STUNNED in effects:
         forfeit(body, _wound_die(3))
+    if DAZED in effects:
+        _put_off(body, _wound_die(3))
+    if any(key in effects for key in _LAMING):
+        make_lame(body)
+        intent = intent_of(body)
+        if intent is not None:
+            intent.leap = False
     for wound in outcome.get("wounds", ()):
         if wound["level"] == wounds.SERIOUS:
             _put_off(body, _wound_die(3))
@@ -1499,6 +1524,11 @@ def _knockback_due(rolled, size):
 def _stands_here(body, room, died):
     """A body that may still fall: not killed by a door, in the room, not helpless."""
     return not died and body.pk and body.location == room and not body.is_helpless()
+
+
+def _table_fells(outcome):
+    """Whether a door's answer holds a creature's table's `prone` (DR10 (5); DR-T23)."""
+    return outcome is not None and PRONE in outcome.get("effects", ())
 
 
 def _dies(outcomes):
@@ -1805,11 +1835,25 @@ def exchange(attacker, defender):
     for blow in defender_blows:
         _shaken(defender, room, blow.outcome)
     # DR-T21: what fells a body, after every door, as `_shaken`'s writes:
-    # each *Stumble*, the attacker's first, then *Knockback* on the damage
-    # as rolled, before the parry and the armour (DR10 (5), (6)).
+    # a creature's table's `prone` (DR-T23), each *Stumble*, the attacker's
+    # first, then *Knockback* on the damage as rolled, before the parry and
+    # the armour (DR10 (5), (6)).
     attacker_died = _dies(blow.outcome for blow in attacker_blows)
     defender_died = _dies([outcome] + [blow.outcome for blow in defender_blows])
     fell = []
+    # DR-T23: a creature's table's `prone` first, the target's door's then
+    # each blow on oneself, quiet, as `_shaken`'s writes are.
+    if _table_fells(outcome) and _stands_here(defender, room, defender_died):
+        if _felled(defender, 0):
+            fell.append(defender)
+    for blow in attacker_blows:
+        if _table_fells(blow.outcome) and _stands_here(attacker, room, attacker_died):
+            if _felled(attacker, 0):
+                fell.append(attacker)
+    for blow in defender_blows:
+        if _table_fells(blow.outcome) and _stands_here(defender, room, defender_died):
+            if _felled(defender, 0):
+                fell.append(defender)
     for extra in attacker_stumbles:
         if _stands_here(attacker, room, attacker_died) and _felled(attacker, extra):
             fell.append(attacker)

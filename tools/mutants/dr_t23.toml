@@ -1,0 +1,110 @@
+# DR-T23 -- the rest of a creature's Critical Wound table (Dangerous Rooms
+# Decomposition §9; DR11 (2), (3), ML18; closes OQ-CE3 in code).
+# Run: python3 tools/mutate.py tools/mutants/dr_t23.toml --parallel 2
+#
+# Predicted fail counts, in test names (the harness counts names), worked
+# through before the run against the tests as written. The rabbit is SIZ 4,
+# CON 4, a rating of 2 and a pool of 4; struck for 3, it rolls the table and
+# keeps 1 Hit Point.
+#   DRM121 3 -- `dazed` takes Combat Actions: the hold is Evade's one beat
+#          only, the pool loses three more, and both rows' hold falls short.
+#   DRM122 1 -- a lame creature that follows: `left` takes the lame wolf as
+#          a follower. `_pursue` still reads it again and keeps it in room1,
+#          so only the test that asks for no pursuit at all fails.
+#   DRM123 1 -- a lame creature that leaps: `_engage` hands the species'
+#          `leaps` whole. The wolf lamed before its first beat holds by
+#          `_shaken`'s write, which this mutant leaves.
+#   DRM124 3 -- the state kept after healing: `is_lame` answers the row
+#          alone. Healed whole, still lame; a rabbit with the row and no
+#          damage; the walk home after healing. The blow on a creature
+#          healed whole holds: the door takes the row away.
+#   DRM125 2 -- row 15 felling: `arm_disabled` lays the body down, in the
+#          row and in the key's subtest.
+#   DRM126 3 -- `drops_held` raising: the key alone and both of row 15's
+#          tests, the exchange raising.
+
+modules = ["tests.test_melee_creature_rows"]
+
+[[mutant]]
+id = "DRM121"
+file = "world/melee.py"
+old = '''    if DAZED in effects:
+        _put_off(body, _wound_die(3))
+'''
+new = '''    if DAZED in effects:
+        forfeit(body, _wound_die(3))
+'''
+expect = [
+    "test_dazed_puts_the_next_attack_off_the_wounds_die",
+    "test_dazed_takes_no_combat_action",
+    "test_both_rows_daze",
+]
+
+[[mutant]]
+id = "DRM122"
+file = "world/creature_turn.py"
+old = '''        followers = [obj for obj in followers if not creature_wounds.is_lame(obj)]
+'''
+new = '''        followers = list(followers)
+'''
+expect = [
+    "test_a_lame_wolf_does_not_follow_and_fights_on",
+]
+
+[[mutant]]
+id = "DRM123"
+file = "world/creature_turn.py"
+old = '''    leaps = bool(creature.leaps) and not creature_wounds.is_lame(creature)
+'''
+new = '''    leaps = bool(creature.leaps)
+'''
+expect = [
+    "test_a_lame_wolf_bites_at_the_opening",
+]
+
+[[mutant]]
+id = "DRM124"
+file = "world/creature_wounds.py"
+old = '''    return damage_of(creature) > 0
+
+
+def state_of(creature):
+'''
+new = '''    return True
+
+
+def state_of(creature):
+'''
+expect = [
+    "test_whole_when_the_damage_has_healed_whole_and_nothing_written",
+    "test_no_row_and_no_damage_are_not_lame",
+    "test_healed_whole_it_is_home",
+]
+
+[[mutant]]
+id = "DRM125"
+file = "world/melee.py"
+old = '''    return outcome is not None and PRONE in outcome.get("effects", ())
+'''
+new = '''    return outcome is not None and (PRONE in outcome.get("effects", ())
+                                    or ARM_DISABLED in outcome.get("effects", ()))
+'''
+expect = [
+    "test_row_15_lame_and_standing",
+    "test_each_leg_key_writes_the_lame_row",
+]
+
+[[mutant]]
+id = "DRM126"
+file = "world/melee.py"
+old = '''    effects = outcome.get("effects", ())
+'''
+new = '''    effects = outcome.get("effects", ())
+    if "drops_held" in effects:
+        raise ValueError("drops_held")
+'''
+expect = [
+    "test_knocked_back_and_drops_held_do_nothing",
+    "test_row_15_lame_and_standing",
+    "test_both_rows_daze",
+]

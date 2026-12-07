@@ -44,6 +44,11 @@ creature's comes before the room (DR3). The server's start sends home too
 every creature that stands away from a flagged home (OQ-DR9): its walk, a
 delayed call, was lost.
 
+DR-T23 keeps a lame creature where it is (DR11 (3)): one that
+`creature_wounds.is_lame` answers for does not flee, follow or go home --
+each delayed call reads it again, as it reads a body that lies -- and its
+fight opens with no leap. It is lame until its damage has healed whole.
+
 DR-T16 builds the choice and the warning (DR4, DR5, DR6 (3), DRD7 (2)).
 Each creature the look finds chooses its prey (`choose_prey`): whoever
 attacks it, then prey that stands, the last in first, then a body that
@@ -97,7 +102,7 @@ from evennia.utils.search import search_tag
 from evennia.utils.utils import delay
 
 from typeclasses.characters import capital
-from world import haven, melee, names, timed_actions
+from world import creature_wounds, haven, melee, names, timed_actions
 
 # The slot's key and label for a flight (D3: the busy line, *You are already
 # fleeing.*, is dropped by a creature's `msg`).
@@ -228,18 +233,19 @@ def _flee(creature, marker):
     The flight's delayed call (DR9 (1), SR3): the slot is emptied first, as
     `_finish_task` empties it, so it is empty under the free blows and after
     the walk. Then everything is read again (ML6 (3)): a creature that no
-    longer stands in a room, or lies helpless, stays; so does one with no
-    exit it may pass. Otherwise one exit is chosen at random and the
-    creature walks through it as a traverse -- `move_to` with its hooks and
-    without its announcements -- so `Creature.at_pre_move` gives each
-    attacker one free exchange, and refuses the walk when one fells or
-    kills it. The room left is told only once the walk is made.
+    longer stands in a room, lies helpless or is lame (DR11 (3); DR-T23)
+    stays, and nothing is said; so does one with no exit it may pass.
+    Otherwise one exit is chosen at random and the creature walks through
+    it as a traverse -- `move_to` with its hooks and without its
+    announcements -- so `Creature.at_pre_move` gives each attacker one free
+    exchange, and refuses the walk when one fells or kills it. The room
+    left is told only once the walk is made.
     """
     try:
         if not timed_actions.claim(creature, marker):
             return
         room = creature.location
-        if room is None or creature.is_helpless():
+        if room is None or creature.is_helpless() or creature_wounds.is_lame(creature):
             return
         exits = _passable(creature, room)
         if not exits:
@@ -316,7 +322,8 @@ def _go_home(creature, marker):
     everything is read again (ML6 (3)) -- a helpless body, a home gone or
     no longer flagged, and one already home stay. One that lies on the
     ground does not go (DR10 (4); DR-T20): the teleport asks nothing, so the
-    walk asks, and takes the slot again with a whole walk (`arrived`).
+    walk asks, and takes the slot again with a whole walk (`arrived`); so
+    does one that is lame (DR11 (3); DR-T23), until its damage has healed.
     Otherwise one quiet
     `move_to` home, a teleport with its hooks: no exit, no path, no free
     blow (SR3 asks a traverse), and nobody on the way sees it (OQ-DR4).
@@ -327,7 +334,7 @@ def _go_home(creature, marker):
             return
         if creature.is_helpless():
             return
-        if melee.lies(creature):
+        if melee.lies(creature) or creature_wounds.is_lame(creature):
             arrived(creature)
             return
         home = _away(creature)
@@ -545,14 +552,15 @@ def _engage(creature, prey):
     `creature` attacks `prey` (DR2, DR6 (2); DR-T17): `melee.begin`, the
     Initiative the species', the room told by `BEGUN`, and the species'
     `leaps` handed on, so the fight opens with a leap (DR11 (1), DRD5 (3);
-    DR-T22). Asks nothing -- the
-    caller chose `prey` through `choose_prey`, the guard asked -- and keeps
-    `prey` among the bodies met when the slot is taken.
+    DR-T22) -- none when it is lame (DR11 (3); DR-T23). Asks nothing else
+    -- the caller chose `prey` through `choose_prey`, the guard asked -- and
+    keeps `prey` among the bodies met when the slot is taken.
 
     Returns:
         object or None: the fight's marker, or None when none began.
     """
-    marker = melee.begin(creature, prey, leap=bool(creature.leaps))
+    leaps = bool(creature.leaps) and not creature_wounds.is_lame(creature)
+    marker = melee.begin(creature, prey, leap=leaps)
     if marker is not None:
         _remember(creature, prey)
     return marker
@@ -623,7 +631,8 @@ def left(body, room, exit_obj=None):
     Called by `Room.at_object_leave` for a body, after its free blows (SR3,
     `at_pre_move`) and before it has moved. Only a walk through an exit of
     `room` is followed: a teleport, `home` and a death's move are not. A
-    warning is not followed (DR6 (3)). It sets delayed calls and nothing
+    warning is not followed (DR6 (3)), and a lame creature follows nobody
+    (DR11 (3); DR-T23): its fight goes on. It sets delayed calls and nothing
     else (DRD3), and never raises.
 
     Args:
@@ -641,6 +650,7 @@ def left(body, room, exit_obj=None):
         destination = exit_obj.destination
         followers = [obj for obj in melee.attackers_of(body)
                      if obj.has_temper() and _inside(obj, destination)]
+        followers = [obj for obj in followers if not creature_wounds.is_lame(obj)]
     except Exception:
         logger.log_trace(f"creature_turn: a pursuit could not be read for {body!r}")
         return started
@@ -665,7 +675,8 @@ def _pursue(creature, prey, exit_, marker):
     """
     The pursuit's delayed call (DR7 (1), (3); ML6 (3)): the slot emptied
     first, then everything read again. A creature helpless or nowhere
-    stays. One that lies on the ground (DR10 (4); DR-T20), whose exit is
+    stays. One that lies on the ground (DR10 (4); DR-T20), or is lame
+    (DR11 (3); DR-T23), whose exit is
     gone, no longer in its room or not passable, whose prey no longer
     stands beyond it, or whose range no longer holds the room there stays
     too, and its room looks about. Otherwise it walks
@@ -686,7 +697,8 @@ def _pursue(creature, prey, exit_, marker):
         if room is None or creature.is_helpless():
             return None
         destination = None if _gone(exit_) else exit_.destination
-        if (melee.lies(creature) or destination is None
+        if (melee.lies(creature) or creature_wounds.is_lame(creature)
+                or destination is None
                 or exit_.location != room or _gone(prey)
                 or prey.location != destination or not _inside(creature, destination)
                 or not exit_.access(creature, "traverse")):

@@ -192,9 +192,17 @@ class CmdHunt(Command):
         world (the spawn cap then self-heals naturally via CreatureSpawnScript).
         Despawns it only when the room has no exit to flee through. A
         creature that fled sets its walk home (DR7 (4), DR-T14): the move
-        runs no hook, so `creature_turn.arrived` is called here.
+        runs no hook, so `creature_turn.arrived` is called here. A lame
+        creature does not leave the room by itself (DR11 (3), DR-T23): it
+        breaks away and stays, and is never despawned.
         """
         name = creature.get_display_name(caller)
+        if creature_wounds.is_lame(creature):
+            caller.msg(f"{name} breaks away from you, but it cannot run.")
+            caller.location.msg_contents(
+                f"{name} breaks away, but it cannot run.", exclude=caller
+            )
+            return
         caller.msg(f"{name} breaks away and bolts before you can close in.")
         caller.location.msg_contents(
             f"{name} bolts away, startled.", exclude=caller
