@@ -383,10 +383,11 @@ class TestAMaimedVitalLocation(_Body):
         self.maim("head", "chest", "abdomen")
         self.assertEqual(self.char1.physical_modifier(), -60)
 
-    def test_a_maimed_arm_and_a_maimed_leg_are_nothing(self):
-        # A maimed arm is already useless (GR22); a leg waits for DR (OQ-ML1).
+    def test_a_maimed_arm_is_nothing_and_a_maimed_leg_is_not(self):
+        # A maimed arm is already useless (GR22); a leg is -20 since DR
+        # (DR11 (4); Dangerous Rooms DR-T24, tests/test_melee_legs.py).
         self.maim("left_arm", "right_leg")
-        self.assertEqual(self.char1.physical_modifier(), 0)
+        self.assertEqual(self.char1.physical_modifier(), -20)
 
     def test_the_term_adds_to_overload_and_fatigue(self):
         self.char1.traits.fatigue.current = 40                       # Wearied: -30

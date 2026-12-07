@@ -1531,6 +1531,28 @@ def _table_fells(outcome):
     return outcome is not None and PRONE in outcome.get("effects", ())
 
 
+def _leg_fells(outcome):
+    """
+    Whether a door's answer holds a character's leg made useless by a
+    Serious Wound or that takes a Major Wound (core pp. 145-146; DR11 (4);
+    DR-T24). A Serious Wound resisted, or with no test, leaves the leg's
+    use and fells no one.
+    """
+    return outcome is not None and any(
+        wound["location"] in wounds.LEGS
+        and (wound["level"] == wounds.MAJOR or wound["state"] == wounds.DISABLED)
+        for wound in outcome.get("wounds", ()))
+
+
+def _fells(outcome):
+    """
+    Whether a door's answer fells its body: a creature's table's `prone`
+    or a character's leg. One answer never holds both -- a creature's has
+    `effects`, a character's `wounds`.
+    """
+    return _table_fells(outcome) or _leg_fells(outcome)
+
+
 def _dies(outcomes):
     """Whether any door's answer among `outcomes` is a death."""
     return any(outcome and outcome.get("dies") for outcome in outcomes)
@@ -1842,16 +1864,17 @@ def exchange(attacker, defender):
     defender_died = _dies([outcome] + [blow.outcome for blow in defender_blows])
     fell = []
     # DR-T23: a creature's table's `prone` first, the target's door's then
-    # each blow on oneself, quiet, as `_shaken`'s writes are.
-    if _table_fells(outcome) and _stands_here(defender, room, defender_died):
+    # each blow on oneself, quiet, as `_shaken`'s writes are; DR-T24: and a
+    # character's leg, whatever door in the exchange made the wound.
+    if _fells(outcome) and _stands_here(defender, room, defender_died):
         if _felled(defender, 0):
             fell.append(defender)
     for blow in attacker_blows:
-        if _table_fells(blow.outcome) and _stands_here(attacker, room, attacker_died):
+        if _fells(blow.outcome) and _stands_here(attacker, room, attacker_died):
             if _felled(attacker, 0):
                 fell.append(attacker)
     for blow in defender_blows:
-        if _table_fells(blow.outcome) and _stands_here(defender, room, defender_died):
+        if _fells(blow.outcome) and _stands_here(defender, room, defender_died):
             if _felled(defender, 0):
                 fell.append(defender)
     for extra in attacker_stumbles:

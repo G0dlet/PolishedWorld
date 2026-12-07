@@ -5,6 +5,10 @@
 # Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
 # tests, not subTests), worked through before the run (lesson 497):
 #   MLM5 1 -- test_a_maimed_arm_and_a_maimed_leg_are_nothing (-40, not 0).
+#          (Dangerous Rooms DR-T24: renamed
+#          test_a_maimed_arm_is_nothing_and_a_maimed_leg_is_not, -20 for
+#          the leg; the mutant gives -60. Run 2026-12-07, sandbox,
+#          baseline 45 tests OK: MLM5-MLM7 killed by 1, 2 and 1, as expected.)
 #          No other test in the module maims a limb and then reads a test
 #          whose die the term could turn: TestRespawn's maimed leg is
 #          followed by the arm's LOSE, test_a_heavier_state_... strikes the
@@ -34,7 +38,7 @@ old = '''        maimed = sum(1 for key in wounds.VITAL if states.get(key) == wo
 '''
 new = '''        maimed = sum(1 for key in wounds.LOCATIONS if states.get(key) == wounds.MAIMED)
 '''
-expect = "test_a_maimed_arm_and_a_maimed_leg_are_nothing"
+expect = "test_a_maimed_arm_is_nothing_and_a_maimed_leg_is_not"
 
 [[mutant]]
 id = "MLM6"

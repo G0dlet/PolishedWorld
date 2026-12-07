@@ -1,0 +1,68 @@
+# DR-T24 -- a character's leg (Dangerous Rooms Decomposition §9; DR11 (4),
+# ML14, ML15; closes OQ-ML1 in code).
+# Run: python3 tools/mutate.py tools/mutants/dr_t24.toml --parallel 2
+#
+# Predicted fail counts, in test names (the harness counts names), worked
+# through before the run against the tests as written. char2's legs and
+# arms are 5 and 4 Hit Points; her Resilience 60 beats the attack's 30 with
+# a 40 and loses with a 98.
+#   DRM127 1 -- a fall for an arm: every limb read as a leg. Only the arm's
+#          Serious Wound lost is struck on an arm.
+#   DRM128 1 -- the term once for two legs. The leg beside a maimed chest
+#          is still -40; only two legs read -20.
+#   DRM129 1 -- a resisted Serious Wound that fells: the level alone. A
+#          Major Wound that knocks out is helpless and still not felled.
+#   DRM130 2 -- the walk refused for a leg with a state: the useless leg's
+#          walk, and the walk after getting up from a Serious Wound lost.
+#
+# Run 2026-12-07 (sandbox; baseline 17 tests OK, 15 s): all four killed by
+# exactly the predicted tests, 1, 1, 1 and 2, with --parallel 2.
+
+modules = ["tests.test_melee_legs"]
+
+[[mutant]]
+id = "DRM127"
+# A fall for an arm: every limb read as a leg.
+file = "world/melee.py"
+old = '''        wound["location"] in wounds.LEGS
+'''
+new = '''        wound["location"] not in wounds.VITAL
+'''
+expect = "test_an_arms_serious_wound_lost_fells_no_one"
+
+[[mutant]]
+id = "DRM128"
+# The term once for two legs.
+file = "typeclasses/characters.py"
+old = '''        modifier += wounds.LEG_PENALTY * lame
+'''
+new = '''        modifier += wounds.LEG_PENALTY * min(lame, 1)
+'''
+expect = "test_two_legs_are_minus_forty"
+
+[[mutant]]
+id = "DRM129"
+# A resisted Serious Wound that fells: the level alone.
+file = "world/melee.py"
+old = '''        and (wound["level"] == wounds.MAJOR or wound["state"] == wounds.DISABLED)
+'''
+new = '''        and wound["level"] in (wounds.SERIOUS, wounds.MAJOR)
+'''
+expect = "test_a_serious_wound_resisted_stands"
+
+[[mutant]]
+id = "DRM130"
+# The walk refused for a leg with a state (ML14 opened).
+file = "typeclasses/characters.py"
+old = '''        if move_type == "traverse" and melee.lies(self):
+'''
+new = '''        if move_type == "traverse" and any(
+                key in wounds.states_of(self) for key in wounds.LEGS):
+            self.msg(melee.STILL_DOWN)
+            return False
+        if move_type == "traverse" and melee.lies(self):
+'''
+expect = [
+    "test_a_useless_leg_walks",
+    "test_felled_it_walks_once_it_has_got_up",
+]

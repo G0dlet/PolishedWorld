@@ -55,6 +55,11 @@ from world.skillcheck import opposed_against
 # The other four of `body.LOCATIONS` are limbs.
 VITAL = ("head", "chest", "abdomen")
 
+# The legs (DR11 (4)): a leg made useless by a Serious Wound, or that takes a
+# Major Wound, fells the body (`melee._leg_fells`), and a leg with any state
+# is ML15's term (`Character.physical_modifier`).
+LEGS = ("right_leg", "left_leg")
+
 # Where damage lands, besides a key of `body.LOCATIONS` (WO5): every
 # location at once (starvation, thirst; WN5, WN6), or one the hit location
 # table picks (pp. 144-145).
@@ -85,6 +90,10 @@ SEVERED_ENABLED = False
 # head or torso (*Entangle*, *Unarmed Combat*). The project's construction;
 # read in `Character.physical_modifier()`.
 VITAL_MAIMED_PENALTY = -20
+
+# DR11 (4): and a leg that is useless or maimed, the same figure -- ML15's
+# term, which so covers every location but an arm, whose loss GR22 gives.
+LEG_PENALTY = VITAL_MAIMED_PENALTY
 
 # A wound's unconsciousness (WN-T9; OQ-WN5's lines, Adam 2026-11-23). Room
 # lines name the body through `$You()`, as the collapse's do (world/fatigue.py).

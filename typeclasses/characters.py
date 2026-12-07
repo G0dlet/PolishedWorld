@@ -1170,15 +1170,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
           what `status` prints). No fatigue gauge, no term.
         - A maimed head, chest or abdomen (ML15): -20% for each, read from
           `wounds.states_of`, until surgery takes it (`wounds.cure_maimed`).
-          A limb gives nothing: a maimed arm is already useless (GR22), and
-          a leg waits for DR (OQ-ML1). *Severed* never lands on a vital
-          location.
+          *Severed* never lands on a vital location. And a leg (DR11 (4)):
+          -20% for each with a state -- *disabled* until its use is given
+          back, *maimed* or *severed* until surgery. An arm gives nothing:
+          it is already useless (GR22).
 
         The three add (Rest NP2), so an overloaded, debilitated character
-        rolls at -70, and each maimed vital location takes 20 more. Read live
-        at the moment of each roll and never stored, so the modifier follows
-        the load, the gauge and the body (a timed craft reads it when it
-        completes, not when it starts).
+        rolls at -70, and each maimed vital location or hurt leg takes 20
+        more. Read live at the moment of each roll and never stored, so the
+        modifier follows the load, the gauge and the body (a timed craft
+        reads it when it completes, not when it starts).
 
         The third term reaches the wound's Resilience test too, on purpose
         (ML15): a body with a maimed head stands worse against its next wound.
@@ -1197,8 +1198,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Returns:
             int: 0 when free, Fresh and unmaimed; otherwise the sum of
                 `encumbrance.OVERLOAD_PENALTY` (if past the limit), minus
-                the fatigue level's penalty, and
-                `wounds.VITAL_MAIMED_PENALTY` for each maimed vital location.
+                the fatigue level's penalty,
+                `wounds.VITAL_MAIMED_PENALTY` for each maimed vital location
+                and `wounds.LEG_PENALTY` for each leg with a state.
         """
         modifier = 0
         if self.encumbrance_state != encumbrance.FREE:
@@ -1209,6 +1211,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         states = wounds.states_of(self)
         maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
         modifier += wounds.VITAL_MAIMED_PENALTY * maimed
+        lame = sum(1 for key in wounds.LEGS if key in states)
+        modifier += wounds.LEG_PENALTY * lame
         return modifier
 
     # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
