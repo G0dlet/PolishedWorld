@@ -550,10 +550,10 @@ writes `Intent.leap`. `creature_turn._engage` hands `begin` the species'
 `leaps` (DRD5 (3): the turn reads it, and no body is asked); a character's
 `attack` never does. The first beat that acts reads the flag and writes it
 False, whatever that act is, and `turn_to` never writes it: one leap a
-fight, at the opening (DR11). It leaps when the target stands -- not
-helpless, not lying -- is under twice the attacker's SIZ, and the attacker
-has an Athletics (`_may_leap`); else the opening is the exchange, and the
-leap is spent.
+fight, at the opening (DR11). It leaps when it stands itself (OQ-DR11)
+and the target stands -- not helpless, not lying -- is under twice the
+attacker's SIZ, and the attacker has an Athletics (`_may_leap`); else the
+opening is the exchange, and the leap is spent.
 
 `leap` is a kind of exchange (DRD3), in one synchronous call (ML6): the
 attacker's Combat Action, None with none left; the defence (`_leap_defence`)
@@ -1950,11 +1950,14 @@ def _leap_defence(target):
 
 def _may_leap(attacker, target):
     """
-    Whether the opening is a leap (DR11 (1)): the target stands -- not
-    helpless, not lying -- and is under twice the attacker's SIZ, and the
-    attacker has an Athletics to leap with.
+    Whether the opening is a leap (DR11 (1)): the attacker stands -- a body
+    that lies bites from the ground, the leap spent (OQ-DR11; core p. 137:
+    creatures *leap upon their targets*, which none does from the ground)
+    -- and the target stands -- not helpless, not lying -- and is under
+    twice the attacker's SIZ, and the attacker has an Athletics to leap
+    with.
     """
-    if target.is_helpless() or lies(target):
+    if lies(attacker) or target.is_helpless() or lies(target):
         return False
     size, theirs = attacker.size_value(), target.size_value()
     if size is None or theirs is None or theirs >= 2 * size:

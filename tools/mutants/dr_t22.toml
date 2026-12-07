@@ -45,6 +45,7 @@ expect = [
     "test_a_target_that_lies_is_bitten_and_never_leapt_at_after",
     "test_a_target_of_twice_the_siz_is_bitten",
     "test_a_change_of_target_after_the_leap_is_no_new_opening",
+    "test_a_wolf_that_lies_bites_and_never_leaps_after",
 ]
 
 [[mutant]]
@@ -115,3 +116,24 @@ new = '''    old = intent.target
 expect = [
     "test_a_change_of_target_after_the_leap_is_no_new_opening",
 ]
+
+# OQ-DR11 (Dangerous Rooms Rev 26, decided by Adam 2026-12-07, built inside
+# DC4 before DR-T25): a creature that lies does not leap.
+#   DRM140 1 -- the attacker not asked: the wolf laid down after `begin`
+#          leaps at its first acting beat. Only the new test lays the wolf
+#          down; every other test's wolf stands.
+#   DRM114 now 5: the new test's second beat, the wolf standing again,
+#          finds the flag the mutant never writes, and leaps.
+# Run 2026-12-07 (sandbox; baseline 34 OK in 21 s): 5, 2, 2, 4, 1, 1 and 1
+# for DRM114-DRM118, DRM120 and DRM140, each as predicted -- DRM114's 5
+# predicted after a first count of 4 that missed the new test.
+
+[[mutant]]
+id = "DRM140"
+# The attacker not asked whether it lies.
+file = "world/melee.py"
+old = '''    if lies(attacker) or target.is_helpless() or lies(target):
+'''
+new = '''    if target.is_helpless() or lies(target):
+'''
+expect = "test_a_wolf_that_lies_bites_and_never_leaps_after"

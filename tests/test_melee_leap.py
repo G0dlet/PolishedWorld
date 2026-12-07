@@ -17,7 +17,9 @@ twice the creature's SIZ.
   style's value, no Evade's price and no wear; a club is no shield.
 - **TestWhoIsNotLeaptAt** -- a target of twice the SIZ, one under it, a
   target that lies at the opening (and none after it gets up), a
-  helpless one: the opening is a bite, and the leap is spent.
+  helpless one: the opening is a bite, and the leap is spent. A wolf
+  that lies at its opening bites too, and leaps none after it gets up
+  (OQ-DR11).
 - **TestOneAFight** -- a new fight leaps again; a change of target after
   the leap is not a new opening.
 - **TestTheLines** -- *The wolf leaps at you.* to the two alone; won,
@@ -269,6 +271,20 @@ class TestWhoIsNotLeaptAt(_Leap):
         self.exchange.assert_called_once_with(self.wolf, self.char2)
         self.now = START + 2 * CHAR_BEAT
         self.assertFalse(melee.lies(self.char2))                 # premise
+        self.act(marker, WON)
+        self.leapt.assert_not_called()
+
+    def test_a_wolf_that_lies_bites_and_never_leaps_after(self):
+        # DRM140: the attacker not asked (OQ-DR11).
+        marker = self.fight()
+        melee.fall(self.wolf)
+        self.assertTrue(melee.lies(self.wolf))                   # premise
+        self.act(marker, WON)
+        self.leapt.assert_not_called()
+        self.exchange.assert_called_once_with(self.wolf, self.char2)
+        self.assertFalse(melee.intent_of(self.wolf).leap)
+        self.now = START + 2 * WOLF_BEAT
+        self.assertFalse(melee.lies(self.wolf))                  # premise
         self.act(marker, WON)
         self.leapt.assert_not_called()
 
