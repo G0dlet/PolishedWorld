@@ -543,14 +543,16 @@ def _remember(creature, body):
 def _engage(creature, prey):
     """
     `creature` attacks `prey` (DR2, DR6 (2); DR-T17): `melee.begin`, the
-    Initiative the species', the room told by `BEGUN`. Asks nothing -- the
+    Initiative the species', the room told by `BEGUN`, and the species'
+    `leaps` handed on, so the fight opens with a leap (DR11 (1), DRD5 (3);
+    DR-T22). Asks nothing -- the
     caller chose `prey` through `choose_prey`, the guard asked -- and keeps
     `prey` among the bodies met when the slot is taken.
 
     Returns:
         object or None: the fight's marker, or None when none began.
     """
-    marker = melee.begin(creature, prey)
+    marker = melee.begin(creature, prey, leap=bool(creature.leaps))
     if marker is not None:
         _remember(creature, prey)
     return marker

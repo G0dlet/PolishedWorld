@@ -312,12 +312,13 @@ here: their states are not built. A body with both natural and worn armour
 
 THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
 -----------------------------------------------------
-    begin(attacker, target)    -> the slot's marker, or None
+    begin(attacker, target, leap=False)
+                               -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
     opening_wait(body)         -> seconds before the first blow, or None
     tactics_of(body)           -> GUARDED or AGGRESSIVE
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
-    intent_of(body)            -> Intent(marker, target), or None
+    intent_of(body)            -> Intent(marker, target, leap), or None
     attackers_of(target)       -> who attacks it, read from the room
 
 A fight is the attacker's timed action (CT6): the slot's key is "attack",
@@ -531,7 +532,42 @@ only, so a teleport and a death move it (DR10 (4)); the pursuit and the
 walk home ask it (`creature_turn`). `look` shows it in one line, `LIES`
 for a character and `LIES_IT` for a creature, unless the body already
 shows as lying senseless. Its sources in an exchange are *Stumble* and
-*Knockback* (DR-T21; step 9 of THE EXCHANGE).
+*Knockback* (DR-T21; step 9 of THE EXCHANGE); beside it, the leap (THE
+LEAP).
+
+THE LEAP (DR11 (1), DRD3, DRD7 (3); Dangerous Rooms DR-T22)
+-----------------------------------------------------------
+    leap(attacker, target)  -> Leap or None
+
+A fight that opens with a leap is begun so: `begin(..., leap=True)`, which
+writes `Intent.leap`. `creature_turn._engage` hands `begin` the species'
+`leaps` (DRD5 (3): the turn reads it, and no body is asked); a character's
+`attack` never does. The first beat that acts reads the flag and writes it
+False, whatever that act is, and `turn_to` never writes it: one leap a
+fight, at the opening (DR11). It leaps when the target stands -- not
+helpless, not lying -- is under twice the attacker's SIZ, and the attacker
+has an Athletics (`_may_leap`); else the opening is the exchange, and the
+leap is spent.
+
+`leap` is a kind of exchange (DRD3), in one synchronous call (ML6): the
+attacker's Combat Action, None with none left; the defence (`_leap_defence`)
+-- no Combat Action left, NONE, and the Athletics is rolled alone; a ready
+shield, one the style holds and `_is_type` calls a usable shield, PARRY,
+with the style's value; else EVADE, which pays Evade's price, a beat's put
+off (ML12); HB3's surprise; the blow's `modifiers` with no weapon and the
+shield as the parry; then `opposed_check`, Athletics against Evade or the
+style (core p. 137). Won -- the attacker the winner, a stalemate not --
+the target lies through `fall(target, 1D3, quiet=True)`: 1 + 1D3 Combat
+Actions and beats (`_leap_die`; DR10 (3)). No damage, no door, and nothing
+worn: a parrying item is worn by a blow that lands (ML13), and none does.
+An Evade or a shield that won teaches its skill (ML20); the attacker,
+a creature, learns nothing. The book's quadruped that may use its
+Athletics is not built: prey is a character (DR4).
+
+`_say_leap` says `LEAPS` to the two alone, then, won, `DOWN_UNDER` to the
+target and `FELL` to the rest of the room; lost or parried, `KEEP_FEET` to
+the target alone (DRD7 (3); ML5: only the fall changes what others can do);
+then the lesson.
 
 NOT HERE YET
 ------------
@@ -1195,6 +1231,11 @@ def _wound_die(sides):
     return randint(1, sides)
 
 
+def _leap_die(sides):
+    """The leap's own die, its 1D3 (core p. 137; DR-T22). Tests patch this."""
+    return randint(1, sides)
+
+
 def _has_pool(fumbled):
     """A body with a pool, and so a beat (`beat_seconds` is None without one)."""
     return pool_size(fumbled.body) > 0
@@ -1793,6 +1834,115 @@ def exchange(attacker, defender):
                     tuple(fell), knockback)
 
 
+# -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
+
+class Leap(NamedTuple):
+    """
+    One leap (core p. 137; DR11 (1)), and what the lines are written from:
+    see THE LEAP in the module docstring.
+    """
+
+    defence: str
+    shield: object
+    modifiers: Modifiers
+    attack: dict
+    defended: dict | None
+    won: bool
+    extra: int
+    fell: bool
+    defender_improved: dict | None
+
+
+def _ready_shield(held):
+    """
+    A ready shield (core p. 137): the style's main item or second hand, when
+    `_is_type` calls it a usable shield; None for a body with no style,
+    which has nothing to parry with, or no shield in the style's hands.
+    """
+    if held.style is None:
+        return None
+    return next((obj for obj in (held.main, held.second)
+                 if obj is not None and _is_type(obj, _SHIELD)), None)
+
+
+def _leap_defence(target):
+    """
+    The defence a leap meets, as `(defence, shield, style)`: NONE with no
+    Combat Action left; PARRY with a ready shield, rolled with the style;
+    else EVADE. PARRY and EVADE have spent their Combat Action. A helpless
+    body and one that lies are never leapt at (`_may_leap`).
+    """
+    held = fighting_with(target)
+    shield = _ready_shield(held)
+    if not spend(target):
+        return NONE, None, None
+    if shield is not None:
+        return PARRY, shield, held.style
+    return EVADE, None, None
+
+
+def _may_leap(attacker, target):
+    """
+    Whether the opening is a leap (DR11 (1)): the target stands -- not
+    helpless, not lying -- and is under twice the attacker's SIZ, and the
+    attacker has an Athletics to leap with.
+    """
+    if target.is_helpless() or lies(target):
+        return False
+    size, theirs = attacker.size_value(), target.size_value()
+    if size is None or theirs is None or theirs >= 2 * size:
+        return False
+    return attacker.athletics_value() is not None
+
+
+def leap(attacker, target):
+    """
+    One leap at the opening of a fight (core p. 137; DR11 (1)), resolved in
+    one synchronous call (ML6). Asks nothing of whether it may: `_beat`
+    asks `_may_leap` first.
+
+    Args:
+        attacker (Object): who leaps, a creature whose species leaps.
+        target (Object): who is leapt at.
+
+    Returns:
+        Leap or None: None, and nothing written, when the attacker has no
+            Combat Action left; else the record the lines are written from.
+    """
+    if not spend(attacker):
+        return None
+    room = attacker.location
+    defence, shield, style = _leap_defence(target)
+    # HB3, CT6: a body caught at a chore, before the modifiers.
+    _surprise(target, defence)
+    mods = modifiers(attacker, target, None, shield)
+    athletics = attacker.athletics_value()
+    defended = None
+    if defence == NONE:
+        attack = skillcheck.skill_check(athletics, mods.attack)
+        won = attack["success"]
+        winner = skillcheck.ATTACKER if won else None
+    else:
+        value = target.evade_value() if defence == EVADE else _skill_value(target, style)
+        contest = skillcheck.opposed_check(athletics, value, mods.attack, mods.defence)
+        attack, defended, winner = contest["attacker"], contest["defender"], contest["winner"]
+        won = winner == skillcheck.ATTACKER
+    attacker.note_fought()
+    target.note_fought()
+    # Evade's price, won, lost or a stalemate (core p. 136; ML12).
+    if defence == EVADE:
+        _put_off(target, 1)
+    defender_improved = None
+    if winner == skillcheck.DEFENDER:
+        defender_improved = target.attempt_skill_improvement(
+            _EVADE if defence == EVADE else style, defended)
+    extra, fell = 0, False
+    if won and target.pk and target.location == room:
+        extra = _leap_die(3)
+        fell = _felled(target, extra)
+    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved)
+
+
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
 
 # ML3: the Initiative's scale and the opening wait's floor, calibration
@@ -1837,6 +1987,12 @@ STILL_DOWN = "You are still on the ground."
 LIES = "{name} lies on the ground."
 LIES_IT = "It lies on the ground."
 
+# The leap's lines (DRD7 (3); Dangerous Rooms DR-T22): the leap to the two
+# alone, then the target's own line; the room hears `FELL` and nothing else.
+LEAPS = "$You(attacker) $conj(leap) at $you(target)."
+DOWN_UNDER = "You go down under it."
+KEEP_FEET = "You keep your feet."
+
 # The exchange's lines (ML5, TR3; ML-T15's STOPP 0): three whole lines to
 # the two, and a hit as an opening and an ending. No number, no game word,
 # no item and no place (Tone Guide §5, §7). The blow's own words go in the
@@ -1870,10 +2026,13 @@ class Intent:
     The attacker's intent (ML8, MLD7): the slot's marker and the target. It
     counts only while the slot holds the same marker; `intent_of` reads it.
     A change of target writes `target` and nothing else (`turn_to`).
+    `leap`: the fight opens with a leap, until its first act (DR11 (1);
+    Dangerous Rooms DR-T22).
     """
 
     marker: object
     target: object
+    leap: bool = False
 
 
 def intent_of(body):
@@ -2148,7 +2307,7 @@ def _announce_stopping(char):
                                    mapping={"attacker": names.InSentence(char)})
 
 
-def begin(attacker, target):
+def begin(attacker, target, leap=False):
     """
     Begin a fight (CT1, CT3, MLD2): roll the Initiative, take the slot, and
     then write the intent, the attacker's stamp and the room's line. Asks
@@ -2157,6 +2316,8 @@ def begin(attacker, target):
     Args:
         attacker (Object): a character or a creature.
         target (Object): what it attacks.
+        leap (bool): the fight opens with a leap (DR11 (1); DR-T22):
+            `creature_turn._engage` hands the species' answer.
 
     Returns:
         object or None: the slot's marker; None when `start` refused, and
@@ -2177,7 +2338,7 @@ def begin(attacker, target):
         label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
     if marker is None:
         return None
-    setattr(attacker.ndb, _INTENT, Intent(marker, target))
+    setattr(attacker.ndb, _INTENT, Intent(marker, target, leap))
     attacker.note_fought()
     if attacker.location:
         attacker.location.msg_contents(
@@ -2370,6 +2531,28 @@ def _say(attacker, defender, record, room):
             _lesson(defender, wound["test"].get("improved"))
 
 
+def _say_leap(attacker, target, record, room):
+    """
+    The leap's lines (DRD7 (3); DR-T22): `LEAPS` to the two alone; won,
+    `DOWN_UNDER` to the target and `FELL` to the rest of the room; lost or
+    parried, `KEEP_FEET` to the target alone; then the target's lesson
+    (ML20). `room` is the leap's, read before it.
+    """
+    if room is not None:
+        both = {"attacker": names.InSentence(attacker), "target": names.InSentence(target)}
+        room.msg_contents(
+            LEAPS, from_obj=attacker, mapping=both,
+            exclude=[obj for obj in room.contents if obj != attacker and obj != target])
+    if record.fell:
+        target.msg(DOWN_UNDER)
+        if room is not None:
+            room.msg_contents(FELL, from_obj=target, exclude=[target],
+                              mapping={"body": names.InSentence(target)})
+    else:
+        target.msg(KEEP_FEET)
+    _lesson(target, record.defender_improved)
+
+
 def _over(char, marker):
     """
     The fight is over (DRD3, MLD8): the slot cleared first, then the body
@@ -2402,6 +2585,9 @@ def _beat(char, marker):
     MLD8's form; DR5, DR-T17): a character keeps its target, a creature
     chooses again. Another body is turned to (`turn_to`); none ends the
     fight, the room told.
+
+    The first beat that acts reads the intent's `leap` and writes it False:
+    a leap when `_may_leap` allows it, else the exchange (DR11 (1); DR-T22).
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -2438,9 +2624,15 @@ def _beat(char, marker):
     if _may_attack(char):
         try:
             room = char.location
-            result = exchange(char, target)
-            if result is not None:
-                _say(char, target, result, room)
+            opening, intent.leap = intent.leap, False
+            if opening and _may_leap(char, target):
+                record = leap(char, target)
+                if record is not None:
+                    _say_leap(char, target, record, room)
+            else:
+                result = exchange(char, target)
+                if result is not None:
+                    _say(char, target, result, room)
         except Exception:
             logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
             _end(char, marker, BROKEN_OFF)

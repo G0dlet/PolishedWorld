@@ -895,7 +895,7 @@ class TestImprovableSkillsSet(EvenniaTest):
 
 class TestImprovementCallSiteCensus(EvenniaTest):
     """
-    E.2 (T2.1): `attempt_skill_improvement` has exactly eleven call sites.
+    E.2 (T2.1): `attempt_skill_improvement` has exactly twelve call sites.
     The seventh is First Aid's (Healing HL-T9, HL6), which passes the
     default `meaningful`: the test is at +0, costs a bandage and minutes, and
     a location takes one won test until it is whole -- never routine. The
@@ -907,13 +907,16 @@ class TestImprovementCallSiteCensus(EvenniaTest):
     30-second gate per skill is the rate. The eleventh is the wound's
     Resilience test (WN8), which passes it: each test costs a Serious or
     Major Wound. When PvP opens, two players could teach each other at that
-    rate -- PV's question, not this census's.
+    rate -- PV's question, not this census's. The twelfth is the leap's
+    defence (Dangerous Rooms DR-T22, DR11 (1)): an Evade or a ready shield
+    that won against a creature's leap, which passes the default as the
+    exchange's defence does -- a leap comes once a fight.
 
     The docstring once said "both live call sites" while there were six
     (lesson 191: count the calls, do not trust the prose). Two shapes are
     counted, by ast rather than grep: a direct `.attempt_skill_improvement(`
     call, and do_craft's `getattr(crafter, "attempt_skill_improvement", ...)`
-    lookup. A twelfth site must be added here on purpose, with a decision about
+    lookup. A thirteenth site must be added here on purpose, with a decision about
     `meaningful` (Skill Progression decomp section 7 E.3, Trivial Work TD5).
     """
 
@@ -923,7 +926,8 @@ class TestImprovementCallSiteCensus(EvenniaTest):
         "commands/repair_commands.py": 1,     # repair
         "world/crafting_base.py": 1,          # craft (do_craft)
         "world/treatment.py": 2,              # first_aid (HL-T9), surgery (HL-T12a)
-        "world/melee.py": 2,                  # the attack, the defence (ML20; ML-T13b)
+        "world/melee.py": 3,                  # the attack, the defence (ML20; ML-T13b),
+                                              # the leap's defence (DR-T22)
         "world/wounds.py": 1,                 # resilience_test (WN8; ML-T13b)
     }
 
@@ -945,7 +949,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 count += 1
         return count
 
-    def test_eleven_call_sites_in_the_game_code(self):
+    def test_twelve_call_sites_in_the_game_code(self):
         root = Path(__file__).resolve().parent.parent
         found = {}
         for package in ("commands", "server", "typeclasses", "web", "world"):
@@ -954,7 +958,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 if n:
                     found[path.relative_to(root).as_posix()] = n
         self.assertEqual(found, self.EXPECTED)
-        self.assertEqual(sum(found.values()), 11)
+        self.assertEqual(sum(found.values()), 12)
 
 
 class TestImproveIsLogged(ActivityLogMixin, EvenniaTest):

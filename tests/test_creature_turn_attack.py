@@ -30,7 +30,9 @@ when a Hero Point is spent on* Glancing Blow):
 `_Prey`'s fixture: a wolf from the prototype in room1 with no hook, every
 character puppeted; the slot's, the beat's and the look's `delay` patched
 and each call fired by hand. `_Beat`'s rabbit lies in room1 too, unstamped,
-and is no prey.
+and is no prey. A fight begun through `_engage` opens with the wolf's leap
+(Dangerous Rooms DR-T22, tests/test_melee_leap.py); a test of the bite at
+the first beat spends it first (`leap_spent`).
 
 Red before green: against `5ef2cbf` the wait falls due and nothing begins
 -- the fight stops at the warning.
@@ -113,6 +115,10 @@ class _Attack(_Prey):
         self.assertIs(self.fall_due(), self.char1)
         return self.first_beat()[1]
 
+    def leap_spent(self):
+        """The opening's leap spent (DR-T22): the wolf's next act is the bite."""
+        melee.intent_of(self.wolf).leap = False
+
 
 class TestTheAttackBegins(_Attack):
 
@@ -181,6 +187,7 @@ class TestTheFight(_Attack):
         self.char1.stats.int.base = 18
         self.assertEqual(melee.pool_size(self.char1), 3)        # premise: 1.67 s
         marker = self.fighting()
+        self.leap_spent()
         self.beat(marker, d100=(90, 90))
         self.assertEqual(self.seen[self.char1], ["The wolf bites at you and misses."])
         seconds, callback, wolf, again = self.wolf_beats()[-1]
@@ -205,6 +212,7 @@ class TestTheFight(_Attack):
         self.hold(self.char1, "club")
         self.hold(self.char1, "target_shield", hand="left")
         marker = self.fighting()
+        self.leap_spent()
         self.beat(marker, d100=(30, 20), dice=(4,))
         self.assertEqual(self.seen[self.char1][0],
                          "You catch the wolf's bite and turn it aside.")
@@ -217,6 +225,7 @@ class TestTheTurn(_Attack):
         self.marker = self.fighting()
 
     def test_the_prey_falls_and_the_wolf_turns_to_one_that_stands(self):
+        self.leap_spent()
         self.walk_in(self.char2)
         self.char1.db.collapsed = True
         spy = self.beat(self.marker, exchange=melee.Exchange(**_quiet()))
@@ -263,6 +272,7 @@ class TestTheTurn(_Attack):
         self.assertEqual(len(self.look_calls(self.room1)), 2)
 
     def test_the_prey_dies_and_the_intent_is_gone(self):
+        self.leap_spent()
         record = melee.Exchange(**{**_quiet(), "hit": True, "outcome": {"dies": True}})
         self.beat(self.marker, exchange=record)
         self.assertIsNone(melee.intent_of(self.wolf))
@@ -300,6 +310,7 @@ class TestTheTurn(_Attack):
     def test_a_fallen_body_fought_before_is_not_warned_again(self):
         # DR-T17's in-game check: char1 falls, the wolf turns to char2 and
         # kills it; alone with char1 it bites on, with no second warning.
+        self.leap_spent()
         self.walk_in(self.char2)
         self.char1.db.collapsed = True
         self.beat(self.marker, exchange=melee.Exchange(**_quiet()))
@@ -374,6 +385,7 @@ class TestTheGlancingLine(_Attack):
         self.char1.db.body_damage = {"head": head}                # a Serious Wound
         self.assertLessEqual(head, 8)                           # premise: 8 makes it Major
         marker = self.fighting()
+        self.leap_spent()
         with self.dice(d100=(30, 95, 90, 90), dice=(8,), where=20):
             melee._beat(self.wolf, marker)
         self.assertEqual(hero_points.points(self.char1), 0)

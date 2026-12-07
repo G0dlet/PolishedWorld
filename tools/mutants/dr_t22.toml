@@ -1,0 +1,117 @@
+# DR-T22 -- the leap (Dangerous Rooms Decomposition §9; DR11 (1), DRD7 (3)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t22.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run against the tests as
+# written (lessons 567, 644). The wolf is SIZ 10 with Athletics 80 and a pool
+# of 2; char2 SIZ 12, Evade 40, a pool of 2. DRM119 (a leap by a lame
+# creature) is not here: the lame state is DR-T23's, whose DRM123 holds it
+# (DR-T22's STOPP 0, point 8), and the number is left unused.
+#   DRM114 4 -- a leap at every opening beat: the flag is read and never
+#          written. The second beat leaps; a target that got up is leapt at;
+#          the bite at twice the SIZ leaves the flag set; and a change of
+#          target finds it set.
+#   DRM115 1 -- damage dealt: a point through the target's door when the
+#          leap is won. Only the test that mocks the door reads it; a point
+#          to the chest is a minor wound and says nothing.
+#   DRM116 2 -- no Combat Action spent: the wolf keeps its two, and a wolf
+#          with none left leaps all the same.
+#   DRM117 4 -- the shield not read: the three shield tests and the style's
+#          lesson. The parried line holds: an Evade that won says the same.
+#   DRM118 1 -- the 1D3 not added: the stamp at one beat. The combat actions'
+#          test holds: Evade's one and the fall's one leave none either way.
+#   DRM120 1 -- a leap after a change of target in one fight: `turn_to`
+#          writes the flag again.
+#
+# First run (2026-12-07, baseline 33 OK in 16 s): DRM114 killed by 3, not 4 --
+# the first-and-second test won its leap, so char2 still lay at the second
+# beat and `_may_leap` refused the leap the mutant allowed; the test now loses
+# its leap, and 4 are predicted again. DRM115 killed by 2, not 1 -- the point
+# through the door spoke to char2 (`test_won`), which the prediction said it
+# would not; the lines test is added to its expectation. The others as
+# predicted: 2, 4, 1 and 1.
+
+modules = ["tests.test_melee_leap"]
+
+[[mutant]]
+id = "DRM114"
+file = "world/melee.py"
+old = '''            opening, intent.leap = intent.leap, False
+'''
+new = '''            opening = intent.leap
+'''
+expect = [
+    "test_the_first_act_is_the_leap_and_the_second_a_bite",
+    "test_a_target_that_lies_is_bitten_and_never_leapt_at_after",
+    "test_a_target_of_twice_the_siz_is_bitten",
+    "test_a_change_of_target_after_the_leap_is_no_new_opening",
+]
+
+[[mutant]]
+id = "DRM115"
+file = "world/melee.py"
+old = '''    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved)
+'''
+new = '''    if won:
+        target.apply_health_damage(1, location="chest", source=attacker, made=attack)
+    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved)
+'''
+expect = [
+    "test_no_damage",
+    "test_won",
+]
+
+[[mutant]]
+id = "DRM116"
+file = "world/melee.py"
+old = '''    if not spend(attacker):
+        return None
+    room = attacker.location
+    defence, shield, style = _leap_defence(target)
+'''
+new = '''    room = attacker.location
+    defence, shield, style = _leap_defence(target)
+'''
+expect = [
+    "test_the_leap_spends_one_combat_action",
+    "test_a_wolf_with_no_combat_action_left_does_not_leap",
+]
+
+[[mutant]]
+id = "DRM117"
+file = "world/melee.py"
+old = '''    return next((obj for obj in (held.main, held.second)
+'''
+new = '''    return None and next((obj for obj in (held.main, held.second)
+'''
+expect = [
+    "test_a_ready_shield_parries_in_evades_place",
+    "test_the_shield_parries_with_its_styles_value",
+    "test_a_shield_that_fails_lets_the_target_fall",
+    "test_a_shield_that_won_teaches_its_style",
+]
+
+[[mutant]]
+id = "DRM118"
+file = "world/melee.py"
+old = '''        fell = _felled(target, extra)
+'''
+new = '''        fell = _felled(target, 0)
+'''
+expect = [
+    "test_won_the_target_lies_for_one_and_the_die",
+]
+
+[[mutant]]
+id = "DRM120"
+file = "world/melee.py"
+old = '''    old = intent.target
+    intent.target = target
+'''
+new = '''    old = intent.target
+    intent.target = target
+    intent.leap = True
+'''
+expect = [
+    "test_a_change_of_target_after_the_leap_is_no_new_opening",
+]
