@@ -54,6 +54,8 @@ READERS = (
     "note_fought",
     "attempt_skill_improvement",
     "rolls_fumble_table",
+    "athletics_value",
+    "size_value",
 )
 
 

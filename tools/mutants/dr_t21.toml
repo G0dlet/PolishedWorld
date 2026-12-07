@@ -1,0 +1,85 @@
+# DR-T21 -- what fells a body: *Stumble* and *Knockback* (Dangerous Rooms
+# Decomposition §9; DR10 (5), (6)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t21.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run against the tests as
+# written (lessons 567, 644). char1 and char2 are both SIZ 12 unless a test
+# says otherwise; the wolf is SIZ 10.
+#   DRM109 1 -- the damage after the parry. Only the parried blow has a
+#          parry: 13 less 13 calls no test, and its record has none.
+#   DRM110 2 -- `>=` for `>`. Damage equal to char2's SIZ tests and falls;
+#          the wolf struck for 10 tests. Every other blow is over or under.
+#   DRM111 3 -- the attacker's SIZ. char1 at SIZ 20 calls nothing for 13;
+#          the wolf's two blows of 11 are under char1's 12. Elsewhere the
+#          two SIZ are the same, or no test is called either way (the
+#          rabbit's 5, the wolf's 10).
+#   DRM112 3 -- a fall with the test won. The test won keeps its feet, the
+#          wolf's won test, and the line for a test won (*goes down* said).
+#   DRM113 2 -- *Stumble* felling the other body, the attacker's loop. The
+#          fumbled attack (char1 stands), and the body that lies forfeiting
+#          again (char2's forfeit). The line's test holds: the record still
+#          names char1, who stood, and `_say` reads the record.
+
+modules = ["tests.test_melee_knockback"]
+
+[[mutant]]
+id = "DRM109"
+file = "world/melee.py"
+old = '''            and _knockback_due(rolled, defender.size_value())):
+'''
+new = '''            and _knockback_due(rolled - parried, defender.size_value())):
+'''
+expect = [
+    "test_the_damage_as_rolled_before_the_parry",
+]
+
+[[mutant]]
+id = "DRM110"
+file = "world/melee.py"
+old = '''    return size is not None and rolled > size
+'''
+new = '''    return size is not None and rolled >= size
+'''
+expect = [
+    "test_equal_to_the_siz_calls_no_test",
+    "test_its_siz_is_ten",
+]
+
+[[mutant]]
+id = "DRM111"
+file = "world/melee.py"
+old = '''            and _knockback_due(rolled, defender.size_value())):
+'''
+new = '''            and _knockback_due(rolled, attacker.size_value())):
+'''
+expect = [
+    "test_the_defenders_siz_and_not_the_attackers",
+    "test_its_athletics_lost_it_falls",
+    "test_its_athletics_won_it_stands",
+]
+
+[[mutant]]
+id = "DRM112"
+file = "world/melee.py"
+old = '''            if not knockback["success"] and _felled(defender, 0):
+'''
+new = '''            if _felled(defender, 0):
+'''
+expect = [
+    "test_the_test_won_keeps_its_feet",
+    "test_its_athletics_won_it_stands",
+    "test_no_line_for_the_test_won",
+]
+
+[[mutant]]
+id = "DRM113"
+file = "world/melee.py"
+old = '''        if _stands_here(attacker, room, attacker_died) and _felled(attacker, extra):
+'''
+new = '''        if _stands_here(attacker, room, attacker_died) and _felled(defender, extra):
+'''
+expect = [
+    "test_a_fumbled_attack_lays_the_fumbler_down",
+    "test_a_body_that_lies_forfeits_again_in_silence",
+]

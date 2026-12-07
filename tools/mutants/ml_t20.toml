@@ -32,6 +32,13 @@
 # 120); MLM92 by seven, ML-T22's Doomed (a dropped club strikes unarmed) and
 # ML-T21's two among them; the rest as before.
 
+# Dangerous Rooms DR-T21: Stumble is built, so no row is unbuilt and ML9's
+# rule is held on Stumble's row planted unbuilt (`unbuilt`); Stumble is taken
+# with its 1D3, which MLM89 leaves as it is, and the guard's test rolls Lose
+# Armour's 15, which cannot apply and which MLM89 rolls again too. MLM89 is
+# predicted killed by one, the planted row; MLM90-MLM94 as before (2, 3, 7,
+# 2, 1).
+
 modules = ["tests.test_melee_fumbles"]
 
 [[mutant]]
@@ -46,9 +53,7 @@ new = '''        if row.apply is not None and not row.applies(fumbled):
         done = row.apply and row.apply(fumbled)
 '''
 expect = [
-    "test_stumble_is_rolled_again",
     "test_every_row_not_built_is_rolled_again",
-    "test_the_guard_keeps_what_was_done",
 ]
 
 [[mutant]]

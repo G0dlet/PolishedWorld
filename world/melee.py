@@ -21,6 +21,8 @@ CE9 gave them `apply_health_damage`:
     combat_actions_max()  -> the body's own pool, without a shield's one
     is_helpless()         -> collapsed or senseless, read without waking
     physical_modifier()   -> the roll's physical penalty; 0 for a creature
+    athletics_value()     -> Athletics %, or None: no *Knockback* (DR-T21)
+    size_value()          -> SIZ, read for *Knockback* (DR-T21)
     note_fought()         -> the stamp (ML13); nothing on a creature
     attempt_skill_improvement(skill_key, outcome, meaningful=True)
                           -> the improvement's gate; None on a creature
@@ -231,6 +233,20 @@ tests/test_melee_census.py). In this order:
    Serious Wound from a fumble too, since the book's rule is the wound's.
    The die is the wound's own, `_wound_die`. Nothing for a blow that
    kills or a body gone from the room. The other keys wait for DR.
+9. Then what fells a body (DR10 (5), (6); Dangerous Rooms DR-T21), after
+   every door as `_shaken`'s writes are, so a blow that kills lays no new
+   life down: each *Stumble* the tables gave, the attacker's then the
+   defender's, and last *Knockback* -- a hit whose damage as rolled, before
+   the parry and the armour (`rolled`), is more than the defender's
+   `size_value()` calls for its Athletics, `skill_check` on
+   `athletics_value()` with its whole `physical_modifier()`, and a test lost
+   lays it down, `fall` with nothing extra. Nothing for a body the doors
+   killed, one gone from the room or a helpless one; no test for a body
+   that already lies, which has nothing to fall from, nor for one with no
+   Athletics. The test teaches nothing, as the awake and collapse tests do
+   not: it befalls the body. Not for a blow on oneself (*Hit Ally*), a
+   fumble's row and no attack. No metres (DR10 (6)). Each `fall` is quiet;
+   the record names who went down and `_say` tells the room.
 
 `Exchange` is the record the lines are chosen from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
@@ -243,7 +259,10 @@ is the wound module's (WN8), in the door's answer, under each wound's
 the order taken, `()` by default; then `attacker_fumbles` and
 `defender_fumbles`, the words each body's table gave, `()` by default;
 then `attacker_blows` and `defender_blows`, each body's `SelfBlow`s, one
-for each *Hit Ally* in its words, `()` by default.
+for each *Hit Ally* in its words, `()` by default; then `fell`, the bodies
+the exchange laid down that stood, in order, `()` by default, and
+`knockback`, the defender's Athletics test, or None when none was called
+for (DR-T21).
 
 THE MANOEUVRES (ML4, CM1, MLD4, MLD5; ML-T18)
 ---------------------------------------------
@@ -456,8 +475,14 @@ rest is dropped and logged.
                       exchange's room. No manoeuvre, parry or wear. The day
                       PV1 opens, the row needs its ally, which is not
                       built: it is rolled again
-    Stumble           not built until Dangerous Rooms DR-T21 lays the
-                      body down with `fall` (DR10 (5))
+    Stumble           the body laid down, 1 + 1D3 Combat Actions and
+                      beats (`fall`, DR10 (3), (5); DR-T21). The 1D3 is
+                      rolled when the row is taken, on the fumble's own
+                      die, and is the row's answer; the fall is written
+                      by `exchange` after every door (step 9). It applies
+                      to every fumble, an Evade's too, and to a body that
+                      lies, which forfeits again. No line of its own:
+                      `FELL`, from the record, to the room
 
 Drop Weapon and Damage Weapon ask for the item still in the hand and
 usable, so in a *Doomed* a dropped item is not struck and a broken one not
@@ -478,7 +503,7 @@ Unarmed. A fumble teaches nothing.
 
 THE PRONE STATE (DR10, DRD7 (3); Dangerous Rooms DR-T20)
 ---------------------------------------------------------
-    fall(body, extra=0)    the stamp's one writer
+    fall(body, extra=0, quiet=False)    the stamp's one writer
     lies(body)             -> bool, read and nothing written
 
 A body lies until a time, `ndb.melee_prone_until`, on `_now()`'s clock:
@@ -492,7 +517,9 @@ core p. 127) and the `extra` a source forfeits (*forfeit 1D3*, DR10 (3)),
 round a beat, a pool of one's (ROUND_SECONDS). The later time wins, as
 the hold's does: a fall while lying takes its Combat Action again and
 moves the time only when its own is later. The room is told the fall,
-`FELL`, only when the body stood; and a delayed call, `_got_up`, tells it
+`FELL`, only when the body stood and the caller is not `quiet` -- an
+exchange is, and `_say` says it after the exchange's own line (DR-T21);
+and a delayed call, `_got_up`, tells it
 the body getting up, `ROSE`, at the stamp's time -- if the stamp still
 holds that time, the body is still in a room and not helpless. A read
 says nothing. There is no command: the body gets up by itself (CT1).
@@ -503,8 +530,8 @@ in `_defence`; no walk out of the room -- `Character.at_pre_move` says
 only, so a teleport and a death move it (DR10 (4)); the pursuit and the
 walk home ask it (`creature_turn`). `look` shows it in one line, `LIES`
 for a character and `LIES_IT` for a creature, unless the body already
-shows as lying senseless. The sources are DR-T21's; `py` lays a body
-down meanwhile.
+shows as lying senseless. Its sources in an exchange are *Stumble* and
+*Knockback* (DR-T21; step 9 of THE EXCHANGE).
 
 NOT HERE YET
 ------------
@@ -1100,9 +1127,10 @@ HIT_SELF_GLANCES = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler
 GIVES_WAY = "The {item} cracks and gives way."
 
 # A guard, not a rule: the most dice one fumble may roll on the table, every
-# roll again and every roll inside *Unlucky* and *Doomed* counted. Twelve
-# faces in twenty are rolled again today, so a hundred misses in a row come
-# about once in 10^16 fumbles; the guard is for a die patched to one face.
+# roll again and every roll inside *Unlucky* and *Doomed* counted. At most
+# fourteen faces in twenty are rolled again today -- a body with no pool,
+# nothing in the hand and no armour -- so a hundred misses in a row come
+# about once in 10^15 fumbles; the guard is for a die patched to one face.
 FUMBLE_ROLLS = 100
 
 
@@ -1211,6 +1239,20 @@ def _damage_weapon(fumbled):
     gear.damage_weapon(fumbled.item, _weapon_damage(striking), ignore_ap=True)
 
 
+def _always(fumbled):
+    """*Stumble* applies to every fumble, a body that lies among them (DR-T21)."""
+    return True
+
+
+def _stumble(fumbled):
+    """
+    *Stumble* (core p. 130; DR10 (5); DR-T21): the 1D3 Combat Actions the
+    row forfeits, rolled now in the table's order, as its answer. The fall
+    is `exchange`'s, after every door (ML6).
+    """
+    return _fumble_die(3)
+
+
 def _wears_armour(fumbled):
     """*Lose Armour* applies: a piece on some Hit Location (MLD1)."""
     return any(gear.armour_piece_at(fumbled.body, where) for where in LOCATIONS)
@@ -1263,7 +1305,7 @@ FUMBLES = (
     FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
     FumbleRow(LOSE_BALANCE, 7, 9, 0, _has_pool, _lose_balance, OFF_BALANCE, False),
     FumbleRow(DAMAGE_WEAPON, 10, 12, 0, _in_hand, _damage_weapon, JARRED, False),
-    FumbleRow(STUMBLE, 13, 14, 0, None, None, None, False),
+    FumbleRow(STUMBLE, 13, 14, 0, _always, _stumble, None, False),
     FumbleRow(LOSE_ARMOUR, 15, 16, 0, _wears_armour, _lose_armour, LOOSENED, False),
     FumbleRow(HIT_ALLY, 17, 18, 0, _hits_self, _hit_self, HIT_SELF, True),
     FumbleRow(UNLUCKY, 19, 19, 2, None, None, None, False),
@@ -1293,7 +1335,8 @@ def _roll_fumble(fumbled):
         tuple: `(words, blows)` -- the words rolled and carried out, in
             order, *unlucky* and *doomed* among them; and what the rows
             carried out answered, in order: a `SelfBlow` for each *Hit
-            Ally*, whose door is the caller's (ML6).
+            Ally*, whose door is the caller's (ML6), and the 1D3 for each
+            *Stumble*, whose fall is the caller's (DR-T21).
     """
     if not fumbled.body.rolls_fumble_table():
         return (), ()
@@ -1387,6 +1430,49 @@ class Exchange(NamedTuple):
     defender_fumbles: tuple = ()
     attacker_blows: tuple = ()
     defender_blows: tuple = ()
+    fell: tuple = ()
+    knockback: dict | None = None
+
+
+def _sorted(words, answers):
+    """
+    A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and the
+    1D3 of *Stumble*, each in order, read off the words, which name every
+    row that answered.
+    """
+    blows, stumbles = [], []
+    answering = [word for word in words if word in (HIT_ALLY, STUMBLE)]
+    for word, answer in zip(answering, answers):
+        (blows if word == HIT_ALLY else stumbles).append(answer)
+    return tuple(blows), tuple(stumbles)
+
+
+def _knockback_due(rolled, size):
+    """
+    *Knockback* is called for (core p. 137; DR10 (6)): the damage as rolled
+    is more than the SIZ. None for a SIZ is no call.
+    """
+    return size is not None and rolled > size
+
+
+def _stands_here(body, room, died):
+    """A body that may still fall: not killed by a door, in the room, not helpless."""
+    return not died and body.pk and body.location == room and not body.is_helpless()
+
+
+def _dies(outcomes):
+    """Whether any door's answer among `outcomes` is a death."""
+    return any(outcome and outcome.get("dies") for outcome in outcomes)
+
+
+def _felled(body, extra):
+    """
+    Lay a body down, quietly (DR-T21): `fall`, and whether it stood, so that
+    `_say` tells the room. A body that lay already forfeits again in silence.
+    """
+    stood = not lies(body)
+    fall(body, extra, quiet=True)
+    return stood
 
 
 def _skill_value(body, style, weapon=None):
@@ -1645,12 +1731,15 @@ def exchange(attacker, defender):
     # ML9: a fumbled roll rolls the table, the attacker's first; its rows
     # write the hold and the pool, before the door (ML6).
     attacker_fumbles = defender_fumbles = attacker_blows = defender_blows = ()
+    attacker_stumbles = defender_stumbles = ()
     if attack is not None and attack["result"] == skillcheck.FUMBLE:
-        attacker_fumbles, attacker_blows = _roll_fumble(_Fumbled(
+        attacker_fumbles, answers = _roll_fumble(_Fumbled(
             attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
+        attacker_blows, attacker_stumbles = _sorted(attacker_fumbles, answers)
     if defended is not None and defended["result"] == skillcheck.FUMBLE:
-        defender_fumbles, defender_blows = _roll_fumble(
+        defender_fumbles, answers = _roll_fumble(
             _Fumbled(defender, attacker, defence, parry))
+        defender_blows, defender_stumbles = _sorted(defender_fumbles, answers)
     # ML20: each body's own roll, and only one that won. `meaningful` is the
     # default: no floor makes a blow routine, as a recipe's does, and CS4's
     # 30-second gate per skill keeps a blow a second from teaching a second.
@@ -1674,11 +1763,34 @@ def exchange(attacker, defender):
         _shaken(attacker, room, blow.outcome)
     for blow in defender_blows:
         _shaken(defender, room, blow.outcome)
+    # DR-T21: what fells a body, after every door, as `_shaken`'s writes:
+    # each *Stumble*, the attacker's first, then *Knockback* on the damage
+    # as rolled, before the parry and the armour (DR10 (5), (6)).
+    attacker_died = _dies(blow.outcome for blow in attacker_blows)
+    defender_died = _dies([outcome] + [blow.outcome for blow in defender_blows])
+    fell = []
+    for extra in attacker_stumbles:
+        if _stands_here(attacker, room, attacker_died) and _felled(attacker, extra):
+            fell.append(attacker)
+    for extra in defender_stumbles:
+        if _stands_here(defender, room, defender_died) and _felled(defender, extra):
+            fell.append(defender)
+    # The body is asked first: a creature the door killed is deleted, and
+    # its fields cannot be read.
+    knockback = None
+    if (hit and _stands_here(defender, room, defender_died) and not lies(defender)
+            and _knockback_due(rolled, defender.size_value())):
+        athletics = defender.athletics_value()
+        if athletics is not None:
+            knockback = skillcheck.skill_check(athletics, defender.physical_modifier())
+            if not knockback["success"] and _felled(defender, 0):
+                fell.append(defender)
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
-                    attacker_fumbles, defender_fumbles, attacker_blows, defender_blows)
+                    attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
+                    tuple(fell), knockback)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
@@ -1928,18 +2040,20 @@ def lies(body):
     return until is not None and _now() < until
 
 
-def fall(body, extra=0):
+def fall(body, extra=0, quiet=False):
     """
     Lay `body` down (DR10 (1), (3)): the stamp's one writer. Takes the
     Combat Action that getting up costs and `extra` more (*forfeit 1D3*),
     never below 0, and lays the body down for `1 + extra` beats of its own,
     a round a beat for a body with no pool. The later time wins. The room
-    is told the fall when the body stood, and the getting up at the
-    stamp's time by `_got_up`.
+    is told the fall when the body stood and the call is not `quiet`, and
+    the getting up at the stamp's time by `_got_up`.
 
     Args:
         body (Object): a character or a creature.
         extra (int): the Combat Actions, and beats, a source forfeits.
+        quiet (bool): say no `FELL`; the caller tells the room (an
+            exchange: `_say`, after its own line; DR-T21).
 
     Returns:
         float: the stamp's time after the call.
@@ -1954,7 +2068,7 @@ def fall(body, extra=0):
         delay(until - _now(), _got_up, body, until)
     else:
         until = current
-    if stood and body.location:
+    if stood and not quiet and body.location:
         body.location.msg_contents(FELL, from_obj=body,
                                    mapping={"body": names.InSentence(body)})
     return until
@@ -2217,7 +2331,8 @@ def _say(attacker, defender, record, room):
     The exchange's line, to the two or to the room (ML5, TR3), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
     (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
-    said -- then a line
+    said -- then `FELL` to the room for each body the exchange laid down
+    (DR10 (3), DR-T21), then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
@@ -2240,6 +2355,8 @@ def _say(attacker, defender, record, room):
         if wound.get("glancing"):
             defender.msg(glancing.format(noun=noun))
     if room is not None:
+        for body in record.fell:
+            room.msg_contents(FELL, from_obj=body, mapping={"body": names.InSentence(body)})
         _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
                       record.attacker_blows)
         _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry,

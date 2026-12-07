@@ -242,6 +242,26 @@ class Creature(ObjectParent, DefaultObject):
         """
         return self.evade
 
+    def athletics_value(self):
+        """
+        Athletics %, the field the prototype sets (DR10 (6); Dangerous Rooms
+        DRD5 (1), DR-T21), read for *Knockback* and the leap.
+
+        Returns:
+            int or None: None for a species with none, which a blow does not
+                knock down (the rabbit).
+        """
+        return self.athletics
+
+    def size_value(self):
+        """
+        SIZ, the field (`siz`), read for *Knockback* (core p. 137; DR-T21).
+
+        Returns:
+            int
+        """
+        return self.siz
+
     def strike_rank_value(self):
         """
         Strike Rank, the field the prototype sets (Combat Design DR6 (2);

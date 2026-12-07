@@ -1261,6 +1261,29 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return skill_base.value_of(self, "evade")
 
+    def athletics_value(self):
+        """
+        Athletics, read for *Knockback* (Combat Design DR10 (6); Dangerous
+        Rooms DRD5 (1), DR-T21): the trait's value, or its base where the
+        character has no trait (`skill_base.value_of`, STR + DEX at
+        `world/chargen.py`). Read live; the penalties are the roll's.
+
+        Returns:
+            int, float or None: None for a body without the characteristics.
+        """
+        return skill_base.value_of(self, "athletics")
+
+    def size_value(self):
+        """
+        SIZ, read for *Knockback* (core p. 137; DR10 (6), DR-T21): the
+        characteristic's value.
+
+        Returns:
+            int or None: None for a body without the characteristic.
+        """
+        siz = self.stats.get("siz")
+        return siz.value if siz is not None else None
+
     def strike_rank_value(self):
         """
         Strike Rank, read for the opening beat (ML3; Combat Design DR6 (2);
