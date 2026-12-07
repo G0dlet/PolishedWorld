@@ -1418,6 +1418,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return True
 
+    def fumble_table(self):
+        """
+        Which table a character's fumble rolls (ML9; Dangerous Rooms
+        DR-T25): the Close Combat Fumble Table (core p. 130).
+
+        Returns:
+            str: `melee.CLOSE`.
+        """
+        # At the call, as `melee` is imported elsewhere in this module:
+        # `world.melee` imports `world.names`, which imports this module.
+        from world import melee
+
+        return melee.CLOSE
+
     # --- The slot: what it asks (Combat Design DR2) ---------------------------
     # `Creature` answers the same two questions by the same names, so
     # `world/timed_actions.py` never asks which kind of body it holds.

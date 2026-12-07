@@ -20,7 +20,8 @@ one class per question:
   creature OUT or DYING, not STANDING.
 - **TestOnlyACharacter** -- the stamp and the improvement do their work on
   a character and nothing on a creature; a creature's physical modifier
-  is 0; only a character rolls the fumble table (ML9, ML-T20).
+  is 0; both roll a fumble table (ML9, ML-T20; DR8 (4), DR-T25), which
+  `fumble_table` names (tests/test_melee_creature_fumbles.py).
 
 `world.wounds._now` is patched to a fixed now. A creature's state is put
 on by hand: the door's own paths are CE's tests'.
@@ -54,6 +55,7 @@ READERS = (
     "note_fought",
     "attempt_skill_improvement",
     "rolls_fumble_table",
+    "fumble_table",
     "athletics_value",
     "size_value",
 )
@@ -198,6 +200,6 @@ class TestOnlyACharacter(_Bodies):
     def test_a_character_rolls_the_fumble_table(self):
         self.assertTrue(self.char1.rolls_fumble_table())
 
-    def test_a_creature_does_not_roll_it(self):
-        # ML9: a creature's fumble is a plain failure.
-        self.assertFalse(self.beast.rolls_fumble_table())
+    def test_a_creature_rolls_it_too(self):
+        # DR8 (4), DR-T25: the Natural Weapon Fumbles, `fumble_table`'s.
+        self.assertTrue(self.beast.rolls_fumble_table())

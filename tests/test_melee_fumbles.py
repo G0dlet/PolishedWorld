@@ -15,7 +15,9 @@ MLD1, OQ-ML6), and *Hit Ally*, a blow on oneself while PV1 stands (ML-T22).
 - **TestLoseBalance** -- 1D3 from the pool, never below 0, and the defence
   goes with it (MLD7).
 - **TestWhoRolls** -- a fumbled attack, parry and Evade roll it, the
-  attacker's first; a creature's and a plain failure roll nothing (ML9).
+  attacker's first; a body that rolls no table, planted, and a plain
+  failure roll nothing (ML9). A creature's table is DR-T25's
+  (tests/test_melee_creature_fumbles.py).
 - **TestTheLines** -- a row's line to the two after the exchange's own, not
   to the room; *Doomed* has none of its own (ML5).
 - **TestDropWeapon** -- the item to the ground of the room, the hand read
@@ -248,10 +250,12 @@ class TestWhoRolls(_Fumbles):
         self.assertEqual((record.attacker_fumbles, record.defender_fumbles),
                          ((melee.FALTER,), (melee.LOSE_BALANCE,)))
 
-    def test_a_creature_rolls_nothing(self):
-        # MLM94: a creature rolling the table. No face is given.
+    def test_a_body_that_rolls_no_table_rolls_nothing(self):
+        # MLM94: the gate taken away. ML9's old state planted, since a
+        # creature rolls its own table from DR-T25. No face is given.
         rabbit = self.rabbit(evade=50)
-        record = self.strike(defender=rabbit, d100=(80, 99))
+        with mock.patch.object(rabbit, "rolls_fumble_table", return_value=False):
+            record = self.strike(defender=rabbit, d100=(80, 99))
         self.assertEqual((record.defence, record.defended["result"], record.defender_fumbles),
                          (melee.EVADE, "fumble", ()))
 

@@ -26,8 +26,9 @@ CE9 gave them `apply_health_damage`:
     note_fought()         -> the stamp (ML13); nothing on a creature
     attempt_skill_improvement(skill_key, outcome, meaningful=True)
                           -> the improvement's gate; None on a creature
-    rolls_fumble_table()  -> True; False on a creature, whose fumble is a
-                             plain failure (ML9)
+    rolls_fumble_table()  -> True: a fumble rolls a table (ML9; DR8 (4))
+    fumble_table()        -> which table: CLOSE, NATURAL on a creature
+                             (DR-T25)
 
 `attackers_of` asks one of the slot's readers, `may_hold_slot()`
 (world/timed_actions.py; DR2), in place of `has_account`. The census
@@ -435,6 +436,8 @@ in that order; a creature's gate answers None and says nothing. ML5's
 THE FUMBLE TABLE (ML9, MLD7; ML-T20)
 ------------------------------------
     FUMBLES          the nine rows of core p. 130, `FumbleRow`
+    NATURAL_FUMBLES  the nine of *Natural Weapon Fumbles*, the same page
+                     (DR8 (4); DR-T25)
     FUMBLE_ROLLS     the guard on the dice one fumble may roll
 
 The book prints nine rows over the faces of a 1D20; ML9's *twenty rows*
@@ -444,8 +447,10 @@ to this fumble and what it does, both on a `_Fumbled` (the body, the
 other, ATTACK, PARRY or EVADE, and the item), and its line. A fumbled
 attack, parry or Evade rolls it, in `exchange` among the writes before
 the door (ML6); HELPLESS and NONE roll no die and cannot fumble. A body
-whose `rolls_fumble_table()` answers False rolls nothing: a creature
-(ML9). A row not built, or one that cannot apply, is rolled again (ML9);
+whose `rolls_fumble_table()` answers False rolls nothing (ML9); one that
+rolls rolls the table its `fumble_table()` names -- a character the close
+combat table, a creature the natural weapons table, for each of its
+fumbles, an Evade's too (DR8 (4); DR-T25). A row not built, or one that cannot apply, is rolled again (ML9);
 inside *Unlucky* and *Doomed* a 19 or a 20 is rolled again too (p. 130).
 The dice are the fumble's own, `_fumble_die`. Past `FUMBLE_ROLLS` the
 rest is dropped and logged.
@@ -490,6 +495,24 @@ rest is dropped and logged.
                       to every fumble, an Evade's too, and to a body that
                       lies, which forfeits again. No line of its own:
                       `FELL`, from the record, to the room
+
+A creature's table (DR8 (4); DR-T25) is built of the same doors, by the
+same rule:
+
+    Hesitate          *Falter* by another name, `_falter`
+    Entangle Self     *Lose Balance* by another name, `_lose_balance`
+    Sprawl            *Stumble* by another name, `_stumble`
+    Hit Ally          always on itself, PV1 being a player's: the book's
+                      *damage is done to self instead from wrenching a
+                      random location*. The body's natural weapon as
+                      `fighting_with` answers it, else Unarmed's 1D3, and
+                      the Damage Modifier; a location on the fumble's own
+                      die, and no armour, a wrench being no blow. Its door
+                      is `exchange`'s, as for the close combat row
+    Numb Limb, Damage Limb, Injure Limb
+                      not built: they speak of a limb, and a creature has
+                      General Hit Points (CE4). Rolled again
+    Fated, Cursed     two and three rows, as *Unlucky* and *Doomed*
 
 Drop Weapon and Damage Weapon ask for the item still in the hand and
 usable, so in a *Doomed* a dropped item is not struck and a broken one not
@@ -1150,6 +1173,21 @@ HIT_ALLY = "hit ally"
 UNLUCKY = "unlucky"
 DOOMED = "doomed"
 
+# Core p. 130, *Natural Weapon Fumbles*: a creature's (DR8 (4); DR-T25).
+# *Hit Ally* is the close combat table's word.
+HESITATE = "hesitate"
+NUMB_LIMB = "numb limb"
+ENTANGLE_SELF = "entangle self"
+DAMAGE_LIMB = "damage limb"
+SPRAWL = "sprawl"
+INJURE_LIMB = "injure limb"
+FATED = "fated"
+CURSED = "cursed"
+
+# Which table a body rolls, its `fumble_table()` (DR-T25).
+CLOSE = "close"
+NATURAL = "natural"
+
 # A row's line, to the two in the exchange (ML5) unless the row says the room:
 # no number in any. No line opens with `$You(fumbler)` and has `$your(fumbler)`:
 # the others would read the fumbler's name twice. `{item}` is named to each
@@ -1166,6 +1204,12 @@ HIT_SELF = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
             "with a wild stroke.")
 HIT_SELF_GLANCES = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
                     "with a wild stroke, but the blow glances off.")
+# A creature's rows (DR-T25): *Hesitate* and *Entangle Self* to the two,
+# its *Hit Ally* to the room, a wrench that no armour takes.
+HESITATED = "$You(fumbler) $conj(hesitate, fumbler) and $conj(lose, fumbler) the moment."
+TRIPPED = "$You(fumbler) $conj(trip, fumbler) over $pron(yourself, fumbler)."
+WRENCHED = ("$You(fumbler) $conj(wrench, fumbler) $pron(yourself, fumbler) "
+            "with a wild twist.")
 # A weapon or a parrying item the exchange broke (ML13, ML19), to the two.
 GIVES_WAY = "The {item} cracks and gives way."
 
@@ -1348,6 +1392,22 @@ def _hit_self(fumbled):
     return SelfBlow(location, rolled, armour, max(0, rolled - armour))
 
 
+def _wrench_self(fumbled):
+    """
+    A creature's *Hit Ally* (core p. 130; DR8 (4); DR-T25): always on
+    itself, PV1 being a player's, *from wrenching a random location*. The
+    body's natural weapon as `fighting_with` answers it -- whatever the
+    action, an Evade's too -- else Unarmed's 1D3, and the Damage Modifier,
+    never below 0; a location on the fumble's own die. A wrench is no blow,
+    so no armour takes any of it. Rolled now, in the table's order; the
+    door is `exchange`'s, after the target's (ML6).
+    """
+    body = fumbled.body
+    rolled = max(0, _weapon_damage(fighting_with(body).main) + _damage_modifier(body))
+    location = wounds.location_for(_fumble_die(20))
+    return SelfBlow(location, rolled, 0, rolled)
+
+
 FUMBLES = (
     FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
     FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
@@ -1359,12 +1419,37 @@ FUMBLES = (
     FumbleRow(UNLUCKY, 19, 19, 2, None, None, None, False),
     FumbleRow(DOOMED, 20, 20, 3, None, None, None, False),
 )
-_FUMBLE = {row.word: row for row in FUMBLES}
+# Core p. 130, *Natural Weapon Fumbles* (DR8 (4); DR-T25): the three rows
+# that speak of a limb are not built and are rolled again.
+NATURAL_FUMBLES = (
+    FumbleRow(HESITATE, 1, 3, 0, _has_pool, _falter, HESITATED, False),
+    FumbleRow(NUMB_LIMB, 4, 6, 0, None, None, None, False),
+    FumbleRow(ENTANGLE_SELF, 7, 9, 0, _has_pool, _lose_balance, TRIPPED, False),
+    FumbleRow(DAMAGE_LIMB, 10, 12, 0, None, None, None, False),
+    FumbleRow(SPRAWL, 13, 14, 0, _always, _stumble, None, False),
+    FumbleRow(INJURE_LIMB, 15, 16, 0, None, None, None, False),
+    FumbleRow(HIT_ALLY, 17, 18, 0, _always, _wrench_self, WRENCHED, True),
+    FumbleRow(FATED, 19, 19, 2, None, None, None, False),
+    FumbleRow(CURSED, 20, 20, 3, None, None, None, False),
+)
 
 
-def _fumble_row(die):
-    """The row a face of the 1D20 falls on."""
-    for row in FUMBLES:
+def _table_of(body):
+    """
+    The table a body rolls, by its `fumble_table()` (DR-T25), read from the
+    module now, so a test may plant a row.
+    """
+    which = body.fumble_table()
+    if which == CLOSE:
+        return FUMBLES
+    if which == NATURAL:
+        return NATURAL_FUMBLES
+    raise ValueError(f"no fumble table {which!r}")
+
+
+def _fumble_row(die, table=None):
+    """The row a face of the 1D20 falls on, in `table` (the close combat one)."""
+    for row in FUMBLES if table is None else table:
         if row.low <= die <= row.high:
             return row
     raise ValueError(f"no fumble row for {die}")
@@ -1372,8 +1457,8 @@ def _fumble_row(die):
 
 def _roll_fumble(fumbled):
     """
-    Roll the table for one fumble (ML9) and carry out what it gives.
-    Nothing for a body that does not roll it, a creature (ML9). A row not
+    Roll the body's table for one fumble (ML9; DR-T25) and carry out what
+    it gives. Nothing for a body that rolls none (ML9). A row not
     built, or one that cannot apply, is rolled again; *Unlucky* and
     *Doomed* ask for two and three rows, and a 19 or a 20 among those is
     rolled again (p. 130). Past `FUMBLE_ROLLS` dice the rest is dropped and
@@ -1384,16 +1469,17 @@ def _roll_fumble(fumbled):
             order, *unlucky* and *doomed* among them; and what the rows
             carried out answered, in order: a `SelfBlow` for each *Hit
             Ally*, whose door is the caller's (ML6), and the 1D3 for each
-            *Stumble*, whose fall is the caller's (DR-T21).
+            *Stumble* and *Sprawl*, whose fall is the caller's (DR-T21).
     """
     if not fumbled.body.rolls_fumble_table():
         return (), ()
+    table = _table_of(fumbled.body)
     taken, blows = [], []
     owed, inside = 1, False
     for _ in range(FUMBLE_ROLLS):
         if not owed:
             break
-        row = _fumble_row(_fumble_die(20))
+        row = _fumble_row(_fumble_die(20), table)
         if row.again:
             if not inside:
                 taken.append(row.word)
@@ -1503,11 +1589,11 @@ class Exchange(NamedTuple):
 def _sorted(words, answers):
     """
     A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and the
-    1D3 of *Stumble*, each in order, read off the words, which name every
-    row that answered.
+    1D3 of *Stumble* and of a creature's *Sprawl* (DR-T25), each in order,
+    read off the words, which name every row that answered.
     """
     blows, stumbles = [], []
-    answering = [word for word in words if word in (HIT_ALLY, STUMBLE)]
+    answering = [word for word in words if word in (HIT_ALLY, STUMBLE, SPRAWL)]
     for word, answer in zip(answering, answers):
         (blows if word == HIT_ALLY else stumbles).append(answer)
     return tuple(blows), tuple(stumbles)
@@ -2516,11 +2602,14 @@ def _fumble_lines(room, fumbler, other, words, item, blows=()):
     `item` is what fumbled, named to each reader where a line asks.
     `blows` are the fumbler's blows on itself, one for each *Hit Ally* in
     order: the glance when the armour took it all, and no line when the
-    door's answer says the body has spoken (ML18, MLD11).
+    door's answer says the body has spoken (ML18, MLD11). The rows are
+    the fumbler's table's (DR-T25); a creature's wrench takes no armour
+    and has no glance.
     """
     blows = iter(blows)
+    rows = {row.word: row for row in _table_of(fumbler)} if words else {}
     for word in words:
-        row = _FUMBLE[word]
+        row = rows[word]
         if row.line is None:
             continue
         line = row.line
@@ -2528,7 +2617,7 @@ def _fumble_lines(room, fumbler, other, words, item, blows=()):
             blow = next(blows)
             if _spoken(blow.outcome):
                 continue
-            if blow.through == 0:
+            if blow.through == 0 and line == HIT_SELF:
                 line = HIT_SELF_GLANCES
         others = None if row.to_room else [
             obj for obj in room.contents if obj != fumbler and obj != other]

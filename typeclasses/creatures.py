@@ -415,15 +415,24 @@ class Creature(ObjectParent, DefaultObject):
 
     def rolls_fumble_table(self):
         """
-        Nothing is rolled: a creature's fumble is a plain failure (ML9). Its
-        table is the book's Natural Weapons Fumbles, which speak of limbs and
-        are DR's; the day DR builds it, this reader changes its answer and
-        `world/melee.py` does not change.
+        Whether a fumbled attack or Evade rolls a table: a creature's does,
+        the book's Natural Weapon Fumbles (core p. 130; Combat Design DR8
+        (4); Dangerous Rooms DR-T25), which `fumble_table` names.
 
         Returns:
-            bool: False.
+            bool: True.
         """
-        return False
+        return True
+
+    def fumble_table(self):
+        """
+        Which table a creature's fumble rolls (DR8 (4); DR-T25): the
+        Natural Weapon Fumbles, for each of its fumbles, an Evade's too.
+
+        Returns:
+            str: `melee.NATURAL`.
+        """
+        return melee.NATURAL
 
     def attempt_skill_improvement(self, skill_key, outcome, meaningful=True):
         """

@@ -20,6 +20,8 @@
 #   MLM93  2 -- a 20 inside Unlucky asks for three more and runs out of
 #          faces; a 19 inside Doomed is taken as Unlucky.
 #   MLM94  1 -- the rabbit's fumbled Evade rolls on an empty list.
+#          (DR-T25: a creature rolls its own table, so the gate is held on a
+#          rabbit planted to answer False, the test renamed.)
 
 # ML-T21: three rows are built, so `NOT_BUILT` holds Stumble's and Hit Ally's
 # faces and the guard's test rolls Stumble's 13, not Damage Weapon's 12; MLM89
@@ -115,5 +117,5 @@ old = '''    if not fumbled.body.rolls_fumble_table():
 new = '''    if False:
 '''
 expect = [
-    "test_a_creature_rolls_nothing",
+    "test_a_body_that_rolls_no_table_rolls_nothing",
 ]
