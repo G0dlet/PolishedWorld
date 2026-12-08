@@ -17,14 +17,22 @@ CE9 gave them `apply_health_damage`:
 
     armour_at(location)   -> int, the Armour Points at one Hit Location
     evade_value()         -> Evade %, or None for a body that does not defend
+    strike_rank_value()   -> Strike Rank, or None: no opening (DR-T10)
     combat_actions_max()  -> the body's own pool, without a shield's one
     is_helpless()         -> collapsed or senseless, read without waking
     physical_modifier()   -> the roll's physical penalty; 0 for a creature
+    athletics_value()     -> Athletics %, or None: no *Knockback* (DR-T21)
+    size_value()          -> SIZ, read for *Knockback* (DR-T21)
     note_fought()         -> the stamp (ML13); nothing on a creature
     attempt_skill_improvement(skill_key, outcome, meaningful=True)
                           -> the improvement's gate; None on a creature
-    rolls_fumble_table()  -> True; False on a creature, whose fumble is a
-                             plain failure (ML9)
+    rolls_fumble_table()  -> True: a fumble rolls a table (ML9; DR8 (4))
+    fumble_table()        -> which table: CLOSE, NATURAL on a creature
+                             (DR-T25)
+
+`attackers_of` asks one of the slot's readers, `may_hold_slot()`
+(world/timed_actions.py; DR2), in place of `has_account`. The census
+holds the fight's two modules and the slot's free of `has_account`.
 
 This module never asks for the class. A census,
 tests/test_melee_census.py, holds it and commands/melee_commands.py free
@@ -34,8 +42,13 @@ beside ML6's three, of which ML-T13a writes the first there.
 WHAT IS FOUGHT WITH (MLD6, ML11, ML13)
 --------------------------------------
     fighting_with(body)   -> FightingWith(style, main, second, outside)
+    from_hands(body)      -> the same, read from what `body` holds
 
-One reader answers the style, the main weapon and the second hand, from
+`fighting_with` asks the body, `body.fighting_with()` (MLD8; Dangerous
+Rooms DRD5 (1), DR-T9). A character answers `from_hands(self)`; a creature
+answers the row of its highest skill (Combat Design DR8 (2)), as below.
+
+`from_hands` answers the style, the main weapon and the second hand, from
 `gear.held` alone, so a useless arm is already an empty hand (GR22). An
 item's kind is its weapon row (`gear.weapon`), never its class. The rules,
 in the order they are read:
@@ -52,15 +65,21 @@ in the order they are read:
    the other item is of that type and usable (ML11).
 4. With no main weapon, a usable shield is the main item, right before
    left, and the style is the best by `skill_base.value_of` of those that
-   name a shield as `second`, ties in the table's order, a value of None
-   lowest. It has no second hand: another shield is held outside.
+   name a shield as `second`, ties in the table's order, so *Knife*, the
+   first row, for a body that has trained none; a value of None lowest. It
+   has no second hand: another shield is held outside.
 5. Nothing usable: style None, which is Unarmed (ML13).
 6. `outside` is everything else held, right before left: a broken weapon,
-   a torch, the shield beside a knife. What to tell the player of it is
+   a torch, a knife beside a club. What to tell the player of it is
    the caller's (ML-T14).
 
-A creature holds nothing and is Unarmed. No trait is made here: the caller
-that rolls calls `skill_base.ensure_style`.
+A creature answers `FightingWith(None, row, None, ())`: `row` the natural
+weapon of its highest skill, ties to the first in its prototype's order,
+made by `gear.natural_weapon` -- a weapon row with no item (OQ-DR8), which
+`gear` answers for as its own row, usable, and worn by nothing. With no
+row `main` is None: a species with no natural weapon cannot attack (DR8
+(2)), which the exchange reads. No trait is made here: the caller that
+rolls calls `skill_base.ensure_style`.
 
 THE POOL (CT4, ML8 (3), ML11, MLD7)
 -----------------------------------
@@ -100,21 +119,27 @@ THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3)
 
 One function sums the situational rows that apply to a blow (ML10). A row
 is a function of the same four arguments answering `(attack, defence)`,
-and `_ROWS` sums them in order; DR adds *prone* as a row (OQ-ML1). What is
-not a number is not a row: prone's *no Evade* belongs to the choice of
-defence. Three rows:
+and `_ROWS` sums them in order; DR adds *prone* as two (DR10 (2); Dangerous
+Rooms DR-T20). What is not a number is not a row: prone's *no Evade*
+belongs to the choice of defence. Five rows:
 
 1. `_physical` -- each body's `physical_modifier()` on its own side (ML13).
 2. `_minimum` -- MINIMUM_PENALTY, -5, a point of STR and of DEX under the
    item's row, when attacking and parrying with it (core p. 101): the
-   attacker's for `weapon`, the defender's for `parry`. A characteristic is
-   read as `gear._meets` and `body.derived` read it, `int(stat.value)`; a
-   minimum of None, no item, no row or no `stats` is 0.
+   attacker's for `weapon`, the defender's for `parry`. The points short
+   are `gear.short_of`'s, the one reader `gear`'s own lines use too; a
+   minimum of None, no item, no row or no `stats` is 0. A natural weapon's
+   row has no minimum (OQ-DR8).
 3. `_surprised` -- SURPRISED_BONUS, +20, to the attack while the
    defender's `ndb.melee_surprised_until` is after `_now()` (HB3; core
    p. 135, *Target surprised*). ML-T24 writes the stamp, a round long;
    until then this row reads a stamp nobody sets. It only reads: an old
    stamp is harmless, and expires by being read (MLD7's form).
+4. `_target_lies` -- PRONE_BONUS, +20, to the attack and PRONE_PENALTY,
+   -20, to the defence while the defender `lies` (DR10 (2); core p. 135,
+   *Close Combat Situational Modifiers*).
+5. `_striker_lies` -- PRONE_PENALTY, -20, to the attack while the attacker
+   `lies`. Both lying: the attack's two cancel, the defence keeps its -20.
 
 `helpless` is the defender's `is_helpless()`, read once: a critical with
 no roll (HB1), not a number. The sums are counted all the same, and it
@@ -136,7 +161,10 @@ One blow between two bodies, in one synchronous call: no `yield` and no
 tests/test_melee_census.py). In this order:
 
 1. What the attacker fights with, `fighting_with`: the style, or None for
-   Unarmed, and the weapon, or None.
+   Unarmed, and the weapon -- an item, a natural weapon's row, or None. A
+   body with nothing in hand and no Unarmed value, a creature with no
+   natural weapon, cannot attack (DR8 (2)): the answer is None and nothing
+   is written.
 2. The attacker's Combat Action, `spend`. None left: the answer is None and
    nothing is written. Who checks a pool before striking is the caller's.
 3. The defence, chosen before the die (ML12): HELPLESS for a body
@@ -149,13 +177,16 @@ tests/test_melee_census.py). In this order:
    one, and a parry spends it even against a miss (p. 128; p. 129's choice
    to withhold it is a player's). A creature holds nothing and Evades
    (ML1). An EVADE, won, lost or a stalemate, puts the defender's next
-   attack off a beat (`_put_off`, the hold; p. 136, MLD7). No body is
-   prone before DR (ML10), so nothing here forbids an Evade.
+   attack off a beat (`_put_off`, the hold; p. 136, MLD7). A body that
+   `lies` has no Evade (DR10 (2)): with an item to parry with it parries,
+   at -20 (`_target_lies`), and with none it is NONE and spends nothing,
+   so a creature that lies is undefended.
 4. `modifiers(attacker, defender, weapon, parry)`, now that the parry is
    known. `is_helpless` is read again inside it, at the same moment, by a
    reader that writes nothing; the defence is chosen from the first read.
 5. The rolls (MLD3). A style is made a trait at its first use (BD3,
    `skill_base.ensure_style`) and read by `value_of`; Unarmed is `unarmed`;
+   a natural weapon's row gives its own `skill` (DR8 (2));
    Evade is the defender's `evade_value()`. HELPLESS rolls nothing: a hit,
    the attacker's, two levels (critical over failure). EVADE is
    `opposed_check`, which takes the over-100 excess off both; its winner
@@ -202,7 +233,27 @@ tests/test_melee_census.py). In this order:
    its next blow off 1D3 beats (`_put_off`), defence untouched -- a
    Serious Wound from a fumble too, since the book's rule is the wound's.
    The die is the wound's own, `_wound_die`. Nothing for a blow that
-   kills or a body gone from the room. The other keys wait for DR.
+   kills or a body gone from the room. The rest of a creature's table
+   (DR11 (2), (3); Dangerous Rooms DR-T23): `dazed` puts its next attack
+   off 1D3 beats, *Falter*'s form; `prone` is the first of what fells a
+   body, below; `leg_disabled` and `arm_disabled` leave it
+   lame (`creature_wounds.make_lame`) and spend a leap its fight has not
+   made; `knocked_back` and `drops_held` are read and do nothing.
+9. Then what fells a body (DR10 (5), (6); Dangerous Rooms DR-T21), after
+   every door as `_shaken`'s writes are, so a blow that kills lays no new
+   life down: a creature's table's `prone` (DR-T23), the target's door's
+   first; each *Stumble* the tables gave, the attacker's then the
+   defender's, and last *Knockback* -- a hit whose damage as rolled, before
+   the parry and the armour (`rolled`), is more than the defender's
+   `size_value()` calls for its Athletics, `skill_check` on
+   `athletics_value()` with its whole `physical_modifier()`, and a test lost
+   lays it down, `fall` with nothing extra. Nothing for a body the doors
+   killed, one gone from the room or a helpless one; no test for a body
+   that already lies, which has nothing to fall from, nor for one with no
+   Athletics. The test teaches nothing, as the awake and collapse tests do
+   not: it befalls the body. Not for a blow on oneself (*Hit Ally*), a
+   fumble's row and no attack. No metres (DR10 (6)). Each `fall` is quiet;
+   the record names who went down and `_say` tells the room.
 
 `Exchange` is the record the lines are chosen from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
@@ -215,7 +266,10 @@ is the wound module's (WN8), in the door's answer, under each wound's
 the order taken, `()` by default; then `attacker_fumbles` and
 `defender_fumbles`, the words each body's table gave, `()` by default;
 then `attacker_blows` and `defender_blows`, each body's `SelfBlow`s, one
-for each *Hit Ally* in its words, `()` by default.
+for each *Hit Ally* in its words, `()` by default; then `fell`, the bodies
+the exchange laid down that stood, in order, `()` by default, and
+`knockback`, the defender's Athletics test, or None when none was called
+for (DR-T21).
 
 THE MANOEUVRES (ML4, CM1, MLD4, MLD5; ML-T18)
 ---------------------------------------------
@@ -265,12 +319,13 @@ here: their states are not built. A body with both natural and worn armour
 
 THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
 -----------------------------------------------------
-    begin(attacker, target)    -> the slot's marker, or None
+    begin(attacker, target, leap=False)
+                               -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
-    opening_wait(body)         -> seconds before the first blow
+    opening_wait(body)         -> seconds before the first blow, or None
     tactics_of(body)           -> GUARDED or AGGRESSIVE
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
-    intent_of(body)            -> Intent(marker, target), or None
+    intent_of(body)            -> Intent(marker, target, leap), or None
     attackers_of(target)       -> who attacks it, read from the room
 
 A fight is the attacker's timed action (CT6): the slot's key is "attack",
@@ -355,6 +410,16 @@ a fall or a death the attacker does not read how the blow went in; and a
 character's clock line, to the wounded alone, comes before the exchange's,
 which only DR's bodies reach.
 
+A blow's verb and noun are its weapon's (DRD7 (1)): a natural weapon's row
+carries them, and everything else -- an item, Unarmed -- strikes a blow,
+`VERB` and `NOUN`. `MISS` and `STRIKE` have the verb's slot, `{verb}`,
+inside `$conj()`; `DODGED`, `PARRIED`, `GLANCES`, `HURT` and `WOUNDED` the
+noun's, `{noun}`. `_say` fills them with `str.format` before
+`msg_contents`, since Evennia parses `$conj()` before it formats the
+mapping (`evennia/objects/objects.py:1150`, `:1160`): a word given in the
+mapping would be conjugated as the slot's own text. `_line` answers the
+template.
+
 Every line goes through `$You()` with role keys, `mapping={"attacker":
 ..., "defender": ...}`, each a `names.InSentence`, so each receiver reads
 their own name for each body and a statue or a creature takes its article
@@ -371,6 +436,8 @@ in that order; a creature's gate answers None and says nothing. ML5's
 THE FUMBLE TABLE (ML9, MLD7; ML-T20)
 ------------------------------------
     FUMBLES          the nine rows of core p. 130, `FumbleRow`
+    NATURAL_FUMBLES  the nine of *Natural Weapon Fumbles*, the same page
+                     (DR8 (4); DR-T25)
     FUMBLE_ROLLS     the guard on the dice one fumble may roll
 
 The book prints nine rows over the faces of a 1D20; ML9's *twenty rows*
@@ -380,8 +447,10 @@ to this fumble and what it does, both on a `_Fumbled` (the body, the
 other, ATTACK, PARRY or EVADE, and the item), and its line. A fumbled
 attack, parry or Evade rolls it, in `exchange` among the writes before
 the door (ML6); HELPLESS and NONE roll no die and cannot fumble. A body
-whose `rolls_fumble_table()` answers False rolls nothing: a creature
-(ML9). A row not built, or one that cannot apply, is rolled again (ML9);
+whose `rolls_fumble_table()` answers False rolls nothing (ML9); one that
+rolls rolls the table its `fumble_table()` names -- a character the close
+combat table, a creature the natural weapons table, for each of its
+fumbles, an Evade's too (DR8 (4); DR-T25). A row not built, or one that cannot apply, is rolled again (ML9);
 inside *Unlucky* and *Doomed* a 19 or a 20 is rolled again too (p. 130).
 The dice are the fumble's own, `_fumble_die`. Past `FUMBLE_ROLLS` the
 rest is dropped and logged.
@@ -418,7 +487,32 @@ rest is dropped and logged.
                       exchange's room. No manoeuvre, parry or wear. The day
                       PV1 opens, the row needs its ally, which is not
                       built: it is rolled again
-    Stumble           not built until the prone state is (OQ-ML1, ML10)
+    Stumble           the body laid down, 1 + 1D3 Combat Actions and
+                      beats (`fall`, DR10 (3), (5); DR-T21). The 1D3 is
+                      rolled when the row is taken, on the fumble's own
+                      die, and is the row's answer; the fall is written
+                      by `exchange` after every door (step 9). It applies
+                      to every fumble, an Evade's too, and to a body that
+                      lies, which forfeits again. No line of its own:
+                      `FELL`, from the record, to the room
+
+A creature's table (DR8 (4); DR-T25) is built of the same doors, by the
+same rule:
+
+    Hesitate          *Falter* by another name, `_falter`
+    Entangle Self     *Lose Balance* by another name, `_lose_balance`
+    Sprawl            *Stumble* by another name, `_stumble`
+    Hit Ally          always on itself, PV1 being a player's: the book's
+                      *damage is done to self instead from wrenching a
+                      random location*. The body's natural weapon as
+                      `fighting_with` answers it, else Unarmed's 1D3, and
+                      the Damage Modifier; a location on the fumble's own
+                      die, and no armour, a wrench being no blow. Its door
+                      is `exchange`'s, as for the close combat row
+    Numb Limb, Damage Limb, Injure Limb
+                      not built: they speak of a limb, and a creature has
+                      General Hit Points (CE4). Rolled again
+    Fated, Cursed     two and three rows, as *Unlucky* and *Doomed*
 
 Drop Weapon and Damage Weapon ask for the item still in the hand and
 usable, so in a *Doomed* a dropped item is not struck and a broken one not
@@ -437,18 +531,79 @@ weapon or a parrying item the exchange broke, by a use or by *Damage
 Weapon*, says `GIVES_WAY` to the two (ML13, ML19): the next blow is
 Unarmed. A fumble teaches nothing.
 
+THE PRONE STATE (DR10, DRD7 (3); Dangerous Rooms DR-T20)
+---------------------------------------------------------
+    fall(body, extra=0, quiet=False)    the stamp's one writer
+    lies(body)             -> bool, read and nothing written
+
+A body lies until a time, `ndb.melee_prone_until`, on `_now()`'s clock:
+a stamp that expires by being read (ML8 (4)), so nothing cleans it and a
+reload stands everybody up (CT7). Both kinds of body lie alike.
+
+`fall` takes the Combat Action the body pays to get up (*Change Stance*,
+core p. 127) and the `extra` a source forfeits (*forfeit 1D3*, DR10 (3)),
+`1 + extra` through `forfeit`, never below 0; and lays the body down for
+`1 + extra` beats of its own. A body with no pool has no beat, and lies a
+round a beat, a pool of one's (ROUND_SECONDS). The later time wins, as
+the hold's does: a fall while lying takes its Combat Action again and
+moves the time only when its own is later. The room is told the fall,
+`FELL`, only when the body stood and the caller is not `quiet` -- an
+exchange is, and `_say` says it after the exchange's own line (DR-T21);
+and a delayed call, `_got_up`, tells it
+the body getting up, `ROSE`, at the stamp's time -- if the stamp still
+holds that time, the body is still in a room and not helpless. A read
+says nothing. There is no command: the body gets up by itself (CT1).
+
+What it does: `_target_lies` and `_striker_lies` among the rows; no Evade
+in `_defence`; no walk out of the room -- `Character.at_pre_move` says
+`STILL_DOWN` and `Creature.at_pre_move` refuses in silence, a traverse
+only, so a teleport and a death move it (DR10 (4)); the pursuit and the
+walk home ask it (`creature_turn`). `look` shows it in one line, `LIES`
+for a character and `LIES_IT` for a creature, unless the body already
+shows as lying senseless. Its sources in an exchange are *Stumble* and
+*Knockback* (DR-T21; step 9 of THE EXCHANGE); beside it, the leap (THE
+LEAP).
+
+THE LEAP (DR11 (1), DRD3, DRD7 (3); Dangerous Rooms DR-T22)
+-----------------------------------------------------------
+    leap(attacker, target)  -> Leap or None
+
+A fight that opens with a leap is begun so: `begin(..., leap=True)`, which
+writes `Intent.leap`. `creature_turn._engage` hands `begin` the species'
+`leaps` (DRD5 (3): the turn reads it, and no body is asked); a character's
+`attack` never does. The first beat that acts reads the flag and writes it
+False, whatever that act is, and `turn_to` never writes it: one leap a
+fight, at the opening (DR11). It leaps when it stands itself (OQ-DR11)
+and the target stands -- not helpless, not lying -- is under twice the
+attacker's SIZ, and the attacker has an Athletics (`_may_leap`); else the
+opening is the exchange, and the leap is spent.
+
+`leap` is a kind of exchange (DRD3), in one synchronous call (ML6): the
+attacker's Combat Action, None with none left; the defence (`_leap_defence`)
+-- no Combat Action left, NONE, and the Athletics is rolled alone; a ready
+shield, one the style holds and `_is_type` calls a usable shield, PARRY,
+with the style's value; else EVADE, which pays Evade's price, a beat's put
+off (ML12); HB3's surprise; the blow's `modifiers` with no weapon and the
+shield as the parry; then `opposed_check`, Athletics against Evade or the
+style (core p. 137). Won -- the attacker the winner, a stalemate not --
+the target lies through `fall(target, 1D3, quiet=True)`: 1 + 1D3 Combat
+Actions and beats (`_leap_die`; DR10 (3)). No damage, no door, and nothing
+worn: a parrying item is worn by a blow that lands (ML13), and none does.
+An Evade or a shield that won teaches its skill (ML20); the attacker,
+a creature, learns nothing. The book's quadruped that may use its
+Athletics is not built: prey is a character (DR4).
+
+`_say_leap` says `LEAPS` to the two alone, then, won, `DOWN_UNDER` to the
+target and `FELL` to the rest of the room; lost or parried, `KEEP_FEET` to
+the target alone (DRD7 (3); ML5: only the fall changes what others can do);
+then the lesson.
+
 NOT HERE YET
 ------------
     a player's defence
                     no caller in play before DR (§12 of the
                     decomposition): ML12's choice for a character, and
                     the setting's pace under attack, are held by tests
-    a creature's attack
-                    DR's (ML1): a creature holding a weapon would reach
-                    `ensure_style` with no `skills`, and its Unarmed reads
-                    None, and `opening_wait` reads Strike Rank from
-                    `derived`, which a creature has not. DR gives the body
-                    its own reader, as MLD8 does.
 
 Each task takes its line out when it lands.
 """
@@ -465,7 +620,8 @@ from evennia.utils.utils import delay
 
 from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
 from world.body import LOCATIONS, derived
-from world.creature_wounds import STUNNED
+from world.creature_wounds import (
+    ARM_DISABLED, DAZED, LEG_DISABLED, PRONE, STUNNED, make_lame)
 
 _SHIELD = "shield"
 
@@ -518,10 +674,24 @@ def _best_shield_style(body):
 
 def fighting_with(body):
     """
-    The style, the main item, the second hand and what is held outside them.
+    What a body fights with: its own answer (MLD8; Dangerous Rooms DR-T9).
 
     Args:
         body (Object): a character or a creature.
+
+    Returns:
+        FightingWith: a character's from what it holds (`from_hands`); a
+            creature's with its natural weapon's row as `main`, or None.
+    """
+    return body.fighting_with()
+
+
+def from_hands(body):
+    """
+    The style, the main item, the second hand and what is held outside them.
+
+    Args:
+        body (Object): a body with hands, a character (`gear.held`).
 
     Returns:
         FightingWith: `style` a key of `combat_styles.STYLES` or None for
@@ -695,22 +865,19 @@ def _under_minimum(body, item):
     """
     The points of STR and DEX `body` lacks for `item`'s weapon row, summed.
 
-    Read as `gear._meets` and `body.derived` read a characteristic,
-    `int(stat.value)`. Nothing to compare -- no item, no row, a minimum of
-    None, no `stats` (a creature) or no such characteristic -- is 0.
+    Each is `gear.short_of`'s (BACKLOG *Close combat's small remnants* (3)).
+    Nothing to compare -- no item, no row, a minimum of None (a natural
+    weapon's, OQ-DR8), no `stats` (a creature) or no such characteristic --
+    is 0.
     """
     row = gear.weapon(item) if item is not None else None
     if row is None:
         return 0
-    stats = getattr(body, "stats", None)
-    if stats is None:
-        return 0
     points = 0
     for key, field in _MINIMA:
         need = row[field]
-        stat = stats.get(key) if need is not None else None
-        if stat is not None:
-            points += max(0, need - int(stat.value))
+        if need is not None:
+            points += gear.short_of(body, key, need)
     return points
 
 
@@ -738,9 +905,28 @@ def _surprised(attacker, defender, weapon, parry):
     return (SURPRISED_BONUS if until is not None and _now() < until else 0), 0
 
 
-# The rows that apply to a blow, summed in this order (ML10). DR adds *prone*
-# as a row (OQ-ML1).
-_ROWS = (_physical, _minimum, _surprised)
+# Core p. 135, *Close Combat Situational Modifiers*: a target prone, and
+# fighting while prone (DR10 (2)).
+PRONE_BONUS = 20
+PRONE_PENALTY = -20
+
+
+def _target_lies(attacker, defender, weapon, parry):
+    """
+    +20 to the attack on a body that lies, and -20 to its defence (DR10 (2)).
+    It only reads `lies`, and the stamp expires by being read (ML8 (4)).
+    """
+    return (PRONE_BONUS, PRONE_PENALTY) if lies(defender) else (0, 0)
+
+
+def _striker_lies(attacker, defender, weapon, parry):
+    """-20 to the attack of a body that lies (DR10 (2))."""
+    return (PRONE_PENALTY, 0) if lies(attacker) else (0, 0)
+
+
+# The rows that apply to a blow, summed in this order (ML10); prone's two
+# last (DR10 (2)).
+_ROWS = (_physical, _minimum, _surprised, _target_lies, _striker_lies)
 
 
 def modifiers(attacker, defender, weapon, parry=None):
@@ -987,6 +1173,21 @@ HIT_ALLY = "hit ally"
 UNLUCKY = "unlucky"
 DOOMED = "doomed"
 
+# Core p. 130, *Natural Weapon Fumbles*: a creature's (DR8 (4); DR-T25).
+# *Hit Ally* is the close combat table's word.
+HESITATE = "hesitate"
+NUMB_LIMB = "numb limb"
+ENTANGLE_SELF = "entangle self"
+DAMAGE_LIMB = "damage limb"
+SPRAWL = "sprawl"
+INJURE_LIMB = "injure limb"
+FATED = "fated"
+CURSED = "cursed"
+
+# Which table a body rolls, its `fumble_table()` (DR-T25).
+CLOSE = "close"
+NATURAL = "natural"
+
 # A row's line, to the two in the exchange (ML5) unless the row says the room:
 # no number in any. No line opens with `$You(fumbler)` and has `$your(fumbler)`:
 # the others would read the fumbler's name twice. `{item}` is named to each
@@ -1003,13 +1204,20 @@ HIT_SELF = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
             "with a wild stroke.")
 HIT_SELF_GLANCES = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
                     "with a wild stroke, but the blow glances off.")
+# A creature's rows (DR-T25): *Hesitate* and *Entangle Self* to the two,
+# its *Hit Ally* to the room, a wrench that no armour takes.
+HESITATED = "$You(fumbler) $conj(hesitate, fumbler) and $conj(lose, fumbler) the moment."
+TRIPPED = "$You(fumbler) $conj(trip, fumbler) over $pron(yourself, fumbler)."
+WRENCHED = ("$You(fumbler) $conj(wrench, fumbler) $pron(yourself, fumbler) "
+            "with a wild twist.")
 # A weapon or a parrying item the exchange broke (ML13, ML19), to the two.
 GIVES_WAY = "The {item} cracks and gives way."
 
 # A guard, not a rule: the most dice one fumble may roll on the table, every
-# roll again and every roll inside *Unlucky* and *Doomed* counted. Twelve
-# faces in twenty are rolled again today, so a hundred misses in a row come
-# about once in 10^16 fumbles; the guard is for a die patched to one face.
+# roll again and every roll inside *Unlucky* and *Doomed* counted. At most
+# fourteen faces in twenty are rolled again today -- a body with no pool,
+# nothing in the hand and no armour -- so a hundred misses in a row come
+# about once in 10^15 fumbles; the guard is for a die patched to one face.
 FUMBLE_ROLLS = 100
 
 
@@ -1074,6 +1282,11 @@ def _wound_die(sides):
     return randint(1, sides)
 
 
+def _leap_die(sides):
+    """The leap's own die, its 1D3 (core p. 137; DR-T22). Tests patch this."""
+    return randint(1, sides)
+
+
 def _has_pool(fumbled):
     """A body with a pool, and so a beat (`beat_seconds` is None without one)."""
     return pool_size(fumbled.body) > 0
@@ -1116,6 +1329,20 @@ def _damage_weapon(fumbled):
     """
     striking = fumbled.against if fumbled.against is not None else fumbled.item
     gear.damage_weapon(fumbled.item, _weapon_damage(striking), ignore_ap=True)
+
+
+def _always(fumbled):
+    """*Stumble* applies to every fumble, a body that lies among them (DR-T21)."""
+    return True
+
+
+def _stumble(fumbled):
+    """
+    *Stumble* (core p. 130; DR10 (5); DR-T21): the 1D3 Combat Actions the
+    row forfeits, rolled now in the table's order, as its answer. The fall
+    is `exchange`'s, after every door (ML6).
+    """
+    return _fumble_die(3)
 
 
 def _wears_armour(fumbled):
@@ -1165,23 +1392,64 @@ def _hit_self(fumbled):
     return SelfBlow(location, rolled, armour, max(0, rolled - armour))
 
 
+def _wrench_self(fumbled):
+    """
+    A creature's *Hit Ally* (core p. 130; DR8 (4); DR-T25): always on
+    itself, PV1 being a player's, *from wrenching a random location*. The
+    body's natural weapon as `fighting_with` answers it -- whatever the
+    action, an Evade's too -- else Unarmed's 1D3, and the Damage Modifier,
+    never below 0; a location on the fumble's own die. A wrench is no blow,
+    so no armour takes any of it. Rolled now, in the table's order; the
+    door is `exchange`'s, after the target's (ML6).
+    """
+    body = fumbled.body
+    rolled = max(0, _weapon_damage(fighting_with(body).main) + _damage_modifier(body))
+    location = wounds.location_for(_fumble_die(20))
+    return SelfBlow(location, rolled, 0, rolled)
+
+
 FUMBLES = (
     FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
     FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
     FumbleRow(LOSE_BALANCE, 7, 9, 0, _has_pool, _lose_balance, OFF_BALANCE, False),
     FumbleRow(DAMAGE_WEAPON, 10, 12, 0, _in_hand, _damage_weapon, JARRED, False),
-    FumbleRow(STUMBLE, 13, 14, 0, None, None, None, False),
+    FumbleRow(STUMBLE, 13, 14, 0, _always, _stumble, None, False),
     FumbleRow(LOSE_ARMOUR, 15, 16, 0, _wears_armour, _lose_armour, LOOSENED, False),
     FumbleRow(HIT_ALLY, 17, 18, 0, _hits_self, _hit_self, HIT_SELF, True),
     FumbleRow(UNLUCKY, 19, 19, 2, None, None, None, False),
     FumbleRow(DOOMED, 20, 20, 3, None, None, None, False),
 )
-_FUMBLE = {row.word: row for row in FUMBLES}
+# Core p. 130, *Natural Weapon Fumbles* (DR8 (4); DR-T25): the three rows
+# that speak of a limb are not built and are rolled again.
+NATURAL_FUMBLES = (
+    FumbleRow(HESITATE, 1, 3, 0, _has_pool, _falter, HESITATED, False),
+    FumbleRow(NUMB_LIMB, 4, 6, 0, None, None, None, False),
+    FumbleRow(ENTANGLE_SELF, 7, 9, 0, _has_pool, _lose_balance, TRIPPED, False),
+    FumbleRow(DAMAGE_LIMB, 10, 12, 0, None, None, None, False),
+    FumbleRow(SPRAWL, 13, 14, 0, _always, _stumble, None, False),
+    FumbleRow(INJURE_LIMB, 15, 16, 0, None, None, None, False),
+    FumbleRow(HIT_ALLY, 17, 18, 0, _always, _wrench_self, WRENCHED, True),
+    FumbleRow(FATED, 19, 19, 2, None, None, None, False),
+    FumbleRow(CURSED, 20, 20, 3, None, None, None, False),
+)
 
 
-def _fumble_row(die):
-    """The row a face of the 1D20 falls on."""
-    for row in FUMBLES:
+def _table_of(body):
+    """
+    The table a body rolls, by its `fumble_table()` (DR-T25), read from the
+    module now, so a test may plant a row.
+    """
+    which = body.fumble_table()
+    if which == CLOSE:
+        return FUMBLES
+    if which == NATURAL:
+        return NATURAL_FUMBLES
+    raise ValueError(f"no fumble table {which!r}")
+
+
+def _fumble_row(die, table=None):
+    """The row a face of the 1D20 falls on, in `table` (the close combat one)."""
+    for row in FUMBLES if table is None else table:
         if row.low <= die <= row.high:
             return row
     raise ValueError(f"no fumble row for {die}")
@@ -1189,8 +1457,8 @@ def _fumble_row(die):
 
 def _roll_fumble(fumbled):
     """
-    Roll the table for one fumble (ML9) and carry out what it gives.
-    Nothing for a body that does not roll it, a creature (ML9). A row not
+    Roll the body's table for one fumble (ML9; DR-T25) and carry out what
+    it gives. Nothing for a body that rolls none (ML9). A row not
     built, or one that cannot apply, is rolled again; *Unlucky* and
     *Doomed* ask for two and three rows, and a 19 or a 20 among those is
     rolled again (p. 130). Past `FUMBLE_ROLLS` dice the rest is dropped and
@@ -1200,16 +1468,18 @@ def _roll_fumble(fumbled):
         tuple: `(words, blows)` -- the words rolled and carried out, in
             order, *unlucky* and *doomed* among them; and what the rows
             carried out answered, in order: a `SelfBlow` for each *Hit
-            Ally*, whose door is the caller's (ML6).
+            Ally*, whose door is the caller's (ML6), and the 1D3 for each
+            *Stumble* and *Sprawl*, whose fall is the caller's (DR-T21).
     """
     if not fumbled.body.rolls_fumble_table():
         return (), ()
+    table = _table_of(fumbled.body)
     taken, blows = [], []
     owed, inside = 1, False
     for _ in range(FUMBLE_ROLLS):
         if not owed:
             break
-        row = _fumble_row(_fumble_die(20))
+        row = _fumble_row(_fumble_die(20), table)
         if row.again:
             if not inside:
                 taken.append(row.word)
@@ -1246,20 +1516,38 @@ def _land(body, room, blows):
     return tuple(landed)
 
 
+# Rows 15 and 16 both name a leg on a body with General Hit Points (DR11 (3)).
+_LAMING = (LEG_DISABLED, ARM_DISABLED)
+
+
 def _shaken(body, room, outcome):
     """
-    What one door's answer does to its body's next blows (ML-T23):
-    *Stunned* among a creature's `effects` forfeits 1D3 Combat Actions, the
-    pool and the defence with it (ML18, MLD7); each Serious Wound among a
+    What one door's answer does to its body's next blows (ML-T23, DR-T23).
+    Of a creature's `effects` (ML18, DR11 (2), (3)): *Stunned* forfeits 1D3
+    Combat Actions, the pool and the defence with it (MLD7); `dazed` puts
+    its next attack off 1D3 beats, defence untouched, *Falter*'s form;
+    `leg_disabled` and `arm_disabled` leave it lame
+    (`creature_wounds.make_lame`) and spend the leap its fight has not yet
+    made. `prone` is what fells a body, read after this (`_table_fells`);
+    `knocked_back` and `drops_held` are read and do nothing: a room has no
+    distance, and a creature holds nothing. Each Serious Wound among a
     character's `wounds` puts its next blow off 1D3 beats, defence
-    untouched (ML14), whatever made it -- a blow on oneself too. The other
-    keys wait for DR. Nothing for no answer, a blow that kills, or a body
-    no longer in the exchange's room: a death moves it, as in `_land`.
+    untouched (ML14), whatever made it -- a blow on oneself too. Nothing
+    for no answer, a blow that kills, or a body no longer in the exchange's
+    room: a death moves it, as in `_land`.
     """
     if outcome is None or outcome.get("dies") or not body.pk or body.location != room:
         return
-    if STUNNED in outcome.get("effects", ()):
+    effects = outcome.get("effects", ())
+    if STUNNED in effects:
         forfeit(body, _wound_die(3))
+    if DAZED in effects:
+        _put_off(body, _wound_die(3))
+    if any(key in effects for key in _LAMING):
+        make_lame(body)
+        intent = intent_of(body)
+        if intent is not None:
+            intent.leap = False
     for wound in outcome.get("wounds", ()):
         if wound["level"] == wounds.SERIOUS:
             _put_off(body, _wound_die(3))
@@ -1294,13 +1582,87 @@ class Exchange(NamedTuple):
     defender_fumbles: tuple = ()
     attacker_blows: tuple = ()
     defender_blows: tuple = ()
+    fell: tuple = ()
+    knockback: dict | None = None
 
 
-def _skill_value(body, style):
+def _sorted(words, answers):
+    """
+    A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and the
+    1D3 of *Stumble* and of a creature's *Sprawl* (DR-T25), each in order,
+    read off the words, which name every row that answered.
+    """
+    blows, stumbles = [], []
+    answering = [word for word in words if word in (HIT_ALLY, STUMBLE, SPRAWL)]
+    for word, answer in zip(answering, answers):
+        (blows if word == HIT_ALLY else stumbles).append(answer)
+    return tuple(blows), tuple(stumbles)
+
+
+def _knockback_due(rolled, size):
+    """
+    *Knockback* is called for (core p. 137; DR10 (6)): the damage as rolled
+    is more than the SIZ. None for a SIZ is no call.
+    """
+    return size is not None and rolled > size
+
+
+def _stands_here(body, room, died):
+    """A body that may still fall: not killed by a door, in the room, not helpless."""
+    return not died and body.pk and body.location == room and not body.is_helpless()
+
+
+def _table_fells(outcome):
+    """Whether a door's answer holds a creature's table's `prone` (DR10 (5); DR-T23)."""
+    return outcome is not None and PRONE in outcome.get("effects", ())
+
+
+def _leg_fells(outcome):
+    """
+    Whether a door's answer holds a character's leg made useless by a
+    Serious Wound or that takes a Major Wound (core pp. 145-146; DR11 (4);
+    DR-T24). A Serious Wound resisted, or with no test, leaves the leg's
+    use and fells no one.
+    """
+    return outcome is not None and any(
+        wound["location"] in wounds.LEGS
+        and (wound["level"] == wounds.MAJOR or wound["state"] == wounds.DISABLED)
+        for wound in outcome.get("wounds", ()))
+
+
+def _fells(outcome):
+    """
+    Whether a door's answer fells its body: a creature's table's `prone`
+    or a character's leg. One answer never holds both -- a creature's has
+    `effects`, a character's `wounds`.
+    """
+    return _table_fells(outcome) or _leg_fells(outcome)
+
+
+def _dies(outcomes):
+    """Whether any door's answer among `outcomes` is a death."""
+    return any(outcome and outcome.get("dies") for outcome in outcomes)
+
+
+def _felled(body, extra):
+    """
+    Lay a body down, quietly (DR-T21): `fall`, and whether it stood, so that
+    `_say` tells the room. A body that lay already forfeits again in silence.
+    """
+    stood = not lies(body)
+    fall(body, extra, quiet=True)
+    return stood
+
+
+def _skill_value(body, style, weapon=None):
     """
     The value a body rolls with a style, or Unarmed for None. A style is made
-    a trait at its first use (BD3); `value_of` then reads it.
+    a trait at its first use (BD3); `value_of` then reads it. A natural
+    weapon's row gives its own `skill` (Combat Design DR8 (2)).
     """
+    row = gear.weapon(weapon) if weapon is not None else None
+    if row is not None and row.get("skill") is not None:
+        return row["skill"]
     if style is None:
         return skill_base.value_of(body, _UNARMED)
     skill_base.ensure_style(body, style)
@@ -1319,7 +1681,14 @@ def _parry_with(held, weapon):
     an Evade, when the hands hold nothing the style covers or that item is
     two sizes or more under the attacking weapon (core pp. 129, 136). A
     parry that stops half is a parry. Reads nothing but its arguments.
+
+    A parry is rolled with the style's skill, so a body with no style
+    Evades: a creature, whose natural weapons are no style (DR8 (3): a
+    creature never parries; DR-T17 found the bite chosen and the roll
+    given None).
     """
+    if held.style is None:
+        return None
     items = [obj for obj in (held.main, held.second) if obj is not None]
     if not items:
         return None
@@ -1332,19 +1701,23 @@ def _parry_with(held, weapon):
 def _defence(defender, weapon):
     """
     The defence `weapon` meets, chosen before the die (ML12, MLD3), as
-    `(defence, parry, style)`: HELPLESS, which spends nothing; NONE when no
-    Combat Action is left; PARRY with the item `_parry_with` gives; else
-    EVADE. PARRY and EVADE have spent their Combat Action, and a parry
+    `(defence, parry, style)`: HELPLESS, which spends nothing; NONE, which
+    spends nothing, for a body that `lies` with no item to parry with, since
+    it has no Evade (DR10 (2)); NONE when no Combat Action is left; PARRY
+    with the item `_parry_with` gives; else EVADE. PARRY and EVADE have
+    spent their Combat Action, and a parry
     spends it whether or not the blow misses (core p. 128: a parry declared
     ahead *cannot be converted back*; p. 129's choice to withhold one is a
     player's, and the defence here has no player).
     """
     if defender.is_helpless():
         return HELPLESS, None, None
-    if not spend(defender):
-        return NONE, None, None
     held = fighting_with(defender)
     item = _parry_with(held, weapon)
+    if item is None and lies(defender):
+        return NONE, None, None
+    if not spend(defender):
+        return NONE, None, None
     if item is not None:
         return PARRY, item, held.style
     return EVADE, None, None
@@ -1361,8 +1734,12 @@ def _surprise(defender, defence):
     an intent (`intent_of`, the one reader of an attack in the slot); a
     collapse's recovery is HELPLESS and runs on. The slot is empty after,
     so a second blow in the round writes nothing and the round is never
-    stretched.
+    stretched. A body that cannot be surprised -- a creature, whose slot
+    holds a flight and never a chore (DR9 (3); Dangerous Rooms DR-T13) --
+    answers `may_be_surprised()` False, and nothing is read or written.
     """
+    if not defender.may_be_surprised():
+        return
     if (defence == HELPLESS or timed_actions.is_busy(defender) is None
             or intent_of(defender) is not None):
         return
@@ -1445,11 +1822,16 @@ def exchange(attacker, defender):
         defender (Object): who is struck.
 
     Returns:
-        Exchange or None: None, and nothing written, when the attacker has no
-            Combat Action left; else the record the lines are written from.
+        Exchange or None: None, and nothing written, when the attacker has
+            nothing to strike with (DR8 (2)) or no Combat Action left; else
+            the record the lines are written from.
     """
     held = fighting_with(attacker)
     style, weapon = held.style, held.main
+    # DR8 (2): a creature with no natural weapon has nothing in hand and no
+    # Unarmed. `value_of` writes nothing; `ensure_style` waits for the roll.
+    if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
+        return None
     if not spend(attacker):
         return None
     room = attacker.location
@@ -1458,7 +1840,7 @@ def exchange(attacker, defender):
     # blow has the +20 too, and before the door (ML6).
     _surprise(defender, defence)
     mods = modifiers(attacker, defender, weapon, parry)
-    value = _skill_value(attacker, style)
+    value = _skill_value(attacker, style, weapon)
 
     attack = defended = made = None
     if defence == HELPLESS:
@@ -1528,12 +1910,15 @@ def exchange(attacker, defender):
     # ML9: a fumbled roll rolls the table, the attacker's first; its rows
     # write the hold and the pool, before the door (ML6).
     attacker_fumbles = defender_fumbles = attacker_blows = defender_blows = ()
+    attacker_stumbles = defender_stumbles = ()
     if attack is not None and attack["result"] == skillcheck.FUMBLE:
-        attacker_fumbles, attacker_blows = _roll_fumble(_Fumbled(
+        attacker_fumbles, answers = _roll_fumble(_Fumbled(
             attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
+        attacker_blows, attacker_stumbles = _sorted(attacker_fumbles, answers)
     if defended is not None and defended["result"] == skillcheck.FUMBLE:
-        defender_fumbles, defender_blows = _roll_fumble(
+        defender_fumbles, answers = _roll_fumble(
             _Fumbled(defender, attacker, defence, parry))
+        defender_blows, defender_stumbles = _sorted(defender_fumbles, answers)
     # ML20: each body's own roll, and only one that won. `meaningful` is the
     # default: no floor makes a blow routine, as a recipe's does, and CS4's
     # 30-second gate per skill keeps a blow a second from teaching a second.
@@ -1557,11 +1942,161 @@ def exchange(attacker, defender):
         _shaken(attacker, room, blow.outcome)
     for blow in defender_blows:
         _shaken(defender, room, blow.outcome)
+    # DR-T21: what fells a body, after every door, as `_shaken`'s writes:
+    # a creature's table's `prone` (DR-T23), each *Stumble*, the attacker's
+    # first, then *Knockback* on the damage as rolled, before the parry and
+    # the armour (DR10 (5), (6)).
+    attacker_died = _dies(blow.outcome for blow in attacker_blows)
+    defender_died = _dies([outcome] + [blow.outcome for blow in defender_blows])
+    fell = []
+    # DR-T23: a creature's table's `prone` first, the target's door's then
+    # each blow on oneself, quiet, as `_shaken`'s writes are; DR-T24: and a
+    # character's leg, whatever door in the exchange made the wound.
+    if _fells(outcome) and _stands_here(defender, room, defender_died):
+        if _felled(defender, 0):
+            fell.append(defender)
+    for blow in attacker_blows:
+        if _fells(blow.outcome) and _stands_here(attacker, room, attacker_died):
+            if _felled(attacker, 0):
+                fell.append(attacker)
+    for blow in defender_blows:
+        if _fells(blow.outcome) and _stands_here(defender, room, defender_died):
+            if _felled(defender, 0):
+                fell.append(defender)
+    for extra in attacker_stumbles:
+        if _stands_here(attacker, room, attacker_died) and _felled(attacker, extra):
+            fell.append(attacker)
+    for extra in defender_stumbles:
+        if _stands_here(defender, room, defender_died) and _felled(defender, extra):
+            fell.append(defender)
+    # The body is asked first: a creature the door killed is deleted, and
+    # its fields cannot be read.
+    knockback = None
+    if (hit and _stands_here(defender, room, defender_died) and not lies(defender)
+            and _knockback_due(rolled, defender.size_value())):
+        athletics = defender.athletics_value()
+        if athletics is not None:
+            knockback = skillcheck.skill_check(athletics, defender.physical_modifier())
+            if not knockback["success"] and _felled(defender, 0):
+                fell.append(defender)
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
-                    attacker_fumbles, defender_fumbles, attacker_blows, defender_blows)
+                    attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
+                    tuple(fell), knockback)
+
+
+# -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
+
+class Leap(NamedTuple):
+    """
+    One leap (core p. 137; DR11 (1)), and what the lines are written from:
+    see THE LEAP in the module docstring.
+    """
+
+    defence: str
+    shield: object
+    modifiers: Modifiers
+    attack: dict
+    defended: dict | None
+    won: bool
+    extra: int
+    fell: bool
+    defender_improved: dict | None
+
+
+def _ready_shield(held):
+    """
+    A ready shield (core p. 137): the style's main item or second hand, when
+    `_is_type` calls it a usable shield; None for a body with no style,
+    which has nothing to parry with, or no shield in the style's hands.
+    """
+    if held.style is None:
+        return None
+    return next((obj for obj in (held.main, held.second)
+                 if obj is not None and _is_type(obj, _SHIELD)), None)
+
+
+def _leap_defence(target):
+    """
+    The defence a leap meets, as `(defence, shield, style)`: NONE with no
+    Combat Action left; PARRY with a ready shield, rolled with the style;
+    else EVADE. PARRY and EVADE have spent their Combat Action. A helpless
+    body and one that lies are never leapt at (`_may_leap`).
+    """
+    held = fighting_with(target)
+    shield = _ready_shield(held)
+    if not spend(target):
+        return NONE, None, None
+    if shield is not None:
+        return PARRY, shield, held.style
+    return EVADE, None, None
+
+
+def _may_leap(attacker, target):
+    """
+    Whether the opening is a leap (DR11 (1)): the attacker stands -- a body
+    that lies bites from the ground, the leap spent (OQ-DR11; core p. 137:
+    creatures *leap upon their targets*, which none does from the ground)
+    -- and the target stands -- not helpless, not lying -- and is under
+    twice the attacker's SIZ, and the attacker has an Athletics to leap
+    with.
+    """
+    if lies(attacker) or target.is_helpless() or lies(target):
+        return False
+    size, theirs = attacker.size_value(), target.size_value()
+    if size is None or theirs is None or theirs >= 2 * size:
+        return False
+    return attacker.athletics_value() is not None
+
+
+def leap(attacker, target):
+    """
+    One leap at the opening of a fight (core p. 137; DR11 (1)), resolved in
+    one synchronous call (ML6). Asks nothing of whether it may: `_beat`
+    asks `_may_leap` first.
+
+    Args:
+        attacker (Object): who leaps, a creature whose species leaps.
+        target (Object): who is leapt at.
+
+    Returns:
+        Leap or None: None, and nothing written, when the attacker has no
+            Combat Action left; else the record the lines are written from.
+    """
+    if not spend(attacker):
+        return None
+    room = attacker.location
+    defence, shield, style = _leap_defence(target)
+    # HB3, CT6: a body caught at a chore, before the modifiers.
+    _surprise(target, defence)
+    mods = modifiers(attacker, target, None, shield)
+    athletics = attacker.athletics_value()
+    defended = None
+    if defence == NONE:
+        attack = skillcheck.skill_check(athletics, mods.attack)
+        won = attack["success"]
+        winner = skillcheck.ATTACKER if won else None
+    else:
+        value = target.evade_value() if defence == EVADE else _skill_value(target, style)
+        contest = skillcheck.opposed_check(athletics, value, mods.attack, mods.defence)
+        attack, defended, winner = contest["attacker"], contest["defender"], contest["winner"]
+        won = winner == skillcheck.ATTACKER
+    attacker.note_fought()
+    target.note_fought()
+    # Evade's price, won, lost or a stalemate (core p. 136; ML12).
+    if defence == EVADE:
+        _put_off(target, 1)
+    defender_improved = None
+    if winner == skillcheck.DEFENDER:
+        defender_improved = target.attempt_skill_improvement(
+            _EVADE if defence == EVADE else style, defended)
+    extra, fell = 0, False
+    if won and target.pk and target.location == room:
+        extra = _leap_die(3)
+        fell = _felled(target, extra)
+    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
@@ -1580,31 +2115,65 @@ _LABEL = "attacking"
 _INTENT = "melee"
 _HOLD = "melee_hold_until"
 
+# DR10 (1): the prone state, a time on `_now()`'s clock; `fall` writes it.
+_PRONE = "melee_prone_until"
+
 # CT5, ML12: the setting's two words, at `db.tactics`; guarded by default.
 GUARDED = "guarded"
 AGGRESSIVE = "aggressive"
 _TACTICS = "tactics"
 
-# The lines of a fight's start and end (ML5, ML19).
-BEGUN = "$You() $conj(go) for $you(target)."
-TURNED = "$You() $conj(leave) $you(old) and $conj(go) for $you(target)."
+# The lines of a fight's start and end (ML5, ML19). The fighter is named
+# through its `mapping` key, as a sentence names it (MLD11): a bare `$You()`
+# reads the display name, and a creature would begin a line with no article
+# (DR-T17).
+BEGUN = "$You(attacker) $conj(go) for $you(target)."
+TURNED = "$You(attacker) $conj(leave) $you(old) and $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
-STOPPED = "$You() $conj(stop) fighting."
+STOPPED = "$You(attacker) $conj(stop) fighting."
+
+# The prone state's lines (DR10, DRD7 (3); Dangerous Rooms DR-T20): the fall
+# and the getting up to the whole room, the body reading *you*; a walk
+# refused, to the body; and `look`'s line, a character's named as the looker
+# reads it, a creature's in the form of its other lines (CE12).
+FELL = "$You(body) $conj(go) down."
+ROSE = "$You(body) $conj(scramble) up."
+STILL_DOWN = "You are still on the ground."
+LIES = "{name} lies on the ground."
+LIES_IT = "It lies on the ground."
+
+# The leap's lines (DRD7 (3); Dangerous Rooms DR-T22): the leap to the two
+# alone, then the target's own line; the room hears `FELL` and nothing else.
+LEAPS = "$You(attacker) $conj(leap) at $you(target)."
+DOWN_UNDER = "You go down under it."
+KEEP_FEET = "You keep your feet."
 
 # The exchange's lines (ML5, TR3; ML-T15's STOPP 0): three whole lines to
 # the two, and a hit as an opening and an ending. No number, no game word,
-# no weapon and no place (Tone Guide §5, §7).
-MISS = "$You(attacker) $conj(strike) at $you(defender) and $conj(miss)."
-DODGED = "$You(defender) $conj(twist, defender) aside from $your(attacker) blow."
-PARRIED = ("$You(defender) $conj(catch, defender) $your(attacker) blow "
+# no item and no place (Tone Guide §5, §7). The blow's own words go in the
+# slots, `{verb}` and `{noun}` (DRD7 (1)): a natural weapon's row's, else
+# VERB and NOUN; `_say` fills them.
+VERB = "strike"
+NOUN = "blow"
+MISS = "$You(attacker) $conj({verb}) at $you(defender) and $conj(miss)."
+DODGED = "$You(defender) $conj(twist, defender) aside from $your(attacker) {noun}."
+PARRIED = ("$You(defender) $conj(catch, defender) $your(attacker) {noun} "
            "and $conj(turn, defender) it aside.")
-STRIKE = "$You(attacker) $conj(strike) $you(defender)"
+STRIKE = "$You(attacker) $conj({verb}) $you(defender)"
 THROUGH = "$You(attacker) $conj(beat) down $your(defender) guard"
 NO_WEIGHT = ", but there is no weight behind it."
-GLANCES = ", but the blow glances off."
-HURT = ", and the blow goes home."
-WOUNDED = ", and the blow goes deep."
+GLANCES = ", but the {noun} glances off."
+HURT = ", and the {noun} goes home."
+WOUNDED = ", and the {noun} goes deep."
+# A Hero Point spent on *Glancing Blow* (HE1; BACKLOG, DRD11 (2), DR-T17): to
+# the struck body alone, no game word (Tone Guide §7); `status` shows the
+# points.
+GLANCING = "You twist at the last instant, and the {noun} that should have broken you only wounds."
+# The same, when the exchange's own line was not said -- the body spoke of
+# the blow itself, knocked out or already senseless -- so the line stands
+# alone and asks nothing of a body that cannot move (DR-T17's in-game check).
+GLANCING_ALONE = "The {noun} that should have broken you only wounds."
 
 
 @dataclass(slots=True, eq=False)
@@ -1613,10 +2182,13 @@ class Intent:
     The attacker's intent (ML8, MLD7): the slot's marker and the target. It
     counts only while the slot holds the same marker; `intent_of` reads it.
     A change of target writes `target` and nothing else (`turn_to`).
+    `leap`: the fight opens with a leap, until its first act (DR11 (1);
+    Dangerous Rooms DR-T22).
     """
 
     marker: object
     target: object
+    leap: bool = False
 
 
 def intent_of(body):
@@ -1641,8 +2213,10 @@ def intent_of(body):
 
 def attackers_of(target):
     """
-    Who attacks `target`, read from the room (ML8 (2), MLD7): those present,
-    puppeted, whose intent names it, in the room's order.
+    Who attacks `target`, read from the room (ML8 (2), MLD7): those present
+    that may hold the slot -- a character puppeted, a creature that lives
+    (DR2) -- whose intent names it, in the room's order. Everything in the
+    room is asked, so `ObjectParent` answers False.
 
     Args:
         target (Object): the body asked about.
@@ -1655,7 +2229,7 @@ def attackers_of(target):
         return []
     found = []
     for obj in room.contents:
-        if obj is target or not obj.has_account:
+        if obj is target or not obj.may_hold_slot():
             continue
         intent = intent_of(obj)
         if intent is not None and intent.target is target:
@@ -1686,10 +2260,13 @@ def disengage(body):
     and does not move its pending call; what the exchange writes stands
     (Evade's price, *Falter*, a blow on oneself), and its lines are said.
     The leaver's fall -- no `pk`, no longer in the room (a death moves it),
-    or helpless (senseless, collapsed) -- calls the move off, and those who
-    have not struck keep their Combat Action. A conscious body with a
-    running clock goes on (ML14, HL8). Each exchange has said its lines
-    before the next begins (ML6). `at_pre_move` asks it for a traverse.
+    helpless (senseless, collapsed), or laid on the ground by the exchange
+    (DR10 (4): a body that lies does not walk out; DR-T26b, found at DR-T26's
+    protocol) -- calls the move off in silence, the exchange's own lines
+    having said the fall, and those who have not struck keep their Combat
+    Action. A conscious body with a running clock goes on (ML14, HL8). Each
+    exchange has said its lines before the next begins (ML6). `at_pre_move`
+    asks it for a traverse.
 
     Args:
         body (Object): a character or a creature about to walk out.
@@ -1707,7 +2284,7 @@ def disengage(body):
                 _say(attacker, body, result, room)
         except Exception:
             logger.log_trace(f"melee: a free exchange failed for {attacker.dbref}")
-        if not body.pk or body.location != room or body.is_helpless():
+        if not body.pk or body.location != room or body.is_helpless() or lies(body):
             return False
     return True
 
@@ -1717,15 +2294,21 @@ def opening_wait(body):
     The wait before the first blow (ML3, CT3): 1D10 + Strike Rank as the
     Initiative, `ROUND_SECONDS x (INITIATIVE_TOP - initiative) / INITIATIVE_TOP`,
     never under `OPENING_FLOOR` and never before the body's hold (MLD7).
+    The body answers for its Strike Rank, `strike_rank_value()` (MLD8;
+    Dangerous Rooms DR-T10): a character's from its characteristics, a
+    creature's its species' figure.
 
     Args:
-        body (Object): a character; a body without the five
-            characteristics does not attack before DR (ML1).
+        body (Object): a character or a creature.
 
     Returns:
-        float: seconds.
+        float or None: seconds; None for a body with no Strike Rank, which
+            has no opening, and no die is rolled.
     """
-    initiative = randint(1, 10) + derived(body)["strike_rank"]
+    strike_rank = body.strike_rank_value()
+    if strike_rank is None:
+        return None
+    initiative = randint(1, 10) + strike_rank
     wait = max(OPENING_FLOOR, ROUND_SECONDS * (INITIATIVE_TOP - initiative) / INITIATIVE_TOP)
     until = getattr(body.ndb, _HOLD, None)
     if until is not None:
@@ -1757,6 +2340,74 @@ def _put_off(body, beats):
     if seconds is None:
         return
     _hold_until(body, _now() + beats * seconds)
+
+
+def lies(body):
+    """
+    Whether `body` lies on the ground (DR10 (1)): its stamp is after
+    `_now()`. Only reads: an old stamp is harmless, and expires by being
+    read (ML8 (4)); nothing is cleaned and nothing is said.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        bool
+    """
+    until = getattr(body.ndb, _PRONE, None)
+    return until is not None and _now() < until
+
+
+def fall(body, extra=0, quiet=False):
+    """
+    Lay `body` down (DR10 (1), (3)): the stamp's one writer. Takes the
+    Combat Action that getting up costs and `extra` more (*forfeit 1D3*),
+    never below 0, and lays the body down for `1 + extra` beats of its own,
+    a round a beat for a body with no pool. The later time wins. The room
+    is told the fall when the body stood and the call is not `quiet`, and
+    the getting up at the stamp's time by `_got_up`.
+
+    Args:
+        body (Object): a character or a creature.
+        extra (int): the Combat Actions, and beats, a source forfeits.
+        quiet (bool): say no `FELL`; the caller tells the room (an
+            exchange: `_say`, after its own line; DR-T21).
+
+    Returns:
+        float: the stamp's time after the call.
+    """
+    stood = not lies(body)
+    forfeit(body, 1 + extra)
+    beat = beat_seconds(body) or ROUND_SECONDS
+    until = _now() + (1 + extra) * beat
+    current = getattr(body.ndb, _PRONE, None)
+    if current is None or until > current:
+        setattr(body.ndb, _PRONE, until)
+        delay(until - _now(), _got_up, body, until)
+    else:
+        until = current
+    if stood and not quiet and body.location:
+        body.location.msg_contents(FELL, from_obj=body,
+                                   mapping={"body": names.InSentence(body)})
+    return until
+
+
+def _got_up(body, until):
+    """
+    The fall's delayed call, at module level as `_beat` is: the room is
+    told the body gets up (`ROSE`) when the stamp still holds `until` -- a
+    later fall has its own call -- and the body is still in a room and not
+    helpless. Writes nothing: the stamp has expired by its own time.
+    """
+    try:
+        if not body.pk or getattr(body.ndb, _PRONE, None) != until:
+            return
+        room = body.location
+        if room is None or body.is_helpless():
+            return
+        room.msg_contents(ROSE, from_obj=body, mapping={"body": names.InSentence(body)})
+    except Exception:
+        logger.log_trace(f"melee: getting up failed for {body.dbref}")
 
 
 def tactics_of(body):
@@ -1811,34 +2462,48 @@ def _may_attack(body):
 def _announce_stopping(char):
     """The room's half of a fight's end: `on_interrupt` for "attack"."""
     if char.location:
-        char.location.msg_contents(STOPPED, from_obj=char, exclude=char)
+        char.location.msg_contents(STOPPED, from_obj=char, exclude=char,
+                                   mapping={"attacker": names.InSentence(char)})
 
 
-def begin(attacker, target):
+def begin(attacker, target, leap=False):
     """
     Begin a fight (CT1, CT3, MLD2): roll the Initiative, take the slot, and
     then write the intent, the attacker's stamp and the room's line. Asks
     nothing: the bars are the command's and the beat's.
 
     Args:
-        attacker (Object): a character.
+        attacker (Object): a character or a creature.
         target (Object): what it attacks.
+        leap (bool): the fight opens with a leap (DR11 (1); DR-T22):
+            `creature_turn._engage` hands the species' answer.
 
     Returns:
         object or None: the slot's marker; None when `start` refused, and
-            nothing written (the Initiative's die is thrown away).
+            nothing written (the Initiative's die is thrown away); None too,
+            before the slot is asked and with nothing written or said, for
+            a body with no Strike Rank (`opening_wait`; DR-T10).
+
+    Last, the target's body is told that an attack on it has begun,
+    `at_attacked` (DR9; Dangerous Rooms DRD3, DR-T13): a character does
+    nothing, a creature with no temper flees. This module never imports
+    the creature's turn; the body does.
     """
     wait = opening_wait(attacker)
+    if wait is None:
+        return None
     marker = timed_actions.start(
         attacker, _KEY, wait, _beat,
         label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
     if marker is None:
         return None
-    setattr(attacker.ndb, _INTENT, Intent(marker, target))
+    setattr(attacker.ndb, _INTENT, Intent(marker, target, leap))
     attacker.note_fought()
     if attacker.location:
         attacker.location.msg_contents(
-            BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+            BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
+                                               "target": names.InSentence(target)})
+    target.at_attacked(attacker)
     return marker
 
 
@@ -1847,7 +2512,9 @@ def turn_to(attacker, target):
     Change a running fight's target (ML8, MLD7): write the intent's `target`
     and say so to the room. Asks nothing -- the room and the guard are the
     command's -- and touches neither the slot nor the pending call, so the
-    next blow falls at its time, on `target`, with no new Initiative.
+    next blow falls at its time, on `target`, with no new Initiative. The new
+    target is told, as `begin` tells it (`at_attacked`; DR9, DR-T13): an
+    attack on it has begun.
 
     Args:
         attacker (Object): a character whose fight runs (`intent_of`).
@@ -1865,10 +2532,13 @@ def turn_to(attacker, target):
     if room is not None:
         if old.pk and old.location == room:
             room.msg_contents(TURNED, from_obj=attacker, mapping={
+                "attacker": names.InSentence(attacker),
                 "old": names.InSentence(old), "target": names.InSentence(target)})
         else:
             room.msg_contents(
-                BEGUN, from_obj=attacker, mapping={"target": names.InSentence(target)})
+                BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
+                                                   "target": names.InSentence(target)})
+    target.at_attacked(attacker)
     return True
 
 
@@ -1935,11 +2605,14 @@ def _fumble_lines(room, fumbler, other, words, item, blows=()):
     `item` is what fumbled, named to each reader where a line asks.
     `blows` are the fumbler's blows on itself, one for each *Hit Ally* in
     order: the glance when the armour took it all, and no line when the
-    door's answer says the body has spoken (ML18, MLD11).
+    door's answer says the body has spoken (ML18, MLD11). The rows are
+    the fumbler's table's (DR-T25); a creature's wrench takes no armour
+    and has no glance.
     """
     blows = iter(blows)
+    rows = {row.word: row for row in _table_of(fumbler)} if words else {}
     for word in words:
-        row = _FUMBLE[word]
+        row = rows[word]
         if row.line is None:
             continue
         line = row.line
@@ -1947,7 +2620,7 @@ def _fumble_lines(room, fumbler, other, words, item, blows=()):
             blow = next(blows)
             if _spoken(blow.outcome):
                 continue
-            if blow.through == 0:
+            if blow.through == 0 and line == HIT_SELF:
                 line = HIT_SELF_GLANCES
         others = None if row.to_room else [
             obj for obj in room.contents if obj != fumbler and obj != other]
@@ -1968,9 +2641,21 @@ def _gave_way(room, holder, other, item):
         exclude=[obj for obj in room.contents if obj != holder and obj != other])
 
 
+def _words(weapon):
+    """A blow's verb and noun (DRD7 (1)): its natural weapon's, else a strike's."""
+    row = gear.weapon(weapon) if weapon is not None else None
+    if row is None:
+        return VERB, NOUN
+    return row.get("verb", VERB), row.get("noun", NOUN)
+
+
 def _say(attacker, defender, record, room):
     """
-    The exchange's line, to the two or to the room (ML5, TR3), then a line
+    The exchange's line, to the two or to the room (ML5, TR3), then
+    `GLANCING` to the struck body alone for each wound a Hero Point trimmed
+    (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
+    said -- then `FELL` to the room for each body the exchange laid down
+    (DR10 (3), DR-T21), then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
@@ -1978,15 +2663,23 @@ def _say(attacker, defender, record, room):
     it: a fumbler its own blow killed stands elsewhere now (ML-T22).
     """
     chosen = _line(record)
+    verb, noun = _words(record.weapon)
     if chosen is not None and room is not None:
         text, to_room = chosen
+        text = text.format(verb=verb, noun=noun)
         others = None if to_room else [
             obj for obj in room.contents if obj != attacker and obj != defender]
         room.msg_contents(
             text, from_obj=attacker, exclude=others,
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
+    glancing = GLANCING if chosen is not None and room is not None else GLANCING_ALONE
+    for wound in (record.outcome or {}).get("wounds", ()):
+        if wound.get("glancing"):
+            defender.msg(glancing.format(noun=noun))
     if room is not None:
+        for body in record.fell:
+            room.msg_contents(FELL, from_obj=body, mapping={"body": names.InSentence(body)})
         _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
                       record.attacker_blows)
         _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry,
@@ -2000,9 +2693,44 @@ def _say(attacker, defender, record, room):
             _lesson(defender, wound["test"].get("improved"))
 
 
+def _say_leap(attacker, target, record, room):
+    """
+    The leap's lines (DRD7 (3); DR-T22): `LEAPS` to the two alone; won,
+    `DOWN_UNDER` to the target and `FELL` to the rest of the room; lost or
+    parried, `KEEP_FEET` to the target alone; then the target's lesson
+    (ML20). `room` is the leap's, read before it.
+    """
+    if room is not None:
+        both = {"attacker": names.InSentence(attacker), "target": names.InSentence(target)}
+        room.msg_contents(
+            LEAPS, from_obj=attacker, mapping=both,
+            exclude=[obj for obj in room.contents if obj != attacker and obj != target])
+    if record.fell:
+        target.msg(DOWN_UNDER)
+        if room is not None:
+            room.msg_contents(FELL, from_obj=target, exclude=[target],
+                              mapping={"body": names.InSentence(target)})
+    else:
+        target.msg(KEEP_FEET)
+    _lesson(target, record.defender_improved)
+
+
+def _over(char, marker):
+    """
+    The fight is over (DRD3, MLD8): the slot cleared first, then the body
+    told -- a character answers nothing, a creature looks about (DR3's
+    fourth event). Every end of `_beat` comes through here.
+    """
+    timed_actions.claim(char, marker)
+    try:
+        char.at_fight_ended()
+    except Exception:
+        logger.log_trace(f"melee: the end of a fight was not told to {char.dbref}")
+
+
 def _end(char, marker, line=None):
     """Clear the slot first, then the attacker's line and the room's."""
-    timed_actions.claim(char, marker)
+    _over(char, marker)
     if line:
         char.msg(line)
     _announce_stopping(char)
@@ -2014,12 +2742,20 @@ def _beat(char, marker):
     read again, then one exchange and its lines (`_say`), then the next
     call. Module level, in `_rest_tick`'s form; `timed_actions.start`
     calls it first, and each beat sets the next with `delay`.
+
+    Before the blow the body is asked whom it strikes (`next_target`,
+    MLD8's form; DR5, DR-T17): a character keeps its target, a creature
+    chooses again. Another body is turned to (`turn_to`); none ends the
+    fight, the room told.
+
+    The first beat that acts reads the intent's `leap` and writes it False:
+    a leap when `_may_leap` allows it, else the exchange (DR11 (1); DR-T22).
     """
     if not timed_actions.is_current(char, marker):
         return
     intent = intent_of(char)
     if intent is None:
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     target = intent.target
     if not target.pk or char.location is None or target.location != char.location:
@@ -2030,11 +2766,18 @@ def _beat(char, marker):
         _end(char, marker, refusal)
         return
     if char.is_helpless():
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     if wounds.out_of_the_fight(char):
         _end(char, marker, wounds.BLEEDING_TOO_FAST)
         return
+    chosen = char.next_target(target)
+    if chosen is None:
+        _end(char, marker)
+        return
+    if chosen is not target:
+        turn_to(char, chosen)
+        target = chosen
     until = getattr(char.ndb, _HOLD, None)
     if until is not None and until > _now():
         delay(until - _now(), _beat, char, marker)
@@ -2043,9 +2786,15 @@ def _beat(char, marker):
     if _may_attack(char):
         try:
             room = char.location
-            result = exchange(char, target)
-            if result is not None:
-                _say(char, target, result, room)
+            opening, intent.leap = intent.leap, False
+            if opening and _may_leap(char, target):
+                record = leap(char, target)
+                if record is not None:
+                    _say_leap(char, target, record, room)
+            else:
+                result = exchange(char, target)
+                if result is not None:
+                    _say(char, target, result, room)
         except Exception:
             logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
             _end(char, marker, BROKEN_OFF)
@@ -2053,10 +2802,10 @@ def _beat(char, marker):
     if not timed_actions.is_current(char, marker):
         return
     if result is not None and result.outcome and result.outcome.get("dies"):
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     seconds = beat_seconds(char)
     if seconds is None:
-        timed_actions.claim(char, marker)
+        _over(char, marker)
         return
     delay(seconds, _beat, char, marker)

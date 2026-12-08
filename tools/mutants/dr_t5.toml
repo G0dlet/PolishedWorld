@@ -1,0 +1,129 @@
+# DR-T5 -- `slay`, with who and how (Dangerous Rooms Decomposition §6; DR13;
+# DRD10 (3)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t5.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497). Every
+# test named is tests/test_slay_log.py's. A creature deleted in the same
+# process reads `pk` None, `dbref` '#None' and `location` None, and keeps its
+# tags only if they were read before the delete (probed at DR-T5's STOPP 0
+# with the cache warm; after DRM21's run with it cold, when the read raises
+# ValueError: the many-to-many needs an `id`):
+#   DRM21 3 -- the line after the delete: the actor reads '#None' and the room
+#          null (the fields, the hunt), and a fumble's `by`, the creature
+#          itself, has no pk and reads null. MISSED: 12. Nothing reads the
+#          tag before the delete, so the species read raises, the line's
+#          `try` swallows it and no line is written: every test that reads a
+#          line of a fresh rabbit, and the second call's count, fail. The
+#          creature without the tag passes, its handler warm from `remove`.
+#          `expect` lists the twelve, read by applying the mutant by hand.
+#   DRM22 1 -- `by` None for the wounds: the alarm passes no source, so `by`
+#          is the killer, None when the striker has left. In the room it is
+#          the killer either way; deleted or no source is None either way.
+#   DRM23 2 -- `how` always `blow`: the wounds and the hunt.
+#   DRM24 1 -- a line at a second call: the guard writes before it returns.
+#          Every other death calls once.
+#   DRM25 2 -- the key in place of the species: *Thumper*, and the creature
+#          without the tag, whose key is `beast`. Every other rabbit's key is
+#          its tag.
+# Run (2026-12-05): DRM21 12 (predicted 3, above), DRM22 1, DRM23 2, DRM24 1,
+# DRM25 2; all killed; baseline 133 OK in 47 s.
+
+modules = [
+    "tests.test_slay_log",
+    "tests.test_activity_log",
+    "tests.test_activity_report",
+    "tests.test_creature_wounds",
+    "tests.test_hunt_resolution",
+]
+
+[[mutant]]
+id = "DRM21"
+file = "typeclasses/creatures.py"
+old = '''
+        try:
+            self._record_slay(how, killer if by is None else by)
+        except Exception:
+            logger.log_trace(f"at_death: slay line failed for {self}")
+        self.delete()
+'''
+new = '''
+        self.delete()
+        try:
+            self._record_slay(how, killer if by is None else by)
+        except Exception:
+            logger.log_trace(f"at_death: slay line failed for {self}")
+'''
+expect = [
+    "test_one_line_and_its_fields",
+    "test_a_hunted_rabbit_leaves_one_line",
+    "test_a_fumble_names_the_creature_itself",
+    "test_a_blow",
+    "test_its_wounds",
+    "test_a_characters_blow",
+    "test_the_wounds_with_the_striker_in_the_room",
+    "test_the_wounds_with_the_striker_gone",
+    "test_the_wounds_with_the_striker_deleted",
+    "test_the_wounds_with_no_source",
+    "test_the_tag_and_not_the_key",
+    "test_a_second_call_writes_nothing",
+]
+
+[[mutant]]
+id = "DRM22"
+file = "world/creature_wounds.py"
+old = '''
+    creature.at_death(killer, how=HOW_WOUNDS, by=source)
+'''
+new = '''
+    creature.at_death(killer, how=HOW_WOUNDS)
+'''
+expect = [
+    "test_the_wounds_with_the_striker_gone",
+]
+
+[[mutant]]
+id = "DRM23"
+file = "typeclasses/creatures.py"
+old = '''
+            self._record_slay(how, killer if by is None else by)
+'''
+new = '''
+            self._record_slay(creature_wounds.HOW_BLOW, killer if by is None else by)
+'''
+expect = [
+    "test_its_wounds",
+    "test_a_hunted_rabbit_leaves_one_line",
+]
+
+[[mutant]]
+id = "DRM24"
+file = "typeclasses/creatures.py"
+old = '''
+        if not self.pk:
+            # Already deleted (e.g. resolved by a concurrent action this tick).
+            return
+'''
+new = '''
+        if not self.pk:
+            # Already deleted (e.g. resolved by a concurrent action this tick).
+            self._record_slay(how, killer if by is None else by)
+            return
+'''
+expect = [
+    "test_a_second_call_writes_nothing",
+]
+
+[[mutant]]
+id = "DRM25"
+file = "typeclasses/creatures.py"
+old = '''
+        return species[0] if species else "unknown"
+'''
+new = '''
+        return self.key
+'''
+expect = [
+    "test_the_tag_and_not_the_key",
+    "test_a_creature_without_the_tag_is_unknown_on_both_lines",
+]

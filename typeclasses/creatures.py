@@ -1,11 +1,12 @@
 """
 Creature typeclass.
 
-Passive, non-puppetable fauna that players can hunt for food and crafting
-materials. A Creature has no AI and does not fight back -- hunting is resolved as
-a single Mongoose Legend skill check (commands/hunting_commands.py, Task H2.2),
-not as combat rounds. This keeps the hunt -> corpse -> harvest loop decoupled
-from a combat system that does not exist yet.
+Non-puppetable fauna that players hunt and fight: `hunt` is one Mongoose
+Legend skill check (commands/hunting_commands.py, Task H2.2), `attack` is close
+combat (world/melee.py), in which a creature defends with Evade. A Creature
+takes no turn of its own -- it neither strikes nor flees -- until slice DR's
+turn (Dangerous Rooms DRD3); what that turn will read is the species' data
+below.
 
 A Creature carries the data the downstream tasks read:
 
@@ -26,20 +27,50 @@ A Creature carries the data the downstream tasks read:
                         not defend (Close Combat ML2); the fight reads them
                         through `evade_value` and `combat_actions_max`
                         (ML-T9), the hunt never does.
+    temper           -- whether the species goes for prey by itself (DR4);
+                        False on the class, the rabbit's answer. Read by
+                        `has_temper`, and by the turn (DR-T16) and `hunt`
+                        (DR-T11).
+    strike_rank      -- the species' Strike Rank (DR6 (2)), read through
+                        `strike_rank_value` for the opening beat (DR-T10).
+    athletics        -- Athletics %, read for Knockback (DR-T21) and the
+                        leap (DR-T22).
+    natural_weapons  -- the natural weapons' rows, name -> skill, damage
+                        and size in the weapon rows' keys (DR8 (2)), and a
+                        verb and a noun if the species gives them; read by
+                        `fighting_with` (DR-T9).
+    leaps            -- whether the species opens a fight with a leap
+                        (DR11 (1); DR-T22). All five are set by the
+                        prototype, and a read writes no row (DR-T8).
+
+What a creature's turn asks of anything in a room (Combat Design DR4;
+Dangerous Rooms DRD5 (2)), False on `ObjectParent` as `is_body` is: a
+creature is never prey (`is_prey`), and answers `has_temper` by its field.
 
 What the fight asks a body (Close Combat MLD8) a creature answers by a
-character's names: `armour_at`, `evade_value`, `combat_actions_max`,
+character's names: `fighting_with` (its natural weapon of the highest
+skill, Dangerous Rooms DR-T9), `armour_at`, `evade_value`,
+`strike_rank_value` (its field, DR-T10), `combat_actions_max`,
 `is_helpless` (OUT or DYING), `physical_modifier` (0), and `note_fought`
 and `attempt_skill_improvement`, which do nothing here -- a creature is
 not stamped and has no skills to improve. `world/melee.py` never asks for
 the class (tests/test_melee_census.py). `attack` asks `is_body` first,
 True here and on a character, False on everything else (ML-T14b).
 
+What the slot asks a body (Combat Design DR2; Dangerous Rooms DR-T1) a
+creature answers by a character's names too: `may_hold_slot` (while it
+lives) and `start_refusal` (OUT or DYING), so it holds the slot a
+character holds.
+
 What the creature's hurt stores -- `general_damage` and `damage_source` --
 is not declared here: world.creature_wounds owns it, writes it only in its
 door, and reads it through `damage_of` (CE-T2). `look` at a hurt creature
 gains one line after its description, from `creature_wounds.hurt_of`
 (CE12); its name, the search path, does not change.
+
+A creature's death leaves a `slay` line in the activity log, with its
+species, who struck and how (Combat Design DR13; Dangerous Rooms DR-T5):
+`at_death` is told how by its three callers.
 
 `at_death()` is intentionally a minimal stub here: it announces the kill and
 removes the creature. Task H3.2 overrides the body to spawn a Corpse first, once
@@ -51,9 +82,10 @@ from evennia import AttributeProperty
 from evennia.objects.objects import DefaultObject
 
 from .objects import ObjectParent
+from evennia.utils import logger
 from evennia.utils.create import create_object
 
-from world import body, creature_wounds, gametime_utils, melee, names
+from world import activity_log, body, creature_turn, creature_wounds, gametime_utils, gear, melee, names, wounds
 from typeclasses.corpse import Corpse
 
 
@@ -61,7 +93,8 @@ class Creature(ObjectParent, DefaultObject):
     """
     A passive, huntable creature.
 
-    Stationary and non-aggressive. It exists to be found in a room, hunted via a
+    Stationary, and it strikes no one until DR's turn reads its `temper` (DR4).
+    It exists to be found in a room, hunted via a
     skill check, and converted into a harvestable corpse on death. It is a plain
     object (not a Character): no account, no cmdset, no per-creature AI ticker --
     renewability is handled centrally by CreatureSpawnScript (H1.3), which is far
@@ -92,6 +125,17 @@ class Creature(ObjectParent, DefaultObject):
     evade = AttributeProperty(default=None, autocreate=False)
     combat_actions = AttributeProperty(default=None, autocreate=False)
 
+    # --- The species (Combat Design DR4, DR6, DR8; Dangerous Rooms DR-T8) ----
+    # autocreate=False for `con`'s reason: the class's value is the answer
+    # for a species that has none, and a read must not write a row, so a
+    # creature made before these existed reads as one made after. Figures
+    # and rows are None, flags False; only the prototype writes them.
+    temper = AttributeProperty(default=False, autocreate=False)
+    strike_rank = AttributeProperty(default=None, autocreate=False)
+    athletics = AttributeProperty(default=None, autocreate=False)
+    natural_weapons = AttributeProperty(default=None, autocreate=False)
+    leaps = AttributeProperty(default=False, autocreate=False)
+
     def at_object_creation(self):
         """Lock the creature so it cannot be picked up, given, or traded."""
         super().at_object_creation()
@@ -103,13 +147,22 @@ class Creature(ObjectParent, DefaultObject):
     def get_display_desc(self, looker, **kwargs):
         """
         The description, then one line of how the creature fares (Creatures
-        CE12), as `typeclasses/durable.py` adds its condition. An unhurt
-        creature, and one without CON (CE13), gets the description back
-        unchanged. It reads and writes nothing else, so any number of
-        lookers may look at once.
+        CE12), as `typeclasses/durable.py` adds its condition, then one line
+        when it lies on the ground, `melee.LIES_IT` (DR10, DRD7 (3);
+        Dangerous Rooms DR-T20). A creature OUT or DYING already lies and
+        gets no second line; STANDING's *still on its feet* gives way to it.
+        An unhurt creature, and one without CON (CE13), that does not lie
+        gets the description back unchanged. It reads and writes nothing
+        else, so any number of lookers may look at once.
         """
         base = super().get_display_desc(looker, **kwargs)
-        line = creature_wounds.LOOK_LINES.get(creature_wounds.hurt_of(self))
+        hurt = creature_wounds.hurt_of(self)
+        lying = melee.lies(self) and hurt not in (creature_wounds.OUT, creature_wounds.DYING)
+        lines = [] if lying and hurt == creature_wounds.STANDING else [
+            creature_wounds.LOOK_LINES.get(hurt)]
+        if lying:
+            lines.append(melee.LIES_IT)
+        line = " ".join(text for text in lines if text)
         if not line:
             return base
         return f"{base}\n\n{line}" if base else line
@@ -160,6 +213,25 @@ class Creature(ObjectParent, DefaultObject):
             )
         return creature_wounds.armour_points_of(self)
 
+    def fighting_with(self):
+        """
+        What the creature strikes with (Combat Design DR8 (2); MLD8): the
+        natural weapon of its highest skill, ties to the first in the
+        prototype's order, as `gear.natural_weapon`'s row -- an item it is
+        not (Dangerous Rooms OQ-DR8). It holds nothing, so it has no style
+        and no second hand. It reads its field and writes nothing.
+
+        Returns:
+            melee.FightingWith: `main` the row, or None for a species with no
+                natural weapon, which cannot attack.
+        """
+        best = None
+        for name, fields in (self.natural_weapons or {}).items():
+            if best is None or fields["skill"] > best[1]["skill"]:
+                best = (name, fields)
+        row = gear.natural_weapon(*best) if best is not None else None
+        return melee.FightingWith(None, row, None, ())
+
     def evade_value(self):
         """
         Evade %, the field the prototype sets (ML2; MLD8).
@@ -169,6 +241,38 @@ class Creature(ObjectParent, DefaultObject):
                 is 0, and the fight never asks.
         """
         return self.evade
+
+    def athletics_value(self):
+        """
+        Athletics %, the field the prototype sets (DR10 (6); Dangerous Rooms
+        DRD5 (1), DR-T21), read for *Knockback* and the leap.
+
+        Returns:
+            int or None: None for a species with none, which a blow does not
+                knock down (the rabbit).
+        """
+        return self.athletics
+
+    def size_value(self):
+        """
+        SIZ, the field (`siz`), read for *Knockback* (core p. 137; DR-T21).
+
+        Returns:
+            int
+        """
+        return self.siz
+
+    def strike_rank_value(self):
+        """
+        Strike Rank, the field the prototype sets (Combat Design DR6 (2);
+        MLD8), read for the opening beat: the species' printed figure, never
+        worked out from characteristics a creature has not. It reads its
+        field and writes nothing.
+
+        Returns:
+            int or None: None for a species with none, which has no opening.
+        """
+        return self.strike_rank
 
     def combat_actions_max(self):
         """
@@ -187,12 +291,27 @@ class Creature(ObjectParent, DefaultObject):
         """
         A creature that walks out under attack takes every attacker's free
         exchange (SR3, Close Combat ML-T24), as a character does; one that
-        falls stays. Only a traverse: the hunt's flight moves with
-        `move_hooks=False` and never reaches this, and a teleport is free.
+        falls stays, one the free exchange lays on the ground among them
+        (`melee.disengage`; DR-T26b). One that lies on the ground does not
+        walk out, and nothing is said (DR10 (4); Dangerous Rooms DR-T20).
+        Only a traverse: the hunt's flight moves with `move_hooks=False` and
+        never reaches this, and a teleport is free.
         """
+        if move_type == "traverse" and melee.lies(self):
+            return False
         if move_type == "traverse" and not melee.disengage(self):
             return False
         return super().at_pre_move(destination, move_type=move_type, **kwargs)
+
+    def at_post_move(self, source_location, move_type="move", **kwargs):
+        """
+        A creature that arrives away from home sets its walk home (DR7 (4);
+        Dangerous Rooms DR-T14): `creature_turn.arrived` decides, and sets a
+        delayed call or nothing. The hunt's flight moves with
+        `move_hooks=False` and calls it itself.
+        """
+        super().at_post_move(source_location, move_type=move_type, **kwargs)
+        creature_turn.arrived(self)
 
     def is_helpless(self):
         """
@@ -221,6 +340,63 @@ class Creature(ObjectParent, DefaultObject):
         """
         return True
 
+    def has_temper(self):
+        """
+        Whether this creature goes for prey by itself (DR4 (1); DRD5 (2),
+        DR-T8): its `temper` field, False on the class. A word one day is
+        still a yes (BACKLOG *Animals as individuals*). It writes nothing.
+
+        Returns:
+            bool
+        """
+        return bool(self.temper)
+
+    def at_attacked(self, attacker):
+        """
+        An attack on this creature has begun (DR9; Dangerous Rooms DRD3,
+        DR-T13): `melee.begin` and `melee.turn_to` say so, and the creature's
+        turn decides -- one with no temper flees. `world/melee.py` never
+        imports `world/creature_turn.py`; this hook does.
+
+        Args:
+            attacker (Object): who attacks it.
+        """
+        creature_turn.attacked(self, attacker)
+
+    def next_target(self, current):
+        """
+        Whom this creature strikes at a beat (DR5; Dangerous Rooms DR-T17):
+        `melee._beat` asks, and the creature's turn chooses again with
+        `current` kept -- another that stands when it has fallen, None when
+        nobody is left. `world/melee.py` never imports the turn; this does.
+
+        Args:
+            current (Object): the fight's target now.
+
+        Returns:
+            Object or None
+        """
+        return creature_turn.next_target(self, current)
+
+    def at_fight_ended(self):
+        """
+        This creature's fight has ended (DR3's fourth event; Dangerous Rooms
+        DRD3, DR-T15): `melee` says so at each end of `_beat`, the slot
+        already empty, and the creatures in its room look about.
+        """
+        creature_turn.look_about_soon(self.location)
+
+    def may_be_surprised(self):
+        """
+        Whether HB3's surprise is read for this body: no (DR9 (3); DR-T13).
+        A creature's slot holds a flight, a pursuit or the walk home, never
+        a chore, and a blow must not break its flight off.
+
+        Returns:
+            bool: False.
+        """
+        return False
+
     def physical_modifier(self):
         """
         The modifier on the creature's physical tests: 0 (MLD8). It has no
@@ -240,15 +416,24 @@ class Creature(ObjectParent, DefaultObject):
 
     def rolls_fumble_table(self):
         """
-        Nothing is rolled: a creature's fumble is a plain failure (ML9). Its
-        table is the book's Natural Weapons Fumbles, which speak of limbs and
-        are DR's; the day DR builds it, this reader changes its answer and
-        `world/melee.py` does not change.
+        Whether a fumbled attack or Evade rolls a table: a creature's does,
+        the book's Natural Weapon Fumbles (core p. 130; Combat Design DR8
+        (4); Dangerous Rooms DR-T25), which `fumble_table` names.
 
         Returns:
-            bool: False.
+            bool: True.
         """
-        return False
+        return True
+
+    def fumble_table(self):
+        """
+        Which table a creature's fumble rolls (DR8 (4); DR-T25): the
+        Natural Weapon Fumbles, for each of its fumbles, an Evade's too.
+
+        Returns:
+            str: `melee.NATURAL`.
+        """
+        return melee.NATURAL
 
     def attempt_skill_improvement(self, skill_key, outcome, meaningful=True):
         """
@@ -259,6 +444,36 @@ class Creature(ObjectParent, DefaultObject):
         Returns:
             None: as a character's gated-out attempt answers.
         """
+        return None
+
+    # --- The slot: what it asks (Combat Design DR2) ---------------------------
+    # A character answers the same two questions by the same names, so
+    # `world/timed_actions.py` never asks which kind of body it holds.
+
+    def may_hold_slot(self):
+        """
+        Whether the creature may hold the timed-action slot (DR2; Dangerous
+        Rooms DR-T1): while it lives. A creature dies by `at_death`, which
+        deletes it, so a deleted one answers False; one that lies DYING
+        lives, holds what it holds and begins nothing (`start_refusal`).
+
+        Returns:
+            bool
+        """
+        return bool(self.pk)
+
+    def start_refusal(self):
+        """
+        The line the creature is told when it may begin nothing, or None
+        (DR2; DR-T1): `wounds.OUT_COLD`, a character's line for the same
+        thing, while it lies OUT or DYING -- the state `is_helpless` reads.
+        Its `msg` drops the line: nobody plays a creature.
+
+        Returns:
+            str or None
+        """
+        if self.is_helpless():
+            return wounds.OUT_COLD
         return None
 
     def apply_health_damage(self, amount, *, location, source=None, made=None):
@@ -294,10 +509,11 @@ class Creature(ObjectParent, DefaultObject):
         """
         outcome = creature_wounds.damage(self, amount, location, made, source=source)
         if outcome and outcome["dies"]:
-            self.at_death(source if isinstance(source, DefaultObject) else None)
+            self.at_death(source if isinstance(source, DefaultObject) else None,
+                          how=creature_wounds.HOW_BLOW)
         return outcome
 
-    def at_death(self, killer=None):
+    def at_death(self, killer=None, *, how, by=None):
         """
         Resolve this creature's death.
 
@@ -308,6 +524,19 @@ class Creature(ObjectParent, DefaultObject):
 
         Args:
             killer (Object or None): the hunter, for messaging/attribution.
+            how (str): how it died, for the `slay` line: one of
+                `creature_wounds.HOW_BLOW`, `HOW_WOUNDS`, `HOW_HUNT`, told by
+                the door, the alarm and `hunt` (DR-T5). Required, so a new
+                road to death cannot leave it out.
+            by (Object or None): who struck, for the `slay` line; None means
+                the killer. The alarm passes the stored source, which may
+                stand elsewhere while the room reads *dies* (DRD10 (3)).
+
+        The `slay` line is the last step before the delete, after the corpse,
+        so it is written exactly when the creature is deleted: here a step
+        that raises leaves the creature alive, where a character's death
+        guards each of its steps. Guarded itself: the log never stops the
+        delete.
 
         Guarded against double resolution: if two actions race to kill the same
         creature in one tick, only the first does the work. H2.2 adds a
@@ -350,4 +579,29 @@ class Creature(ObjectParent, DefaultObject):
                 ],
             )
 
+        try:
+            self._record_slay(how, killer if by is None else by)
+        except Exception:
+            logger.log_trace(f"at_death: slay line failed for {self}")
         self.delete()
+
+    def _species_of(self):
+        """
+        The species' key, its tag in the category `creature`, as the `death`
+        line's cause reads a creature (`characters._cause_of`; DR-T2's
+        convention); `unknown` without one. Never `key` (DR-T5).
+        """
+        species = self.tags.get(category="creature", return_list=True)
+        return species[0] if species else "unknown"
+
+    def _record_slay(self, how, by):
+        """
+        Write this death's `slay` line (DR13; DRD10 (3); DR-T5): `species`,
+        `by` as `[dbref, key]` -- the log's form for another body -- or None
+        when nothing that still exists struck, and `how`. The actor is the
+        creature, the room `record`'s own.
+        """
+        striker = ([by.dbref, by.key]
+                   if isinstance(by, DefaultObject) and by.pk else None)
+        activity_log.record("slay", self, species=self._species_of(),
+                            by=striker, how=how)

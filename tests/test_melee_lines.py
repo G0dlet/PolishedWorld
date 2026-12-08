@@ -201,18 +201,18 @@ class TestTheLines(_Lines):
     def test_a_blow_that_hurts_reaches_the_room(self):
         self.assertToTheRoom(
             self.say(hit(rolled=4, through=4, outcome={"dies": False, "wounds": []})),
-            melee.HURT)
+            ", and the blow goes home.")
 
     def test_through_a_parry_a_blow_that_hurts(self):
         self.assertToTheRoom(
             self.say(parried(6, 3, through=3, outcome={"dies": False, "wounds": []})),
-            melee.HURT, opening="through")
+            ", and the blow goes home.", opening="through")
 
     def test_a_blow_that_wounds_reaches_the_room(self):
         self.assertToTheRoom(
             self.say(hit(rolled=8, through=8,
                          outcome={"dies": False, "wounds": [wound()]})),
-            melee.WOUNDED)
+            ", and the blow goes deep.")
 
     def test_no_number_in_any_line(self):
         for name in LINES:

@@ -9,15 +9,19 @@ size is the body's own and one more for a style's second hand.
 - **TestARoundIsWhole** -- three beats of 5/3 seconds are three, not two.
 - **TestSpend** -- from a full pool the stamp is now; at 0 it is refused.
 - **TestForfeit** -- *Lose Balance* and *Stunned*: never below 0.
-- **TestTheSecondHand** -- a club and a shield give one more, a knife and a
-  shield none, a shield alone none; the size follows the hands (ML6).
+- **TestTheSecondHand** -- a club and a shield give one more, a stone knife
+  and a shield one more (DRD11), a stone knife alone none, a shield alone
+  none; the size follows the hands (ML6).
 - **TestNoPool** -- a creature without the field, and a body of no pool
   holding a shield, have none.
 Only `world.melee._now` is patched; the rabbit is spawned from its
 prototype (4 Combat Actions, a beat of 1.25 s), char1 is fresh (2;
 DEX and INT 13 give it 3, as in tests/test_melee_body.py).
 Red before green: against `574c522` the module cannot be imported;
-a pool spent and read one beat later is the first test written.
+a pool spent and read one beat later is the first test written. Against
+`13c1966` (DR-T7) a stone knife and a shield give none. The test there
+before it held `knife`, the metal tool, which has no weapon row: it held
+a shield alone, whatever its name said.
 
     evennia test --settings settings.py tests.test_melee_pool
 """
@@ -153,9 +157,14 @@ class TestTheSecondHand(_Pool):
         self.assertEqual((pool_size(self.char1), beat_seconds(self.char1)),
                          (3, ROUND_SECONDS / 3))
 
-    def test_a_knife_and_a_shield_give_none(self):
-        self.hold("knife", "right")
+    def test_a_stone_knife_and_a_shield_give_one_more(self):
+        self.hold("stone_knife", "right")
         self.hold("target_shield", "left")
+        self.assertEqual((pool_size(self.char1), beat_seconds(self.char1)),
+                         (3, ROUND_SECONDS / 3))
+
+    def test_a_stone_knife_alone_gives_none(self):
+        self.hold("stone_knife", "right")
         self.assertEqual(pool_size(self.char1), 2)
 
     def test_a_shield_alone_gives_none(self):

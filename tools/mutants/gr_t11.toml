@@ -14,12 +14,14 @@
 
 modules = ["tests.test_gear_describe"]
 
+# DR-T9: `_meets` reads `short_of` (BACKLOG *Close combat's small remnants*
+# (3)); the same fault, a need met exactly read as short, re-pointed there.
 [[mutant]]
 id = "GRM38"
 file = "world/gear.py"
-old = '''    return stat is None or int(stat.value) >= need
+old = '''    return 0 if stat is None else max(0, need - int(stat.value))
 '''
-new = '''    return stat is None or int(stat.value) > need
+new = '''    return 0 if stat is None else max(0, need - int(stat.value) + 1)
 '''
 expect = [
     "test_a_need_met_exactly_is_plain",

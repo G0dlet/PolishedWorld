@@ -18,8 +18,8 @@ HB2, MLD2, MLD6, MLD7, MLD11).
 - **TestBegins** -- the fight begun: the slot, the intent, the stamp and
   `BEGUN`; the guard read and not assumed.
 - **TestWhatIsHeld** -- after `BEGUN`, a line for each thing held outside
-  the style: a broken weapon (ML13), a shield beside a knife (MLD6), a
-  torch; none when nothing is.
+  the style: a broken weapon (ML13), a torch; none when nothing is, nor
+  for a shield beside a knife, its second hand (DRD11).
 - **TestIsBody** -- `is_body()`: a character and a creature are bodies, an
   item and an exit are not.
 
@@ -30,7 +30,8 @@ and a bystander's lines are each read; `world.melee.delay` and
 Red before green: against `009074a` the module does not import --
 `CmdAttack` does not exist -- so it is one import error, not red tests.
 Against `d4e14fe` (ML-T16) `test_a_shared_word_finds_the_other` is red: the
-caller is among the candidates and `youth` is a multimatch.
+caller is among the candidates and `youth` is a multimatch. Against
+`13c1966` (DR-T7) a shield beside a knife plays no part.
 """
 
 from unittest import mock
@@ -224,8 +225,10 @@ class TestTheChange(_Attack):
         self.assertIs(intent.target, other)
         self.assertIs(intent.marker, marker)
         self.assertIs(timed_actions.is_busy(self.char1).marker, marker)
-        self.die.assert_not_called()
-        slot.assert_not_called()
+        # No new Initiative and no new call for char1; the one die and the
+        # one call are the hare's, which flees the attack begun on it (DR-T13).
+        self.die.assert_called_once_with(1, 10)
+        self.assertEqual([c.args[2] for c in slot.call_args_list], [other])
         self.delay.assert_not_called()
         self.assertEqual(seen[self.char1], ["You leave the rabbit and go for the hare."])
         self.assertEqual(len(seen[self.target]), 1)
@@ -238,7 +241,10 @@ class TestTheChange(_Attack):
             marker = self.begin()
             other = self.hare()
             self.attack("hare")
-        slot.assert_called_once()                     # begin's call, and no other
+        # begin's call for char1, and no other for it; the rest are the
+        # rabbit's flight and the hare's (DR-T13).
+        self.assertEqual([c.args[2] for c in slot.call_args_list],
+                         [self.char1, self.target, other])
         self.beat(marker)
         self.exchange.assert_called_once_with(self.char1, other)
 
@@ -282,7 +288,8 @@ class TestBegins(_Attack):
         self.assertEqual((record.key, record.label), ("attack", "attacking"))
         self.assertIs(melee.intent_of(self.char1).target, self.target)
         self.assertIsNotNone(self.char1.db.fought_at)
-        self.die.assert_called_once_with(1, 10)
+        # char1's Initiative, then the rabbit's for its flight (DR-T13).
+        self.assertEqual(self.die.call_args_list, [mock.call(1, 10)] * 2)
         self.assertEqual(seen[self.char1], ["You go for the rabbit."])
 
     def test_a_bystander_hears_it(self):
@@ -307,12 +314,10 @@ class TestWhatIsHeld(_Attack):
     def test_nothing_outside_says_nothing(self):
         self.assertEqual(self.lines_after(self.carried("club")), [])
 
-    def test_a_shield_beside_a_knife(self):
-        # MLD6's trap: the stone knife is the first weapon made.
-        shield = self.carried("target_shield")
-        lines = self.lines_after(self.carried("stone_knife"), shield)
-        self.assertEqual(lines, [cmds.NO_PART.format(
-            item=shield.get_display_name(self.char1))])
+    def test_a_shield_beside_a_knife_says_nothing(self):
+        # DRD11: the shield is the knife's second hand, so MLD6's trap is gone.
+        self.assertEqual(self.lines_after(
+            self.carried("stone_knife"), self.carried("target_shield")), [])
 
     def test_a_broken_club_alone(self):
         club = self.carried("club")

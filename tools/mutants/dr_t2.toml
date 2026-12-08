@@ -1,0 +1,85 @@
+# DR-T2 -- a creature's home, and a room that counts by it (Dangerous Rooms
+# Decomposition §6; DR7 (4), (5)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t2.toml --parallel 2
+#
+# DRM10 is not the decomposition's "a dead creature counted": `at_death`
+# deletes, so a dead creature is in no query and the count by home cannot
+# be bent to see one. It is the count that reads the state instead, and
+# passes over a creature that lies OUT or DYING (DR-T2's STOPP 0, choice 5).
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   DRM7  2 -- the count by presence: the meadow whose rabbit stands in the
+#          brook is filled again, and the strays at home in Limbo or nowhere
+#          that stand in the meadow are counted. The dead rabbit, the hare,
+#          the rabbit that lies and the sparse fill all read the same by
+#          presence, every rabbit in them standing at home.
+#   DRM8  7 -- the home left at the spawner's default: the spawned rabbit's
+#          own test, and all six of TestARoomCountsByHome, every one of which
+#          ticks and counts what the tick made by home. The push test in
+#          test_client_state hands `_spawn_one` an object it made itself and
+#          reads only its location.
+#   DRM9  1 -- every species counted as one: the hare is counted as the
+#          meadow's rabbit. Nothing else puts a second species in a room.
+#   DRM10 1 -- the count that reads the state: the rabbit that lies OUT or
+#          DYING is replaced.
+# Run (2026-12-05): DRM7 2, DRM8 7, DRM9 1, DRM10 1; all killed, as
+# predicted; baseline 121 OK in 46 s.
+
+modules = [
+    "tests.test_creature_spawn",
+    "tests.test_client_state",
+    "tests.test_seeding",
+]
+
+[[mutant]]
+id = "DRM7"
+file = "typeclasses/scripts.py"
+old = '''        return search_tag(species, category="creature").filter(db_home=room).count()
+'''
+new = '''        return sum(
+            1 for obj in room.contents
+            if obj.tags.has(species, category="creature")
+        )
+'''
+expect = [
+    "test_a_room_whose_rabbit_stands_elsewhere_is_not_filled",
+    "test_a_creature_at_home_in_limbo_or_nowhere_is_not_counted",
+]
+
+[[mutant]]
+id = "DRM8"
+file = "typeclasses/scripts.py"
+old = '''        spawned[0].home = room
+'''
+new = ''''''
+expect = [
+    "test_a_spawned_rabbit_has_the_room_for_home",
+    "test_a_room_whose_rabbit_stands_elsewhere_is_not_filled",
+    "test_a_room_whose_rabbit_died_is_filled",
+    "test_a_creature_at_home_in_limbo_or_nowhere_is_not_counted",
+    "test_another_species_is_not_counted_as_this_one",
+    "test_a_rabbit_that_lies_out_or_dying_is_counted",
+    "test_a_short_room_gains_one_creature_a_tick",
+]
+
+[[mutant]]
+id = "DRM9"
+file = "typeclasses/scripts.py"
+old = '''        return search_tag(species, category="creature").filter(db_home=room).count()
+'''
+new = '''        return search_tag(category="creature").filter(db_home=room).count()
+'''
+expect = "test_another_species_is_not_counted_as_this_one"
+
+[[mutant]]
+id = "DRM10"
+file = "typeclasses/scripts.py"
+old = '''        return search_tag(species, category="creature").filter(db_home=room).count()
+'''
+new = '''        return sum(
+            1 for obj in search_tag(species, category="creature").filter(db_home=room)
+            if not obj.attributes.has("hurt_state")
+        )
+'''
+expect = "test_a_rabbit_that_lies_out_or_dying_is_counted"

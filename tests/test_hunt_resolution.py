@@ -31,6 +31,15 @@ choice 1): a hunter still out of breath is told so, in a haven too. The last
 test is the whole road of the haven decomposition's P3: a quarry that bolts
 into a haven is refused there. The three tests above are the hunt outside a
 haven, unedited.
+
+A SPECIES THAT FIGHTS (Dangerous Rooms Decomposition, Task DR-T11; DR8 (5))
+---------------------------------------------------------------------------
+`TestHuntRefusesASpeciesThatFights`: quarry is a creature with no temper.
+`hunt` asks `has_temper()` after the search and the guard and before the
+claim, so a creature with a temper is refused with one line that says why
+and names no command (DRD7 (4)), and the refusal costs nothing -- no claim,
+no roll, no cooldown. In a haven the haven speaks first. A creature with no
+temper is hunted as before: the tests above, unedited, are the rabbit's.
 """
 
 from unittest import mock
@@ -163,3 +172,40 @@ class TestHuntInAHaven(ActivityLogMixin, _HuntFixture, EvenniaCommandTest):
             "No hand is raised in a haven.",
         )
         self.assertEqual(quarry.location, self.room2)
+
+
+class TestHuntRefusesASpeciesThatFights(ActivityLogMixin, _HuntFixture, EvenniaCommandTest):
+    """`hunt` refuses a creature with a temper, and the refusal costs nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.beast = create_object(CREATURE, key=QUARRY, location=self.room1)
+        self.beast.db.flee_skill = 30
+        self.beast.temper = True
+
+    def test_one_hunt_does_not_fell_a_species_that_fights(self):
+        # Red before green: hunting 50 rolling 05 against flee 30 rolling 95
+        # is the hunter's win, and before DR-T11 the creature was felled.
+        trait = self.char1.skills.get("hunting")
+        trait.mod = 50 - trait.current
+        with mock.patch(ROLL, side_effect=[5, 95]):
+            line = self.call(CmdHunt(), QUARRY, caller=self.char1)
+        self.assertEqual(line, f"The {QUARRY} is no quarry. It would turn on you.")
+        self.assertEqual(self.in_room(CREATURE), [self.beast])
+        self.assertEqual(self.in_room(CORPSE), [])
+
+    def test_the_refusal_costs_nothing(self):
+        with mock.patch("commands.hunting_commands.opposed_check") as roll:
+            self.call(CmdHunt(), QUARRY, caller=self.char1)
+        roll.assert_not_called()
+        self.assertTrue(self.beast.pk)
+        self.assertEqual(self.beast.location, self.room1)
+        self.assertIsNone(self.beast.ndb.hunted_by)
+        self.assertTrue(self.char1.cooldowns.ready("hunt"))
+
+    def test_in_a_haven_the_haven_speaks_first(self):
+        self.room1.db.is_haven = True
+        self.assertEqual(
+            self.call(CmdHunt(), QUARRY, caller=self.char1),
+            "No hand is raised in a haven.",
+        )

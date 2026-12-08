@@ -48,6 +48,17 @@ Rows and tables are read-only (MappingProxyType, tuples inside). A reader
 hands out the shared row, and a caller that could write `row["ap"] -= 1`
 would change that item for every player on the server.
 
+A natural weapon is a weapon row with no item (Dangerous Rooms OQ-DR8,
+DR-T9): a creature's prototype names its rows (Combat Design DR8 (2)), and
+`natural_weapon` makes one in this form, of weapon type NATURAL, with no
+minimum, hand, reach or manoeuvres, and three keys more -- the creature's
+`skill` with it, and the `verb` and `noun` its blow is said with (DRD7
+(1)). The readers below answer for such a row: `weapon` gives it back,
+`usable` is True, and neither door wears it, a row having no condition.
+`short_of` is the one reader of a characteristic against a minimum, for
+`describe` here and for the fight's penalty in `world.melee` (BACKLOG
+*Close combat's small remnants* (3)).
+
 Five rows got their prototypes in GR-T12: the target shield and four pieces
 of armour. The rows came first, at GR-T1, so every later rule was tested
 against real rows. The spawn-only metal `knife` (world/prototypes.py) has no row yet; its
@@ -107,6 +118,9 @@ is, what a fight is, and which damage reaches a weapon are ML's (GR19, GR20).
     damage_weapon(obj, dmg, ignore_ap=False)
                               -> the new condition, after a blow it took
     usable(obj)               -> True for a weapon above condition 0
+    natural_weapon(name, fields)
+                              -> a creature's weapon row, no item (OQ-DR8)
+    short_of(body, key, need) -> the points of STR or DEX short of a minimum
     mark_combat(char)         -> stamps a fight, for the garment wear tick and healing
 
 A use takes `WEAPON_WEAR_PER_USE`. A blow takes nothing at or below the
@@ -174,6 +188,31 @@ def _weapon_row(
         "load": load,
         "parries_ranged": parries_ranged,
     })
+
+
+# OQ-DR8: the weapon type of a natural weapon's row, which no style names.
+NATURAL = "natural"
+
+
+def natural_weapon(name, fields):
+    """
+    A natural weapon's row (Combat Design DR8 (2); Dangerous Rooms OQ-DR8).
+
+    Args:
+        name (str): the row's name in the prototype, "bite".
+        fields (Mapping): `skill`, `damage` and `size` in the weapon rows'
+            form, and `verb` and `noun` if the species gives them.
+
+    Returns:
+        MappingProxyType: every weapon row's field, the minima and the rest
+            None, with `skill`, and `verb` and `noun`, each the name unless
+            `fields` gives it (DRD7 (1)).
+    """
+    row = dict(_weapon_row(NATURAL, None, fields["damage"], None, None,
+                           fields["size"], None, (), None, None))
+    row.update(skill=fields["skill"], verb=fields.get("verb", name),
+               noun=fields.get("noun", name))
+    return MappingProxyType(row)
 
 
 def _armour_row(ap, locations, layer, material):
@@ -271,12 +310,15 @@ def weapon(obj):
     An item's weapon row (GR13, GR16).
 
     Args:
-        obj (Object): any typeclassed object.
+        obj (Object): any typeclassed object, or a natural weapon's row.
 
     Returns:
-        MappingProxyType or None: the row, read-only; None for an item with
-            no row, no prototype tag, or more than one.
+        MappingProxyType or None: the row, read-only; a row given is itself
+            (OQ-DR8); None for an item with no row, no prototype tag, or more
+            than one.
     """
+    if isinstance(obj, MappingProxyType):
+        return obj
     key = _prototype_key(obj)
     return WEAPONS.get(key) if key else None
 
@@ -466,12 +508,14 @@ NO_WEAPON_ROW = "no weapon row for #{id} ({key}, prototype {prototype!r})"
 
 
 def _weapon_row_or_raise(obj):
-    """The row, or ValueError naming the item and its tag (GR-T10's STOPP 0)."""
-    prototype = _prototype_key(obj)
-    row = WEAPONS.get(prototype) if prototype else None
+    """
+    The row, or ValueError naming the item and its tag (GR-T10's STOPP 0).
+    A natural weapon's row is its own (OQ-DR8), and has no condition.
+    """
+    row = weapon(obj)
     if row is None:
-        raise ValueError(
-            NO_WEAPON_ROW.format(id=obj.id, key=obj.key, prototype=prototype))
+        raise ValueError(NO_WEAPON_ROW.format(
+            id=obj.id, key=obj.key, prototype=_prototype_key(obj)))
     return row
 
 
@@ -484,7 +528,7 @@ def wear_weapon(obj):
 
     Returns:
         int or None: the new condition; None, and nothing done, for a weapon
-            with no condition (not a DurableObject).
+            with no condition (not a DurableObject) or a natural weapon.
 
     Raises:
         ValueError: for an item with no weapon row.
@@ -512,7 +556,7 @@ def damage_weapon(obj, damage, ignore_ap=False):
 
     Returns:
         int or None: the new condition; None, and nothing done, for a weapon
-            with no condition (not a DurableObject).
+            with no condition (not a DurableObject) or a natural weapon.
 
     Raises:
         ValueError: for an item with no weapon row.
@@ -534,14 +578,17 @@ def usable(obj):
 
     Asked of whatever is in a hand, so it raises for nothing: a torch, a
     tunic or an item with no condition reads False (GR-T10's STOPP 0). A
-    broken weapon can still be held; it cannot be used.
+    broken weapon can still be held; it cannot be used. A natural weapon's
+    row is always usable (OQ-DR8).
 
     Args:
-        obj (Object): any typeclassed object.
+        obj (Object): any typeclassed object, or a natural weapon's row.
 
     Returns:
         bool
     """
+    if isinstance(obj, MappingProxyType):
+        return True
     return (
         weapon(obj) is not None
         and isinstance(obj, DurableObject)
@@ -558,17 +605,32 @@ _HAND_WORDS = MappingProxyType({ONE_HAND: "one hand", TWO_HANDS: "two hands"})
 _UNMET = "|r{}|n"
 
 
-def _meets(looker, key, need):
+def short_of(body, key, need):
     """
-    True unless the looker's characteristic `key` is below `need`.
+    The points of characteristic `key` that `body` lacks for `need`.
 
     Read as `body.derived` reads it, `int(stat.value)`, so a modifier would
-    follow. A looker with nothing to compare -- no `stats`, or no such
-    characteristic -- meets it: the line is plain (GR-T11's STOPP 0).
+    follow. A body with nothing to compare -- no `stats` (a creature), or no
+    such characteristic -- lacks nothing (GR-T11's STOPP 0). The one reader
+    for `_meets` and `world.melee`'s minimum (BACKLOG *Close combat's small
+    remnants* (3)).
+
+    Args:
+        body (Object): who would hold the item.
+        key (str): "str" or "dex".
+        need (int): the row's minimum.
+
+    Returns:
+        int: 0 or more.
     """
-    stats = getattr(looker, "stats", None)
+    stats = getattr(body, "stats", None)
     stat = stats.get(key) if stats is not None else None
-    return stat is None or int(stat.value) >= need
+    return 0 if stat is None else max(0, need - int(stat.value))
+
+
+def _meets(looker, key, need):
+    """True unless the looker lacks a point of `key` for `need` (`short_of`)."""
+    return short_of(looker, key, need) == 0
 
 
 def _weapon_line(row, looker):

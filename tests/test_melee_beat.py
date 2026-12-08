@@ -5,13 +5,17 @@ ML3, ML8, ML19, MLD2, MLD7).
 
 - **TestOpeningWait** -- the book's Initiative on the round's clock (ML3):
   Strike Rank 11, 4 and -4 at the die's two ends, the floor, and a hold
-  that puts the first blow later (MLD7).
+  that puts the first blow later (MLD7). A character's Strike Rank, read
+  through `body.derived` by its `strike_rank_value` (Dangerous Rooms
+  DR-T10); a creature's is tests/test_melee_strike_rank.py's.
 - **TestBegin** -- the slot taken at the wait with the fight's key and
   label; the intent, the attacker's stamp and the room's line written after
   it, as the attacker, the target and a bystander read the line; a busy slot
   writes nothing (MLD2); the Initiative rolled once.
 - **TestTheIntent** -- no record, an old marker, `attackers_of` reading the
-  room, and a logged-out attacker not counted (ML8 (2), MLD7).
+  room, and a logged-out attacker not counted (ML8 (2), MLD7); a creature
+  whose intent names the target counted, and a stone in the room asked
+  (Dangerous Rooms DR-T1; DR2).
 - **TestTheBeat** -- one exchange and the next call at the beat; no
   Initiative at a beat; a senseless target struck on (HB1); a hold that
   strikes nothing and calls again at its time; an empty pool that goes on.
@@ -40,6 +44,8 @@ has no `begin`, `opening_wait`, `intent_of`, `attackers_of` or `_beat`.
 
 from contextlib import contextmanager
 from unittest import mock
+
+from evennia.utils.create import create_object
 
 from world import melee, timed_actions
 from tests.test_melee_exchange import START, _Exchange
@@ -111,7 +117,7 @@ class _Beat(_Exchange):
 class TestOpeningWait(_Exchange):
 
     def wait(self, strike_rank, die):
-        with mock.patch("world.melee.derived", return_value={"strike_rank": strike_rank}), \
+        with mock.patch("world.body.derived", return_value={"strike_rank": strike_rank}), \
                 mock.patch(DIE, return_value=die):
             return melee.opening_wait(self.char1)
 
@@ -147,7 +153,11 @@ class TestBegin(_Beat):
         self.assertIs(record.marker, marker)
         self.assertEqual((record.key, record.label), ("attack", "attacking"))
         self.assertEqual(record.interrupt_msg, melee.BROKEN_OFF)
-        timed_actions.delay.assert_called_once_with(2.5, melee._beat, self.char1, marker)
+        # char1's call, then the rabbit's flight at the same patched wait
+        # (Dangerous Rooms DR-T13).
+        self.assertEqual(timed_actions.delay.call_args_list[0],
+                         mock.call(2.5, melee._beat, self.char1, marker))
+        self.assertEqual(timed_actions.delay.call_count, 2)
 
     def test_the_intent_the_stamp_and_the_line(self):
         with heard(self.char1, self.char2) as seen:
@@ -176,6 +186,14 @@ class TestBegin(_Beat):
         self.assertEqual(seen[self.char2], [])
 
     def test_the_initiative_is_rolled_once(self):
+        # Once for char1; the second 1D10 is the rabbit's own, for its
+        # flight (Dangerous Rooms DR-T13). A rabbit that cannot flee rolls none.
+        with mock.patch(DIE, return_value=5) as die:
+            melee.begin(self.char1, self.target)
+        self.assertEqual(die.call_args_list, [mock.call(1, 10)] * 2)
+        self.target.strike_rank = None
+        for body in (self.char1, self.target):
+            timed_actions.interrupt(body)
         with mock.patch(DIE, return_value=5) as die:
             melee.begin(self.char1, self.target)
         die.assert_called_once_with(1, 10)
@@ -204,6 +222,25 @@ class TestTheIntent(_Beat):
         with mock.patch.object(type(self.char1), "has_account",
                                new_callable=mock.PropertyMock, return_value=False):
             self.assertEqual(melee.attackers_of(self.target), [])
+
+    def test_a_creature_whose_intent_names_the_target_is_counted(self):
+        # DRM5: `attackers_of` still asking `has_account`. Against `7bf069b`
+        # a creature was passed over. Its intent is written by hand: the
+        # creature's own beginning is DR-T17's.
+        beast = self.rabbit()
+        with mock.patch("world.timed_actions.delay"):
+            marker = timed_actions.start(beast, "attack", 5, lambda *args: None)
+        setattr(beast.ndb, "melee", melee.Intent(marker, self.char1))
+        self.assertEqual(melee.attackers_of(self.char1), [beast])
+        beast.delete()
+        self.assertEqual(melee.attackers_of(self.char1), [])
+
+    def test_a_stone_in_the_room_is_asked_and_passed_over(self):
+        # `ObjectParent.may_hold_slot` answers False for everything that is
+        # no body; without it the read raises.
+        self.begin()
+        create_object("typeclasses.objects.Object", key="stone", location=self.room1)
+        self.assertEqual(melee.attackers_of(self.target), [self.char1])
 
 
 class TestTheBeat(_Beat):

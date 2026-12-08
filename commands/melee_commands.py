@@ -41,7 +41,7 @@ taken, and `attack` asks first, in this order:
 
 Then, once the fight has begun, a line for each thing held that is no part
 of it (`fighting_with(...).outside`): a broken weapon (ML13), or anything
-else (MLD6), which is how a knife beside a shield shows its trap.
+else (MLD6): a torch, or a knife beside a club.
 
 WHY `stop` IS GENERAL
 ---------------------

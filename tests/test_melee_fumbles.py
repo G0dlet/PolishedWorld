@@ -5,8 +5,9 @@ MLD1, OQ-ML6), and *Hit Ally*, a blow on oneself while PV1 stands (ML-T22).
 
 - **TestTheTable** -- the nine rows of core p. 130, row for row; every face
   of the 1D20 falls on one row; which rows are built.
-- **TestTheRoll** -- a row not built is rolled again, *Stumble* among them;
-  *Unlucky* gives two rows and *Doomed* three, a 19 or a 20 inside them
+- **TestTheRoll** -- *Stumble* taken with its 1D3 (Dangerous Rooms
+  DR-T21); a row not built is rolled again, on a row planted unbuilt, since
+  every row is built; *Unlucky* gives two rows and *Doomed* three, a 19 or a 20 inside them
   rolled again; a body with no pool rolls both built rows again; the
   guard keeps what was done and logs.
 - **TestFalter** -- the next attack put off a beat, the pool untouched,
@@ -14,7 +15,9 @@ MLD1, OQ-ML6), and *Hit Ally*, a blow on oneself while PV1 stands (ML-T22).
 - **TestLoseBalance** -- 1D3 from the pool, never below 0, and the defence
   goes with it (MLD7).
 - **TestWhoRolls** -- a fumbled attack, parry and Evade roll it, the
-  attacker's first; a creature's and a plain failure roll nothing (ML9).
+  attacker's first; a body that rolls no table, planted, and a plain
+  failure roll nothing (ML9). A creature's table is DR-T25's
+  (tests/test_melee_creature_fumbles.py).
 - **TestTheLines** -- a row's line to the two after the exchange's own, not
   to the room; *Doomed* has none of its own (ML5).
 - **TestDropWeapon** -- the item to the ground of the room, the hand read
@@ -74,10 +77,13 @@ BOOK = [
     ("unlucky", 19, 19),
     ("doomed", 20, 20),
 ]
-# Stumble (OQ-ML1). Drop Weapon, Damage Weapon and Lose Armour are built
-# (ML-T21); with no item and no armour they cannot apply. Hit Ally is built
-# (ML-T22) and always applies while PV1 stands.
+# Every row is built since DR-T21, *Stumble* last; ML9's rule that a row not
+# built is rolled again is held on *Stumble*'s faces with its row planted
+# unbuilt (`unbuilt`). Drop Weapon, Damage Weapon and Lose Armour (ML-T21)
+# cannot apply with no item and no armour. Hit Ally is built (ML-T22) and
+# always applies while PV1 stands.
 NOT_BUILT = (13, 14)
+LOSE_ARMOUR_FACE = 15     # char1 wears nothing: rolled again
 
 
 def cap(text):
@@ -96,6 +102,12 @@ class _Fumbles(_Exchange):
             words, self.blows = melee._roll_fumble(melee._Fumbled(
                 body or self.char1, self.char2, melee.ATTACK, item, against))
         return words
+
+    def unbuilt(self):
+        """*Stumble*'s row planted unbuilt, as it stood before DR-T21."""
+        rows = tuple(row._replace(applies=None, apply=None) if row.word == melee.STUMBLE
+                     else row for row in melee.FUMBLES)
+        return mock.patch.object(melee, "FUMBLES", rows)
 
     def wear(self, prototype_key, char=None):
         """Spawn a piece of armour and put it on char1."""
@@ -121,19 +133,21 @@ class TestTheTable(_Fumbles):
         built = {row.word: (row.again, row.apply is not None) for row in melee.FUMBLES}
         self.assertEqual(built, {
             "falter": (0, True), "drop weapon": (0, True), "lose balance": (0, True),
-            "damage weapon": (0, True), "stumble": (0, False), "lose armour": (0, True),
+            "damage weapon": (0, True), "stumble": (0, True), "lose armour": (0, True),
             "hit ally": (0, True), "unlucky": (2, False), "doomed": (3, False)})
 
 
 class TestTheRoll(_Fumbles):
 
-    def test_stumble_is_rolled_again(self):
-        self.assertEqual(self.roll(13, 2), (melee.FALTER,))
-        self.assertEqual(self.die.call_count, 2)
+    def test_stumble_is_taken_with_its_die(self):
+        # DR-T21: no longer rolled again; the 2 is its 1D3.
+        self.assertEqual(self.roll(13, 2), (melee.STUMBLE,))
+        self.assertEqual((self.die.call_count, self.blows), (2, (2,)))
 
     def test_every_row_not_built_is_rolled_again(self):
         # MLM89: a row not built carried out as nothing.
-        self.assertEqual(self.roll(*NOT_BUILT, 1), (melee.FALTER,))
+        with self.unbuilt():
+            self.assertEqual(self.roll(*NOT_BUILT, 1), (melee.FALTER,))
         self.assertEqual(self.die.call_count, len(NOT_BUILT) + 1)
 
     def test_unlucky_gives_two_rows(self):
@@ -162,7 +176,7 @@ class TestTheRoll(_Fumbles):
 
     def test_the_guard_keeps_what_was_done(self):
         with mock.patch(LOGGER) as logger:
-            taken = self.roll(19, 1, *[13] * (melee.FUMBLE_ROLLS - 2))
+            taken = self.roll(19, 1, *[LOSE_ARMOUR_FACE] * (melee.FUMBLE_ROLLS - 2))
         self.assertEqual((taken, self.die.call_count, logger.log_err.call_count),
                          ((melee.UNLUCKY, melee.FALTER), melee.FUMBLE_ROLLS, 1))
 
@@ -236,10 +250,12 @@ class TestWhoRolls(_Fumbles):
         self.assertEqual((record.attacker_fumbles, record.defender_fumbles),
                          ((melee.FALTER,), (melee.LOSE_BALANCE,)))
 
-    def test_a_creature_rolls_nothing(self):
-        # MLM94: a creature rolling the table. No face is given.
+    def test_a_body_that_rolls_no_table_rolls_nothing(self):
+        # MLM94: the gate taken away. ML9's old state planted, since a
+        # creature rolls its own table from DR-T25. No face is given.
         rabbit = self.rabbit(evade=50)
-        record = self.strike(defender=rabbit, d100=(80, 99))
+        with mock.patch.object(rabbit, "rolls_fumble_table", return_value=False):
+            record = self.strike(defender=rabbit, d100=(80, 99))
         self.assertEqual((record.defence, record.defended["result"], record.defender_fumbles),
                          (melee.EVADE, "fumble", ()))
 

@@ -35,14 +35,34 @@ slot and leaves it empty, so `claim()` is right. `rest` ticks over and over and
 must ask "am I still current?" WITHOUT emptying the slot -- with `claim()` the
 first tick would end the rest it was supposed to continue.
 
-Both refuse a stale marker, a deleted character, and an unpuppeted one.
+Both refuse a stale marker, a deleted body, and one that may not hold the slot.
+
+THE BODY ANSWERS (Combat Design DR2; Dangerous Rooms DR-T1)
+-----------------------------------------------------------
+The slot is a character's and a creature's alike, so it never asks which
+kind of body it holds: it asks the body, by two readers both carry by the
+same names, as the fight asks `is_helpless` (Close Combat MLD8).
+
+    may_hold_slot()  -> whether the body may hold the slot: a character
+                        that is puppeted (`has_account`), a creature that
+                        lives. `ObjectParent` answers False.
+    start_refusal()  -> the line a body that may begin nothing is told, or
+                        None: a character a wound keeps out, through
+                        `wounds.unconscious`, which wakes it when its time
+                        has passed; a creature that lies OUT or DYING.
+                        Only the two bodies answer: `start` is handed
+                        nothing else, and anything else fails loudly.
+
+tests/test_melee_census.py holds this module free of `has_account` and of
+the three class questions.
 
 WHAT AN UNPUPPETED CHARACTER MEANS HERE
 ---------------------------------------
 `Character.at_post_unpuppet()` deliberately does NOT call `super()`: the body
 stays standing in the room (statue logout), so the object -- and its `ndb` --
-outlive the session. That is why every entry point below checks `has_account`,
-and why the checks that find it false CLEAR the slot instead of merely refusing.
+outlive the session. That is why every entry point below asks `may_hold_slot`,
+a character's answer being `has_account`, and why the checks that find it false
+CLEAR the slot instead of merely refusing.
 A slot left occupied on a body nobody is puppeting is a character who is busy
 forever, and the implementations this module replaced both already cleaned up
 on that path (`_finish_task` nulled its marker before its `has_account` check;
@@ -116,10 +136,13 @@ def start(char, key, seconds, callback, *args,
     handed a different character than the one whose slot it is about to claim.
 
     Refusal is EXPLICIT (D3): when the slot is taken, this messages the caller
-    naming the action in progress and returns None; a body a wound has knocked
-    out is told `wounds.OUT_COLD` (Wounds WN-T9). The sentence lives here, in
-    one place, rather than being retyped at every call site -- a format rule
-    spread across three files is three places to forget it.
+    naming the action in progress and returns None; a body that may begin
+    nothing is told its own `start_refusal()` (Wounds WN-T9; DR2). The busy
+    sentence lives here, in one place, rather than being retyped at every call
+    site -- a format rule spread across three files is three places to forget
+    it. A deleted body is refused first and told nothing, as the other three
+    entry points refuse it (Dangerous Rooms DR-T1): a delayed call can outlive
+    the creature it was set for.
 
     Args:
         char (Object): the actor. The slot is per character, never global.
@@ -139,8 +162,8 @@ def start(char, key, seconds, callback, *args,
             normal completion; that is the callback's own business.
 
     Returns:
-        object or None: the identity marker on success, None if already busy
-            or knocked out.
+        object or None: the identity marker on success, None if deleted,
+            refused by the body or already busy.
 
     Notes:
         `persistent=False` is `delay`'s default and is relied on: see the module
@@ -148,15 +171,16 @@ def start(char, key, seconds, callback, *args,
         is in this repository, and a branch no test can reach is a branch that
         only ever adds surface.
     """
-    # A body a wound has knocked out starts nothing (Wounds WN-T9, choice A).
-    # A collapse needs no line here: its recovery holds the slot, and the
-    # busy refusal below answers for it. A wound's unconsciousness leaves the
-    # slot empty, so it is asked first. Imported here: the wound module
-    # imports this one, to interrupt the slot when it knocks a body out.
-    from world import wounds
-
-    if wounds.unconscious(char):
-        char.msg(wounds.OUT_COLD)
+    if not char.pk:
+        return None
+    # A body a wound has knocked out starts nothing (Wounds WN-T9, choice A);
+    # the body says so (DR2). A collapse needs no line here: its recovery
+    # holds the slot, and the busy refusal below answers for it. A wound's
+    # unconsciousness leaves the slot empty, so it is asked first. A
+    # creature's line is dropped by its `msg`: nobody plays it.
+    refusal = char.start_refusal()
+    if refusal:
+        char.msg(refusal)
         return None
     record = is_busy(char)
     if record is not None:
@@ -193,15 +217,16 @@ def is_current(char, marker):
         marker (object): the token handed out by `start()`.
 
     Returns:
-        bool: True only if this marker is the one in the slot and the character
-            is alive in the db and actively puppeted.
+        bool: True only if this marker is the one in the slot and the body is
+            in the db and may hold the slot (`may_hold_slot`: a character
+            puppeted, a creature that lives).
     """
     if not char.pk:
         return False
     record = char.ndb.timed_action
     if record is None or record.marker is not marker:
         return False
-    if not char.has_account:
+    if not char.may_hold_slot():
         char.ndb.timed_action = None
         return False
     return True
@@ -213,7 +238,7 @@ def claim(char, marker):
 
     For callbacks that fire exactly once (`work`, `craft`). On a matching marker
     the slot is emptied FIRST and unconditionally -- including when the
-    character has since logged out -- and only then is `has_account` consulted.
+    character has since logged out -- and only then is `may_hold_slot` asked.
     That ordering is deliberate and mirrors `_finish_task`: an attempt that will
     not be honoured must still stop occupying the slot.
 
@@ -223,7 +248,8 @@ def claim(char, marker):
 
     Returns:
         bool: True if the caller may proceed with the completion. False for a
-            stale marker, a deleted character, or one nobody is puppeting.
+            stale marker, a deleted body, or one that may not hold the slot
+            (a character nobody is puppeting).
     """
     if not char.pk:
         return False
@@ -233,7 +259,7 @@ def claim(char, marker):
 
     char.ndb.timed_action = None
 
-    if not char.has_account:
+    if not char.may_hold_slot():
         return False
     return True
 
@@ -273,7 +299,7 @@ def interrupt(char, reason=None):
 
     char.ndb.timed_action = None
 
-    if not char.has_account:
+    if not char.may_hold_slot():
         return True
 
     message = reason if reason is not None else record.interrupt_msg

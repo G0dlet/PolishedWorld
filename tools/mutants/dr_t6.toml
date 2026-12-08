@@ -1,0 +1,70 @@
+# DR-T6 -- the report's three views (Dangerous Rooms Decomposition §6; DR13;
+# DRD10 (4)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t6.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497). Every
+# test named is tests/test_activity_report.py's; the old fixture has neither
+# kind, so no test of it can see these three.
+#   DRM26 6 -- deaths counted by actor: every test that reads a room's key,
+#          TestDeaths' two, the den's line in TestPair.test_text, and the
+#          three of TestOddFields that read `deaths`.
+#   DRM27 3 -- `after` not counted toward a species' pair: the wolf's
+#          killed reads 1 for 3; the pair, its own test and the text. The
+#          unbeaten wolf and the new cause die by their cause and pass.
+#   DRM28 3 -- the `hunt` rows in the pair: the rabbit's slain reads 3 for
+#          1; the pair, its own test and the text. The wolf is never hunted.
+# Run (2026-12-05): DRM26 6, DRM27 3, DRM28 3; all killed, as predicted;
+# baseline 39 OK in 6 s.
+
+modules = [
+    "tests.test_activity_report",
+]
+
+[[mutant]]
+id = "DRM26"
+file = "world/activity_report.py"
+old = '''
+            deaths[str(entry.get("room"))][_death_label(entry)] += 1
+'''
+new = '''
+            deaths[_actor_label(entry.get("actor"))][_death_label(entry)] += 1
+'''
+expect = [
+    "test_per_room_and_cause",
+    "test_rooms_in_dbref_order",
+    "test_text",
+    "test_missing_fields_read_as_none",
+    "test_odd_after_reads_as_unknown_source",
+    "test_a_line_without_a_room",
+]
+
+[[mutant]]
+id = "DRM27"
+file = "world/activity_report.py"
+old = '''
+                killed[after] += 1
+'''
+new = '''
+                pass
+'''
+expect = [
+    "test_the_pair",
+    "test_blood_after_a_species_counts_for_it",
+    "test_text",
+]
+
+[[mutant]]
+id = "DRM28"
+file = "world/activity_report.py"
+old = '''
+PAIR_HOW = frozenset({"blow", "wounds"})
+'''
+new = '''
+PAIR_HOW = frozenset({"blow", "wounds", "hunt"})
+'''
+expect = [
+    "test_the_pair",
+    "test_a_hunt_is_not_a_fight",
+    "test_text",
+]

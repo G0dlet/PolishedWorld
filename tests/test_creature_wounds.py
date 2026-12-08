@@ -650,7 +650,7 @@ class TestAtZero(_AtZero):
     def test_hunt_first_and_the_alarm_late_leave_one_corpse(self):
         # P2: one road to death, and the pk guard holds.
         rabbit, _ = self._zero(LOSE)
-        rabbit.at_death(self.char1)
+        rabbit.at_death(self.char1, how=cw.HOW_HUNT)
         self.at(5)
         cw._state_due(rabbit, "dying", NOW + 5)
         self.assertEqual(len(_corpses(self.room1)), 1)

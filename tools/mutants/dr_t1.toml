@@ -1,0 +1,106 @@
+# DR-T1 -- the slot asks the body (Dangerous Rooms Decomposition §6; DR2,
+# DRD5).
+# Run: python3 tools/mutate.py tools/mutants/dr_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   DRM1 1 -- the deleted creature asked itself. `is_current`, `claim` and
+#          `interrupt` ask `pk` first and `start` now does too, and a deleted
+#          creature is in no room's contents, so only the reader's own test
+#          can see it.
+#   DRM2 2 -- the creature's refusal: the reader's test, and `start` on an OUT
+#          or DYING creature, which takes the slot and sets the delay.
+#   DRM3 6 -- the statue that holds: the reader's test, the three of
+#          TestLoggedOutIsCleanedUp, `attackers_of` with `has_account` patched
+#          False, and rest's tick on an unpuppeted body. Found 7: the beat's
+#          end for an attacker logged out (TestTheEnds) was missed in the
+#          prediction, and is added to `expect` after the run.
+#   DRM4 1 -- the refusal read through `lies_senseless`: the character whose
+#          time has passed is not woken. Before the time it answers the same.
+#   DRM5 2 -- `attackers_of` asking `has_account` again: the census, and the
+#          creature whose intent names the target passed over (other).
+#   DRM6 1 -- a planted `has_account` that changes no answer: the census alone.
+# Run (2026-12-05): DRM1 1, DRM2 2, DRM3 7, DRM4 1, DRM5 2, DRM6 1; all killed;
+# baseline 112 OK in 32 s.
+
+modules = [
+    "tests.test_timed_actions",
+    "tests.test_melee_census",
+    "tests.test_melee_beat",
+    "tests.test_rest",
+]
+
+[[mutant]]
+id = "DRM1"
+file = "typeclasses/creatures.py"
+old = '''        return bool(self.pk)
+'''
+new = '''        return True
+'''
+expect = "test_a_creature_holds_while_it_lives_and_not_once_deleted"
+
+[[mutant]]
+id = "DRM2"
+file = "typeclasses/creatures.py"
+old = '''        if self.is_helpless():
+            return wounds.OUT_COLD
+        return None
+'''
+new = '''        return None
+'''
+expect = [
+    "test_a_creature_out_or_dying_is_told_out_cold",
+    "test_a_creature_out_or_dying_begins_nothing",
+]
+
+[[mutant]]
+id = "DRM3"
+file = "typeclasses/characters.py"
+old = '''        return bool(self.has_account)
+'''
+new = '''        return True
+'''
+expect = [
+    "test_a_character_holds_while_puppeted",
+    "test_claim_refuses_a_logged_out_character_and_still_frees_the_slot",
+    "test_is_current_refuses_a_logged_out_character_and_frees_the_slot",
+    "test_interrupt_frees_the_slot_without_messaging_or_side_effects",
+    "test_a_logged_out_attacker_is_not_counted",
+    "test_the_attacker_logged_out",
+    "test_an_unpuppeted_rest_stops_at_its_first_tick",
+]
+
+[[mutant]]
+id = "DRM4"
+file = "typeclasses/characters.py"
+old = '''        if wounds.unconscious(self):
+            return wounds.OUT_COLD
+'''
+new = '''        if wounds.lies_senseless(self):
+            return wounds.OUT_COLD
+'''
+expect = "test_a_character_whose_time_has_passed_is_woken_and_not_refused"
+
+[[mutant]]
+id = "DRM5"
+file = "world/melee.py"
+old = '''        if obj is target or not obj.may_hold_slot():
+'''
+new = '''        if obj is target or not obj.has_account:
+'''
+expect = "test_neither_the_slot_nor_the_fight_reads_has_account"
+
+[[mutant]]
+id = "DRM6"
+file = "world/timed_actions.py"
+old = '''    if not char.may_hold_slot():
+        char.ndb.timed_action = None
+        return False
+    return True
+'''
+new = '''    if not (char.may_hold_slot() or char.has_account):
+        char.ndb.timed_action = None
+        return False
+    return True
+'''
+expect = "test_neither_the_slot_nor_the_fight_reads_has_account"

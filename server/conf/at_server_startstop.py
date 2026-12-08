@@ -72,6 +72,15 @@ def at_server_start():
         window=WEAR_TICK_INTERVAL,
     )
 
+    # DR3's fifth event (Dangerous Rooms DR-T15): the creatures with a temper
+    # look about, and those away from home set their walk again (OQ-DR9).
+    # Runs after a reload as after a cold start (Evennia server/service.py
+    # `run_init_hooks`); each part logs its own fault. Imported at the call:
+    # this module is loaded before Evennia's commands, which `world.melee`
+    # reaches through the dice contrib.
+    from world import creature_turn
+    creature_turn.at_start()
+
 
 def at_server_stop():
     """

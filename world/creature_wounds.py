@@ -74,6 +74,14 @@ the door carries out the rows that kill or knock senseless; the rest of
 every row's effects go back in the answer for ML, and the 1D3 Combat
 Actions of Dazed and Stunned are ML's and not rolled.
 
+A lame leg (DR11 (3); Dangerous Rooms DR-T23) is the one row of the table
+that is kept: rows 15 and 16 both name a leg on a body with General Hit
+Points, and the fight's `_shaken`, which reads the answer, calls
+`make_lame`. `is_lame` reads it with the damage, as CE11 reads healing,
+so the leg is whole again when the damage has healed whole, with nothing
+written; the door takes the row away on a blow that finds no damage left,
+so a creature healed and hurt again is not lame from an old blow.
+
 What `look` says (CE12) is `hurt_of`'s key, the stored state first and
 then the healed figure against the rating, and `LOOK_LINES`'s line for
 it, which `Creature.get_display_desc` adds after the description. An
@@ -97,6 +105,9 @@ from world.skillcheck import CRITICAL, skill_check
 DAMAGE = "general_damage"
 SOURCE = "damage_source"
 ANCHOR = "heal_anchor"   # game seconds; the stored damage is healed up to it
+# DR11 (3), DR-T23: True while the creature carries the blow's damage that
+# lamed it; written by `make_lame`, read by `is_lame`, taken by the door.
+LAME = "lame_leg"
 
 # CE6: two calibration constants, real seconds, the module's own -- not
 # CT2's ROUND_SECONDS, the dial for a fight's text (WN3's reason). The
@@ -110,6 +121,13 @@ STATE = "hurt_state"
 STANDING = "standing"   # at 0 or below; `due` is the next Resilience test
 DYING = "dying"         # senseless at 0 or below; `due` is its death
 OUT = "out"             # senseless with Hit Points left; `due` is its waking
+
+# How a creature died, as `Creature.at_death` is told by its three callers and
+# a `slay` line names it (Dangerous Rooms DR-T5; DR13, DRD10 (3)): the door's
+# blow, this module's alarm, `hunt`. The log's words, read by the report.
+HOW_BLOW = "blow"
+HOW_WOUNDS = "wounds"
+HOW_HUNT = "hunt"
 
 # The room's line when the test is lost (CE12; Tone Guide §5): what someone
 # there sees and hears, not the game's word. The death has its own line in
@@ -324,6 +342,35 @@ def hit_points_of(creature):
     return wounds.hit_points(maximum, damage_of(creature))
 
 
+def make_lame(creature):
+    """
+    Leave the creature lame (DR11 (3); Dangerous Rooms DR-T23): row 15 or
+    16, both a leg on a body with General Hit Points. `melee._shaken` calls
+    it for an answer that names `leg_disabled` or `arm_disabled`. Writes the
+    row and nothing else; a creature deleted, or without CON, is left as it
+    is.
+    """
+    if not creature.pk or creature.con is None:
+        return
+    creature.attributes.add(LAME, True)
+
+
+def is_lame(creature):
+    """
+    Whether the creature is lame now (DR11 (3); DR-T23): the row, and damage
+    left -- read as CE11 reads healing, so the leg is whole when the damage
+    has healed whole, and nothing is written. Read by `creature_turn`, which
+    keeps a lame creature from leaving the room by itself and from leaping,
+    and by `hunt`'s flight.
+
+    Returns:
+        bool: False without the row, without damage or without CON.
+    """
+    if creature.con is None or not creature.attributes.get(LAME, default=False):
+        return False
+    return damage_of(creature) > 0
+
+
 def state_of(creature):
     """
     The creature's state as a plain dict, {"kind": STANDING, DYING or OUT,
@@ -470,7 +517,8 @@ def _state_due(creature, kind, due):
     left. Then a STANDING creature tests again, an OUT one wakes -- no
     state, and the room is told -- and a DYING one dies: the stored source
     is its killer only if it is an object that stands in the creature's
-    room now (CE9), else nobody is.
+    room now (CE9), else nobody is. Its `slay` line names the stored source
+    wherever it stands (DRD10 (3); DR-T5): `by`, and the room's line kept.
     """
     if creature is None or not creature.pk:
         return
@@ -492,7 +540,7 @@ def _state_due(creature, kind, due):
     here = creature.location
     killer = (source if isinstance(source, DefaultObject)
               and here is not None and source.location == here else None)
-    creature.at_death(killer)
+    creature.at_death(killer, how=HOW_WOUNDS, by=source)
 
 
 def damage(creature, amount, location, made=None, *, source=None):
@@ -518,6 +566,8 @@ def damage(creature, amount, location, made=None, *, source=None):
     the anchor moves to now when the blow finds no damage left or no
     anchor, else on by the whole intervals counted. Everything after reads
     the healed figure, so a blow never kills with damage already healed.
+    A blow that finds no damage left takes away a lame leg's row (DR11 (3);
+    DR-T23): the leg healed whole with it.
     `damage_source` becomes this blow's source: a None removes the row, so
     it always says what the latest call said (CE9; the alarm reads it).
 
@@ -581,6 +631,8 @@ def damage(creature, amount, location, made=None, *, source=None):
     healed, intervals = _healed(creature, now)
     total = healed + amount
     creature.attributes.add(DAMAGE, total)
+    if healed == 0:
+        creature.attributes.remove(LAME)
     anchor = creature.attributes.get(ANCHOR)
     if healed == 0 or anchor is None:
         creature.attributes.add(ANCHOR, now)

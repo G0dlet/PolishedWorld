@@ -55,6 +55,11 @@ from world.skillcheck import opposed_against
 # The other four of `body.LOCATIONS` are limbs.
 VITAL = ("head", "chest", "abdomen")
 
+# The legs (DR11 (4)): a leg made useless by a Serious Wound, or that takes a
+# Major Wound, fells the body (`melee._leg_fells`), and a leg with any state
+# is ML15's term (`Character.physical_modifier`).
+LEGS = ("right_leg", "left_leg")
+
 # Where damage lands, besides a key of `body.LOCATIONS` (WO5): every
 # location at once (starvation, thirst; WN5, WN6), or one the hit location
 # table picks (pp. 144-145).
@@ -85,6 +90,10 @@ SEVERED_ENABLED = False
 # head or torso (*Entangle*, *Unarmed Combat*). The project's construction;
 # read in `Character.physical_modifier()`.
 VITAL_MAIMED_PENALTY = -20
+
+# DR11 (4): and a leg that is useless or maimed, the same figure -- ML15's
+# term, which so covers every location but an arm, whose loss GR22 gives.
+LEG_PENALTY = VITAL_MAIMED_PENALTY
 
 # A wound's unconsciousness (WN-T9; OQ-WN5's lines, Adam 2026-11-23). Room
 # lines name the body through `$You()`, as the collapse's do (world/fatigue.py).
@@ -604,6 +613,7 @@ def heal(char, points):
         char.db.body_damage = left
     else:
         char.attributes.remove("body_damage")
+        char.attributes.remove("wound_source")   # DR-T4: the source goes with the damage
     # *Disabled* lasts until the location is above 0 Hit Points again
     # (p. 145); healing is what raises a location, so healing clears it.
     states = states_of(char)
@@ -721,6 +731,7 @@ def mend(char, location, points):
         char.db.body_damage = left
     else:
         char.attributes.remove("body_damage")
+        char.attributes.remove("wound_source")   # DR-T4: the source goes with the damage
     states = states_of(char)
     if (states.get(location) == DISABLED
             and hit_points(maxima[location], left.get(location, 0)) > 0):
@@ -827,6 +838,7 @@ def restore_at_respawn(char):
     char.attributes.remove("wound_unconscious")
     char.attributes.remove("wound_clocks")
     char.attributes.remove("wound_tended")
+    char.attributes.remove("wound_source")   # DR-T4: read by the death line first
     states = states_of(char)
     kept = {key: state for key, state in states.items() if state != DISABLED}
     if kept != states:
@@ -834,6 +846,23 @@ def restore_at_respawn(char):
             char.db.wound_states = kept
         else:
             char.attributes.remove("wound_states")
+
+
+def note_source(char, cause):
+    """
+    Note what last wounded the body (DRD10 (2); Dangerous Rooms DR-T4):
+    `cause` is the string a `death` line would name, a species' key or
+    `character`, never the object. Written by `Character.apply_health_damage`
+    for an object's blow that landed; removed by `heal` and `mend` when no
+    damage is left, and by `restore_at_respawn`. Read only at a death
+    (`source_of`). No door: the panel shows no source.
+    """
+    char.db.wound_source = cause
+
+
+def source_of(char):
+    """What last wounded the body, as `note_source` wrote it, or None."""
+    return char.attributes.get("wound_source") if hasattr(char, "attributes") else None
 
 
 def _now():

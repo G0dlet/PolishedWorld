@@ -1,0 +1,137 @@
+# DR-T18 -- pursuit inside the range (Dangerous Rooms Decomposition §8;
+# DR7 (1)-(3), DR6 (3), SR3, DRD3, DRD8 (2)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t18.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading what each test
+# asserts against what each mutant changes, and not by test names (lessons
+# 567, 644). No older test tags a room with a range, so a mutant of the
+# range's reading is seen only by the new module.
+#   DRM90 5 -- a pursuit past the range: any range will do. The destination
+#          outside, and the four of the edge -- room3 followed into, so the
+#          fight is claimed, the look finds the wolf busy, its last call is
+#          a pursuit and not the walk, and the slot is not empty at home.
+#   DRM91 2 -- into a haven: the haven unread. The haven at the leave, and
+#          the room beyond become one at the second read.
+#   DRM92 1 -- with no beat's wait: the pursuit at 0 s. Only the slot's
+#          seconds.
+#   DRM93 5 -- a warning on arrival: `warn` for `_engage`. The two wolves'
+#          intents, the prey gone for at once, the new Initiative (its
+#          last beat the first fight's), no second warning, and the edge's
+#          premise of a fight. The walk is ended before either; the edge's
+#          other three end a warning's slot with `_over` as a fight's.
+#   DRM94 1 -- a creature with no range that follows: a home with no tag
+#          lets it through. Only the home with none; at the second read
+#          `_inside` still stops it, and no older wolf's test reads a
+#          pursuit.
+#   DRM95 20 -- the old room's fight left running: the slot not claimed, so
+#          no pursuit begins. Four of the beginning (the red, the slot, the
+#          fight given up, two wolves), and every test of the arrival (6),
+#          the second read (6) and the edge (4) that fires one. The
+#          warning, the teleport, the range, the haven, the home with none,
+#          the range's reader and the hook's three stand.
+
+modules = [
+    "tests.test_creature_turn_pursuit",
+    "tests.test_creature_turn_attack",
+    "tests.test_creature_turn_prey",
+    "tests.test_creature_turn_look",
+    "tests.test_creature_turn_census",
+    "tests.test_creature_turn_flight",
+    "tests.test_creature_turn_home",
+    "tests.test_melee_beat",
+    "tests.test_melee_census",
+]
+
+[[mutant]]
+id = "DRM90"
+file = "world/creature_turn.py"
+old = '''    return bool(range_of(creature) & _range_tags(room))
+'''
+new = '''    return bool(range_of(creature))
+'''
+expect = [
+    "test_a_destination_outside_the_range_is_not_followed",
+    "test_the_wolf_stops_at_the_edge",
+    "test_the_look_sets_its_walk_home",
+    "test_and_after_its_wait_it_is_home",
+    "test_a_wolf_at_home_that_finds_nobody_sets_no_walk",
+]
+
+[[mutant]]
+id = "DRM91"
+file = "world/creature_turn.py"
+old = '''    if _gone(room) or haven.is_haven(room):
+'''
+new = '''    if _gone(room):
+'''
+expect = [
+    "test_a_haven_is_never_followed_into",
+    "test_the_room_beyond_now_a_haven",
+]
+
+[[mutant]]
+id = "DRM92"
+file = "world/creature_turn.py"
+old = '''            seconds = melee.beat_seconds(creature)
+'''
+new = '''            seconds = 0
+'''
+expect = ["test_the_slot_holds_a_pursuit_one_beat_long"]
+
+[[mutant]]
+id = "DRM93"
+file = "world/creature_turn.py"
+old = '''            return _engage(creature, chosen)
+        return None
+'''
+new = '''            return warn(creature, chosen)
+        return None
+'''
+expect = [
+    "test_two_wolves_each_follow_and_fight",
+    "test_the_wolf_goes_for_its_prey_at_once",
+    "test_with_a_new_initiative",
+    "test_and_no_second_warning",
+    "test_the_wolf_stops_at_the_edge",
+]
+
+[[mutant]]
+id = "DRM94"
+file = "world/creature_turn.py"
+old = '''                     if obj.has_temper() and _inside(obj, destination)]
+'''
+new = '''                     if obj.has_temper() and (not range_of(obj)
+                                              or _inside(obj, destination))]
+'''
+expect = ["test_a_creature_whose_home_has_no_range_does_not_follow"]
+
+[[mutant]]
+id = "DRM95"
+file = "world/creature_turn.py"
+old = '''                timed_actions.claim(creature, record.marker)
+'''
+new = '''                pass
+'''
+expect = [
+    "test_the_prey_walks_out_and_the_wolf_follows_a_beat_later",
+    "test_the_slot_holds_a_pursuit_one_beat_long",
+    "test_the_fight_is_given_up_with_nothing_said",
+    "test_two_wolves_each_follow_and_fight",
+    "test_the_wolf_goes_for_its_prey_at_once",
+    "test_with_a_new_initiative",
+    "test_and_no_second_warning",
+    "test_the_walk_home_its_arrival_set_is_ended",
+    "test_through_the_same_exit_as_a_traverse",
+    "test_the_room_left_is_told",
+    "test_the_prey_gone_on_before_the_wolf_arrives",
+    "test_the_prey_back_in_the_room_is_attacked_at_once",
+    "test_the_room_beyond_now_a_haven",
+    "test_a_fallen_wolf_stays",
+    "test_a_wolf_felled_by_a_free_blow_stays",
+    "test_a_stale_call_does_nothing",
+    "test_the_wolf_stops_at_the_edge",
+    "test_the_look_sets_its_walk_home",
+    "test_and_after_its_wait_it_is_home",
+    "test_a_wolf_at_home_that_finds_nobody_sets_no_walk",
+]

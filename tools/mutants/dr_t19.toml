@@ -1,0 +1,116 @@
+# DR-T19 -- three rooms and a wolf (Dangerous Rooms Decomposition §8;
+# DR12, DRD8).
+# Run: python3 tools/mutate.py tools/mutants/dr_t19.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run against the tests as
+# written (lessons 567, 644). The mutants are of the data, so a test that
+# compares a room with its own row in seed_data cannot see them: only the
+# figures written by hand in TestTheDangerousRooms can, and the older tests
+# that walk the built area. The other three modules build the seed and read
+# the temple alone.
+#   DRM96 2 -- the range on Edge of the Woods. The range on the three and on
+#          none of the six, and the wolf spawned at the den, now inside the
+#          woods. No haven carries it, so that test passes.
+#   DRM97 1 -- a wait on the meadow. Only no other room has a wait:
+#          test_rooms_carry_their_data compares the room with its own row,
+#          and the wait test patches the meadow anyway.
+#   DRM98 4 -- an exit one way: the den's way out gone. The walk of the
+#          built exits (the passage north does not lead back), the six exits
+#          and the dead end, nine rooms and seventeen exits, and a second
+#          seed's skipped count. TestIdempotency counts by len and passes.
+#   DRM99 2 -- the wolf in the hollow, and none in the den. The den's wolf
+#          and wait, and the wolf the den's alone. The wolf spawned at the
+#          den is placed by `_spawn_one` with no config read, and the spawn
+#          rooms' test reads the config it is given.
+# Run (2026-12-06): DRM96 2, DRM97 1, DRM98 4, DRM99 2; all killed, as
+# predicted, each run again serially (a failing subTest cannot be sent back
+# from a parallel worker, Testing Reference §28.1); baseline 140 OK in 86 s.
+
+modules = [
+    "tests.test_seeding",
+    "tests.test_arrival",
+    "tests.test_names_teach_arrival",
+    "tests.test_chargen_menu",
+]
+
+[[mutant]]
+id = "DRM96"
+file = "world/seed_data.py"
+old = '''        # Outside the den's range: the pursuit ends at the edge (DRD8).
+        "creature_range": None,
+'''
+new = '''        # Outside the den's range: the pursuit ends at the edge (DRD8).
+        "creature_range": "alpha.range.den",
+'''
+expect = [
+    "test_the_range_is_on_the_three_and_on_none_of_the_six",
+    "test_a_wolf_spawned_at_the_den_ranges_the_three_and_no_further",
+]
+
+[[mutant]]
+id = "DRM97"
+file = "world/seed_data.py"
+old = '''        "spawn_creatures": {"rabbit": 3},
+        "spawn_wait": None,
+'''
+new = '''        "spawn_creatures": {"rabbit": 3},
+        "spawn_wait": 21600,
+'''
+expect = ["test_no_other_room_has_a_wait"]
+
+[[mutant]]
+id = "DRM98"
+file = "world/seed_data.py"
+old = '''    {"seed_id": "alpha.exit.den.south", "key": "south", "aliases": ["s"],
+     "from": "alpha.room.den", "to": "alpha.room.hollow"},
+'''
+new = ""
+expect = [
+    "test_every_room_is_reachable_and_every_passage_leads_back",
+    "test_the_six_exits_join_them_both_ways",
+    "test_the_area_has_nine_rooms_and_seventeen_exits",
+    "test_a_second_seed_makes_none_of_them_again",
+]
+
+[[mutant]]
+id = "DRM99"
+file = "world/seed_data.py"
+old = '''        "spawn_creatures": None,
+        "spawn_wait": None,
+        "creature_range": "alpha.range.den",
+    },
+    {
+        "seed_id": "alpha.room.den",
+        "key": "The Den",
+        "desc": (
+            "It smells of wet fur and old meat. A shelf of rock leans out over "
+            "bare, trampled earth. Gnawed bone lies about a low opening under "
+            "the stone."
+        ),
+        "is_indoor": False,
+        "thermal_regime": None,
+        "is_haven": False,
+        "spawn_creatures": {"wolf": 1},
+'''
+new = '''        "spawn_creatures": {"wolf": 1},
+        "spawn_wait": None,
+        "creature_range": "alpha.range.den",
+    },
+    {
+        "seed_id": "alpha.room.den",
+        "key": "The Den",
+        "desc": (
+            "It smells of wet fur and old meat. A shelf of rock leans out over "
+            "bare, trampled earth. Gnawed bone lies about a low opening under "
+            "the stone."
+        ),
+        "is_indoor": False,
+        "thermal_regime": None,
+        "is_haven": False,
+        "spawn_creatures": None,
+'''
+expect = [
+    "test_the_den_holds_one_wolf_and_waits_six_hours",
+    "test_the_wolf_is_the_dens_alone",
+]

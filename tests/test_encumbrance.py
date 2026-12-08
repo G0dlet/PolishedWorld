@@ -1006,8 +1006,16 @@ ROLL_SITES = {
     # Evade, and `skill_check` for the attack and for the parry. All three
     # physical, each side's whole physical_modifier() through the blow's
     # modifiers (`melee._physical`, ML13); pinned in
-    # tests/test_melee_modifiers.py.
-    "world/melee.py": 3,
+    # tests/test_melee_modifiers.py. The fourth, *Knockback*'s Athletics test
+    # (Dangerous Rooms DR-T21; DR10 (6)): physical, the struck body's whole
+    # physical_modifier() and nothing of its own -- a creature's is 0 (MLD8);
+    # pinned in tests/test_melee_knockback.py. It teaches nothing. The fifth
+    # and sixth, the leap's (Dangerous Rooms DR-T22; DR11 (1)): `opposed_check`,
+    # the creature's Athletics against Evade or a ready shield's style, and
+    # `skill_check`, the Athletics alone against a body with no Combat Action
+    # left. Physical through the blow's `modifiers`, as the exchange's; pinned
+    # in tests/test_melee_leap.py.
+    "world/melee.py": 6,
 }
 ROLL_NAMES = ("skill_check", "opposed_check", "opposed_against")
 # The public forms of world/skillcheck.py that roll nothing, so a call to one

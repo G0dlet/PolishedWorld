@@ -17,17 +17,25 @@ from evennia.prototypes.spawner import spawn
 from evennia.utils import logger
 
 from commands.command import Command
+from typeclasses.characters import capital
 from world.skillcheck import (
     opposed_check, skill_check, ATTACKER, DEFENDER, CRITICAL, FUMBLE,
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
+from world import creature_turn
+from world import creature_wounds
 from world import fatigue
 from world import haven
 
 HUNT_COOLDOWN = 30      # real seconds between hunt attempts, per character
 HARVEST_COOLDOWN = 30   # real seconds between harvest attempts, per character
 HARVEST_TOOL_BONUS = 10  # circumstance bonus when a knife is carried (no penalty if absent)
+
+# What `hunt` says of a species that fights (Dangerous Rooms DR-T11; DR8 (5),
+# DRD7 (4)): why, and no command. `{name}` is the creature as the hunter reads
+# it in a sentence, with its capital.
+NO_QUARRY = "{name} is no quarry. It would turn on you."
 
 
 class CmdHunt(Command):
@@ -96,6 +104,13 @@ class CmdHunt(Command):
             caller.msg(refusal)
             return
 
+        # 3c. Quarry is a creature with no temper (Dangerous Rooms DR-T11;
+        #     DR8 (5)). Asked after the guard, so a haven speaks first, and
+        #     before the claim, so the refusal costs nothing either.
+        if target.has_temper():
+            caller.msg(NO_QUARRY.format(name=capital(target.name_in_sentence(caller))))
+            return
+
         # 4. Race guard: claim the creature for this hunt. ndb is per-process and
         #    set+checked synchronously within this single reactor tick, so two
         #    hunters cannot both pass this gate for the same creature. The
@@ -137,7 +152,7 @@ class CmdHunt(Command):
                 imp = caller.attempt_skill_improvement("hunting", result["attacker"])
                 # Caught. at_death() does its own kill messaging, spawns the
                 # corpse (from H3.2), and deletes the creature.
-                target.at_death(caller)
+                target.at_death(caller, how=creature_wounds.HOW_HUNT)
                 # C.1 tick-feedback AFTER the kill line: "you catch it" -> "you
                 # got better at hunting".
                 text = caller._improvement_feedback(imp)
@@ -175,9 +190,19 @@ class CmdHunt(Command):
 
         Prefers moving it through a random traversable exit so it stays in the
         world (the spawn cap then self-heals naturally via CreatureSpawnScript).
-        Despawns it only when the room has no exit to flee through.
+        Despawns it only when the room has no exit to flee through. A
+        creature that fled sets its walk home (DR7 (4), DR-T14): the move
+        runs no hook, so `creature_turn.arrived` is called here. A lame
+        creature does not leave the room by itself (DR11 (3), DR-T23): it
+        breaks away and stays, and is never despawned.
         """
         name = creature.get_display_name(caller)
+        if creature_wounds.is_lame(creature):
+            caller.msg(f"{name} breaks away from you, but it cannot run.")
+            caller.location.msg_contents(
+                f"{name} breaks away, but it cannot run.", exclude=caller
+            )
+            return
         caller.msg(f"{name} breaks away and bolts before you can close in.")
         caller.location.msg_contents(
             f"{name} bolts away, startled.", exclude=caller
@@ -188,6 +213,10 @@ class CmdHunt(Command):
             # move_hooks=False: a passive animal has no traversal hooks worth
             # firing, and we don't want enter/leave spam in the destination room.
             creature.move_to(choice(exits).destination, quiet=True, move_hooks=False)
+            creature_turn.arrived(creature)
+            # DR3, HQ2's note (Dangerous Rooms DR-T15, DRD6): the move runs no
+            # hook, so the flight calls the look in the room it reached.
+            creature_turn.look_about_soon(creature.location)
         else:
             creature.delete()
 

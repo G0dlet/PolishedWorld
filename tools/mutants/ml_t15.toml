@@ -21,6 +21,8 @@
 #   MLM67  4 -- a figure in `HURT`. The data test, and the three that spell
 #          `HURT` out (the creature's article, the creature's plain blow, the
 #          beat's hurting blow); the others read `melee.HURT`.
+#          DR-T9 (2026-12-05): 6. `HURT` is a template with the noun's slot,
+#          so the two that read `melee.HURT` spell it out now too.
 #   MLM67b 2 -- a death not read: the line after the body's. TestSpoken's
 #          death and the beat's `test_a_death_by_the_blow_says_nothing_more`.
 #   MLM67c 1 -- a table row not read as a wound. `test_a_table_row_or_a_state_wounds`.
@@ -32,6 +34,8 @@
 # run by hand, the same 15 tests (19 lines with subTests).
 # ML-T22: `_say` takes the exchange's room from the beat; MLM67d's `old`
 # and `new` follow it, the same fault (the attacker's lesson before the line).
+# DR-T17: `_say` reads the blow's words before the line, for the Glancing
+# Blow line too; MLM67d's `old` takes that line, the same fault.
 
 modules = [
     "tests.test_melee_lines",
@@ -72,9 +76,9 @@ expect = ["test_a_blow_that_hurts_reaches_the_room", "test_a_blow_that_hurts_is_
 [[mutant]]
 id = "MLM67"
 file = "world/melee.py"
-old = '''HURT = ", and the blow goes home."
+old = '''HURT = ", and the {noun} goes home."
 '''
-new = '''HURT = ", and the blow goes home (3)."
+new = '''HURT = ", and the {noun} goes home (3)."
 '''
 expect = ["test_no_number_in_any_line"]
 
@@ -102,10 +106,12 @@ expect = ["test_a_table_row_or_a_state_wounds"]
 id = "MLM67d"
 file = "world/melee.py"
 old = '''    chosen = _line(record)
+    verb, noun = _words(record.weapon)
     if chosen is not None and room is not None:
 '''
 new = '''    _lesson(attacker, record.attacker_improved)
     chosen = _line(record)
+    verb, noun = _words(record.weapon)
     if chosen is not None and room is not None:
 '''
 expect = ["test_the_attackers_lesson_after_the_line"]

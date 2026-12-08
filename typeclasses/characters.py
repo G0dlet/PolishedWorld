@@ -7,7 +7,7 @@ Includes survival mechanics (hunger, thirst, fatigue) and skill system.
 
 from evennia.contrib.game_systems.clothing import ClothedCharacter
 from evennia.contrib.rpg.rpsystem import ContribRPCharacter, RPSystemCmdSet
-from evennia.objects.objects import DefaultObject
+from evennia.objects.objects import DefaultCharacter, DefaultObject
 from evennia.utils import lazy_property
 from evennia.utils.utils import delay, inherits_from, make_iter
 from evennia.contrib.rpg.traits import TraitHandler
@@ -49,6 +49,55 @@ import re
 from django.conf import settings
 from django.utils.translation import gettext as _
 from evennia.utils import search
+
+
+# Dangerous Rooms DR-T4 (DR13; DRD10 (1), (2)): what a `death` line calls its
+# cause. A wound's clock kills with the string "wound", which the line reads
+# as blood; "survival" is read from the gauges (`_cause_of`).
+BLOOD = "blood"
+_STRING_CAUSES = {"wound": BLOOD}
+_GAUGES = ("hunger", "thirst")
+
+
+def _at_floor(char, key):
+    """A survival gauge at its floor, read as the ticker reads it."""
+    trait = char.traits.get(key)
+    return trait is not None and trait.current <= trait.min
+
+
+def _cause_of(killer, char):
+    """
+    The cause of a death, or of a wound, as a `death` line names it (DR-T4's
+    STOPP 0, second choice).
+
+    A string: "wound" is `blood`; "survival" is the gauges standing at their
+    floor in `char`, `hunger`, `thirst` or `hunger+thirst` in that order, and
+    `survival` itself when none does; any other string is read as itself, so
+    a new source shows in the report the day it is added. An object: its tag
+    in the category `creature`, the species' key (DR-T2's convention, held by
+    a test of every creature prototype); else `character` for any
+    `DefaultCharacter`; else `unknown`, as for None.
+
+    Args:
+        killer (Object | str | None): what the door or the hook was handed.
+        char (Character): the body; read only under "survival", before the
+            death restores the gauges.
+
+    Returns:
+        str: never None.
+    """
+    if isinstance(killer, str):
+        if killer == "survival":
+            floor = [key for key in _GAUGES if _at_floor(char, key)]
+            return "+".join(floor) if floor else killer
+        return _STRING_CAUSES.get(killer, killer)
+    if isinstance(killer, DefaultObject):
+        species = killer.tags.get(category="creature", return_list=True)
+        if species:
+            return species[0]
+        if isinstance(killer, DefaultCharacter):
+            return "character"
+    return "unknown"
 
 
 def capital(name):
@@ -151,13 +200,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     (NM11), and the search is the project's (`get_search_result`, NM9/NM10).
     tests/test_names_character.py asserts the order by name.
 
-    Close combat (Close Combat MLD8): the fight asks a body `armour_at`,
-    `evade_value`, `combat_actions_max`, `is_helpless`,
+    Close combat (Close Combat MLD8): the fight asks a body `fighting_with`
+    (Dangerous Rooms DR-T9), `armour_at`,
+    `evade_value`, `strike_rank_value` (Dangerous Rooms DR-T10),
+    `combat_actions_max`, `is_helpless`,
     `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
     and `Creature` answers the same questions by the same names, so
     `world/melee.py` never asks for the class (tests/test_melee_census.py).
     `attack` asks `is_body` first, which both answer True and
-    `ObjectParent` False (ML-T14b).
+    `ObjectParent` False (ML-T14b). The slot asks `may_hold_slot` and
+    `start_refusal` the same way (Combat Design DR2; Dangerous Rooms
+    DR-T1), so `world/timed_actions.py` never asks for the class either.
     """
 
     @lazy_property
@@ -645,6 +698,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # push never raises. Sent in chargen too -- chargen's end pushes
         # again with the final values (W4.2, chargen_menu).
         client_state.push(self, *client_state.DOMAINS)
+        # DR3 (Dangerous Rooms DR-T15): a statue that wakes is prey again,
+        # so the creatures in its room look about. At the call:
+        # `world.creature_turn` imports `world.melee`, which imports this
+        # module through `world.names`.
+        from world import creature_turn
+        creature_turn.look_about_soon(self.location)
         # W4.2: the others in the room see the statue wake (WC8).
         client_state.push_room_soon(self.location)
 
@@ -955,8 +1014,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         The contrib's description and its line of clothes, then one line of
         what the hands hold (Gear GR-T9, GR5), then one line of whom this
-        body is attacking (Close Combat ML-T25, ML16, MLD10), every name the
-        looker's.
+        body is attacking (Close Combat ML-T25, ML16, MLD10), then one line
+        when it lies on the ground (DR10, DRD7 (3); Dangerous Rooms DR-T20),
+        every name the looker's.
 
         A statue never reaches this: `return_appearance` answers for it
         first, so a statue shows nothing held and no fight. A useless hand
@@ -965,7 +1025,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         desc = super().get_display_desc(looker, **kwargs)
         line = self._held_line(looker)
         fight = self._attacking_line(looker)
-        return "\n".join([desc] + [text for text in (line, fight) if text])
+        lying = self._lying_line(looker)
+        return "\n".join([desc] + [text for text in (line, fight, lying) if text])
 
     def _held_line(self, looker):
         """*X is holding a in the right hand and b in the left hand.*, or ""."""
@@ -1012,6 +1073,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             return ""
         whom = "you" if looker == target else target.name_in_sentence(looker)
         return f"{capital(self.get_display_name(looker))} is attacking {whom}."
+
+    def _lying_line(self, looker):
+        """
+        *X lies on the ground.*, or "" (DR10, DRD7 (3); Dangerous Rooms
+        DR-T20): read from `melee.lies`, which writes nothing. A body a wound
+        keeps out shows nothing more: its *senseless* already lies (ML16,
+        `wounds.lies_senseless`, which wakes no one).
+        """
+        # At the call, as `_attacking_line` imports it.
+        from world import melee
+
+        if not melee.lies(self) or wounds.lies_senseless(self):
+            return ""
+        return melee.LIES.format(name=capital(self.get_display_name(looker)))
 
     def get_display_things(self, looker, **kwargs):
         """
@@ -1095,15 +1170,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
           what `status` prints). No fatigue gauge, no term.
         - A maimed head, chest or abdomen (ML15): -20% for each, read from
           `wounds.states_of`, until surgery takes it (`wounds.cure_maimed`).
-          A limb gives nothing: a maimed arm is already useless (GR22), and
-          a leg waits for DR (OQ-ML1). *Severed* never lands on a vital
-          location.
+          *Severed* never lands on a vital location. And a leg (DR11 (4)):
+          -20% for each with a state -- *disabled* until its use is given
+          back, *maimed* or *severed* until surgery. An arm gives nothing:
+          it is already useless (GR22).
 
         The three add (Rest NP2), so an overloaded, debilitated character
-        rolls at -70, and each maimed vital location takes 20 more. Read live
-        at the moment of each roll and never stored, so the modifier follows
-        the load, the gauge and the body (a timed craft reads it when it
-        completes, not when it starts).
+        rolls at -70, and each maimed vital location or hurt leg takes 20
+        more. Read live at the moment of each roll and never stored, so the
+        modifier follows the load, the gauge and the body (a timed craft
+        reads it when it completes, not when it starts).
 
         The third term reaches the wound's Resilience test too, on purpose
         (ML15): a body with a maimed head stands worse against its next wound.
@@ -1122,8 +1198,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Returns:
             int: 0 when free, Fresh and unmaimed; otherwise the sum of
                 `encumbrance.OVERLOAD_PENALTY` (if past the limit), minus
-                the fatigue level's penalty, and
-                `wounds.VITAL_MAIMED_PENALTY` for each maimed vital location.
+                the fatigue level's penalty,
+                `wounds.VITAL_MAIMED_PENALTY` for each maimed vital location
+                and `wounds.LEG_PENALTY` for each leg with a state.
         """
         modifier = 0
         if self.encumbrance_state != encumbrance.FREE:
@@ -1134,6 +1211,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         states = wounds.states_of(self)
         maimed = sum(1 for key in wounds.VITAL if states.get(key) == wounds.MAIMED)
         modifier += wounds.VITAL_MAIMED_PENALTY * maimed
+        lame = sum(1 for key in wounds.LEGS if key in states)
+        modifier += wounds.LEG_PENALTY * lame
         return modifier
 
     # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
@@ -1141,6 +1220,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # `world/melee.py` never asks which kind of body it holds (the census in
     # tests/test_melee_census.py). `physical_modifier` above is one of them;
     # the improvement's call is `attempt_skill_improvement` below.
+
+    def fighting_with(self):
+        """
+        What this body fights with: what it holds, read by
+        `melee.from_hands` (MLD6; Dangerous Rooms DR-T9). A creature answers
+        its natural weapon by the same name.
+
+        Returns:
+            melee.FightingWith
+        """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module (BACKLOG *`world/melee.py` reaches `typeclasses/characters.py`
+        # through `world/names.py`, and back*).
+        from world import melee
+
+        return melee.from_hands(self)
 
     def armour_at(self, location):
         """
@@ -1169,6 +1264,42 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             int or float
         """
         return skill_base.value_of(self, "evade")
+
+    def athletics_value(self):
+        """
+        Athletics, read for *Knockback* (Combat Design DR10 (6); Dangerous
+        Rooms DRD5 (1), DR-T21): the trait's value, or its base where the
+        character has no trait (`skill_base.value_of`, STR + DEX at
+        `world/chargen.py`). Read live; the penalties are the roll's.
+
+        Returns:
+            int, float or None: None for a body without the characteristics.
+        """
+        return skill_base.value_of(self, "athletics")
+
+    def size_value(self):
+        """
+        SIZ, read for *Knockback* (core p. 137; DR10 (6), DR-T21): the
+        characteristic's value.
+
+        Returns:
+            int or None: None for a body without the characteristic.
+        """
+        siz = self.stats.get("siz")
+        return siz.value if siz is not None else None
+
+    def strike_rank_value(self):
+        """
+        Strike Rank, read for the opening beat (ML3; Combat Design DR6 (2);
+        MLD8): from DEX, INT, the Armour Points worn and the fatigue word,
+        through `body.derived` as `sheet` reads it.
+
+        Returns:
+            int or None: None for a body without the five characteristics,
+                which has no opening.
+        """
+        numbers = body.derived(self)
+        return numbers["strike_rank"] if numbers else None
 
     def combat_actions_max(self):
         """
@@ -1210,6 +1341,64 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return True
 
+    def is_prey(self):
+        """
+        Whether a creature with a temper may go for this body (Combat Design
+        DR4 (2); Dangerous Rooms DR-T8): while it is no statue. `is_statue`
+        reads `wounds.holds_body`, so a body whose player has gone and whose
+        clock runs is prey (WN4), and like it this only reads. The guard is
+        asked apart (HV7). `is_statue` is a property, not a call.
+
+        Returns:
+            bool
+        """
+        return not self.is_statue
+
+    def at_attacked(self, attacker):
+        """
+        Nothing: an attack on a character begins with no answer from its
+        body (Dangerous Rooms DRD3, DR-T13). HB3 reads its slot at the blow
+        (`melee._surprise`), and its player answers the rest. `Creature`
+        carries the same hook, and flees by it (DR9).
+
+        Args:
+            attacker (Object): who attacks it.
+        """
+        return None
+
+    def next_target(self, current):
+        """
+        `current`: a character strikes the target its player chose
+        (Dangerous Rooms DR-T17). `melee._beat` asks at each beat;
+        `Creature` carries the same hook, and chooses again by it (DR5).
+
+        Args:
+            current (Object): the fight's target now.
+
+        Returns:
+            Object
+        """
+        return current
+
+    def at_fight_ended(self):
+        """
+        Nothing: a character's fight ending asks nothing of its body
+        (Dangerous Rooms DRD3, DRD5 (1), DR-T15). `melee` tells the body at
+        each end of `_beat`; `Creature` carries the same hook, and looks
+        about by it (DR3).
+        """
+        return None
+
+    def may_be_surprised(self):
+        """
+        Whether HB3's surprise is read for this body: yes (ML-T24). A
+        creature answers no (DR9 (3); DR-T13).
+
+        Returns:
+            bool: True.
+        """
+        return True
+
     def note_fought(self):
         """
         Stamp this body as having fought now (ML13; MLD8), through
@@ -1228,6 +1417,51 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             bool: True.
         """
         return True
+
+    def fumble_table(self):
+        """
+        Which table a character's fumble rolls (ML9; Dangerous Rooms
+        DR-T25): the Close Combat Fumble Table (core p. 130).
+
+        Returns:
+            str: `melee.CLOSE`.
+        """
+        # At the call, as `melee` is imported elsewhere in this module:
+        # `world.melee` imports `world.names`, which imports this module.
+        from world import melee
+
+        return melee.CLOSE
+
+    # --- The slot: what it asks (Combat Design DR2) ---------------------------
+    # `Creature` answers the same two questions by the same names, so
+    # `world/timed_actions.py` never asks which kind of body it holds.
+
+    def may_hold_slot(self):
+        """
+        Whether this body may hold the timed-action slot (DR2; Dangerous
+        Rooms DR-T1): while it is puppeted. A statue's slot is emptied by
+        whoever asks (Timed Actions T3), and `melee.attackers_of` passes it
+        over. "Is puppeted" is `has_account`, a count of sessions.
+
+        Returns:
+            bool
+        """
+        return bool(self.has_account)
+
+    def start_refusal(self):
+        """
+        The line this body is told when it may begin nothing, or None (DR2;
+        DR-T1): `wounds.OUT_COLD` while a wound keeps it out (Wounds WN-T9).
+        Read through `wounds.unconscious`, the reader that wakes: a body
+        whose time has passed comes to here and begins. A collapse is not
+        asked: its recovery holds the slot, and `start`'s busy line answers.
+
+        Returns:
+            str or None
+        """
+        if wounds.unconscious(self):
+            return wounds.OUT_COLD
+        return None
 
     def snapshot_skill_baseline(self):
         """
@@ -1819,7 +2053,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 a key of `body.LOCATIONS`. Keyword-only with no default (WO5):
                 a damage source cannot leave out where it hits.
             source (Object | str | None): what dealt the damage; forwarded to
-                at_character_death as `killer` for future attribution/logging.
+                at_character_death as `killer`. An object's is noted as the
+                body's `wound_source` when the blow lands (DR-T4).
             made (dict | None): the attack roll's successful `skill_check`
                 dict, which a Serious or Major Wound is tested against
                 (p. 145). None for a source with no attack roll: no test
@@ -1846,6 +2081,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         outcome = wounds.damage(self, amount, location, made)
         if not outcome:
             return None
+        # DR-T4 (DRD10 (2)): an object's blow that landed is noted as what
+        # last wounded the body, by its cause's string and never the object,
+        # before a death can read it; a string source ("survival") leaves it.
+        if isinstance(source, DefaultObject):
+            wounds.note_source(self, _cause_of(source, self))
         if outcome["dies"]:
             # The blow's answer, not a read of the body: what WN-T9 and
             # WN-T10 carry out (unconsciousness, the clock) is in the same
@@ -1932,6 +2172,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                     f"{corpse.dbref} could not be deleted."
                 )
 
+    def _record_death(self, killer):
+        """
+        Write this death's line in the activity log (DR13; DRD10 (1); DR-T4).
+
+        `cause` is `_cause_of(killer)`; under `blood` the line always has
+        `after`, what last wounded the body (`wounds.source_of`), None when
+        nothing is kept. The room is `record`'s own, the body's location now:
+        the caller writes the line before the relocation.
+        """
+        fields = {"cause": _cause_of(killer, self)}
+        if fields["cause"] == BLOOD:
+            fields["after"] = wounds.source_of(self)
+        activity_log.record("death", self, **fields)
+
     def _get_respawn_location(self):
         """
         Resolve where this character respawns on death.
@@ -1978,8 +2232,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         sources resolving in one tick) so one death never spawns two corpses.
 
         Args:
-            killer (Object | str | None): whatever dealt the fatal blow, kept for
-                future logging / PvP attribution. Mechanically unused for now.
+            killer (Object | str | None): whatever dealt the fatal blow; read
+                into the `death` line's cause (DR-T4). Mechanically unused.
         """
         # Reentrancy guard. ndb (non-persistent) suffices: a death resolves
         # synchronously in one call, and a post-reload session can't be mid-death.
@@ -1988,6 +2242,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             return
         self.ndb._dying = True
         try:
+            # DR-T4 (DR13, DRD10 (1)): the `death` line first, after the guard
+            # and before anything is moved or restored, so its room is where
+            # the body fell and the gauges still stand where they stood.
+            # Guarded as the steps below are: the log must never strand a
+            # body at 0 HP.
+            try:
+                self._record_death(killer)
+            except Exception:
+                logger.log_trace(f"at_character_death: death line failed for {self}")
             # D7: end any timed action FIRST. The relocation below moves with
             # move_hooks=False, so at_pre_move -- the hook that normally does
             # this -- never runs, and a rest would otherwise keep ticking at the
@@ -2070,6 +2333,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 # reset the pose (Names UP19, NM-T7): a body does not come
                 # back from death still warming its hands.
                 self.reset_pose()
+                # DR3 (Dangerous Rooms DR-T15, DRD6): a body moved with no
+                # hook calls the look itself (at the call; see at_post_puppet).
+                from world import creature_turn
+                creature_turn.look_about_soon(destination)
 
             # Restore vitals (decision 2: reset hunger/thirst -- fed and watered).
             # The body through the wound module (WN9; Wounds WN-T4).
@@ -2316,6 +2583,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         `location =` assignment. Death relocates with `move_hooks=False`, which
         is why `at_character_death()` calls `interrupt()` itself (D7).
 
+        A body that lies on the ground does not walk out of the room (DR10
+        (4); Dangerous Rooms DR-T20): after the collapse's refusal, a
+        traverse is refused with `melee.STILL_DOWN`, before any free blow
+        and before the interrupt; a teleport, a bare `move` and death's
+        `move_hooks=False` go through.
+
         A collapsed body cannot walk (S3.4, SL11): an exit's move
         (`move_type="traverse"`) is refused BEFORE the interrupt, so the
         collapse's own recovery in the slot runs on. Only the walk is refused
@@ -2328,8 +2601,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
         refusal and before the interrupt, a traverse gives every attacker
         one free exchange (`melee.disengage`); a body they fell -- dead,
-        senseless, collapsed -- does not go, and says nothing more. A body
-        whose clock runs walks (ML14, HL8), so no refusal is added.
+        senseless, collapsed, or laid on the ground (DR10 (4); DR-T26b) --
+        does not go, and says nothing more. A body whose clock runs walks
+        (ML14, HL8), so no refusal is added.
         """
         # At the call: `world.melee` imports `world.names`, which imports this
         # module's `capital`, so a module-level import is a cycle whenever
@@ -2337,6 +2611,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         from world import melee
 
         if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+        if move_type == "traverse" and melee.lies(self):
+            self.msg(melee.STILL_DOWN)
             return False
         if move_type == "traverse" and not melee.disengage(self):
             return False

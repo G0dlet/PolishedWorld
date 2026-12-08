@@ -49,6 +49,7 @@ from evennia.contrib.grid.extended_room import ExtendedRoom
 from .objects import ObjectParent
 
 from world import client_state
+from world import creature_turn
 from world import room_text
 from world import gametime_utils
 from world import weather as weather_logic
@@ -408,13 +409,25 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         )
         # W4.2: every viewer's room list changed, whatever arrived (WC8).
         client_state.push_room_soon(self)
+        # DR3 (Dangerous Rooms DR-T15): a body that walks in -- a character
+        # or a creature -- makes the creatures here look about, on the next
+        # reactor turn, after the arrival's own `look`. An item does not.
+        # DR4 (3) (DR-T16): it is stamped first, so the last in is known.
+        is_body = getattr(moved_obj, "is_body", None)
+        if is_body is not None and is_body():
+            creature_turn.came_in(moved_obj, self)
+            creature_turn.look_about_soon(self)
         if not moved_obj.has_account:
             return
         self.sweep_expired_corpses()
 
     def at_object_leave(self, moved_obj, target_location, move_type="move", **kwargs):
         """
-        Push the room to everyone left in it (W4.2, WC8).
+        Push the room to everyone left in it (W4.2, WC8), and let the
+        creatures that fight a body walking out follow it (DR7 (1); Dangerous
+        Rooms DR-T18): an exit hands its `exit_obj` (objects.py:1210), and
+        `creature_turn.left` sets each pursuit's delayed call. An item does
+        not ask.
 
         `move_to` calls this before `moved_obj` has moved (objects.py:1290;
         the location is set at :1305), so the push is scheduled for the next
@@ -430,6 +443,9 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
             moved_obj, target_location, move_type=move_type, **kwargs
         )
         client_state.push_room_soon(self)
+        is_body = getattr(moved_obj, "is_body", None)
+        if is_body is not None and is_body():
+            creature_turn.left(moved_obj, self, kwargs.get("exit_obj"))
 
     def sweep_expired_corpses(self):
         """

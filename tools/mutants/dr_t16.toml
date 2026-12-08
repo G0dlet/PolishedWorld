@@ -1,0 +1,178 @@
+# DR-T16 -- prey, and a round's warning (Dangerous Rooms Decomposition §8;
+# DR4, DR5, DR6 (3), HV7, ML6 (3); DRD7 (2)).
+# Run: python3 tools/mutate.py tools/mutants/dr_t16.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading what each test
+# asserts against what each mutant changes, and not by test names (lessons
+# 567, 644). The fixture's rabbit (`_Beat`'s `target`) stands in `room1`,
+# put there with no hook, so it has no stamp and counts as first in.
+#   DRM72 1 -- a statue chosen: `Character.is_prey` answers True. Only the
+#          statue's test has a statue to choose.
+#   DRM73 3 -- the fallen before the standing: the steps after the
+#          attackers swapped. The fallen comes last; the kept body that
+#          falls while another stands; the second read with the prey
+#          fallen and another standing.
+#   DRM74 5 -- the first in before the last: the earliest stamp wins. The
+#          last in first; a body with no stamp; a stamp out of its room;
+#          two that lie; the line to the prey alone (the first warned).
+#   DRM75 2 -- the room told: the line to every body in the room. The
+#          line to the prey alone, and the second read's look in which the
+#          fallen one, still in the room, hears the warning of another.
+#   DRM76 5 -- no second read after the wait: the warned prey is taken as
+#          chosen. A prey gone, a prey in a haven, a prey fallen while
+#          another stands, an attacker before the prey, and the fault
+#          planted in `choose_prey`, which is no longer asked.
+#   DRM77 1 -- the guard asked for one room: `attack_refusal(creature,
+#          creature)`. In one room both rooms are one, so only the test
+#          that reads the pair the guard is asked with sees it.
+#   DRM78 7 -- a creature chosen: `ObjectParent.is_prey` answers
+#          `is_body()`, so the fixture's rabbit is prey too. A creature
+#          never chosen; nobody to choose; two that lie (the rabbit
+#          stands); the fallen warned (the rabbit is); the guard's pairs;
+#          a prey gone, whose second look warns the rabbit; a prey fallen
+#          alone, the rabbit standing.
+#   DRM79 1 -- a warning to a body the creature already attacks: the line
+#          before the slot is asked. Only the test whose wolf fights.
+# DR-T18: DRM76's `old` takes the test after it, the pursuit's arrival
+# choosing with the same line; the mutant is the same.
+
+modules = [
+    "tests.test_creature_turn_prey",
+    "tests.test_creature_turn_look",
+    "tests.test_creature_turn_census",
+    "tests.test_creature_turn_flight",
+    "tests.test_creature_turn_home",
+]
+
+[[mutant]]
+id = "DRM72"
+file = "typeclasses/characters.py"
+old = '''        Returns:
+            bool
+        """
+        return not self.is_statue
+'''
+new = '''        Returns:
+            bool
+        """
+        return True
+'''
+expect = [
+    "test_a_statue_is_never_chosen",
+]
+
+[[mutant]]
+id = "DRM73"
+file = "world/creature_turn.py"
+old = '''    for step in (attackers, standing, lying):
+'''
+new = '''    for step in (attackers, lying, standing):
+'''
+expect = [
+    "test_a_body_that_lies_comes_last",
+    "test_a_kept_body_keeps_its_place_within_its_step",
+    "test_a_prey_fallen_while_another_stands",
+]
+
+[[mutant]]
+id = "DRM74"
+file = "world/creature_turn.py"
+old = '''        if latest is None or _arrival(body) >= _arrival(latest):
+'''
+new = '''        if latest is None or _arrival(body) <= _arrival(latest):
+'''
+expect = [
+    "test_prey_that_stands_the_last_in_first",
+    "test_a_body_with_no_stamp_counts_as_first_in",
+    "test_a_stamp_counts_only_in_its_room",
+    "test_a_body_that_lies_alone_is_chosen",
+    "test_the_line_goes_to_the_prey_alone",
+]
+
+[[mutant]]
+id = "DRM75"
+file = "world/creature_turn.py"
+old = '''    prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+'''
+new = '''    creature.location.msg_contents(
+        WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+'''
+expect = [
+    "test_the_line_goes_to_the_prey_alone",
+    "test_a_prey_fallen_while_another_stands",
+]
+
+[[mutant]]
+id = "DRM76"
+file = "world/creature_turn.py"
+old = '''        chosen = choose_prey(creature, kept=prey)
+        if chosen is not None and (chosen is prey
+'''
+new = '''        chosen = prey
+        if chosen is not None and (chosen is prey
+'''
+expect = [
+    "test_a_prey_gone_and_the_creature_looks_again",
+    "test_a_prey_in_a_haven_and_the_creature_looks_again",
+    "test_a_prey_fallen_while_another_stands",
+    "test_an_attacker_comes_before_the_prey",
+    "test_a_fault_is_logged_and_the_slot_stays_empty",
+]
+
+[[mutant]]
+id = "DRM77"
+file = "world/creature_turn.py"
+old = '''                  and not haven.attack_refusal(creature, obj)]
+'''
+new = '''                  and not haven.attack_refusal(creature, creature)]
+'''
+expect = [
+    "test_the_guard_is_asked_with_the_creature_and_the_body",
+]
+
+[[mutant]]
+id = "DRM78"
+file = "typeclasses/objects.py"
+old = '''        Returns:
+            bool: False.
+        """
+        return False
+
+    def has_temper(self):
+'''
+new = '''        Returns:
+            bool: False.
+        """
+        return self.is_body()
+
+    def has_temper(self):
+'''
+expect = [
+    "test_a_creature_is_never_chosen",
+    "test_nobody_to_choose_starts_nothing",
+    "test_a_body_that_lies_alone_is_chosen",
+    "test_a_fallen_body_is_warned_too",
+    "test_the_guard_is_asked_with_the_creature_and_the_body",
+    "test_a_prey_gone_and_the_creature_looks_again",
+    "test_a_prey_fallen_alone_is_kept",
+]
+
+[[mutant]]
+id = "DRM79"
+file = "world/creature_turn.py"
+old = '''    marker = timed_actions.start(creature, WARN, WARNING_WAIT, _after_warning,
+                                 prey, label=WATCHING)
+    if marker is None:
+        return None
+    prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+'''
+new = '''    prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+    marker = timed_actions.start(creature, WARN, WARNING_WAIT, _after_warning,
+                                 prey, label=WATCHING)
+    if marker is None:
+        return None
+'''
+expect = [
+    "test_a_creature_whose_slot_is_taken_warns_nobody",
+]

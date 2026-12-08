@@ -7,8 +7,9 @@ Serious Wound puts its bearer's next blow off 1D3 beats, and a body whose
 Major Wound's clock runs may not attack, hunt, work or craft.
 
 - **TestStunned** -- the creature's door patched to answer a row: *Stunned*
-  takes the wound's die from the pool; *Dazed* takes nothing; a blow that
-  kills writes nothing; the attacker's pool stands.
+  takes the wound's die from the pool; *Dazed* takes no Combat Action
+  (DR-T23 puts its next attack off); a blow that kills writes nothing;
+  the attacker's pool stands.
 - **TestTheWoundsBeats** -- the character's own door: a Serious Wound's
   beats on the hold; the pool untouched; a Major Wound none; a Serious
   Wound from a blow on oneself; `_shaken` itself for a body moved, a body
@@ -96,9 +97,11 @@ class TestStunned(_Exchange):
         # One spent on the Evade, two forfeited.
         self.assertEqual(melee.actions_left(self.target), self.size - 3)
 
-    def test_dazed_takes_nothing(self):
-        self.struck(_answer(effects=(creature_wounds.DAZED,)))
-        self.die.assert_not_called()
+    def test_dazed_takes_no_combat_action(self):
+        # DR-T23: *Dazed* rolls the wound's die for the beats it puts the
+        # next attack off; the pool loses only the Evade's one.
+        self.struck(_answer(effects=(creature_wounds.DAZED,)), die=(2,))
+        self.die.assert_called_once_with(3)
         self.assertEqual(melee.actions_left(self.target), self.size - 1)
 
     def test_a_blow_that_kills_writes_nothing(self):

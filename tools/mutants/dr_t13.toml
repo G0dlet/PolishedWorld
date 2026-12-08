@@ -1,0 +1,123 @@
+# DR-T13 -- a creature with no temper flees (Dangerous Rooms Decomposition
+# §8; DR9, SR3, HB3; DRD3, DRD5).
+# Run: python3 tools/mutate.py tools/mutants/dr_t13.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as written, by reading what each test
+# asserts against what each mutant changes, and not by test names (lessons
+# 567, 644). Only the two new modules are run: the older modules that begin
+# a fight on a rabbit patch the exchange or never fire its flight.
+#   DRM54 4 -- a flight with no hooks: `at_pre_move` is never asked, so no
+#          free blow -- the hook's test, the one exchange, and the rabbit
+#          the blow fells or kills, which now walk out.
+#   DRM55 1 -- the free blow given twice: the flight asks `disengage`
+#          itself before the walk, which asks it again; only the count of
+#          exchanges sees it -- a fell or a kill at the first ask stops
+#          the walk as the right code does.
+#   DRM56 2 -- a flight begun for a wolf: the temper unread; the test with
+#          a temper, and the fault planted in `has_temper`, which is no
+#          longer called and so never logged.
+#   DRM57 2 -- a locked exit chosen: the lock unread; the die is handed
+#          both exits, and a room whose only exit is locked is left.
+#   DRM58 5 -- the slot not released on arrival: `is_current` for `claim`;
+#          every test that reads the slot after the call -- after the walk,
+#          after a fall, with no exit, helpless, and after a fault. An old
+#          marker reads the slot held either way.
+#   DRM59 1 -- `_surprise` read for a creature: the guard gone, a blow on
+#          a fleeing rabbit breaks its flight off. The free blow finds the
+#          slot already empty, and the bodies' own answers do not change.
+# Run (2026-12-06): DRM54 4, DRM55 2, DRM56 2, DRM57 2, DRM58 5, DRM59 1;
+# all killed. Baseline 29 OK in 14 s. DRM55 was predicted 1: the fault test
+# patches `world.creature_turn.logger.log_trace`, which is Evennia's logger
+# module and so `melee`'s too; the mutant's own `disengage`, with no die
+# left, logs its exchange's error there, and the trace is called twice.
+# DR-T14: DRM58's `old` takes the two lines after the claim, the walk
+# home's `_go_home` claiming first too; the mutant is the same.
+# DR-T17: DRM56's `old` takes the temper's own `if`, which now fights back
+# where it stood still; `if False` is the temper unread, the same fault.
+
+modules = ["tests.test_creature_turn_flight", "tests.test_creature_turn_census"]
+
+[[mutant]]
+id = "DRM54"
+file = "world/creature_turn.py"
+old = '''        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_):
+'''
+new = '''        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_, move_hooks=False):
+'''
+expect = [
+    "test_the_walk_is_a_traverse_through_at_pre_move",
+    "test_each_attacker_strikes_once",
+    "test_a_rabbit_the_free_blow_fells_does_not_go",
+    "test_a_rabbit_the_free_blow_kills_does_not_go",
+]
+
+[[mutant]]
+id = "DRM55"
+file = "world/creature_turn.py"
+old = '''        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_):
+'''
+new = '''        if melee.disengage(creature) and creature.move_to(
+                exit_.destination, quiet=True, move_type="traverse", exit_obj=exit_):
+'''
+expect = [
+    "test_each_attacker_strikes_once",
+    "test_a_fault_in_the_flight_is_logged_and_the_slot_empty",
+]
+
+[[mutant]]
+id = "DRM56"
+file = "world/creature_turn.py"
+old = '''        if creature.has_temper():
+            chosen = choose_prey(creature, kept=attacker)
+'''
+new = '''        if False:
+            chosen = choose_prey(creature, kept=attacker)
+'''
+expect = [
+    "test_a_creature_with_a_temper_does_not_flee",
+    "test_a_fault_in_the_creature_leaves_the_fight",
+]
+
+[[mutant]]
+id = "DRM57"
+file = "world/creature_turn.py"
+old = '''    return [exit_ for exit_ in room.exits if exit_.access(creature, "traverse")]
+'''
+new = '''    return list(room.exits)
+'''
+expect = [
+    "test_a_locked_exit_is_never_chosen",
+    "test_only_a_locked_exit_and_it_stands",
+]
+
+[[mutant]]
+id = "DRM58"
+file = "world/creature_turn.py"
+old = '''        if not timed_actions.claim(creature, marker):
+            return
+        room = creature.location
+'''
+new = '''        if not timed_actions.is_current(creature, marker):
+            return
+        room = creature.location
+'''
+expect = [
+    "test_the_slot_is_empty_after",
+    "test_a_rabbit_the_free_blow_fells_does_not_go",
+    "test_no_exit_and_it_stands",
+    "test_a_helpless_rabbit_stays",
+    "test_a_fault_in_the_flight_is_logged_and_the_slot_empty",
+]
+
+[[mutant]]
+id = "DRM59"
+file = "world/melee.py"
+old = '''    if not defender.may_be_surprised():
+        return
+    if (defence == HELPLESS'''
+new = '''    if (defence == HELPLESS'''
+expect = ["test_a_blow_on_a_fleeing_rabbit_breaks_nothing_off"]

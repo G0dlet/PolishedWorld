@@ -1,0 +1,153 @@
+# DR-T25 -- a creature's fumble table (Dangerous Rooms Decomposition §9;
+# DR8 (4), ML9; core p. 130, Natural Weapon Fumbles).
+# Run: python3 tools/mutate.py tools/mutants/dr_t25.toml --parallel 2
+#
+# Predicted fail counts, in test names (the harness counts names), worked
+# through before the run against the tests as written. The wolf is the
+# prototype's: bite 1D8, 2 Armour Points, a pool of 2; the rabbit has no
+# natural weapon, no Armour Points and a pool of 4.
+#   DRM131 18 -- a character's table rolled for a creature. Every face given
+#          a wolf or a rabbit falls on a close combat row: Falter, Lose
+#          Balance, Stumble, Unlucky and Doomed under other words, and Hit
+#          Ally struck with 1D3 past 2 Armour Points. Hold: the two readers'
+#          other tests, the three of the table (read whole), the guard (face
+#          4 is Drop Weapon, rolled again with no item), the planted gate, a
+#          rabbit's Hit Ally (1D3 and no armour either way), and Sprawl's
+#          line (`FELL` either way).
+#   DRM132 3 -- a limb row carried out: Numb Limb built as Falter. What is
+#          built, the limbs rolled again, and the guard, whose face is 4.
+#   DRM133 2 -- Sprawl felling the target: the attacker's fall written on
+#          the defender. The wolf's Sprawl and its line; the rabbit is the
+#          defender and holds.
+#   DRM134 1 -- the re-roll without end: the guard taken away, so the
+#          guard's test reads one face past its list.
+#   DRM135 2 -- Hit Ally on prey: the attacker's blow landed on the
+#          defender. The wolf's wrench and its armour; the line is said
+#          either way, the guard of PV1 reads the roll alone, and the rabbit
+#          is the defender.
+#   DRM136 21 -- the reader left False: the task's red and every test that
+#          rolls a creature's table, as at the red. Hold: the table's three,
+#          the two other readers and the planted gate.
+
+modules = ["tests.test_melee_creature_fumbles"]
+
+[[mutant]]
+id = "DRM131"
+file = "typeclasses/creatures.py"
+old = '''        return melee.NATURAL
+'''
+new = '''        return melee.CLOSE
+'''
+expect = [
+    "test_a_creature_answers_the_natural_weapons_table",
+    "test_hesitate_puts_the_next_bite_off_a_beat",
+    "test_entangle_self_takes_one_d_three_from_the_pool",
+    "test_sprawl_is_taken_with_its_die",
+    "test_each_row_that_speaks_of_a_limb_is_rolled_again",
+    "test_fated_gives_two_rows",
+    "test_cursed_gives_three_and_a_nineteen_inside_is_rolled_again",
+    "test_a_wolf_with_no_pool_rolls_hesitate_and_entangle_self_again",
+    "test_a_wolfs_fumbled_bite_rolls_the_table",
+    "test_a_rabbits_fumbled_evade_rolls_it",
+    "test_the_wolf_wrenches_itself_with_its_bite",
+    "test_its_armour_takes_nothing",
+    "test_whether_player_against_player_is_open_or_not",
+    "test_the_wolf_goes_down_and_its_prey_does_not",
+    "test_a_rabbit_that_sprawls_lies",
+    "test_hesitate_to_the_two",
+    "test_entangle_self_to_the_two",
+    "test_hit_ally_to_the_room",
+]
+
+[[mutant]]
+id = "DRM132"
+file = "world/melee.py"
+old = '''    FumbleRow(NUMB_LIMB, 4, 6, 0, None, None, None, False),
+'''
+new = '''    FumbleRow(NUMB_LIMB, 4, 6, 0, _has_pool, _falter, None, False),
+'''
+expect = [
+    "test_what_is_built",
+    "test_each_row_that_speaks_of_a_limb_is_rolled_again",
+    "test_a_die_that_only_finds_a_limb_ends_at_the_guard",
+]
+
+[[mutant]]
+id = "DRM133"
+file = "world/melee.py"
+old = '''    for extra in attacker_stumbles:
+        if _stands_here(attacker, room, attacker_died) and _felled(attacker, extra):
+            fell.append(attacker)
+'''
+new = '''    for extra in attacker_stumbles:
+        if _stands_here(defender, room, defender_died) and _felled(defender, extra):
+            fell.append(defender)
+'''
+expect = [
+    "test_the_wolf_goes_down_and_its_prey_does_not",
+    "test_sprawl_has_no_line_of_its_own",
+]
+
+[[mutant]]
+id = "DRM134"
+file = "world/melee.py"
+old = '''    for _ in range(FUMBLE_ROLLS):
+        if not owed:
+'''
+new = '''    while True:
+        if not owed:
+'''
+expect = [
+    "test_a_die_that_only_finds_a_limb_ends_at_the_guard",
+]
+
+[[mutant]]
+id = "DRM135"
+file = "world/melee.py"
+old = '''    attacker_blows = _land(attacker, room, attacker_blows)
+'''
+new = '''    attacker_blows = _land(defender, room, attacker_blows)
+'''
+expect = [
+    "test_the_wolf_wrenches_itself_with_its_bite",
+    "test_its_armour_takes_nothing",
+]
+
+[[mutant]]
+id = "DRM136"
+file = "typeclasses/creatures.py"
+old = '''            bool: True.
+        """
+        return True
+
+    def fumble_table(self):
+'''
+new = '''            bool: True.
+        """
+        return False
+
+    def fumble_table(self):
+'''
+expect = [
+    "test_both_roll_one",
+    "test_hesitate_puts_the_next_bite_off_a_beat",
+    "test_entangle_self_takes_one_d_three_from_the_pool",
+    "test_sprawl_is_taken_with_its_die",
+    "test_each_row_that_speaks_of_a_limb_is_rolled_again",
+    "test_fated_gives_two_rows",
+    "test_cursed_gives_three_and_a_nineteen_inside_is_rolled_again",
+    "test_a_wolf_with_no_pool_rolls_hesitate_and_entangle_self_again",
+    "test_a_die_that_only_finds_a_limb_ends_at_the_guard",
+    "test_a_wolfs_fumbled_bite_rolls_the_table",
+    "test_a_rabbits_fumbled_evade_rolls_it",
+    "test_the_wolf_wrenches_itself_with_its_bite",
+    "test_its_armour_takes_nothing",
+    "test_whether_player_against_player_is_open_or_not",
+    "test_a_rabbit_wrenches_itself_with_unarmed_one_d_three",
+    "test_the_wolf_goes_down_and_its_prey_does_not",
+    "test_a_rabbit_that_sprawls_lies",
+    "test_hesitate_to_the_two",
+    "test_entangle_self_to_the_two",
+    "test_hit_ally_to_the_room",
+    "test_sprawl_has_no_line_of_its_own",
+]
