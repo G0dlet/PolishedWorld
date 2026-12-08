@@ -1,5 +1,6 @@
 # PolishedWorld — Creature Harvesting Design Notes (what a dead creature gives, and who owns the rest)
 
+> **Rev 2 · 2026-12-08** — one dated note at *Yields under today's divisors*, docs only, in the first half of slice DR's close-out (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 30, DR-T27a; merged as `aad164a`, PR #42, tagged `alpha-20261208`): the wolf is the second template (DRD9). No HTP, HTQ or HTG changes.
 > **Rev 1 · 2026-11-25** — first version, docs only, with roadmap Rev 92, BACKLOG Rev 125, README Rev 86 and the series handoff `docs/system_designs/HANDOFF.md` Rev 20. Written from a design chat, the twenty-second in the series of one-system design notes, and the queue's *butchery & offal* under a wider name: it covers every body that comes from a `Creature`, not only game. It **replaces the project-knowledge file of the same name** (v1.0, 2024-12-20, annotated 2026-06-27 as a "reference mine"), which was never in git although two docstrings and the Hunting Decomposition cite it by this file name; §5.2 records what the code took from it and §19 what was left behind. Like Hunting, this system is **already shipped** (roadmap Stage 0), but unlike Hunting the note proposes **no change to live behaviour**, so it has no departures table and the system's content starts at §6. **Nothing here is locked.** Every numbered item is a proposal (HTP…) or an open question (HTQ…); a decomposition locks or rejects each one. In the chat Adam chose the note's scope (what nobody owns, plus a map of who owns the rest), its boundary (the `Creature` class, with a person's body left refused and asked as HTQ9) and its rule for parts (none without a named sink, HTP3). Prior art was read on 2026-11-25; code seams were read against `main` at `500424c` (Evennia 6.1.0).
 > **Canonical:** `docs/system_designs/PolishedWorld_Creature_Harvesting_Design.md` @ G0dlet/PolishedWorld — git wins. A project-knowledge file of this name is the retired v1.0 and is not this document.
 
@@ -245,6 +246,8 @@ When that batch comes, the book gives it four numbers this note asks it to keep:
 | Rabbit, as shipped | 4 | 2 | 1 | 1 | — |
 | Rabbit at the book's scale (Combat Design OQ-CE1) | 2 | 1 | 1 | 1 | — |
 | Boar, wolf | 10 | 5 | 3 | 2 | 1 |
+
+*(Rev 2: the wolf is built, the second template — `wolf` in `world/harvest_templates.py`, the rabbit's three parts with the rabbit's divisors, so five of meat, three hides and two bones at SIZ 10, and no fat; the hide is `raw_hide` (HTP10) and the meat a new `wolf_meat`; no `fur` and no `tooth`, neither having a sink (HTP3, HTP5); the `kind` of HTP2 is not added (Dangerous Rooms DRD9, DR-T12). Seen in play at DR-T26: 5, 3 and 2.)*
 | Stag | 23 | 11 | 7 | 5 | 3 |
 | Brown bear | 26 | 13 | 8 | 6 | 4 |
 
