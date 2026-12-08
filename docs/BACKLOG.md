@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 140 · 2026-12-08** — **three entries DONE, nine annotated, eight added**, docs only, in the commit that closes Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 31, DR-T27b; merged as `aad164a`, PR #42, tagged `alpha-20261208`). BACKLOG was searched first for the slice's names — DR, DR-T, DRD, *dangerous rooms*, *wolf* — in every entry, twelve entries, and then for the words DR changed (`damage_source`, `at_death`, *flees*, *fight back*, OQ-HV2, Limbo, ENC, First Aid, OQ-HL2), and each entry DR built was read in the code before it was closed (lessons 238, 408). **DONE:** *A knife beside a shield is a style with no second hand* (DR-T7, `21257c2`), *No line says when a Hero Point is spent on* Glancing Blow (DR-T17, `d13e93b`), *A second species worth fighting* (the wolf, DR-T12, `9ba7c8f`). **Annotated:** *Close combat's small remnants* ((1) was rewritten at DR-T8 to name DR's turn, which now exists, so it is untrue again; (3) was taken at DR-T9, `gear.short_of`), *A new, tired character who wounds itself…* (its Trigger's second half has fired; the `death` line counts it), *Seasonal supply & population memory* (the `slay` line already keys on the death and reads `damage_source`), *A practice target…*, *Armour's warmth…* (thirst in a whole kit not measured cleanly at DR-T26), *Webclient: a quarry that flees stays in the location panel* (still so for `hunt`'s flight; DR's own flight runs the hooks), *Free Skill Points* (OQ-HL2's first data: `treat` 0 of 6 at First Aid 25 against the Major row), *The work database's bodies tire to a collapse…* (two deaths of thirst overnight, and a respawn in Limbo — the database's state, not the code) and *When the closed alpha opens* (twelve of fourteen, `alpha-20261208`). **Added:** *`Creature.at_death`'s steps are unguarded, and its docstring is a stub's*, *A death by one's own blow, or a healer's, reads `character`* (*Death & Corpses*); *A blow's line comes after* Blood comes fast, *or not at all* (*Health & Injury*, finding 5's second and third roads, the third with the Trigger *before the alpha, or when another player can watch*); *Ten parts of a wolf weigh nothing* (*Containers*); *A senseless player who types an exit is offered `chardelete`* (*UX & Item Identity*, finding 4); *The report's `NOT_SPECIES` is a second copy of `_cause_of`'s words* (*Tooling & Process*); *The registry's `raw_hide` and `bone` name the rabbit alone* (*Crafting & Tools*, DRD9). Read and not changed: *Animals as individuals* (Adam's five wishes, which hold the wolf's strength as one of them; not added again), *A dangerous animal as quarry*, *Shots between rooms, once a creature follows* (PJ's), *Two-stage healing* (history). No entry's decision is changed. The suite was not run: no code changed.
 > **Rev 139 · 2026-12-06** — **one entry added**, docs only, on `main`: ***A dangerous animal as quarry*** (*Ecology & Supply*), Adam's wish said after DR-T11's push (Dangerous Rooms Decomposition Rev 13): a wolf is hunted in the world, and DR8 (5)'s refusal, *The wolf is no quarry. It would turn on you.*, is right only while `hunt` is one opposed test against a quarry that flees. The entry points at Combat Design §7, *Reconciling `hunt`* (HQ2), which holds the question and is not changed. BACKLOG was searched on *quarry*, *wolf*, *hunt* and *HQ2* first: *Animals as individuals* is the animal, not the hunt, and *A `hunter` profession* is a package; neither holds it. No other entry is touched.
 > **Rev 138 · 2026-12-05** — **four entries annotated**, docs only, in the commit that decomposes Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 1, DRD11), with Combat Design Rev 25, Combat Decomposition Rev 36, roadmap Rev 102, HANDOFF Rev 26 and README Rev 126. The three entries whose trigger is DR's decomposition were read whole first, and *Close combat's small remnants* with them. **Annotated:** *A knife beside a shield is a style with no second hand* (taken as DR-T7, and by another fix than the entry's: a second row would never be chosen); *No line says when a Hero Point is spent on* Glancing Blow (taken in DR-T17); *Armour's warmth in the comfort bands* (not taken, the trigger narrowed); *Close combat's small remnants* (two of four placed in tasks). No entry is closed: each closes when its task ships. No entry added.
 > **Rev 137 · 2026-12-05** — **four entries annotated, two added**, docs only, in the commit that holds Stage 5's slice DR's design session (Combat Design Rev 24, §4.18, locks DR1–DR13), with Combat Decomposition Rev 35, roadmap Rev 101 and README Rev 125. The eight open entries that name DR were read whole before a lock was proposed. **Annotated:** *A second species worth fighting* (it is the wolf, DR8; OPEN until it is built); *A practice target players make and strike* (from DR a rabbit flees, DR9, so between DR and a third species there is one thing to fight); *A new, tired character who wounds itself seldom binds the wound* (the Trigger's second half is near: DR makes wounds common, and `death` will count them, DR13); *When the closed alpha opens* (what a model says of one wolf). **Added:** *Animals as individuals* (*Ecology & Supply*; Adam's five wishes at DR's locks); *Shots between rooms, once a creature follows* (*Ecology & Supply*; SR1's reason changes at DR's merge). **Not touched, their trigger being DR's decomposition:** *A knife beside a shield is a style with no second hand*, *No line says when a Hero Point is spent on* Glancing Blow, *Armour's warmth in the comfort bands*; and *Close combat's small remnants*, whose trigger is a code commit.
@@ -1260,7 +1261,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** DR's decomposition, when a shield first matters; or the first report from a player.
 - **Origin:** Close Combat Decomposition Rev 1, MLD6, 2026-11-29.
 - **Annotation (2026-12-05, Dangerous Rooms Decomposition Rev 1, DRD11):** the Trigger fired and the entry is taken, as **DR-T7**, by another fix than the *Smallest fix* above. `melee._close_style` takes the first row of `STYLES` whose type and hand fit (`world/melee.py:489`), so a second knife row would never be chosen; and two skills would have whoever trained *Knife* strike worse the day a shield is taken up. `style_knife` gains `second: "shield"` instead: one field, no new skill, no migration, as a club alone already rolls *Mace and Shield* (GR15). OPEN until DR-T7 ships.
-- **Status:** OPEN
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** **built** at DR-T7 (`21257c2`, *a shield is the knife's second hand*): a knife's `second` is `shield` (`world/combat_styles.py`, the comment at `:76`), so a stone knife and a target shield are one skill, *Knife*, with the shield's Combat Action and its parry.
+- **Status:** DONE (Dangerous Rooms DR-T7, `21257c2`; merged as `aad164a`)
 
 ### A practice target players make and strike
 - **What:** A post or a straw figure, crafted, that `attack` can be aimed at: a sink for wood, and a use for a Combat Style that has almost nothing to be used on between ML and DR.
@@ -1268,6 +1270,15 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** a player asking for it, or the first review of what wood is spent on.
 - **Origin:** ML's design session, 2026-11-29 (Combat Design Rev 19, ML21, where it was rejected for the slice).
 - **Annotation (2026-12-05, Combat Design Rev 24, DR9):** from DR a rabbit that is attacked flees, so `attack` meets one blow against Evade 90 and an empty room, and the one thing that stands and fights is a wolf, which a new character alone does not survive (DR12). Between DR and a third species a Combat Style has less to be used on than before, which weighs for this entry. Nothing is decided.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** built as designed: `attack rabbit` met one evaded blow and an empty room at DR-T26 (5), the rabbit back home after `HOME_WAIT`. Nothing is decided.
+- **Status:** OPEN
+
+### The registry's `raw_hide` and `bone` name the rabbit alone
+- **What:** `world/material_registry.py` gives `raw_hide`'s and `bone`'s `source` as *rabbit harvest (HARVEST_TEMPLATES)* (`:200`, `:213`); from DR the wolf's template gives both (DRD9). The strings are prose and steer nothing, but the registry is the ledger's source of truth for materials (Source/Sink Ledger, *Design*).
+- **Why deferred:** code, and DR-T27b changes none; DRD9's *`wolf_meat` in the material registry* is answered by the ledger's Food row, since the registry holds no food.
+- **Smallest fix:** each `source` names the templates, or *creature harvest (HARVEST_TEMPLATES: rabbit, wolf)*.
+- **Trigger:** the next code commit that touches `world/material_registry.py`, or the next species with a template.
+- **Origin:** Dangerous Rooms Decomposition DRD9, at DR-T27b's STOPP 0, 2026-12-08.
 - **Status:** OPEN
 
 ---
@@ -1359,6 +1370,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   won treatment costs nearly five bandages and ten minutes on average, and at
   11 % on oneself nine (Healing §14, 7); surgery at 20 % about five uses of a
   kit. Trigger unchanged.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** OQ-HL2's first data from play: at DR-T26 `Tester2`, First Aid 25, tried `treat` six times on `Tester`'s left arm against the Major row at +0; five failed, each spending a bandage, and the sixth was cut off by the death (Dangerous Rooms §12). One protocol, not a measure. Status unchanged.
 - **Status:** BLOCKED (the four combat skills read in play / alpha data)
 
 ### Every knowledge-gated recipe has a profession grantor
@@ -2013,6 +2025,22 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   127).
 - **Status:** OPEN
 
+### `Creature.at_death`'s steps are unguarded, and its docstring is a stub's
+- **What:** (1) `Creature.at_death` (`typeclasses/creatures.py:516`) speaks to the room, makes the corpse and writes the `slay` line before it deletes the creature, and only the line is guarded: a room line or a corpse that raises leaves the creature alive, where a character's death guards each of its steps. (2) Its docstring still opens *H1.1 STUB: announce the kill and delete the creature. Task H3.2 will override this…* — the corpse has been made here since H3.2. (3) The hunt's own tests spawn quarry without a species tag, so their `slay` lines name `unknown`.
+- **Why deferred:** DR-T5 wrote the line where it stands and changed no other step; nothing raises there today.
+- **Smallest fix:** each step in its own `try`, logged, the delete last and unconditional, as `at_character_death` does; the docstring's first paragraph rewritten; a species tag on the hunt tests' quarry.
+- **Trigger:** the next code commit that touches `Creature.at_death`, or a traceback in `server.log` that names it.
+- **Origin:** Dangerous Rooms Decomposition DR-T5's *For DR-T27*, written at DR-T27b, 2026-12-08.
+- **Status:** OPEN
+
+### A death by one's own blow, or a healer's, reads `character`
+- **What:** The `death` line names its cause through `_cause_of` (`typeclasses/characters.py:68`): an object's creature tag, else `character` for any character. A body killed by its own fumble (*Hit Ally* on oneself), or by a healer's fumbled treatment, reads `character`, as a death by another player would, and the line has no `by` to tell them apart. While PvP is shut every `character` is one of the first two.
+- **Why deferred:** DR13 locked the line's fields; `by` on a `death` line is a field the design did not give it, and the report reads none.
+- **Smallest fix:** `by` on the `death` line, `[dbref, key]` as on `slay`, and a cause `self` when the killer is the body; the report's copy (`NOT_SPECIES`) gains the word.
+- **Trigger:** player against player opening (PV6), or the first alpha question about a `character` death.
+- **Origin:** Dangerous Rooms Decomposition DR-T4's *For DR-T27*, written at DR-T27b, 2026-12-08.
+- **Status:** OPEN
+
 ---
 
 ## Health & Injury
@@ -2230,7 +2258,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** DR's decomposition, when a creature's blow first reaches a player; or CL, when the panel shows the points.
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T27a's reading.
 - **Annotation (2026-12-05, Dangerous Rooms Decomposition Rev 1, DRD11):** the Trigger fired and the entry is taken, in **DR-T17**, the task in which a creature's blow first reaches a player: one line to the struck body alone, read from the outcome's `glancing`. OPEN until DR-T17 ships.
-- **Status:** OPEN
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** **built** at DR-T17 (`7a47d9a`, with its fix `d13e93b`): for each wound a Hero Point trimmed the struck body alone reads *You twist at the last instant, and the {noun} that should have broken you only wounds.* (`GLANCING`, `world/melee.py:2172`), or `GLANCING_ALONE` when the exchange's line was not its own (`:2176`; read at `:2678`). The panel's half waits for CL, as the System Map says.
+- **Status:** DONE (Dangerous Rooms DR-T17, `7a47d9a` and `d13e93b`; merged as `aad164a`)
 
 ### Time away heals vs the statue as a snapshot
 - **What:** Decide what replaces the credit of time away to natural healing
@@ -2345,6 +2374,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the first alpha report of a self-wound that bled out, or DR, when wounds become common.
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T22 (Close Combat Rev 25).
 - **Annotation (2026-12-05, Combat Design Rev 24, DR13):** DR is designed and not built, so the Trigger's second half has not fired. When it does, the `death` line (DR13) carries each death's cause, *blood* among them, so a self-wound that bled out can be counted and not only reported.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** the Trigger's second half has fired: DR is merged and a wolf's bite is the common wound. The `death` line counts a bleed-out as `blood`, with `after` from what last wounded the body (`wounds.source_of`), and the report shows it per room (Alpha Runbook §5). A death that reads `character` cannot tell a self-wound from another's (*A death by one's own blow, or a healer's, reads `character`*).
 - **Status:** OPEN
 
 ### What a treatment costs is not in the log
@@ -2395,6 +2425,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next code commit that touches each file.
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T8, ML-T12, ML-T16 and ML-T27a.
 - **Annotation (2026-12-05, Dangerous Rooms Decomposition Rev 1, DRD11):** placed in tasks — (1) in DR-T8, which gives `typeclasses/creatures.py` its new fields; (3) in DR-T9, which reads `melee._under_minimum` for a weapon row that has no minimum. (2) stays as it is unless a task of DR's touches `commands/healing_commands.py`; (4) is a record and is not changed.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** (1) was rewritten at DR-T8 and is untrue again: `typeclasses/creatures.py:6–8` now says a creature takes no turn of its own *until slice DR's turn*, and the turn is built (`world/creature_turn.py`); the module docstring wants one sentence saying that it has one. (3) was taken at DR-T9 (`8482f14`): `gear.short_of(body, key, need)` (`world/gear.py:608`) reads a minimum once, and `_meets` and `melee._under_minimum` both read it. (2) and (4) as before. Trigger unchanged for (1) and (2).
 - **Status:** OPEN
 
 ### A staff `#dbref` begins a treatment across rooms
@@ -2436,6 +2467,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   told to wait out an arm that only a surgeon mends.
 - **Origin:** Close Combat Decomposition ML-T1's STOPP 0, choice 4,
   2026-11-29.
+- **Status:** OPEN
+
+### A blow's line comes after *Blood comes fast*, or not at all
+- **What:** `melee._line` gives `None` when the outcome speaks (MLD11), so two roads tell a struck player less than the blow (Dangerous Rooms §12, 12; DR-T26's finding 5). **(1)** A Major Wound whose Resilience test is won: `wounds.start_clock`, inside `exchange`, says *Blood comes fast* before `_say` gives the blow's own line, so the body reads that it bleeds before it reads what struck it. **(2)** A bite on a body already senseless, on a limb whose clock already runs, with the test lost: the body is told nothing and the room is told nothing, against ML5 B — a watcher sees a wolf over a body and no blow. (A Major Wound whose Resilience is lost on a limb is silent by design and is not this entry.)
+- **Why deferred:** found in DR-T26's protocol, after the merge; each is the order or the gate of a line, and DR-T27 changes no code.
+- **Smallest fix:** (1) the clock's line held until the blow's is said, or said by `_say` after it; (2) a room line for a blow on a senseless body whose outcome says nothing new.
+- **Trigger:** (1) the next change to `exchange`'s order of lines, or a player's report; **(2) before the alpha, or when another player can watch** — a second player in the den is the case it fails.
+- **Origin:** Dangerous Rooms Decomposition DR-T26, finding 5's second and third roads (§12, 12), written at DR-T27b, 2026-12-08.
 - **Status:** OPEN
 
 ## Survival
@@ -2546,6 +2585,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Why deferred:** Not read: it may be the tick's rate with the database's time, the fight's stamp, or something older.
 - **Trigger:** the next session at the work database, before a protocol; or L6.1, if a fresh database shows the same.
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T26.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** data, not a cause: in the night of 2026-12-07/08 `G0dlet` (04.43) and `Tester` (06.43) died of thirst in `#122`, left logged in, and DR-T26 filled the meters with `py` before each step. `Tester`'s respawn lands in Limbo on this database — his `home` is Limbo and the work settings have no `DEFAULT_RESPAWN_DBREF` (Alpha Runbook §7, *Respawn without a setting*): the database's state, made before Arrival, not the code's. The cause of the tiring is still not read.
 - **Status:** OPEN
 
 ---
@@ -2780,6 +2820,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Gear GR-T12, read again at GR-T15b.
 - **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** the Trigger's first half fired and was not taken. ML gives armour a reason only once something strikes a player, which is DR; until then nobody wears a whole kit, and the number would be tuned against no data. **Re-armed:** DR's decomposition, or *Survival loop tuning*, whichever comes first.
 - **Annotation (2026-12-05, Dangerous Rooms Decomposition Rev 1, DRD11):** the re-armed Trigger fired and was not taken, for the reason of 2026-11-29: DR gives armour its reason and no data yet, and the number would be set against none a third time. DR-T26's protocol notes thirst in a whole kit as an observation. **Trigger, narrowed:** *Survival loop tuning*, or a player's first report that thirst runs faster in armour.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** DR-T26 did not measure thirst in a whole kit cleanly: the side panel lags behind the meters, and the bodies' meters were filled by `py` before each step. No figure is recorded. Trigger unchanged.
 - **Status:** OPEN
 
 ### A `rate` multiplier below ×1.5 is lost to the gauges' rounding
@@ -3067,6 +3108,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   `put` into a garment), and `TestObjectParentCensus` holds every typeclass
   under `typeclasses/` to it.
 - **Status:** DONE (`539a825` on `feature/webclient`; webclient decomposition Rev 8)
+
+### Ten parts of a wolf weigh nothing
+- **What:** A wolf at SIZ 10 gives five `wolf_meat`, three `raw_hide` and two `bone` (DRD9), and each carries `enc: 0` (`world/prototypes.py`): food by Q6 (*Legend* core p. 111), a hide as the leather it is tanned into, a bone as the needle it is carved into. A hunter carries a whole wolf home for nothing; the rabbit's three parts hid it.
+- **Why deferred:** Q6 is a ruling of the weight slice, and a part's weight is a question of what a carcass should cost to move — weight's, not combat's.
+- **Trigger:** the next revision of Q6 or of *Weight and encumbrance*; or a third species with a template.
+- **Origin:** Dangerous Rooms Decomposition DR-T26's harvest (5/3/2), written at DR-T27b, 2026-12-08.
+- **Status:** OPEN
 
 ---
 
@@ -3406,6 +3454,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   killer, and a stock written only *when `killer` is a player* misses it. When
   this is built, key the write on the death, or read the creature's
   `damage_source` in `at_death`, before it is deleted. Nothing else changes.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** the log already does what the line above asks: `at_death` writes a `slay` line on every road, with `how` (`blow`, `wounds`, `hunt`) and `by` from `damage_source` when the striker has left (Combat Design DR13; DRD10 (3); `typeclasses/creatures.py`, `_record_slay`). A stock written from the log counts each death once, whoever stood in the room. Nothing else changes.
 - **Status:** BLOCKED (economy milestone + two game-months of activity-log data);
   part (1) OPEN on a light week. Rough size 3–5 commits, lazy, additive.
 
@@ -3416,7 +3465,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** ML's design session, 2026-11-29 (Combat Design Rev 19, ML21).
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** the Trigger's second half has fired: ML is merged and tagged (`alpha-20261204`). Whether the alpha opens before DR is *When the closed alpha opens*; nothing is decided here.
 - **Annotation (2026-12-05, Combat Design Rev 24, DR8):** the Trigger's first half has fired and is taken: the second species is the wolf, the book's row as it stands (*Monsters of Legend* p. 122), with natural weapons as data, a temper, a range, a harvest template of its own and three rooms (DR4, DR7, DR8, DR12). The deer and its flight are not taken; a creature with no temper does flee from DR (DR9). OPEN until DR builds it.
-- **Status:** OPEN
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** **built**: the wolf's prototype, template and meat at DR-T12 (`9ba7c8f`), its natural weapons at DR-T9, its temper, warning, pursuit and walk home in DC3 and DC4, its den at DR-T19 (`08c3a42`). At DR-T26 it killed a whole-kitted player alone, and fell to a second at 1 Hit Point; whether it is too strong is OQ-DR3's, with that data, and not this entry's.
+- **Status:** DONE (Dangerous Rooms DR-T12, `9ba7c8f`, and the slice; merged as `aad164a`)
 
 ### Animals as individuals
 - **What:** Five wishes of Adam's, each said at one of DR's locks (2026-12-05), which are one thing: an animal that is itself and not its species. (1) A dangerous creature that cannot be predicted — whether it attacks, and how fast it reacts (DR4, DR6). (2) Creatures that attack other creatures (DR4). (3) Creatures that wander in their range and do not stand in one room (DR7). (4) A creature whose skills improve with long, successful use: a wolf that has killed many players and lived is more dangerous (DR8). (5) A predator that breaks off when it is badly hurt, or fights to the death only at home (DR9).
@@ -4478,6 +4528,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   TP6–TP7), or a player report of a stale panel.
 - **Origin:** Skill-check forms SC-T7, the in-game protocol's picture
   (2026-11-16).
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** still so for `hunt`'s flight: DR-T15 added the look in the room the quarry reached (`commands/hunting_commands.py:219`) and no panel push, and the move still runs no hook (`:215`). A creature that flees `attack` moves through the exit with its hooks (`creature_turn._flee`, `move_type="traverse"`), so both rooms' panels are pushed. Trigger unchanged.
 - **Status:** OPEN
 
 ### `sheet` and `skills` give a skill's name 14 characters
@@ -4575,6 +4626,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the first report from a player.
 - **Origin:** Coin Decomposition DL-T6's protocol, 2026-12-04; for BACKLOG at
   Adam's word (DL-T7's STOPP 0). Coin Decomposition §10, point 10.
+- **Status:** OPEN
+
+### A senseless player who types an exit is offered `chardelete`
+- **What:** At DR-T26 a player lying senseless typed `e` and read *Command 'e' is not available. Maybe you meant "emote", "sheet" or "chardelete"?* — Evennia's own no-match text and suggestions (`evennia/commands/cmdhandler.py:745–757`), drawn from every key the body has. No line says why the exit is missing, and the nearest suggestion deletes a character.
+- **Why deferred:** found after the merge; why the exit's command is not in the body's merged cmdset while it lies senseless is not read.
+- **Smallest fix:** read where the exit is withheld; then a `CMD_NOMATCH` for a senseless body that says *You lie senseless where you fell.*, the line `at_pre_move` gives, and suggests nothing.
+- **Trigger:** before the alpha's first players, or a player's report.
+- **Origin:** Dangerous Rooms Decomposition DR-T26, finding 4, written at DR-T27b, 2026-12-08.
 - **Status:** OPEN
 
 ## Tooling & Process
@@ -4995,6 +5054,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** ten of Stage 5's fourteen slices are merged; ML is merged as `bdf70be` (PR #40) and tagged **`alpha-20261204`**, which L6.1 deploys (Alpha Runbook Rev 19, OQ-ML7 closed). From the tag to DR the alpha has a combat system and one creature to use it on, a rabbit that dodges about seventeen blows in eighteen and does not strike back (*A second species worth fighting*). The question stays Adam's.
 - **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** eleven of Stage 5's fourteen slices are merged; DL is merged as `8a00fdd` (PR #41) and tagged **`alpha-20261204-2`**, which L6.1 deploys (Alpha Runbook Rev 20). From that tag a death leaves the purse in the body and a body's end leaves what it held on the floor; a newcomer who starves in the Old Temple walks back to their coin (HV4). Nothing yet attacks a player: DR, slice 11, is next and waits on its design session.
 - **Annotation (2026-12-05, Combat Design Rev 24, DR12):** DR is designed, not decomposed; eleven of the fourteen slices are merged, as before. What the design adds to the question: a model on the project's own dice, not the game's code, has a new character alone fall to one wolf in nearly every fight it stays in, get away in two of three if it leaves at the first wound, and a party of three kill the wolf in four fights of five. An alpha that opens with DR has one place that needs a group, and `death` and `slay` lines to tune it by (DR13). The question stays Adam's.
+- **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** twelve of Stage 5's fourteen slices are merged; DR is merged as `aad164a` (PR #42) and tagged **`alpha-20261208`**, which L6.1 deploys (Alpha Runbook Rev 21). From that tag a wolf lives three rooms west of Edge of the Woods, warns, follows inside its range and walks home; a rabbit flees `attack`. At DR-T26 a whole-kitted player alone died to it, and Adam said he thinks the wolf is too strong (OQ-DR3, with the data). PJ and CL remain. The question stays Adam's.
 - **Status:** OPEN
 
 ### Two treasury tests assume the developer's settings match the shipped ones
@@ -5618,6 +5678,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Why deferred:** HL-T14 changed documents only.
 - **Trigger:** the next task that touches either module.
 - **Origin:** Healing HL-T5 and HL-T6, the build, 2026-11-27.
+- **Status:** OPEN
+
+### The report's `NOT_SPECIES` is a second copy of `_cause_of`'s words
+- **What:** `world/activity_report.py` imports no Evennia, so the words `_cause_of` gives that name no species (`blood`, `character`, the gauges, `survival`, `unknown`) are copied as `NOT_SPECIES` (`:79`), held by its test. A cause that is a new string shows in the pair as a species until it joins the copy.
+- **Why deferred:** a copy by design (DR-T6's STOPP 0), as `KINDS` is; the test holds the two today.
+- **Smallest fix:** none needed while the test holds; a new word in `_STRING_CAUSES` goes into both in one commit.
+- **Trigger:** a new cause string.
+- **Origin:** Dangerous Rooms Decomposition DR-T6's *For DR-T27*, written at DR-T27b, 2026-12-08.
 - **Status:** OPEN
 
 ---

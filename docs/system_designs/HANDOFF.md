@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 27 · 2026-12-08** — three anchors dated, docs only, in the commit that closes Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 31, DR-T27b; merged as `aad164a`, PR #42, tagged `alpha-20261208`). The note Rev 26 named got its dated note in the close-out's first half: the Creature Harvesting note, Rev 2, at *Yields under today's divisors* (the wolf's row; DRD9). Searched this file for `creature`, `wolf`, `harvest`, `statue` and `flee` (lesson 633): the leaning's *whether a creature may attack a statue in the wild* has its answer for today — a creature takes no statue as prey (Combat Design DR4) — and the question of whether that changes stays the note's; the gotcha that says a `Creature` has only `siz` and `get:false()` has been untrue since CE, and DR gives the actor it asked for, `world/creature_turn.py`; and the anchor *`HARVEST_TEMPLATES` rabbit only* is untrue since DR-T12. Each keeps its words with a dated note. The catalogue loop is 74/0, unchanged: DR added no document. No queue entry or prefix changes.
 > **Rev 26 · 2026-12-05** — the catalogue loop, docs only, in the commit that decomposes Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 1): the loop is 74/0, the seventy-fourth document being the Dangerous Rooms decomposition (README Rev 126). One note of the one-system series will gain a dated note at the slice's close-out and has none yet: the Creature Harvesting note, whose HTP5 counts a wolf's skin as fur and whose HTP10 the slice follows — a wolf gives `raw_hide` until fur has a sink (DRD9). The slice's labels — DR, DR-T, DRD, DRM, OQ-DR, and the components' DC — are a slice's and stand in its own document, as the earlier slices' do.
 > **Rev 25 · 2026-12-04** — two anchors dated and one found older, docs only, in the commit that closes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 9; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`). DL-T7a gave two notes of the one-system series a dated note each — the Projectile note (Rev 2: arrows in a body lose their sink) and the Housing note (Rev 3: the till still waits) — and this file did not say so. Searched for `crumbl`, `corpse` and `coin`: the gotcha that says `Corpse.crumble` deletes contents first, and the anchor `crumble :166`, are made untrue by DL and carry a dated note each; the player corpse's grace, *72 game hours anywhere* with its lock at `:293`, has been untrue since HV and gets one too. The catalogue loop is 73/0, unchanged. No queue entry or prefix changes.
 > **Rev 24 · 2026-12-04** — the catalogue loop, docs only, in the commit that decomposes Stage 5's slice DL (`docs/PolishedWorld_Coin_Decomposition.md` Rev 1): the loop is 73/0, the seventy-third document being the Coin decomposition (README Rev 116). Nothing in the one-system series changed. The slice's labels — DL, DL-T, DLD, DLM, OQ-DL — are a slice's and stand in its own document, as the earlier slices' do.
@@ -158,7 +159,7 @@ The previous leaning stands: lodging & safe logout — best beside Stage 5's
 design session, since the statue's safety becomes a combat question. That session
 is held (2026-11-14, `docs/PolishedWorld_Combat_Design.md` §4.2): PvE first, a
 haven flag where no attack begins, and one question left for this note — whether
-a creature may attack a statue in the wild; it does not in Stage 5's first slice. Rest NQ18 leans
+a creature may attack a statue in the wild; it does not in Stage 5's first slice. *(Rev 27: so it is built — a creature takes no statue as prey (Combat Design DR4; Stage 5's slice DR, `aad164a`), in the wild as elsewhere; whether that should change stays this note's question.)* Rest NQ18 leans
 that it owns inns, beds for rent and the statue's safety (Rest NP13/NP19); Storage
 DP16/DQ2 adds the statue as a stasis larder (Cooking CP9), bounded by one body's load
 — decide there whether it merges into markets & taverns. Runner-up: carpentry &
@@ -1198,6 +1199,10 @@ storage own no raw material.
   has only `siz` (`typeclasses/creatures.py:48`) and `get:false()` (`:59`) — a
   non-character actor has none of the character's seams. Evennia 6.1.0 has no
   follower, pet or familiar contrib (EvAdventure's NPC/mob classes are the nearest).
+  *(Rev 27: untrue since Stage 5 — a `Creature` carries CON, Evade and Combat
+  Actions (CE, ML), natural weapons, a temper, a range and a home, and holds the
+  timed-action slot a character holds (DR2); its turn is `world/creature_turn.py`,
+  merged as `aad164a` — the nearest seam a made creature would use.)*
 - Paths: the design notes live in `docs/system_designs/`. Rev lines are changelog
   and are never edited, so older Rev lines in the roadmap, BACKLOG, README and the
   notes themselves still name the old flat paths (`docs/PolishedWorld_*_Design.md`)
@@ -1267,7 +1272,9 @@ storage own no raw material.
   craft, hunting (`:892`). Rolls `skill_check`/`opposed_check` (`world/skillcheck.py:58`,
   `:127`). `physical_modifier()` `:603–625`; `hunt` `commands/hunting_commands.py:98–99`;
   butchering `:287`; part lookup `:255`, yield `:304`.
-- Harvest: `HARVEST_TEMPLATES` rabbit only (`world/harvest_templates.py:66–90`);
+- Harvest: `HARVEST_TEMPLATES` rabbit only (`world/harvest_templates.py:66–90`)
+  *(Rev 27: and the wolf since DR-T12, `:98`; the rabbit's three parts with the
+  rabbit's divisors, DRD9)*;
   `compute_yield` floors at 1 (`:142–164`); `list_parts` `:128`. Creature `siz`
   default 8 (`typeclasses/creatures.py:48`), carried to the corpse (`:100`).
 - `forage` (`commands/foraging_commands.py:54`): no roll; cooldown 60 s `:23`;
