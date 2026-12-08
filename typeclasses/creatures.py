@@ -291,10 +291,11 @@ class Creature(ObjectParent, DefaultObject):
         """
         A creature that walks out under attack takes every attacker's free
         exchange (SR3, Close Combat ML-T24), as a character does; one that
-        falls stays. One that lies on the ground does not walk out, and
-        nothing is said (DR10 (4); Dangerous Rooms DR-T20). Only a traverse:
-        the hunt's flight moves with `move_hooks=False` and never reaches
-        this, and a teleport is free.
+        falls stays, one the free exchange lays on the ground among them
+        (`melee.disengage`; DR-T26b). One that lies on the ground does not
+        walk out, and nothing is said (DR10 (4); Dangerous Rooms DR-T20).
+        Only a traverse: the hunt's flight moves with `move_hooks=False` and
+        never reaches this, and a teleport is free.
         """
         if move_type == "traverse" and melee.lies(self):
             return False

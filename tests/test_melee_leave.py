@@ -16,7 +16,10 @@ whoever is attacked at a chore is surprised for a round.
   character, PvP patched open, the exchange replaced: killed by the first,
   the second does not strike and the move is refused; senseless, refused;
   a Major Wound's clock walks (ML14); a death through a real exit is told
-  nothing more.
+  nothing more; laid on the ground by the first, the same as killed, and
+  told nothing more through a real exit (DR-T26b).
+- **TestTheLaidDownRabbit** -- the rabbit laid on the ground by char1's
+  free exchange stays (DR-T26b; `Creature.at_pre_move`).
 - **TestTheSurprise** -- char2 strikes char1 at a chore: the stamp and the
   hold a round long, the slot empty, +20 on this blow; the row reads 0 at
   the round's end; a second blow writes nothing; a body attacking, an idle
@@ -119,6 +122,24 @@ class TestTheFreeExchange(_Beat):
         self.assertIsNotNone(melee.intent_of(self.char1))
 
 
+class TestTheLaidDownRabbit(_Beat):
+    """char1 attacks the rabbit; the free exchange lays it down (DR-T26b)."""
+
+    def setUp(self):
+        super().setUp()
+        self.begin()
+
+    def test_a_rabbit_the_free_exchange_lays_down_stays(self):
+        # `Creature.at_pre_move` asks the same `disengage` (DR10 (4)).
+        def laid(attacker, defender):
+            melee.fall(self.target, quiet=True)
+            return _record()
+        with mock.patch(EXCHANGE, side_effect=laid):
+            moved = self.target.move_to(self.room2, move_type="traverse")
+        self.assertFalse(moved)
+        self.assertEqual(self.target.location, self.room1)
+
+
 class TestTheLeaverFalls(_Beat):
     """char2 walks out from under char1 and char3, PvP open, the exchange replaced."""
 
@@ -167,6 +188,29 @@ class TestTheLeaverFalls(_Beat):
         self.assertFalse(moved)
         self.assertEqual(self.char2.location, self.room1)
         self.assertEqual(calls, [self.char1])
+
+    def test_laid_down_by_the_first_the_second_does_not_strike(self):
+        # DR-T26b (DR10 (4)): a body the free exchange lays on the ground
+        # stays, as one it kills or knocks out; at DR-T26's protocol it
+        # walked out and got up in the next room.
+        moved, calls = self.leave(lambda: melee.fall(self.char2, quiet=True),
+                                  lambda: None)
+        self.assertFalse(moved)
+        self.assertEqual(self.char2.location, self.room1)
+        self.assertEqual(calls, [self.char1])
+
+    def test_laid_down_through_an_exit_is_told_nothing_more(self):
+        # DR-T26b: the exchange's `FELL` has said it; no *You cannot go there.*
+        exit_ = create_object("typeclasses.exits.Exit", key="out",
+                              location=self.room1, destination=self.room2)
+        self.addCleanup(lambda: exit_.pk and exit_.delete())
+        def laid(attacker, defender):
+            melee.fall(self.char2, quiet=True)
+            return _record()
+        with mock.patch(EXCHANGE, side_effect=laid), heard(self.char2) as seen:
+            exit_.at_traverse(self.char2, self.room2)
+        self.assertEqual(self.char2.location, self.room1)
+        self.assertNotIn("You cannot go there.", seen[self.char2])
 
     def test_a_major_wounds_clock_walks(self):
         # ML14, HL8: out of the fight, not helpless.

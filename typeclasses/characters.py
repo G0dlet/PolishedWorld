@@ -2601,8 +2601,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
         refusal and before the interrupt, a traverse gives every attacker
         one free exchange (`melee.disengage`); a body they fell -- dead,
-        senseless, collapsed -- does not go, and says nothing more. A body
-        whose clock runs walks (ML14, HL8), so no refusal is added.
+        senseless, collapsed, or laid on the ground (DR10 (4); DR-T26b) --
+        does not go, and says nothing more. A body whose clock runs walks
+        (ML14, HL8), so no refusal is added.
         """
         # At the call: `world.melee` imports `world.names`, which imports this
         # module's `capital`, so a module-level import is a cycle whenever

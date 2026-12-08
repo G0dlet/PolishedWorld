@@ -2260,10 +2260,13 @@ def disengage(body):
     and does not move its pending call; what the exchange writes stands
     (Evade's price, *Falter*, a blow on oneself), and its lines are said.
     The leaver's fall -- no `pk`, no longer in the room (a death moves it),
-    or helpless (senseless, collapsed) -- calls the move off, and those who
-    have not struck keep their Combat Action. A conscious body with a
-    running clock goes on (ML14, HL8). Each exchange has said its lines
-    before the next begins (ML6). `at_pre_move` asks it for a traverse.
+    helpless (senseless, collapsed), or laid on the ground by the exchange
+    (DR10 (4): a body that lies does not walk out; DR-T26b, found at DR-T26's
+    protocol) -- calls the move off in silence, the exchange's own lines
+    having said the fall, and those who have not struck keep their Combat
+    Action. A conscious body with a running clock goes on (ML14, HL8). Each
+    exchange has said its lines before the next begins (ML6). `at_pre_move`
+    asks it for a traverse.
 
     Args:
         body (Object): a character or a creature about to walk out.
@@ -2281,7 +2284,7 @@ def disengage(body):
                 _say(attacker, body, result, room)
         except Exception:
             logger.log_trace(f"melee: a free exchange failed for {attacker.dbref}")
-        if not body.pk or body.location != room or body.is_helpless():
+        if not body.pk or body.location != room or body.is_helpless() or lies(body):
             return False
     return True
 

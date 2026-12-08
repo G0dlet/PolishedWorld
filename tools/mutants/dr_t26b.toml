@@ -1,0 +1,26 @@
+# DR-T26b -- a body the free exchange lays on the ground does not walk out
+# (Dangerous Rooms, found at DR-T26's protocol; DR10 (4), SR3).
+# Run: python3 tools/mutate.py tools/mutants/dr_t26b.toml --parallel 2
+#
+# Predicted fail counts, in test names (the harness counts names), worked
+# through before the run against the tests as written.
+#   DRM141 3 -- `lies` taken out of `disengage`'s stop: the character laid
+#          down by the first walks out and the second strikes; the same
+#          through a real exit, where it walks; the rabbit laid down walks.
+#          Hold: killed, senseless and the clock that walks, which read the
+#          other three conditions.
+
+modules = ["tests.test_melee_leave"]
+
+[[mutant]]
+id = "DRM141"
+file = "world/melee.py"
+old = '''        if not body.pk or body.location != room or body.is_helpless() or lies(body):
+'''
+new = '''        if not body.pk or body.location != room or body.is_helpless():
+'''
+expect = [
+    "test_laid_down_by_the_first_the_second_does_not_strike",
+    "test_laid_down_through_an_exit_is_told_nothing_more",
+    "test_a_rabbit_the_free_exchange_lays_down_stays",
+]
