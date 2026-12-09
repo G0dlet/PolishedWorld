@@ -14,7 +14,9 @@ spawned from its prototype, so its species tag is the prototype's. The words
 are the log's contract with the report, so the tests read them as written,
 never through `creature_wounds.HOW_*`.
 
-- `TestHow` -- `blow` for the door, `wounds` for the alarm (DRM23).
+- `TestHow` -- `blow` for the door, `wounds` for the alarm (DRM23); `shot`
+  when the door is told so, `blow` when it is told `blow`, and `wounds` for
+  the alarm after a shot, PJ12's cost (Projectiles PJ-T1; PJD15).
 - `TestTheHunt` -- `hunt`, the hunter as `by`, the species; and red before
   green: a hunted rabbit, and no line.
 - `TestBy` -- `[dbref, key]` of the striker: a character's blow; the
@@ -63,13 +65,14 @@ class _Slain(ActivityLogMixin, _AtZero):
         (entry,) = self.slain()
         return entry
 
-    def struck(self, rabbit, source):
+    def struck(self, rabbit, source, **door):
         # 6 on a rabbit of 4 General Hit Points is -2: death outright (CE5).
-        rabbit.apply_health_damage(6, location="chest", source=source)
+        rabbit.apply_health_damage(6, location="chest", source=source, **door)
 
-    def dies_of_wounds(self, source=None, leaves=False, deleted=False):
+    def dies_of_wounds(self, source=None, leaves=False, deleted=False, how=None):
         """A rabbit at 0 that loses its test, then its alarm; its line."""
-        rabbit, _ = self._zero(LOSE, source=source)
+        door = {} if how is None else {"how": how}
+        rabbit, _ = self._zero(LOSE, source=source, **door)
         self.assertEqual(cw.state_of(rabbit)["kind"], "dying")   # receipt
         self.assertEqual(self.slain(), [])
         if leaves:
@@ -97,6 +100,20 @@ class TestHow(_Slain):
 
     def test_its_wounds(self):
         self.assertEqual(self.dies_of_wounds(source=self.char1)["how"], "wounds")
+
+    def test_a_shot(self):
+        # PJ12 (1): a creature that dies at the door of a shot's damage.
+        self.struck(_rabbit_in(self.room1), self.char1, how=cw.HOW_SHOT)
+        self.assertEqual(self.the_line()["how"], "shot")
+
+    def test_a_blow_told_is_a_blow(self):
+        self.struck(_rabbit_in(self.room1), self.char1, how=cw.HOW_BLOW)
+        self.assertEqual(self.the_line()["how"], "blow")
+
+    def test_its_wounds_after_a_shot(self):
+        # PJ12's cost: shot to 0, it dies of its wounds at the alarm.
+        line = self.dies_of_wounds(source=self.char1, how=cw.HOW_SHOT)
+        self.assertEqual(line["how"], "wounds")
 
 
 class TestBy(_Slain):

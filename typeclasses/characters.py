@@ -2033,7 +2033,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     rest_interval = 10    # seconds between recovery ticks (lower during dev)
     rest_recovery = 5     # fatigue restored per interval (integer; gauge is int-based)
     
-    def apply_health_damage(self, amount, *, location, source=None, made=None):
+    def apply_health_damage(self, amount, *, location, source=None, made=None,
+                            how=None):
         """
         Single chokepoint for all HP loss. Puts `amount` on the body through
         `wounds.damage`, fires at_character_death() if the call's outcome
@@ -2059,6 +2060,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 dict, which a Serious or Major Wound is tested against
                 (p. 145). None for a source with no attack roll: no test
                 (OQ-WN1).
+            how (str | None): how the hurt was dealt -- `"shot"` for a
+                shot's damage (Projectiles PJ-T1; PJ12, PJD15). Taken so
+                the fight calls both kinds of body alike (MLD8), and not
+                used: the `death` line names the cause, not the act
+                (OQ-PJ7, PJ-T1's STOPP 0). The one shot that can kill a
+                character is its own *Misfire*, which reads `character` as
+                a fumbled blow on oneself does. Not checked: the words are
+                the creature's module's, and a character imports none.
 
         Raises:
             ValueError: for any other `location`, a `made` that is not a
