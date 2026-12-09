@@ -14,11 +14,10 @@ a reworded reason fails by its words.
 from collections.abc import Mapping
 
 from evennia import create_object
-from evennia.commands.default.general import CmdDrop, CmdGive
 from evennia.prototypes.spawner import spawn
 from evennia.utils.test_resources import EvenniaCommandTest
 
-from commands.inventory_commands import CmdPut
+from commands.inventory_commands import CmdDrop, CmdGive, CmdPut
 from world import body, combat_styles, gear
 
 CHARACTER = "typeclasses.characters.Character"

@@ -8,8 +8,11 @@ engine's: every match has the first match's key (`get_stacked_results`,
 `objects/objects.py:656`), so a stack of bullets of unlike quality, or two
 piles of coins with unlike sums, is one stack (PJ-T5's STOPP 0, val 1).
 
-`0` moves nothing and asks how many (val 2). A number larger than what was
-found moves all of it and the line says so, *all 14 sling bullets* (STOPP 1). Each thing is asked and moved
+`0` moves nothing and asks how many (val 2), saying why since PJ-T6
+(*Zero is nothing to get.*). A number larger than what was found moves all
+of it and the taker's line says so, *all 14 sling bullets* (STOPP 1); since
+PJ-T6's STOPP 0 (val 3) the room reads *all* only for a `get` from the floor,
+and the bare count from a container and into one. Each thing is asked and moved
 for itself, in the containers contrib's order, and the first refusal stops
 the rest: its line comes where it falls, then the line that counts what
 moved (val 3). The ceiling's refusal keeps its one sentence (W2.2 Q3), and
@@ -434,3 +437,50 @@ class TestTheRoomReadsEachNameAsItself(_Bullets, EvenniaCommandTest):
         self.assertEqual(self.lines(CmdGet(), "odd"), ["You pick up an odd {x} stone."])
         said = self.heard(CmdGet(), "odd", self.char2)
         self.assertIn("picks up an odd {x} stone.", said)
+
+
+class TestWhoReadsAll(_Bullets, EvenniaCommandTest):
+    """
+    PJ-T6's STOPP 0, val 3: *all* and *the only* are read by the one who
+    typed the number alone, and by the room only for a `get` from the floor.
+    From a container, and into one, the room reads the bare count.
+    """
+
+    def heard(self, cmd, args, reader):
+        with mock.patch.object(reader, "msg") as heard:
+            self.call(cmd, args)
+        return " ".join(str(c.kwargs.get("text", c.args)) for c in heard.call_args_list)
+
+    def test_from_a_carried_sack(self):
+        bag = self.sack(self.char1)
+        self.bullets(bag, 3)
+        said = self.heard(CmdGet(), "5 bullet from sack", self.char2)
+        self.assertIn("gets three sling bullets from a large sack.", said)
+        self.assertNotIn("all", said)
+
+    def test_from_a_body_on_the_floor(self):
+        body = create.create_object(
+            PLAYER_CORPSE, key="corpse", aliases=["body"], location=self.room1
+        )
+        body.db.owner = self.char1.id
+        self.bullets(body, 1)
+        self.assertEqual(
+            self.lines(CmdGet(), "5 bullet from body"),
+            ["You get the only sling bullet from your body."],
+        )
+        self.bullets(body, 3)
+        said = self.heard(CmdGet(), "5 bullet from body", self.char2)
+        self.assertIn("gets three sling bullets from the body of", said)
+        self.assertNotIn("all", said)
+
+    def test_into_a_sack(self):
+        self.sack(self.char1)
+        self.bullets(self.char1, 3)
+        said = self.heard(CmdPut(), "5 bullet in sack", self.char2)
+        self.assertIn("puts three sling bullets in a large sack.", said)
+        self.assertNotIn("all", said)
+        self.bullets(self.char1, 3)
+        self.assertEqual(
+            self.lines(CmdPut(), "5 bullet in sack"),
+            ["You put all three sling bullets in a large sack."],
+        )

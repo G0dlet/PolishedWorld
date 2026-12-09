@@ -119,7 +119,6 @@ from pathlib import Path
 from unittest import mock
 
 from evennia import create_object
-from evennia.commands.default.general import CmdGive
 from evennia.contrib.game_systems.containers.containers import CmdContainerGet
 from evennia.contrib.game_systems.crafting import craft
 from evennia.objects.objects import DefaultObject
@@ -128,7 +127,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.crafting_commands import CmdDisassemble, CmdScribe
 from commands.hunting_commands import CmdHarvest, CmdHunt
-from commands.inventory_commands import CONTRIB_REFUSAL, CmdGet, CmdInventory
+from commands.inventory_commands import CONTRIB_REFUSAL, CmdGet, CmdGive, CmdInventory
 from commands.repair_commands import CmdRepair
 
 from world.encumbrance import (

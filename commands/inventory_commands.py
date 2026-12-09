@@ -1,9 +1,10 @@
 """
 Inventory commands (Weight and Encumbrance, Tasks W2.2 and W4.2;
-Projectiles Decomposition PJ-T5).
+Projectiles Decomposition PJ-T5 and PJ-T6).
 
-Three contrib commands. CmdInventory and CmdGet replace their contrib command
-in commands/default_cmdsets.py; CmdPut adds one the cmdset did not have.
+Three contrib commands and two of Evennia's. CmdInventory, CmdGet, CmdDrop
+and CmdGive replace their command in commands/default_cmdsets.py; CmdPut adds
+one the cmdset did not have.
 
     CmdInventory  clothing's worn/carried split (clothing.py:642), with what
                   is held between them (Gear GR-T9, GR5), plus one line:
@@ -20,6 +21,9 @@ in commands/default_cmdsets.py; CmdPut adds one the cmdset did not have.
                   contrib's own refusal line when the container's
                   `at_pre_put_in` (Container, or ObjectParent for anything
                   else) has already said why (W4.2 Q2).
+    CmdDrop       Evennia's `drop` (general.py:485), with a number (PJD10).
+    CmdGive       Evennia's `give` (general.py:545), with a number (PJD10),
+                  stopping at the first move the receiver refuses.
 
 CmdGet and CmdPut called `super().func()` until PJ-T5, so that a fix upstream
 reached them (W2.2 Q3, W4.2 Q1). The contrib's `func` searches for one thing
@@ -27,21 +31,30 @@ and never with `stacked`, so twenty bullets on a floor answered `get bullet`
 and `get 5 bullet` with a list (Projectiles Decomposition §4). Each now has a
 `func` of its own, written in the contrib's order with the contrib's lines;
 a change upstream no longer reaches them, and the order is held by
-tests/test_counted_get_put.py. `put <obj>` with no container still goes to
-Evennia's `drop`, as in the contrib.
+tests/test_counted_get_put.py. `put <obj>` with no container goes to the
+game's `drop`, as the contrib sent it to Evennia's. Evennia's `drop` and
+`give` searched with `stacked=self.number`, so no number gave a list of
+twenty (Projectiles Decomposition §4); each has a `func` of its own since
+PJ-T6, in Evennia's order with Evennia's lines, held by
+tests/test_counted_drop_give.py.
 
 The number (PJD10 (1), (2)): Evennia's NumberedTargetCommand already takes a
 leading number off (`general.py:384`); the search is `stacked` by it, or by
 one when none is given, so a number moves that many identical things and no
-number moves one. "Identical" is Evennia's `get_stacked_results`
+number moves one, in all four commands. "Identical" is Evennia's `get_stacked_results`
 (`objects/objects.py:656`): every match has the first match's key, so a
 stack may hold things of unlike quality (PJ-T5's STOPP 0, val 1); unlike keys
-under one word give the list as before. A typed `0` moves nothing and asks
-how many (val 2). Each thing is asked and moved for itself, and the first
+under one word give the list as before. A typed `0` moves nothing, says
+why and asks how many (val 2; the words are PJ-T6's STOPP 0, val 1). Each thing is asked and moved for itself, and the first
 refusal stops the rest: its own line where it falls, then one line that
-counts what moved (val 3). Where a number was given, fewer were found and
+counts what moved (val 3). `drop` and `give` ask every thing before anything
+moves, as Evennia does, and `give` stops at the first move the receiver
+refuses (PJ-T6's STOPP 0, val 2): the ceiling's sentence is said once. Where a number was given, fewer were found and
 every one found moved, that line says so: *all 14 sling bullets*, *the only
-sling bullet* (STOPP 1, `_moved_name`). Each reader reads that name, and
+sling bullet* (STOPP 1, `_moved_name`) -- to the one who typed the number
+alone, and to the room only for a `get` from the floor; the room, and the
+one given to, read the bare count (PJ-T6's STOPP 0, val 3, `_counted`): what
+someone had is not told. Each reader reads that name, and
 the container's, by the name they know it by (PJ-T5b, `_PerReader`): a body
 is *your body* to its owner and *the body of ...* to everyone else, where the
 contrib named it once, as the taker sees it, for the whole room. `at_get` and `at_drop` run after that line, as in
@@ -58,6 +71,8 @@ from evennia.contrib.game_systems.clothing.clothing import (
     CmdInventory as ClothingCmdInventory,
 )
 from evennia.contrib.game_systems.containers.containers import CmdContainerGet
+from evennia.commands.default.general import CmdDrop as EvenniaCmdDrop
+from evennia.commands.default.general import CmdGive as EvenniaCmdGive
 from evennia.contrib.game_systems.containers.containers import CmdPut as ContribCmdPut
 from evennia.utils import crop, group_objects_by_key_and_desc, make_iter
 from evennia.utils.ansi import raw as raw_ansi
@@ -81,10 +96,13 @@ CONTRIB_REFUSAL = "This can't be picked up."
 # at_pre_put_in refuses.
 PUT_REFUSAL = "You can't put that there."
 
-# PJ-T5's STOPP 0, val 2 -- a typed 0 moves nothing; the question is Evennia's
-# "Get what?" (general.py) asked of the number.
-GET_NONE = "Get how many?"
-PUT_NONE = "Put how many?"
+# PJ-T5's STOPP 0, val 2 -- a typed 0 moves nothing. PJ-T6's STOPP 0, val 1
+# -- the line says why, then asks: Evennia's "Get what?" (general.py) asked of
+# the number. Held word for word by tests/test_counted_drop_give.py.
+GET_NONE = "Zero is nothing to get. Get how many?"
+PUT_NONE = "Zero is nothing to put. Put how many?"
+DROP_NONE = "Zero is nothing to drop. Drop how many?"
+GIVE_NONE = "Zero is nothing to give. Give how many?"
 
 
 class CmdInventory(ClothingCmdInventory):
@@ -246,9 +264,9 @@ class CmdGet(CmdContainerGet):
         if not moved:
             return
 
-        found = len(objs)
-        name = _PerReader(lambda looker: _moved_name(moved, found, self.number, looker))
-        if location == caller.location:
+        floor = location == caller.location
+        name = _counted(moved, len(objs), self.number, caller, room_reads_all=floor)
+        if floor:
             caller.location.msg_contents(
                 "$You() $conj(pick) up {name}.", from_obj=caller, mapping={"name": name}
             )
@@ -310,8 +328,8 @@ class CmdPut(ContribCmdPut):
             return
 
         if not self.rhs:
-            # the contrib's own road: `put <obj>` is Evennia's `drop`
-            super(ContribCmdPut, self).func()
+            # the contrib's own road: `put <obj>` is a `drop`, the game's
+            _drop(self)
             return
         if self.zero:
             self.msg(PUT_NONE)
@@ -356,8 +374,7 @@ class CmdPut(ContribCmdPut):
         if not moved:
             return
 
-        found = len(objs)
-        name = _PerReader(lambda looker: _moved_name(moved, found, self.number, looker))
+        name = _counted(moved, len(objs), self.number, caller)
         caller.location.msg_contents(
             "$You() $conj(put) {name} in {container}.",
             from_obj=caller,
@@ -379,7 +396,8 @@ def _zero_typed(cmd):
     NumberedTargetCommand reads `0 bullet` as `number = 0` and `bullet`
     (`general.py:391`), the same as no number at all. Its own test is asked
     of the words as typed: the first word is a number with more after it.
-    `get` and `put` take no switches, so `raw` is those words.
+    `get`, `put`, `drop` and `give` take no switches, so `raw` is those
+    words; `give 0 bullet to X` begins with its number as `get` does.
     """
     if cmd.number:
         return False
@@ -414,6 +432,190 @@ def _moved_name(moved, found, number, looker):
             return f"the only {only}"
         return f"all {moved[0].get_numbered_name(count, looker, return_string=True)}"
     return moved[0].get_numbered_name(count, looker, return_string=True)
+
+
+def _counted(moved, found, number, actor, room_reads_all=False):
+    """
+    The name in a line that counts what moved, per reader (PJ-T6's STOPP 0,
+    val 3).
+
+    *all* and *the only* (`_moved_name`) answer the number the actor typed, so
+    the actor reads them; everyone else reads the bare count, since the word
+    would tell them what the actor had. A `get` from the floor is the one
+    line the room reads them in too (`room_reads_all`): the floor is a place
+    the room sees.
+
+    Args:
+        moved (list): what moved, in order; not empty.
+        found (int): how many the search answered.
+        number (int): the number typed; 0 when none was.
+        actor (Object): who typed the command.
+        room_reads_all (bool): every reader reads `_moved_name`.
+
+    Returns:
+        _PerReader
+    """
+
+    def render(looker):
+        if room_reads_all or looker == actor:
+            return _moved_name(moved, found, number, looker)
+        return moved[0].get_numbered_name(len(moved), looker, return_string=True)
+
+    return _PerReader(render)
+
+
+class CmdDrop(EvenniaCmdDrop):
+    """
+    drop something
+
+    Usage:
+      drop [<number>] <obj>
+
+    Lets you drop something you carry into the place you are in. With a
+    number, drops that many of the same thing: 'drop 5 bullet'; with none,
+    drops one.
+    """
+
+    def parse(self):
+        super().parse()
+        self.zero = _zero_typed(self)
+
+    def func(self):
+        _drop(self)
+
+
+def _drop(cmd):
+    """
+    Evennia's `CmdDrop.func` (`general.py:500`), searching stacked (PJ-T6).
+
+    Shared by CmdDrop and by CmdPut with no container. Every thing is asked
+    `at_pre_drop` before anything moves, and a refusal cancels all, as in
+    Evennia; a move that fails stops the rest. The room's line goes through
+    `mapping`, so each reader reads the count as `_counted` gives it and a
+    `{` in a name is a letter.
+
+    Args:
+        cmd (Command): a command with `number` and `zero` parsed.
+    """
+    caller = cmd.caller
+    if not cmd.args:
+        caller.msg("Drop what?")
+        return
+    if cmd.zero:
+        caller.msg(DROP_NONE)
+        return
+
+    objs = caller.search(
+        cmd.args,
+        location=caller,
+        nofound_string=f"You aren't carrying {cmd.args}.",
+        multimatch_string=f"You carry more than one {cmd.args}:",
+        stacked=cmd.number or 1,
+    )
+    if not objs:
+        return
+    # a stacked search answers a list or one object (Evennia issue #3432)
+    objs = make_iter(objs)
+
+    for obj in objs:
+        if not obj.at_pre_drop(caller):
+            return
+
+    moved = []
+    for obj in objs:
+        if not obj.move_to(caller.location, quiet=True, move_type="drop"):
+            break
+        moved.append(obj)
+        obj.at_drop(caller)
+
+    if not moved:
+        cmd.msg("That can't be dropped.")
+        return
+    caller.location.msg_contents(
+        "$You() $conj(drop) {name}.",
+        from_obj=caller,
+        mapping={"name": _counted(moved, len(objs), cmd.number, caller)},
+    )
+
+
+class CmdGive(EvenniaCmdGive):
+    """
+    give away something to someone
+
+    Usage:
+      give [<number>] <inventory obj> <to||=> <target>
+
+    Gives something you carry to someone, placing it among what they carry.
+    With a number, gives that many of the same thing: 'give 5 bullet to
+    Bob'; with none, gives one. No one can be given more than they can
+    carry.
+    """
+
+    # PJ-T6's STOPP 0, val 2. Evennia's loop went on past a refused move, so
+    # the ceiling's hook (Character.at_pre_object_receive) said its sentence,
+    # to both, at every bullet after the first refused. The first refusal now
+    # stops the rest; where it was the ceiling's, which sets the receiver's
+    # ndb._enc_refused and has told the giver, Evennia's "You could not give
+    # that" is not said on top (W2.2 Q3: one refusal, one sentence). The flag
+    # is cleared before and after, as in CmdGet.
+
+    def parse(self):
+        super().parse()
+        self.zero = _zero_typed(self)
+
+    def func(self):
+        """Evennia's `CmdGive.func` (`general.py:561`), searching stacked."""
+        caller = self.caller
+        if not self.args or not self.rhs:
+            caller.msg("Usage: give <inventory object> = <target>")
+            return
+        if self.zero:
+            caller.msg(GIVE_NONE)
+            return
+
+        to_give = caller.search(
+            self.lhs,
+            location=caller,
+            nofound_string=f"You aren't carrying {self.lhs}.",
+            multimatch_string=f"You carry more than one {self.lhs}:",
+            stacked=self.number or 1,
+        )
+        if not to_give:
+            return
+        target = caller.search(self.rhs)
+        if not target:
+            return
+        to_give = make_iter(to_give)
+
+        singular, plural = to_give[0].get_numbered_name(len(to_give), caller)
+        if target == caller:
+            caller.msg(f"You keep {plural if len(to_give) > 1 else singular} to yourself.")
+            return
+
+        for obj in to_give:
+            if not obj.at_pre_give(caller, target):
+                return
+
+        target.ndb._enc_refused = False
+        moved = []
+        try:
+            for obj in to_give:
+                if not obj.move_to(target, quiet=True, move_type="give"):
+                    break
+                moved.append(obj)
+                obj.at_give(caller, target)
+            said = bool(target.ndb._enc_refused)
+        finally:
+            target.ndb._enc_refused = False
+
+        if not moved:
+            if not said:
+                caller.msg(f"You could not give that to {target.get_display_name(caller)}.")
+            return
+        mine = _moved_name(moved, len(to_give), self.number, caller)
+        theirs = moved[0].get_numbered_name(len(moved), target, return_string=True)
+        caller.msg(f"You give {mine} to {target.get_display_name(caller)}.")
+        target.msg(f"{caller.get_display_name(target)} gives you {theirs}.")
 
 
 class _PerReader:
