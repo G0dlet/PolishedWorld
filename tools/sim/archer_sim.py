@@ -13,20 +13,26 @@ What it answers
     aim     the same pair, the archer aiming 0 to 3 beats before every
             shot at the book's bonus (core p. 140) (PJ4)
     spent   the same pair: bullets loosed in a fight, and its length (PJ9)
+    shield  an archer alone with a shield in her other hand, on both
+            tactics, against the same archer with none (Projectiles
+            Decomposition PJD11; added 2026-12-09, read at 6cccdcf)
 
 What is modelled
     a shot is a beat to load and a beat to loose, each a Combat Action; the
     opening is the Initiative (ML3); the wolf warns for a round (DR6), then
     closes one step for each Combat Action, then leaps and bites; the wolf
     Evades a shot, and Evade's price puts off its next attack, not its
-    closing; an archer has nothing to parry with and Evades.
+    closing; an archer has nothing to parry with and Evades. In `shield`
+    she parries the bite with the shield at her best style that names one,
+    the shield giving no Combat Action (the sling's style has no second
+    hand), and on *guarded* acts only with two Combat Actions left.
 
 What is left out
     ammunition, the terms of core p. 141, a range term, manoeuvres beyond
     wolf_sim.py's, fumbles, wear, Hero Points, pursuit, a second archer,
-    firing into a crowd, a shield in a slinger's other hand.
+    firing into a crowd; in `shield`, the shield's wear and its fumbles.
 
-    python3 -I tools/sim/archer_sim.py <path to the repository> [alone|party|aim|spent]
+    python3 -I tools/sim/archer_sim.py <path to the repository> [alone|party|aim|spent|shield]
 """
 import math
 import os
@@ -169,6 +175,72 @@ def pair(tank, style, dice=SLING, aim=0, ap=0, limit=600.0):
     return False, shots, now
 
 
+def alone_shield(sling, parry, steps, keep=1, loaded=True, dice=SLING, react=REACT, limit=300.0):
+    """
+    `alone`, with a shield in the archer's other hand (Projectiles
+    Decomposition, section 4): she parries the bite with it at `parry`, her
+    best style that names a shield, and shoots at `sling`. No Combat Action
+    for the shield: the sling's style has no second hand (ML11).
+    """
+    p, w = Player(parry, True), wolf()
+    p.club = False
+    p.loaded = loaded
+    p.next, w.next = p.opening(react), w.opening(ROUND)
+    dist, shots, now = steps, 0, 0.0
+    while now < limit:
+        now, who = min([(p.next, p), (w.next, w)], key=lambda t: (round(t[0], 6), random()))
+        if who is p:
+            if now < p.hold:
+                p.next = p.hold
+                continue
+            if p.actions(now) >= 1 + keep and not p.prone(now):   # guarded keeps one to parry
+                if p.loaded:
+                    p.style = sling
+                    shoot(p, w, now, dice)
+                    p.style = parry
+                    p.loaded, shots = False, shots + 1
+                else:
+                    p.spend(now)
+                    p.loaded = True
+            p.next = now + p.beat()
+        else:
+            if now < w.hold:
+                w.next = w.hold
+                continue
+            if dist > 0:
+                if w.actions(now) >= 1 and not w.prone(now) and not w.lame:
+                    w.spend(now)
+                    dist -= 1
+                w.next = now + w.beat()
+            else:
+                if now < w.ehold:
+                    w.next = w.ehold
+                    continue
+                if w.actions(now) >= 1:
+                    if not w.leapt and not w.lame and not p.prone(now):
+                        wolf_leaps(w, p, now)
+                    else:
+                        wolf_bites(w, p, now)
+                w.next = now + w.beat()
+        if w.out:
+            return "wolf", shots
+        if p.out:
+            return "player", shots
+    return "none", shots
+
+
+def run_shield(n=8000):
+    for sling in (22, 50, 75):
+        bare = [alone(sling, 1) for _ in range(n)]
+        cells = [f"no shield: wolf down {100 * sum(r[0] == 'wolf' for r in bare) / n:4.1f}"]
+        for keep, word in ((1, "guarded"), (0, "aggressive")):
+            for parry in (22, 50, 75):
+                rows = [alone_shield(sling, parry, 1, keep) for _ in range(n)]
+                cells.append(f"{word}, shield at {parry}: {100 * sum(r[0] == 'wolf' for r in rows) / n:4.1f}"
+                             f" shots {sum(r[1] for r in rows) / n:3.1f}")
+        print(f"sling {sling}, one step:  " + "  ".join(cells))
+
+
 def run_alone(n=8000):
     for steps in (1, 2, 3):
         for style in (22, 50, 75):
@@ -215,7 +287,8 @@ def run_spent(n=10000):
 
 
 if __name__ == "__main__":
-    runs = {"alone": run_alone, "party": run_party, "aim": run_aim, "spent": run_spent}
+    runs = {"alone": run_alone, "party": run_party, "aim": run_aim, "spent": run_spent,
+            "shield": run_shield}
     for name in (sys.argv[2:] or list(runs)):
         print(f"=== {name}")
         runs[name]()

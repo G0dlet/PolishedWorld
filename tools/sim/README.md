@@ -10,7 +10,8 @@ discovery (`test*.py`) never finds them, and no census reads this folder.
 | `wolf_sim.py` | A rough model of one character against one or two wolves, on the project's own dice (`world/skillcheck.py`, `world/body.py`). **Not the game's code.** | `python3 -I tools/sim/wolf_sim.py .` | Combat Design DR12 (2026-12-05, read at `6abe9ec`) |
 | `party.py` | Parties of two to four on the same model; reads `wolf_sim.py` beside it. | `python3 -I tools/sim/party.py .` | Combat Design DR12 |
 | `probe_dr1.py` | The game's own `melee.exchange`, `_defence`, pool, hold and `_may_attack`, driven by a loop that mirrors `_beat`; the wolf as an attacker is patched in. | `PROBE_N=150 evennia test --settings settings.py tools.sim.probe_dr1.TestRows.test_22_shield_guarded` | Dangerous Rooms Decomposition DRD4, §4 (2026-12-05, read at `0cd13d6`) |
-| `archer_sim.py` | An archer and a wolf a number of steps away; a shield-bearer who holds the wolf and an archer beside it; the same pair with the archer aiming; and the bullets a fight takes. Reads `wolf_sim.py` beside it. **Not the game's code,** and nothing of PJ was built when it ran. | `python3 -I tools/sim/archer_sim.py . [alone\|party\|aim\|spent]` | Combat Design PJ3, PJ4, PJ8, PJ9 (2026-12-08, read at `d61717c`) |
+| `archer_sim.py` | An archer and a wolf a number of steps away; a shield-bearer who holds the wolf and an archer beside it; the same pair with the archer aiming; the bullets a fight takes; and an archer alone with a shield in her other hand. Reads `wolf_sim.py` beside it. **Not the game's code,** and nothing of PJ was built when it ran. | `python3 -I tools/sim/archer_sim.py . [alone\|party\|aim\|spent\|shield]` | Combat Design PJ3, PJ4, PJ8, PJ9 (2026-12-08, read at `d61717c`); `shield`: Projectiles Decomposition PJD11, §4 (2026-12-09, read at `6cccdcf`) |
+| `probe_pj_stack.py` | The game's own `get`, `put` and `inventory`, and Evennia's `drop` and `give`, with twenty identical sling bullets: which of them count. The loop that spawns and the prints are the probe's. | `evennia test --settings settings.py tools.sim.probe_pj_stack` | Projectiles Decomposition PJD10, §4 (2026-12-09, read at `6cccdcf`); run again at PJ-T5 and PJ-T6, where its answers change |
 
 ## Reading a figure from here
 
@@ -29,7 +30,8 @@ discovery (`test*.py`) never finds them, and no census reads this folder.
 - **Each docstring says what is modelled and what is left out.** None of the
   four has Hero Points; the models have no fumble tables, wear or spear; the
   probe has no leap, prone state or pursuit; `archer_sim.py` has no pursuit,
-  no term of core p. 141 and one archer.
+  no term of core p. 141 and one archer; `probe_pj_stack.py` has no fight at
+  all.
 
 ## Adding one
 
