@@ -9,9 +9,18 @@ line by layer, Armour Points spelled out, the locations in the row's
 order; the stone knife and axe read as every weapon; `|r` on the unmet
 need alone, met at `>=`, and plain for a looker with nothing to compare.
 
+Projectiles PJ-T3's STOPP 0 (Adam, 2026-12-09): a launcher's line says what
+it takes in a sentence of its own after Range and Load and before *Needs*,
+the kind's word from `gear.AMMUNITION_KINDS`; a kind no row of
+`gear.AMMUNITION` is of adds *though none are made yet*, from the data and
+not from an `if bow`, so the bow's line loses it the day an arrow has a row.
+
 Every expected line is typed here by hand from §3's rows and STOPP 0's
 forms, not built from the module, so a line that drifts fails whole.
 """
+
+from types import MappingProxyType
+from unittest import mock
 
 from evennia.prototypes.spawner import spawn
 from evennia.utils import create
@@ -31,8 +40,10 @@ WEAPON_LINES = {
     "target_shield": "A shield for one hand. Damage 1D6, Size L, Reach S. Needs STR 9.",
     "bow": (
         "A bow for two hands. Damage 1D6, Size L, Range 80 m, Load 1. "
-        "Needs STR 9 and DEX 11."),
-    "sling": "A sling for one hand. Damage 1D8, Size L, Range 200 m, Load 1. Needs DEX 11.",
+        "Takes arrows, though none are made yet. Needs STR 9 and DEX 11."),
+    "sling": (
+        "A sling for one hand. Damage 1D8, Size L, Range 200 m, Load 1. "
+        "Takes bullets. Needs DEX 11."),
 }
 
 ARMOUR_LINES = {
@@ -111,6 +122,11 @@ class TestTheCensus(_Look):
                         self.assertNotIn(f"{label} ", line)
                     else:
                         self.assertIn(f"{label} {row[field]}", line)
+                if row["ammunition"] is None:
+                    self.assertNotIn("Takes ", line)
+                else:
+                    self.assertIn(
+                        f" Takes {gear.AMMUNITION_KINDS[row['ammunition']]}", line)
 
     def test_every_armour_field_shows(self):
         for key, row in gear.ARMOUR.items():
@@ -120,6 +136,32 @@ class TestTheCensus(_Look):
                 self.assertIn(f": {row['ap']} Armour Point", line)
                 for location in row["locations"]:
                     self.assertIn(location.replace("_", " "), line)
+
+
+class TestWhatALauncherTakes(_Look):
+    """
+    Pressures PJD8 (3) and PJ-T3's STOPP 0: the sentence on a weapon that
+    takes nothing (PJM14, the kind shown for a club), the bow's clause as a
+    special case rather than the data's, and the sentence after *Needs*.
+    """
+
+    def test_a_close_weapon_says_nothing_of_ammunition(self):
+        for key in ("club", "target_shield", "stone_knife"):
+            with self.subTest(item=key):
+                line = gear.describe(self._tagged(key), self.obj1)
+                self.assertNotIn("Takes", line)
+                self.assertNotIn("None", line)
+
+    def test_the_clause_follows_the_data(self):
+        arrow = gear._ammunition_row("arrow", spent=False)
+        table = MappingProxyType({**gear.AMMUNITION, "arrow": arrow})
+        with mock.patch.object(gear, "AMMUNITION", table):
+            line = gear.describe(self._tagged("bow"), self.obj1)
+        self.assertIn(" Load 1. Takes arrows. Needs ", line)
+
+    def test_the_sentence_comes_before_the_needs(self):
+        line = gear.describe(self._tagged("sling"), self._with(dex=10))
+        self.assertTrue(line.endswith(" Takes bullets. Needs |rDEX 11|n."))
 
 
 class TestTheColour(_Look):

@@ -38,6 +38,11 @@ field; a cell the book leaves blank is None, never a missing key:
                      where the book prints no such column
     range_m, load    a ranged weapon's range in metres and its Load; else None
     parries_ranged   footnote 3 (core p. 106): the target shield only
+    ammunition       the kind of ammunition a launcher takes, a key of
+                     AMMUNITION_KINDS; None for every other (Projectiles PJD8)
+    verb, noun       the words a launcher's shot is said with, "shoot" and
+                     "shot"; None for every other, the fight saying a strike's
+                     (PJD13 (1), DRD7 (1))
 
 An armour row has `ap` (per location, IS2), `locations` (a tuple in
 `world.body.LOCATIONS` order), `layer` (the item's clothing type, GR8) and
@@ -58,6 +63,28 @@ minimum, hand, reach or manoeuvres, and three keys more -- the creature's
 `short_of` is the one reader of a characteristic against a minimum, for
 `describe` here and for the fight's penalty in `world.melee` (BACKLOG
 *Close combat's small remnants* (3)).
+
+THE AMMUNITION
+--------------
+A launcher's row names a *kind* of ammunition, not a prototype (Projectiles
+PJD8): `AMMUNITION_KINDS` declares every kind with the word a player reads,
+and `AMMUNITION` is the ammunition's own table, keyed by prototype as
+`WEAPONS` is (GR16), each row `kind` and `spent` (PJ9 (2)). The bow's kind
+has no row, so nothing fits it, and what says so is the data: `look`'s line
+for a kind no row is of adds *though none are made yet*, and the day an arrow
+has a row the clause is gone. Three readers:
+
+    ammunition(obj)              -> the row in AMMUNITION, or None
+    any_of_kind(kind)            -> True when some row is of the kind
+    carried_of_kind(body, kind)  -> the items of the kind the body carries
+                                    itself, in its `contents` order
+
+What a body carries itself is its own `contents`, one level down (PJ7 (4)):
+what it holds is there too (GR3), and what lies in a sack or a backpack it
+carries is in that container's `contents`, so no reader asks what a
+container is. A deleted item has left `contents` (Evennia's `delete` sets
+its location to None). A kind that is not declared is a caller's mistake
+and raises `ValueError`; `ammunition`, which `look` reaches, raises nothing.
 
 Five rows got their prototypes in GR-T12: the target shield and four pieces
 of armour. The rows came first, at GR-T1, so every later rule was tested
@@ -170,6 +197,7 @@ IMPALE = "impale"
 def _weapon_row(
     weapon_type, hand, damage, str_min, dex_min, size, reach, manoeuvres, ap, hp,
     damage_modifier=None, range_m=None, load=None, parries_ranged=False,
+    ammunition=None, verb=None, noun=None,
 ):
     """One weapon row, with every field and nothing writable."""
     return MappingProxyType({
@@ -187,6 +215,9 @@ def _weapon_row(
         "range_m": range_m,
         "load": load,
         "parries_ranged": parries_ranged,
+        "ammunition": ammunition,
+        "verb": verb,
+        "noun": noun,
     })
 
 
@@ -253,10 +284,12 @@ WEAPONS = MappingProxyType({
     # The book's Short bow.
     "bow": _weapon_row(
         "bow", TWO_HANDS, "1D6", 9, 11, "L", None, (IMPALE,), 4, 4,
-        damage_modifier=True, range_m=80, load=1),
+        damage_modifier=True, range_m=80, load=1,
+        ammunition="arrow", verb="shoot", noun="shot"),
     "sling": _weapon_row(
         "sling", ONE_HAND, "1D8", None, 11, "L", None, (STUN_LOCATION,), 1, 2,
-        damage_modifier=True, range_m=200, load=1),
+        damage_modifier=True, range_m=200, load=1,
+        ammunition="bullet", verb="shoot", noun="shot"),
 })
 
 # GR8, GR12: Armour Points per location (core pp. 95-96; AoL p. 50). Four of
@@ -271,6 +304,28 @@ ARMOUR = MappingProxyType({
         2, ("right_arm", "left_arm"), ARMOUR_FLEXIBLE, "hard leather"),
     "bone_armour": _armour_row(2, ("chest",), ARMOUR_RIGID, "bone"),
     "bone_helm": _armour_row(2, ("head",), ARMOUR_RIGID, "bone"),
+})
+
+# PJD8: every kind of ammunition a launcher's row may name, with the word a
+# player reads. The arrow's kind is declared and has no row: nothing yet is
+# an arrow (PJ8; BACKLOG *Arrows: a feather, a bird, a fletcher*).
+AMMUNITION_KINDS = MappingProxyType({
+    "bullet": "bullets",
+    "arrow": "arrows",
+})
+
+
+def _ammunition_row(kind, spent):
+    """One ammunition row, with every field and nothing writable."""
+    return MappingProxyType({"kind": kind, "spent": spent})
+
+
+# PJ9 (2), PJD8 (2): the ammunition's own table, keyed by prototype_key. A
+# sun-dried clay bullet breaks where it strikes, so every shot spends it; a
+# fired or a stone bullet would be a second row of the same kind, not spent
+# (core p. 110: *retrieved rather easily*).
+AMMUNITION = MappingProxyType({
+    "sling_bullet": _ammunition_row("bullet", spent=True),
 })
 
 
@@ -336,6 +391,69 @@ def armour(obj):
     """
     key = _prototype_key(obj)
     return ARMOUR.get(key) if key else None
+
+
+def ammunition(obj):
+    """
+    An item's ammunition row (PJ9 (2), PJD8 (2)).
+
+    Args:
+        obj (Object): any typeclassed object.
+
+    Returns:
+        MappingProxyType or None: the row, read-only; None for an item with
+            no row, no prototype tag, or more than one.
+    """
+    key = _prototype_key(obj)
+    return AMMUNITION.get(key) if key else None
+
+
+def _check_kind(kind):
+    """Raise `ValueError` for a kind `AMMUNITION_KINDS` does not declare."""
+    if kind not in AMMUNITION_KINDS:
+        raise ValueError(f"no kind of ammunition {kind!r}")
+
+
+def any_of_kind(kind):
+    """
+    Whether any row of `AMMUNITION` is of `kind` (PJD8 (3)): False for the
+    arrow, which no item can be yet.
+
+    Args:
+        kind (str): a key of `AMMUNITION_KINDS`.
+
+    Returns:
+        bool
+
+    Raises:
+        ValueError: for a kind that is not declared.
+    """
+    _check_kind(kind)
+    return any(row["kind"] == kind for row in AMMUNITION.values())
+
+
+def carried_of_kind(body, kind):
+    """
+    The items of `kind` a body carries itself (PJ7 (4)): its own `contents`,
+    what it holds among them, and nothing inside a container it carries.
+
+    Args:
+        body (Object): a character or any object with contents.
+        kind (str): a key of `AMMUNITION_KINDS`.
+
+    Returns:
+        tuple: the items, in `contents` order; () for none.
+
+    Raises:
+        ValueError: for a kind that is not declared.
+    """
+    _check_kind(kind)
+    found = []
+    for obj in body.contents:
+        row = ammunition(obj)
+        if row is not None and row["kind"] == kind:
+            found.append(obj)
+    return tuple(found)
 
 
 def layer_conflict(char, obj):
@@ -633,10 +751,20 @@ def _meets(looker, key, need):
     return short_of(looker, key, need) == 0
 
 
+def _ammunition_sentence(kind):
+    """PJ-T3's STOPP 0: what a launcher takes; for a kind no row is of, that
+    none is made yet (PJD8 (3)), so `look` sends no one after an arrow."""
+    word = AMMUNITION_KINDS[kind]
+    if any_of_kind(kind):
+        return f"Takes {word}."
+    return f"Takes {word}, though none are made yet."
+
+
 def _weapon_line(row, looker):
     """GR23 for a weapon: type and hand; damage, Size, Reach or Range and
-    Load; the STR and DEX it needs. Manoeuvres, AP/HP, the Damage Modifier
-    and the shield's footnote 3 are not shown (GR-T11's STOPP 0)."""
+    Load; what a launcher takes (PJ-T3); the STR and DEX it needs.
+    Manoeuvres, AP/HP, the Damage Modifier and the shield's footnote 3 are
+    not shown (GR-T11's STOPP 0)."""
     word = row["weapon_type"]
     article = "An" if word[0] in "aeiou" else "A"
     parts = [f"Damage {row['damage']}", f"Size {row['size']}"]
@@ -652,6 +780,8 @@ def _weapon_line(row, looker):
         piece = f"{label} {need}"
         needs.append(piece if _meets(looker, key, need) else _UNMET.format(piece))
     line = f"{article} {word} for {_HAND_WORDS[row['hand']]}. {', '.join(parts)}."
+    if row["ammunition"] is not None:
+        line += f" {_ammunition_sentence(row['ammunition'])}"
     if needs:
         line += f" Needs {' and '.join(needs)}."
     return line

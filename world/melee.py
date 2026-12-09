@@ -2642,11 +2642,16 @@ def _gave_way(room, holder, other, item):
 
 
 def _words(weapon):
-    """A blow's verb and noun (DRD7 (1)): its natural weapon's, else a strike's."""
+    """
+    A blow's verb and noun (DRD7 (1)): its row's -- a natural weapon's, a
+    launcher's *shoot* and *shot* (Projectiles PJD13 (1)) -- else a
+    strike's. Every weapon row has both fields, None where the row gives
+    no word (PJ-T3's STOPP 0).
+    """
     row = gear.weapon(weapon) if weapon is not None else None
     if row is None:
         return VERB, NOUN
-    return row.get("verb", VERB), row.get("noun", NOUN)
+    return row["verb"] or VERB, row["noun"] or NOUN
 
 
 def _say(attacker, defender, record, room):
