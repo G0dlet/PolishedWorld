@@ -41,7 +41,10 @@ how many (val 2). Each thing is asked and moved for itself, and the first
 refusal stops the rest: its own line where it falls, then one line that
 counts what moved (val 3). Where a number was given, fewer were found and
 every one found moved, that line says so: *all 14 sling bullets*, *the only
-sling bullet* (STOPP 1, `_moved_name`). `at_get` and `at_drop` run after that line, as in
+sling bullet* (STOPP 1, `_moved_name`). Each reader reads that name, and
+the container's, by the name they know it by (PJ-T5b, `_PerReader`): a body
+is *your body* to its owner and *the body of ...* to everyone else, where the
+contrib named it once, as the taker sees it, for the whole room. `at_get` and `at_drop` run after that line, as in
 the contrib, which a pile of coins needs (`CoinPile.at_get`).
 
 CmdInventory builds its own tables since GR-T9: the
@@ -243,13 +246,17 @@ class CmdGet(CmdContainerGet):
         if not moved:
             return
 
-        name = _moved_name(moved, len(objs), self.number, caller)
+        found = len(objs)
+        name = _PerReader(lambda looker: _moved_name(moved, found, self.number, looker))
         if location == caller.location:
-            caller.location.msg_contents(f"$You() $conj(pick) up {name}.", from_obj=caller)
-        else:
-            container_name, _ = location.get_numbered_name(1, caller)
             caller.location.msg_contents(
-                f"$You() $conj(get) {name} from {container_name}.", from_obj=caller
+                "$You() $conj(pick) up {name}.", from_obj=caller, mapping={"name": name}
+            )
+        else:
+            caller.location.msg_contents(
+                "$You() $conj(get) {name} from {container}.",
+                from_obj=caller,
+                mapping={"name": name, "container": _numbered(location)},
             )
         for obj in moved:
             obj.at_get(caller)
@@ -349,10 +356,12 @@ class CmdPut(ContribCmdPut):
         if not moved:
             return
 
-        name = _moved_name(moved, len(objs), self.number, caller)
-        container_name, _ = container.get_numbered_name(1, caller)
+        found = len(objs)
+        name = _PerReader(lambda looker: _moved_name(moved, found, self.number, looker))
         caller.location.msg_contents(
-            f"$You() $conj(put) {name} in {container_name}.", from_obj=caller
+            "$You() $conj(put) {name} in {container}.",
+            from_obj=caller,
+            mapping={"name": name, "container": _numbered(container)},
         )
         for obj in moved:
             obj.at_drop(caller)
@@ -405,3 +414,33 @@ def _moved_name(moved, found, number, looker):
             return f"the only {only}"
         return f"all {moved[0].get_numbered_name(count, looker, return_string=True)}"
     return moved[0].get_numbered_name(count, looker, return_string=True)
+
+
+class _PerReader:
+    """
+    A name that each reader of a room's line reads for themselves (PJ-T5b).
+
+    `msg_contents` renders every value of its `mapping` once per receiver, as
+    `value.get_display_name(looker=receiver)` (`objects/objects.py:1160`).
+    A container's `get_display_name` has no article (*large sack*) where
+    `get_numbered_name` has one (*a large sack*), and a body's has its own
+    (*your body*, *the body of ...*, `typeclasses/corpse.py:343`); this
+    answers whatever `render(looker)` answers, so a line can be rendered by
+    `get_numbered_name` per reader. A name passed through `mapping` is never
+    read by `format_map` as a field, so a `{` in it is a letter.
+
+    BACKLOG *The room's line for `get ... from` names the container as the
+    taker sees it*: the contrib rendered the container once, for the taker,
+    and sent that string to the room.
+    """
+
+    def __init__(self, render):
+        self._render = render
+
+    def get_display_name(self, looker=None, **kwargs):
+        return self._render(looker)
+
+
+def _numbered(obj):
+    """`obj` with its article, as each reader names it (PJ-T5b)."""
+    return _PerReader(lambda looker: obj.get_numbered_name(1, looker, return_string=True))

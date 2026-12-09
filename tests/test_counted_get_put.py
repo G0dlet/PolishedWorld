@@ -370,3 +370,67 @@ class TestPutANumber(_Bullets, EvenniaCommandTest):
         self.call(CmdGet(), "bullet from sack")
         self.assertEqual(self.count(self.bag), 4)
         self.assertEqual(self.count(self.char1), 16)
+
+
+class TestTheRoomReadsEachNameAsItself(_Bullets, EvenniaCommandTest):
+    """
+    PJ-T5b: each reader reads the container, and what moved, by the name
+    they know it by (BACKLOG *The room's line for `get … from` names the
+    container as the taker sees it*). A body is *your body* to its owner and
+    *the body of …* to everyone else; a sack keeps its article for all.
+    """
+
+    def heard(self, cmd, args, reader):
+        with mock.patch.object(reader, "msg") as heard:
+            self.call(cmd, args)
+        return " ".join(str(c.kwargs.get("text", c.args)) for c in heard.call_args_list)
+
+    def _body(self, owner):
+        body = create.create_object(
+            PLAYER_CORPSE, key="corpse", aliases=["body"], location=self.room1
+        )
+        body.db.owner = owner.id
+        self.bullets(body, 3)
+        return body
+
+    def test_the_owner_takes_and_the_room_reads_the_body_of(self):
+        # Red: the room read *from your body*.
+        body = self._body(self.char1)
+        self.assertEqual(
+            self.lines(CmdGet(), "bullet from body"),
+            ["You get a sling bullet from your body."],
+        )
+        self.bullets(body, 1)
+        said = self.heard(CmdGet(), "bullet from body", self.char2)
+        self.assertIn(f"from {body.get_display_name(self.char2)}.", said)
+        self.assertIn("from the body of", said)
+        self.assertNotIn("your body", said)
+
+    def test_another_takes_and_the_owner_reads_your_body(self):
+        body = self._body(self.char2)
+        body.locks.add("get_from:all()")   # as when the grace is over
+        said = self.heard(CmdGet(), "bullet from body", self.char2)
+        self.assertIn("gets a sling bullet from your body.", said)
+        out = self.call(CmdGet(), "bullet from body")
+        self.assertIn(f"You get a sling bullet from {body.get_display_name(self.char1)}.", out)
+
+    def test_a_sack_keeps_its_article_for_everyone(self):
+        bag = self.sack(self.char1)
+        self.bullets(bag, 6)
+        said = self.heard(CmdGet(), "5 bullet from sack", self.char2)
+        self.assertIn("gets five sling bullets from a large sack.", said)
+        said = self.heard(CmdPut(), "5 bullet in sack", self.char2)
+        self.assertIn("puts five sling bullets in a large sack.", said)
+
+    def test_the_room_reads_all_and_the_count(self):
+        self.bullets(self.room1, 3)
+        said = self.heard(CmdGet(), "5 bullet", self.char2)
+        self.assertIn("picks up all three sling bullets.", said)
+
+    def test_a_brace_in_a_name_is_read_as_a_name(self):
+        # Red: the name was pasted into the text `format_map` reads.
+        for n in range(2):
+            create.create_object(OBJ, key="odd {x} stone", aliases=["odd"], location=self.room1)
+        self.assertEqual(self.lines(CmdGet(), "odd"), ["You pick up an odd {x} stone."])
+        said = self.heard(CmdGet(), "odd", self.char2)
+        self.assertIn("picks up an odd {x} stone.", said)
