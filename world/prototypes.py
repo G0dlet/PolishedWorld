@@ -467,7 +467,9 @@ SLING_BULLET = {
     "prototype_key": "sling_bullet",
     "typeclass": "typeclasses.objects.Object",
     "key": "sling bullet",
-    "aliases": ["bullet"],
+    # The plurals answer `get bullets` and `drop sling bullets` (Projectiles
+    # PJD10 (3)); a craft gives ten at a success (PJD9).
+    "aliases": ["bullet", "bullets", "sling bullets"],
     "desc": "A hard oval of sun-dried clay, rolled smooth between the palms.",
     # SOURCE: SlingBulletRecipe (clay). SINK: none in the alpha -- the sling
     # exists, but there is no combat (AD5's "use in alpha" column; Q1 decides

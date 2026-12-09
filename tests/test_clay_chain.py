@@ -6,11 +6,13 @@ shipped prototypes and recipe, not stand-ins: what fails here fails in the game.
 
 WHAT IS WORTH TESTING HERE
 --------------------------
-1. **The recipe makes one bullet from one lump, for anyone.** Crafting goes
-   through the contrib's own `craft()`, which runs `pre_craft` -- where the
-   knowledge gate lives. char1 has learned nothing, so a bullet coming out is
-   the receipt that the recipe is ungated, not only that the flag says so. The
-   recipe inherits consume_policy "raw": a product exists whatever the roll.
+1. **The recipe makes ten bullets from one lump at a success, for anyone.**
+   Crafting goes through the contrib's own `craft()`, which runs `pre_craft`
+   -- where the knowledge gate lives. char1 has learned nothing, so bullets
+   coming out are the receipt that the recipe is ungated, not only that the
+   flag says so. The recipe inherits consume_policy "raw": a product exists
+   whatever the roll, and the number follows it (PJ-T4; every tier is in
+   tests.test_craft_batch), so the roll is pinned to a success here.
 2. **The clay bank needs no tool, and `forage clay` finds it.** The node has
    no "clay" alias; the in-game command reaches it through Evennia's fuzzy key
    match. The test uses the protocol's exact expression, so a renamed node or
@@ -24,6 +26,8 @@ HOW TO RUN
     evennia test --settings settings.py tests.test_clay_chain
 """
 
+from unittest import mock
+
 from evennia.contrib.game_systems.crafting.crafting import craft
 from evennia.prototypes.prototypes import search_prototype
 from evennia.prototypes.spawner import spawn
@@ -35,6 +39,10 @@ MATERIAL = "crafting_material"
 
 # Q6, locked at AC2.3 task start.
 ITEM_ENC = {"clay": 0, "sling_bullet": 0}
+
+# PJD9: ten bullets from a lump at a success (core p. 110, *Sling bullets (10)*).
+BULLETS_AT_A_SUCCESS = 10
+PLAIN_SUCCESS = 10  # at Craft 30: above the critical band (3), within the skill
 NODES = ("clay_bank",)
 
 
@@ -60,12 +68,14 @@ class ClayBase(EvenniaCommandTest):
 
 
 class TestSlingBulletRecipe(ClayBase):
-    """Point 1: one clay -> one sling bullet, by a character who knows nothing."""
+    """Point 1: one clay -> ten sling bullets, by a character who knows nothing."""
 
-    def test_a_fresh_character_rolls_one_bullet_from_one_clay(self):
+    def test_a_fresh_character_rolls_ten_bullets_from_one_clay(self):
         (clay,) = self.give("clay")
-        result = craft(self.char1, "sling bullet", clay)
-        self.assertEqual(len(result), 1)
+        self.char1.skills.get("craft").current = 30
+        with mock.patch("world.skillcheck.randint", return_value=PLAIN_SUCCESS):
+            result = craft(self.char1, "sling bullet", clay)
+        self.assertEqual(len(result), BULLETS_AT_A_SUCCESS)
         self.assertEqual(self.carried_key("sling_bullet"), result)
         self.assertEqual(self.carried("clay"), [])
 
