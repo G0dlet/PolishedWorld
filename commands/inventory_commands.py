@@ -1,9 +1,9 @@
 """
-Inventory commands (Weight and Encumbrance, Tasks W2.2 and W4.2).
+Inventory commands (Weight and Encumbrance, Tasks W2.2 and W4.2;
+Projectiles Decomposition PJ-T5).
 
-Three contrib commands, each extended by one thing and otherwise unchanged.
-CmdInventory and CmdGet replace their contrib command in
-commands/default_cmdsets.py; CmdPut adds one the cmdset did not have.
+Three contrib commands. CmdInventory and CmdGet replace their contrib command
+in commands/default_cmdsets.py; CmdPut adds one the cmdset did not have.
 
     CmdInventory  clothing's worn/carried split (clothing.py:642), with what
                   is held between them (Gear GR-T9, GR5), plus one line:
@@ -11,17 +11,40 @@ commands/default_cmdsets.py; CmdPut adds one the cmdset did not have.
                   The number is the in-game receipt every weight protocol
                   reads.
     CmdGet        the containers contrib's `get` and `get ... from`
-                  (containers.py:152), minus the contrib's own refusal line
-                  when the ceiling hook (Character.at_pre_object_receive,
-                  W2.1) has already said why.
+                  (containers.py:152), with a number (PJD10), minus the
+                  contrib's own refusal line when the ceiling hook
+                  (Character.at_pre_object_receive, W2.1) has already said
+                  why.
     CmdPut        the containers contrib's `put <obj> in <container>`
-                  (containers.py:227), minus the contrib's own refusal line
-                  when the container's `at_pre_put_in` (Container, or
-                  ObjectParent for anything else) has already said why
-                  (W4.2 Q2).
+                  (containers.py:227), with a number (PJD10), minus the
+                  contrib's own refusal line when the container's
+                  `at_pre_put_in` (Container, or ObjectParent for anything
+                  else) has already said why (W4.2 Q2).
 
-CmdGet and CmdPut call `super().func()`, so a fix upstream reaches them
-(W2.2 Q3, W4.2 Q1). CmdInventory builds its own tables since GR-T9: the
+CmdGet and CmdPut called `super().func()` until PJ-T5, so that a fix upstream
+reached them (W2.2 Q3, W4.2 Q1). The contrib's `func` searches for one thing
+and never with `stacked`, so twenty bullets on a floor answered `get bullet`
+and `get 5 bullet` with a list (Projectiles Decomposition §4). Each now has a
+`func` of its own, written in the contrib's order with the contrib's lines;
+a change upstream no longer reaches them, and the order is held by
+tests/test_counted_get_put.py. `put <obj>` with no container still goes to
+Evennia's `drop`, as in the contrib.
+
+The number (PJD10 (1), (2)): Evennia's NumberedTargetCommand already takes a
+leading number off (`general.py:384`); the search is `stacked` by it, or by
+one when none is given, so a number moves that many identical things and no
+number moves one. "Identical" is Evennia's `get_stacked_results`
+(`objects/objects.py:656`): every match has the first match's key, so a
+stack may hold things of unlike quality (PJ-T5's STOPP 0, val 1); unlike keys
+under one word give the list as before. A typed `0` moves nothing and asks
+how many (val 2). Each thing is asked and moved for itself, and the first
+refusal stops the rest: its own line where it falls, then one line that
+counts what moved (val 3). Where a number was given, fewer were found and
+every one found moved, that line says so: *all 14 sling bullets*, *the only
+sling bullet* (STOPP 1, `_moved_name`). `at_get` and `at_drop` run after that line, as in
+the contrib, which a pile of coins needs (`CoinPile.at_get`).
+
+CmdInventory builds its own tables since GR-T9: the
 contrib's filter is inside its `func` (clothing.py:673), and a held item
 must not stand under *carrying* (GR5; GR-T9's STOPP 0, val 1). It builds
 them with the contrib's own tools, and a change to the contrib's tables
@@ -33,7 +56,7 @@ from evennia.contrib.game_systems.clothing.clothing import (
 )
 from evennia.contrib.game_systems.containers.containers import CmdContainerGet
 from evennia.contrib.game_systems.containers.containers import CmdPut as ContribCmdPut
-from evennia.utils import crop, group_objects_by_key_and_desc
+from evennia.utils import crop, group_objects_by_key_and_desc, make_iter
 from evennia.utils.ansi import raw as raw_ansi
 
 from world import encumbrance, gear
@@ -54,6 +77,11 @@ CONTRIB_REFUSAL = "This can't be picked up."
 # containers.py:280 -- what the contrib's CmdPut says when the container's
 # at_pre_put_in refuses.
 PUT_REFUSAL = "You can't put that there."
+
+# PJ-T5's STOPP 0, val 2 -- a typed 0 moves nothing; the question is Evennia's
+# "Get what?" (general.py) asked of the number.
+GET_NONE = "Get how many?"
+PUT_NONE = "Put how many?"
 
 
 class CmdInventory(ClothingCmdInventory):
@@ -132,13 +160,15 @@ class CmdGet(CmdContainerGet):
     pick up something
 
     Usage:
-      get <obj>
-      get <obj> from <container>
+      get [<number>] <obj>
+      get [<number>] <obj> from <container>
 
     Picks up an object from your location or a container and puts it in
-    your inventory. What you pick up counts toward the ENC you carry, shown
-    by 'inventory': above your limit you are overloaded, and you cannot take
-    anything that would put you above twice your limit.
+    your inventory. With a number, picks up that many of the same thing:
+    'get 5 bullet', 'get 5 bullet from sack'; with none, picks up one. What
+    you pick up counts toward the ENC you carry, shown by 'inventory': above
+    your limit you are overloaded, and you cannot take anything that would
+    put you above twice your limit.
     """
 
     # W2.2 Q3. On a ceiling refusal the hook says "You cannot carry any
@@ -149,13 +179,80 @@ class CmdGet(CmdContainerGet):
     # after the contrib's func: ndb is never saved, and a flag that a `give`
     # set on this character earlier must not silence this `get`.
 
+    def parse(self):
+        super().parse()
+        self.zero = _zero_typed(self)
+
     def func(self):
         caller = self.caller
         caller.ndb._enc_refused = False
         try:
-            super().func()
+            self._get()
         finally:
             caller.ndb._enc_refused = False
+
+    def _get(self):
+        """The contrib's `func` (containers.py:165), searching stacked."""
+        caller = self.caller
+        location = caller.location
+
+        if not self.args:
+            self.msg("Get what?")
+            return
+        if self.zero:
+            self.msg(GET_NONE)
+            return
+
+        if self.rhs:
+            location = caller.search(self.rhs)
+            if not location:
+                return
+            if not location.access(caller, "get_from"):
+                if location.db.get_from_err_msg:
+                    self.msg(location.db.get_from_err_msg)
+                else:
+                    self.msg("You can't get things from that.")
+                return
+
+        objs = caller.search(self.lhs, location=location, stacked=self.number or 1)
+        if not objs:
+            return
+        # a stacked search answers a list or one object (Evennia issue #3432)
+        objs = make_iter(objs)
+        if caller in objs:
+            self.msg("You can't get yourself.")
+            return
+
+        moved = []
+        for obj in objs:
+            if not obj.access(caller, "get") or not obj.at_pre_get(caller):
+                if obj.db.get_err_msg:
+                    self.msg(obj.db.get_err_msg)
+                else:
+                    self.msg("You can't get that.")
+                break
+            if hasattr(location, "at_pre_get_from") and not location.at_pre_get_from(
+                caller, obj
+            ):
+                self.msg("You can't get that.")
+                break
+            if not obj.move_to(caller, quiet=True, move_type="get"):
+                self.msg(CONTRIB_REFUSAL)
+                break
+            moved.append(obj)
+        if not moved:
+            return
+
+        name = _moved_name(moved, len(objs), self.number, caller)
+        if location == caller.location:
+            caller.location.msg_contents(f"$You() $conj(pick) up {name}.", from_obj=caller)
+        else:
+            container_name, _ = location.get_numbered_name(1, caller)
+            caller.location.msg_contents(
+                f"$You() $conj(get) {name} from {container_name}.", from_obj=caller
+            )
+        for obj in moved:
+            obj.at_get(caller)
 
     def msg(self, text=None, to_obj=None, from_obj=None, session=None, **kwargs):
         if text == CONTRIB_REFUSAL and self.caller.ndb._enc_refused:
@@ -168,9 +265,11 @@ class CmdPut(ContribCmdPut):
     put something in a container
 
     Usage:
-      put <obj> in <container>
+      put [<number>] <obj> in <container>
 
-    Puts something you carry into a container you carry or one nearby. A
+    Puts something you carry into a container you carry or one nearby.
+    With a number, puts in that many of the same thing: 'put 5 bullet in
+    sack'; with none, puts in one. A
     container holds ENC, not a number of things: a sack holds 10, a
     saddlebag 15 and a backpack 20. What is inside still counts toward the
     ENC you carry. A container never goes inside another container.
@@ -184,15 +283,125 @@ class CmdPut(ContribCmdPut):
     # cleared before and after the contrib's func, as in CmdGet, so a flag
     # left over from anything earlier never silences this `put`.
 
+    def parse(self):
+        super().parse()
+        self.zero = _zero_typed(self)
+
     def func(self):
         caller = self.caller
         caller.ndb._put_refused = False
         try:
-            super().func()
+            self._put()
         finally:
             caller.ndb._put_refused = False
+
+    def _put(self):
+        """The contrib's `func` (containers.py:240), searching stacked."""
+        caller = self.caller
+        if not self.args:
+            self.msg("Put what in where?")
+            return
+
+        if not self.rhs:
+            # the contrib's own road: `put <obj>` is Evennia's `drop`
+            super(ContribCmdPut, self).func()
+            return
+        if self.zero:
+            self.msg(PUT_NONE)
+            return
+
+        objs = caller.search(
+            self.lhs,
+            location=caller,
+            nofound_string=f"You aren't carrying {self.args}.",
+            multimatch_string=f"You carry more than one {self.args}:",
+            stacked=self.number or 1,
+        )
+        if not objs:
+            return
+        objs = make_iter(objs)
+
+        container = caller.search(self.rhs)
+        if not container:
+            return
+
+        if not container.access(caller, "get_from"):
+            if container.db.put_err_msg:
+                self.msg(container.db.put_err_msg)
+            else:
+                self.msg("You can't put things in that.")
+            return
+
+        moved = []
+        for obj in objs:
+            if not obj.at_pre_drop(caller):
+                self.msg("You can't put that down.")
+                break
+            if hasattr(container, "at_pre_put_in") and not container.at_pre_put_in(
+                caller, obj
+            ):
+                self.msg(PUT_REFUSAL)
+                break
+            if not obj.move_to(container, quiet=True, move_type="drop"):
+                self.msg("This couldn't be dropped.")
+                break
+            moved.append(obj)
+        if not moved:
+            return
+
+        name = _moved_name(moved, len(objs), self.number, caller)
+        container_name, _ = container.get_numbered_name(1, caller)
+        caller.location.msg_contents(
+            f"$You() $conj(put) {name} in {container_name}.", from_obj=caller
+        )
+        for obj in moved:
+            obj.at_drop(caller)
 
     def msg(self, text=None, to_obj=None, from_obj=None, session=None, **kwargs):
         if text == PUT_REFUSAL and self.caller.ndb._put_refused:
             return
         super().msg(text=text, to_obj=to_obj, from_obj=from_obj, session=session, **kwargs)
+
+
+def _zero_typed(cmd):
+    """
+    Whether the number typed was 0 (PJ-T5's STOPP 0, val 2).
+
+    NumberedTargetCommand reads `0 bullet` as `number = 0` and `bullet`
+    (`general.py:391`), the same as no number at all. Its own test is asked
+    of the words as typed: the first word is a number with more after it.
+    `get` and `put` take no switches, so `raw` is those words.
+    """
+    if cmd.number:
+        return False
+    first, *rest = (cmd.raw or "").split(maxsplit=1)
+    return bool(rest) and first.isdecimal()
+
+
+def _moved_name(moved, found, number, looker):
+    """
+    The name in the line that counts what moved (PJ-T5's STOPP 1).
+
+    Evennia's own words, `get_numbered_name` (`objects/objects.py:1677`): *a
+    sling bullet*, *five sling bullets*, *14 sling bullets*. Where a number
+    was given, fewer were found than it asked for, and every one found moved,
+    the line says that this was all there was: *all 14 sling bullets*, *the
+    only sling bullet*. Where a refusal stopped the rest, the refusal's own
+    line has said why, and the count stands as it is.
+
+    Args:
+        moved (list): what moved, in order; not empty.
+        found (int): how many the search answered.
+        number (int): the number typed; 0 when none was.
+        looker (Object): who reads the name.
+
+    Returns:
+        str
+    """
+    count = len(moved)
+    if number > found and count == found:
+        if count == 1:
+            only = moved[0].get_numbered_name(1, looker, return_string=True, no_article=True)
+            return f"the only {only}"
+        return f"all {moved[0].get_numbered_name(count, looker, return_string=True)}"
+    return moved[0].get_numbered_name(count, looker, return_string=True)
