@@ -446,6 +446,18 @@ stays. The
 last shot's beat says nothing of it: the next beat does (PJ-T11's STOPP 0,
 val 3).
 
+A fight whose act is a blow closes first (PJ3 (2), (4), PJD6; PJ-T14):
+where the beat may attack and the pair does not stand close
+(`distance.between`), the beat is a step -- one Combat Action spent, the
+pair moved a step by `distance.nearer`, `CLOSES` to the two alone (PJD13
+(3)), and no exchange. It is the same for both kinds of body, and the
+tactics and the hold come before it as before a blow. A body that lies
+takes no step and spends nothing: the beat waits, and it steps once it
+stands (PJ-T14's STOPP 0, val 1). A pair the reader has no distance for
+takes no step (val 2): the room test has already ended a fight across
+rooms, and a step `nearer` would not write is a beat spent for ever. A
+shot asks for no step, and a step gives a third body nothing (PJD6 (5)).
+
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
 the target reading *you* (CT3); `TURNED` at a change of target, to the
 whole room, naming the old target and the new (`BEGUN` when the old is
@@ -650,9 +662,10 @@ THE LEAP (DR11 (1), DRD3, DRD7 (3); Dangerous Rooms DR-T22)
 A fight that opens with a leap is begun so: `begin(..., leap=True)`, which
 writes `Intent.leap`. `creature_turn._engage` hands `begin` the species'
 `leaps` (DRD5 (3): the turn reads it, and no body is asked); a character's
-`attack` never does. The first beat that acts reads the flag and writes it
-False, whatever that act is, and `turn_to` never writes it: one leap a
-fight, at the opening (DR11). It leaps when it stands itself (OQ-DR11)
+`attack` never does. The first beat of blows that acts with the pair close
+reads the flag and writes it False, whatever that act is -- a step and a
+shot leave it (PJD6 (2); PJ-T14) -- and `turn_to` never writes it: one
+leap a fight, when the creature is there (DR11). It leaps when it stands itself (OQ-DR11)
 and the target stands -- not helpless, not lying -- is under twice the
 attacker's SIZ, and the attacker has an Athletics (`_may_leap`); else the
 opening is the exchange, and the leap is spent.
@@ -697,7 +710,8 @@ from evennia.contrib.rpg.dice import roll
 from evennia.utils import gametime, logger
 from evennia.utils.utils import delay
 
-from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
+from world import (combat_styles, distance, gear, haven, names, skill_base, skillcheck,
+                   timed_actions, wounds)
 from world.body import LOCATIONS, derived
 from world.creature_wounds import (
     ARM_DISABLED, DAZED, DOOR_HOWS, HOW_BLOW, HOW_SHOT, LEG_DISABLED, PRONE, STUNNED,
@@ -2344,6 +2358,10 @@ LIES_IT = "It lies on the ground."
 # The leap's lines (DRD7 (3); Dangerous Rooms DR-T22): the leap to the two
 # alone, then the target's own line; the room hears `FELL` and nothing else.
 LEAPS = "$You(attacker) $conj(leap) at $you(target)."
+
+# The step's line (PJD13 (3); PJ-T14's STOPP 0, val 4): to the two alone, as
+# the leap's is; the room is told nothing, pairs being independent.
+CLOSES = "$You(attacker) $conj(close) in on $you(target)."
 DOWN_UNDER = "You go down under it."
 KEEP_FEET = "You keep your feet."
 
@@ -3003,6 +3021,29 @@ def _say(attacker, defender, record, room):
             _lesson(defender, wound["test"].get("improved"))
 
 
+def _stands_off(char, target):
+    """
+    Whether a blow from `char` must close on `target` first (PJ3 (2), (4);
+    PJ-T14): the pair has a distance, and it is not close. None, a pair
+    the reader has no distance for, is no step (PJ-T14's STOPP 0, val 2).
+    """
+    step = distance.between(char, target)
+    return step is not None and step != distance.CLOSE
+
+
+def _say_step(attacker, target, room):
+    """
+    The step's line (PJD13 (3); PJ-T14): `CLOSES` to the two alone, the
+    rest of the room told nothing. `room` is the beat's, read before it.
+    """
+    if room is None:
+        return
+    room.msg_contents(
+        CLOSES, from_obj=attacker,
+        mapping={"attacker": names.InSentence(attacker), "target": names.InSentence(target)},
+        exclude=[obj for obj in room.contents if obj != attacker and obj != target])
+
+
 def _say_leap(attacker, target, record, room):
     """
     The leap's lines (DRD7 (3); DR-T22): `LEAPS` to the two alone; won,
@@ -3058,8 +3099,12 @@ def _beat(char, marker):
     chooses again. Another body is turned to (`turn_to`); none ends the
     fight, the room told.
 
-    The first beat that acts reads the intent's `leap` and writes it False:
-    a leap when `_may_leap` allows it, else the exchange (DR11 (1); DR-T22).
+    A blow at a pair that does not stand close is a step (PJ3 (2), (4),
+    PJD6; PJ-T14): a Combat Action, `distance.nearer` and `CLOSES` to the
+    two, no exchange; a body that lies waits, spending nothing, and steps
+    once it stands. The first beat of blows that acts with the pair close
+    reads the intent's `leap` and writes it False: a leap when `_may_leap`
+    allows it, else the exchange (DR11 (1); DR-T22; PJD6 (2)).
 
     A shot (PJ4 (2); PJ-T11): what it shoots with is read before the
     setting, and nothing ends the fight with its line; then, not loaded, a
@@ -3108,7 +3153,6 @@ def _beat(char, marker):
     if _may_attack(char):
         try:
             room = char.location
-            opening, intent.leap = intent.leap, False
             if shot:
                 if loaded(char):
                     result = exchange(char, target, how=HOW_SHOT)
@@ -3118,14 +3162,20 @@ def _beat(char, marker):
                 elif spend(char):
                     _load(char, shooting.launcher)
                     char.msg(LOADS)
-            elif opening and _may_leap(char, target):
-                record = leap(char, target)
-                if record is not None:
-                    _say_leap(char, target, record, room)
+            elif _stands_off(char, target):
+                if not lies(char) and spend(char):
+                    distance.nearer(char, target)
+                    _say_step(char, target, room)
             else:
-                result = exchange(char, target)
-                if result is not None:
-                    _say(char, target, result, room)
+                opening, intent.leap = intent.leap, False
+                if opening and _may_leap(char, target):
+                    record = leap(char, target)
+                    if record is not None:
+                        _say_leap(char, target, record, room)
+                else:
+                    result = exchange(char, target)
+                    if result is not None:
+                        _say(char, target, result, room)
         except Exception:
             logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
             _end(char, marker, BROKEN_OFF)

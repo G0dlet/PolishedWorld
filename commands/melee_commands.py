@@ -193,6 +193,8 @@ class CmdAttack(Command):
     falls or is gone, until you walk away, or until you |wstop|n. The
     first blow comes after a moment's wait, which a good Strike Rank
     shortens. While you fight you cannot rest, work or craft.
+    One that stands off from you must be reached first, and your first
+    blow waits until you have closed on it.
     Name another while you fight and your next blow falls on it instead.
     If you were shooting, |wattack|n puts the shot aside and you strike.
     No hand is raised in a haven.

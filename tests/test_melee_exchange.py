@@ -44,7 +44,7 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.test_resources import EvenniaTest
 
-from world import combat_styles, gear, melee, skill_base, skillcheck, wounds
+from world import combat_styles, distance, gear, melee, skill_base, skillcheck, wounds
 
 CHARACTER = "typeclasses.characters.Character"
 START = 1000.0
@@ -82,6 +82,12 @@ class _Exchange(EvenniaTest):
             char.db.respawn_location = self.room2
         self.skill(self.char1, "unarmed", STRIKE)
         self.skill(self.char2, "evade", DODGE)
+        # PJ-T14's STOPP 0, val 3: a room with no `start_distance` stands
+        # open, where a blow is a step first (PJ3 (4)). The fights these
+        # fixtures hold are not about distance, so their rooms begin close,
+        # as the den does; `tests.test_melee_step` opens them again.
+        for room in (self.room1, self.room2):
+            room.db.start_distance = distance.CLOSE
 
     def set_stats(self, char, strength=10, siz=12):
         char.stats.str.base = strength
