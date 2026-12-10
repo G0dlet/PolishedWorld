@@ -170,6 +170,10 @@ def _seed_rooms(counts):
         # tag is in none, and a creature whose home has none follows nobody.
         if spec["creature_range"]:
             tags.append((spec["creature_range"], RANGE_CATEGORY))
+        # Where the seed gives a start alone (PJD5 (2)); a room without the
+        # Attribute begins open, and only world/distance.py reads it.
+        if spec["start_distance"]:
+            attributes.append(("start_distance", spec["start_distance"]))
         create_object(
             typeclass=ROOM_TYPECLASS,
             key=spec["key"],

@@ -70,6 +70,11 @@ ROOM FIELDS
                     creature whose home lies in it follows its prey inside it
                     (Dangerous Rooms DR7 (2), DRD8 (2)). A haven is never in
                     one. Written only when given
+    start_distance  None, or the name of a step in `world/distance.py`'s
+                    STEPS: where a pair of bodies begins in the room (PJ2 (3),
+                    PJD5). Written only when given; a room without the
+                    Attribute begins "open", and only `distance.start` reads
+                    it. The Den alone is "close" (PJ6 (5))
 
 SCROLL FIELDS (Launch Minimum L3.3)
 -----------------------------------
@@ -106,6 +111,7 @@ ROOMS = (
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.clearing",
@@ -122,6 +128,7 @@ ROOMS = (
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.meadow",
@@ -137,6 +144,7 @@ ROOMS = (
         "spawn_creatures": {"rabbit": 3},
         "spawn_wait": None,
         "creature_range": None,
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.brook",
@@ -152,6 +160,7 @@ ROOMS = (
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.woods",
@@ -170,6 +179,7 @@ ROOMS = (
         "spawn_wait": None,
         # Outside the den's range: the pursuit ends at the edge (DRD8).
         "creature_range": None,
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.ridge",
@@ -185,6 +195,7 @@ ROOMS = (
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
+        "start_distance": None,
     },
     # Dangerous Rooms DR12, DRD8: three rooms in a row west of Edge of the
     # Woods, the den a dead end, the three one range. The player chooses the
@@ -204,6 +215,7 @@ ROOMS = (
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": "alpha.range.den",
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.hollow",
@@ -220,6 +232,7 @@ ROOMS = (
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": "alpha.range.den",
+        "start_distance": None,
     },
     {
         "seed_id": "alpha.room.den",
@@ -240,6 +253,10 @@ ROOMS = (
         # time it finds the wolf missing (DRD8 (3)).
         "spawn_wait": 21600,
         "creature_range": "alpha.range.den",
+        # PJ6 (5), PJD5: a tight room -- a shelf of rock over a low opening --
+        # where two bodies cannot stand apart, so a pair begins close. The
+        # wolf leaves it only in pursuit, and arrives close to its prey.
+        "start_distance": "close",
     },
 )
 
