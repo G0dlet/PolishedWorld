@@ -78,6 +78,12 @@ fallen body it bit before another, among them -- nor a prey that steps out
 and back is warned a second time (DR7 (3)); a reload loses them with the
 fight (CT7), and the server's look warns again.
 
+Projectiles PJ-T16 has a pursuer arrive close (PJ6 (2)): `_pursue`, the
+walk made, sets the pair of the creature and the prey it followed `close`
+through `distance.set_close`, before it chooses; to every other body in
+the room it stands at the room's start. `world/distance.py` imports
+nothing of the game's (PJD3 (3)).
+
 Three rules hold the module, and tests/test_creature_turn_census.py reads
 them off its source:
 
@@ -102,7 +108,7 @@ from evennia.utils.search import search_tag
 from evennia.utils.utils import delay
 
 from typeclasses.characters import capital
-from world import creature_wounds, haven, melee, names, timed_actions
+from world import creature_wounds, distance, haven, melee, names, timed_actions
 
 # The slot's key and label for a flight (D3: the busy line, *You are already
 # fleeing.*, is dropped by a creature's `msg`).
@@ -687,6 +693,11 @@ def _pursue(creature, prey, exit_, marker):
     once, the walk ended first (DR-T14), with a new Initiative and no
     warning (`_engage`); any other is the arrival's look's to warn.
 
+    Arrived, and before the room is told or it chooses, it stands close to
+    the prey it followed (PJ6 (2); PJ-T16's STOPP 0, val 1 and 2): the
+    prey, and not the body it then chooses; any other pair stands at the
+    room's start. A creature that stays writes nothing.
+
     Returns:
         object or None: the fight's marker, or None when none began.
     """
@@ -707,6 +718,7 @@ def _pursue(creature, prey, exit_, marker):
         if not creature.move_to(destination, quiet=True, move_type="traverse",
                                 exit_obj=exit_):
             return None
+        distance.set_close(creature, prey)
         room.msg_contents(FOLLOWED, from_obj=creature, mapping={
             "creature": names.InSentence(creature), "prey": names.InSentence(prey),
             "exit": exit_})

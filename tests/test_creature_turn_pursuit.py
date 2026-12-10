@@ -16,6 +16,12 @@ Design DR3, DR6 (3), DR7 (1)-(4), SR3, HV7, ML6 (3), DRD3, DRD8 (2)):
 - **TestTheSecondRead** -- at the call everything is read again: the prey
   gone on, or back, the room beyond become a haven, the wolf fallen, or
   felled by a free blow on its way out, each leaves it where it was.
+- **TestTheDistanceOnArrival** -- the rooms open (Projectiles PJ-T16,
+  PJ6 (2)): the wolf that arrives stands close to the prey it followed and
+  at the room's start to a second body waiting there; a wolf that stays --
+  felled on its way out, or the prey gone on or back -- has no row
+  written; and the prey that walks on from the wolf arrived close is bitten
+  free (PJ6 (4), PJ-T15).
 - **TestTheEdge** -- past the range the wolf stops: its fight ends at the
   next beat, the room told, and the look sets its walk home, which takes it
   home after its wait.
@@ -31,7 +37,8 @@ miss.
 
 Red before green: against `d13e93b` the prey walks out, the wolf's call
 falls due, and it is still in room1 -- the task's red; the module's new
-names are missing.
+names are missing. PJ-T16's, against `4615103` with the tests alone: the
+wolf follows char1 into an open room2 and stands open to her.
 
     evennia test --settings settings.py tests.test_creature_turn_pursuit
 """
@@ -42,7 +49,7 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from world import creature_turn, melee, timed_actions
+from world import creature_turn, distance, melee, timed_actions
 from tests.test_creature_turn_attack import _Attack, _quiet
 from tests.test_creature_turn_flight import TRACE
 from tests.test_creature_turn_look import OBJECT, SPAWN_FLAG
@@ -289,6 +296,81 @@ class TestTheSecondRead(_Pursuit):
             self.assertIsNone(callback(*args))
         self.assertIs(self.wolf.location, self.room1)
         self.assertEqual(self.looks(self.room1), looks)
+
+
+class TestTheDistanceOnArrival(_Pursuit):
+    """
+    Rooms 1-3 open; char1 has walked out into room2, and char2 waits there
+    (PJ-T16, PJ6 (2)).
+    """
+
+    def setUp(self):
+        super().setUp()
+        # `tests.test_melee_step._open`'s two lines: that module reaches this
+        # one through `tests.test_melee_prone`, so it cannot be imported here.
+        for room in (self.room1, self.room2, self.room3):
+            room.attributes.remove(distance.ATTRIBUTE)
+        self.char2.location = self.room2
+        self.walk_out()
+
+    def no_row(self, *rooms):
+        """No room holds a row for the wolf and char1."""
+        key = frozenset((self.wolf.id, self.char1.id))
+        for room in rooms:
+            table = getattr(room.ndb, distance._TABLE, None) or {}
+            self.assertNotIn(key, table)
+
+    def test_the_tasks_red_the_wolf_arrives_close_to_its_prey(self):
+        self.assertEqual(distance.between(self.wolf, self.char1),
+                         None)                                  # premise: two rooms
+        self.fire_pursuit()
+        self.assertIs(self.wolf.location, self.room2)           # premise
+        self.assertEqual(distance.start(self.room2), distance.OPEN)  # premise
+        self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
+
+    def test_and_at_the_rooms_start_to_a_second_body(self):
+        self.fire_pursuit()
+        self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
+        self.assertEqual(distance.between(self.char1, self.char2), distance.OPEN)
+
+    def test_close_to_the_prey_it_followed_though_another_is_chosen(self):
+        # Whom the wolf goes for is chosen after the row (DR5); the row is
+        # the prey's it followed, and the other stands where the room says.
+        with mock.patch("world.creature_turn.choose_prey",
+                        return_value=self.char2) as choose:
+            self.fire_pursuit()
+        choose.assert_called_once_with(self.wolf, kept=self.char1)  # premise
+        self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
+        self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
+
+    def test_a_pursuit_that_does_not_arrive_writes_nothing(self):
+        with mock.patch("world.melee.disengage", return_value=False):
+            self.assertIsNone(self.fire_pursuit())
+        self.assertIs(self.wolf.location, self.room1)           # premise
+        self.no_row(self.room1, self.room2)
+
+    def test_a_prey_gone_on_writes_nothing(self):
+        self.char1.location = self.room3
+        self.assertIsNone(self.fire_pursuit())
+        self.assertIs(self.wolf.location, self.room1)           # premise
+        self.no_row(self.room1, self.room2, self.room3)
+
+    def test_a_prey_come_back_stands_at_the_rooms_start(self):
+        self.char1.location = self.room1
+        self.assertIsNone(self.fire_pursuit())
+        self.assertIs(self.wolf.location, self.room1)           # premise
+        self.assertEqual(distance.between(self.wolf, self.char1), distance.OPEN)
+
+    def test_the_prey_that_walks_on_is_bitten_free(self):
+        # PJ6 (2) with (4): no shot for whoever runs inside the range.
+        self.fire_pursuit()
+        with mock.patch("world.melee.exchange",
+                        return_value=melee.Exchange(**_quiet())) as exchange, \
+                mock.patch(DIE, return_value=5):
+            moved = self.char1.move_to(self.room3, move_type="traverse",
+                                       exit_obj=self.on)
+        self.assertTrue(moved)                                  # premise
+        exchange.assert_called_once_with(self.wolf, self.char1)
 
 
 class TestTheEdge(_Pursuit):
