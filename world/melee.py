@@ -180,11 +180,22 @@ from a rule; a creature given characteristics and an item would pay it.
 
 THE EXCHANGE (ML1, ML6, ML13, ML18, MLD3, MLD8)
 -----------------------------------------------
-    exchange(attacker, defender) -> Exchange or None
+    exchange(attacker, defender, how=HOW_BLOW) -> Exchange or None
 
 One blow between two bodies, in one synchronous call: no `yield` and no
 `delay` between the attack roll and the last write (ML6 (1); the census in
-tests/test_melee_census.py). In this order:
+tests/test_melee_census.py). `how` is the act, in the door's own words
+(`creature_wounds.DOOR_HOWS`): `blow` when it is not given, `shot` for a
+shot (Projectiles PJ5, PJD3; PJ-T9). Any other word raises ValueError
+before anything is read or written. A shot is the exchange a blow is, with
+PJ5's three differences and one of PJD18's: what strikes is
+`shooting_with`'s launcher and its ranged style, and a body with no usable
+launcher has no shot, the answer None and nothing written; only an item
+whose row has `parries_ranged` parries it (core p. 106, p. 140), else the
+defender Evades; the Damage Modifier is added only where the launcher's
+row says so (p. 141); and a fumbled shot is a plain miss, no table rolled,
+until the Ranged Weapon Fumbles are built (PJD18, PJ-T22). The door is
+handed `how`. Everything else is the road as written below. In this order:
 
 1. What the attacker fights with, `fighting_with`: the style, or None for
    Unarmed, and the weapon -- an item, a natural weapon's row, or None. A
@@ -647,7 +658,8 @@ from evennia.utils.utils import delay
 from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
 from world.body import LOCATIONS, derived
 from world.creature_wounds import (
-    ARM_DISABLED, DAZED, LEG_DISABLED, PRONE, STUNNED, make_lame)
+    ARM_DISABLED, DAZED, DOOR_HOWS, HOW_BLOW, HOW_SHOT, LEG_DISABLED, PRONE, STUNNED,
+    make_lame)
 
 _SHIELD = "shield"
 
@@ -1763,7 +1775,7 @@ def _size(item):
     return SIZES.index(UNARMED_SIZE if item is None else gear.weapon(item)["size"])
 
 
-def _parry_with(held, weapon):
+def _parry_with(held, weapon, shot=False):
     """
     What parries `weapon` (ML12): the larger of the style's main item and
     its second hand, the main one when they are the same size; None, for
@@ -1775,10 +1787,16 @@ def _parry_with(held, weapon):
     Evades: a creature, whose natural weapons are no style (DR8 (3): a
     creature never parries; DR-T17 found the bite chosen and the roll
     given None).
+
+    A shot is parried only by an item whose row has `parries_ranged` (PJ5
+    (1); core p. 106, p. 140): the target shield. The sizes are read as for
+    a blow, a launcher's size being its ammunition's.
     """
     if held.style is None:
         return None
     items = [obj for obj in (held.main, held.second) if obj is not None]
+    if shot:
+        items = [obj for obj in items if gear.weapon(obj)["parries_ranged"]]
     if not items:
         return None
     item = max(items, key=_size)
@@ -1787,7 +1805,7 @@ def _parry_with(held, weapon):
     return item
 
 
-def _defence(defender, weapon):
+def _defence(defender, weapon, shot=False):
     """
     The defence `weapon` meets, chosen before the die (ML12, MLD3), as
     `(defence, parry, style)`: HELPLESS, which spends nothing; NONE, which
@@ -1797,12 +1815,13 @@ def _defence(defender, weapon):
     spent their Combat Action, and a parry
     spends it whether or not the blow misses (core p. 128: a parry declared
     ahead *cannot be converted back*; p. 129's choice to withhold one is a
-    player's, and the defence here has no player).
+    player's, and the defence here has no player). `shot` reads the parry
+    by a shot's rule (`_parry_with`; PJ5 (1)).
     """
     if defender.is_helpless():
         return HELPLESS, None, None
     held = fighting_with(defender)
-    item = _parry_with(held, weapon)
+    item = _parry_with(held, weapon, shot)
     if item is None and lies(defender):
         return NONE, None, None
     if not spend(defender):
@@ -1887,6 +1906,14 @@ def _damage_modifier(body):
     return sign * roll(dice, sides)
 
 
+def _adds_modifier(weapon, shot):
+    """
+    Whether the attacker's Damage Modifier is added (core p. 141; PJ5 (1)):
+    always to a blow; to a shot only where the launcher's row says so.
+    """
+    return not shot or bool(gear.weapon(weapon)["damage_modifier"])
+
+
 def _parried(rolled, weapon, parry, shift=0):
     """
     What a parry made takes off the damage, by the two sizes (core p. 129):
@@ -1902,29 +1929,47 @@ def _parried(rolled, weapon, parry, shift=0):
     return 0
 
 
-def exchange(attacker, defender):
+def exchange(attacker, defender, how=HOW_BLOW):
     """
     One blow between two bodies, resolved in one synchronous call (ML1, ML6).
 
     Args:
         attacker (Object): who strikes.
         defender (Object): who is struck.
+        how (str): the act, in the door's words: `HOW_BLOW` when not given,
+            `HOW_SHOT` for a shot (PJ5; PJD3). It is handed to the door.
 
     Returns:
         Exchange or None: None, and nothing written, when the attacker has
-            nothing to strike with (DR8 (2)) or no Combat Action left; else
-            the record the lines are written from.
+            nothing to strike with (DR8 (2)), no usable launcher for a shot,
+            or no Combat Action left; else the record the lines are written
+            from.
+
+    Raises:
+        ValueError: for a word the door does not take, before anything is
+            read or written.
     """
-    held = fighting_with(attacker)
-    style, weapon = held.style, held.main
-    # DR8 (2): a creature with no natural weapon has nothing in hand and no
-    # Unarmed. `value_of` writes nothing; `ensure_style` waits for the roll.
-    if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
-        return None
+    if how not in DOOR_HOWS:
+        raise ValueError(f"exchange: not an act: {how!r}")
+    shot = how == HOW_SHOT
+    if shot:
+        # PJ5 (1): the launcher and its ranged style (PJ-T8's reader).
+        shooting = shooting_with(attacker)
+        if shooting is None:
+            return None
+        style, weapon = shooting.style, shooting.launcher
+    else:
+        held = fighting_with(attacker)
+        style, weapon = held.style, held.main
+        # DR8 (2): a creature with no natural weapon has nothing in hand and
+        # no Unarmed. `value_of` writes nothing; `ensure_style` waits for the
+        # roll.
+        if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
+            return None
     if not spend(attacker):
         return None
     room = attacker.location
-    defence, parry, parry_style = _defence(defender, weapon)
+    defence, parry, parry_style = _defence(defender, weapon, shot)
     # HB3, CT6: a body caught at a chore, before the modifiers, so this
     # blow has the +20 too, and before the door (ML6).
     _surprise(defender, defence)
@@ -1977,8 +2022,11 @@ def exchange(attacker, defender):
     rolled = parried = armour = through = 0
     location = outcome = None
     if hit:
-        rolled = max(0, _weapon_damage(weapon, blow.maximised, blow.impale)
-                     + _damage_modifier(attacker))
+        # The weapon's dice first, then the Damage Modifier's, as ever.
+        rolled = _weapon_damage(weapon, blow.maximised, blow.impale)
+        if _adds_modifier(weapon, shot):
+            rolled += _damage_modifier(attacker)
+        rolled = max(0, rolled)
         if parry_made:
             parried = _parried(rolled, weapon, parry, blow.shift)
         location = wounds.location_for(randint(1, 20))
@@ -2000,7 +2048,9 @@ def exchange(attacker, defender):
     # write the hold and the pool, before the door (ML6).
     attacker_fumbles = defender_fumbles = attacker_blows = defender_blows = ()
     attacker_stumbles = defender_stumbles = ()
-    if attack is not None and attack["result"] == skillcheck.FUMBLE:
+    # PJD18: a fumbled shot is a plain miss until the Ranged Weapon Fumbles
+    # are built (PJ-T22); the close table is a blow's.
+    if not shot and attack is not None and attack["result"] == skillcheck.FUMBLE:
         attacker_fumbles, answers = _roll_fumble(_Fumbled(
             attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
         attacker_blows, attacker_stumbles = _sorted(attacker_fumbles, answers)
@@ -2019,7 +2069,7 @@ def exchange(attacker, defender):
             _EVADE if defence == EVADE else parry_style, defended)
     if through > 0:
         outcome = defender.apply_health_damage(
-            through, location=location, source=attacker, made=made)
+            through, location=location, source=attacker, made=made, how=how)
     # ML-T22: a fumbler's blow on itself, after the target's door, the
     # attacker's first; each door may run a death's hooks (ML6).
     attacker_blows = _land(attacker, room, attacker_blows)
