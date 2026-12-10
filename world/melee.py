@@ -364,6 +364,9 @@ THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
     begin(attacker, target, leap=False, how=HOW_BLOW)
                                -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
+    change_act(attacker, how)  -> whether a running fight's act changed
+    cannot_shoot(body, shooting, none=OUT_OF)
+                               -> the line that refuses a shot, or None
     opening_wait(body)         -> seconds before the first blow, or None
     tactics_of(body)           -> GUARDED or AGGRESSIVE
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
@@ -398,6 +401,13 @@ the room and the guard for the new target first, and a refusal leaves the
 old fight as it was. On the same target `attack` changes nothing (ML8), so
 a macro cannot roll the Initiative again.
 
+`change_act` is a change of act while the fight runs (PJ-T12's STOPP 0,
+val 1): the one writer of the intent's `how` after `begin`, and it writes
+nothing else -- not the target, not the slot, not the loaded mark (PJD7
+(1)) -- so the beat already called does the new act at its time. The verb
+says the act: `shoot` writes a shot and `attack` a blow, on the same target
+or on another, and `turn_to` alone keeps the act it finds.
+
 `_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
 form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's room (TR2); the guard,
@@ -427,9 +437,12 @@ one `shooting_with` would loose -- held, usable, the right hand before the
 left -- so a launcher dropped, broken, given away or behind another is no
 load, and one taken back is loaded again. Nothing cleans the mark but the
 shot, and a reload empties it by its being `ndb`. Before the setting is
-asked, a shot reads what it shoots with: no usable launcher ends the fight
-with `NOTHING_TO_SHOOT`, and nothing to loose with `OUT_OF`, the kind's own
-word (`gear.AMMUNITION_KINDS`), as `GONE` ends one; the mark stays. The
+asked, a shot reads what it shoots with (`cannot_shoot`, which `shoot`
+asks too, before the slot; PJ-T12): no usable launcher ends the fight
+with `NOTHING_TO_SHOOT`, a launcher whose kind no item is of with
+`NOTHING_MADE` (the bow, PJD8 (3)), and nothing to loose with `OUT_OF`, the
+kind's own word (`gear.AMMUNITION_KINDS`), as `GONE` ends one; the mark
+stays. The
 last shot's beat says nothing of it: the next beat does (PJ-T11's STOPP 0,
 val 3).
 
@@ -440,8 +453,9 @@ deleted or gone from the room, since it cannot be named); `BROKEN_OFF`, the slot
 for a walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted
 or in another room; the guard's own line for a haven;
 `wounds.BLEEDING_TOO_FAST` for a clock that runs (ML14); and the room's
-`STOPPED` at every end but a death; `NOTHING_TO_SHOOT` and `OUT_OF` for a
-shot with no launcher or nothing to loose (PJ-T11), whose lines are the body's (ML18). A
+`STOPPED` at every end but a death; `NOTHING_TO_SHOOT`, `NOTHING_MADE` and
+`OUT_OF` for a shot with no launcher or nothing to loose (PJ-T11, PJ-T12),
+whose lines are the body's (ML18). A
 beat that finds the attacker helpless, logged out or with an old marker
 ends without a line: what put it there has already spoken, or nobody is
 there. An exchange that raises, or its lines, is logged and ends the fight
@@ -2311,6 +2325,10 @@ GONE = "What you were fighting is no longer here."
 LOADS = "You ready your next shot."
 NOTHING_TO_SHOOT = "You have nothing to shoot with."
 OUT_OF = "You have no {kind} left."
+# A launcher whose kind no item is of (PJD8 (3); PJ-T12's STOPP 0, val 2):
+# the bow, until an arrow has its row. `look`'s words (`gear`'s *though none
+# are made yet*), so nobody is sent after what cannot be made.
+NOTHING_MADE = "No {kind} are made yet for your {item} to loose."
 STOPPED = "$You(attacker) $conj(stop) fighting."
 
 # The prone state's lines (DR10, DRD7 (3); Dangerous Rooms DR-T20): the fall
@@ -2364,7 +2382,8 @@ class Intent:
     A change of target writes `target` and nothing else (`turn_to`).
     `leap`: the fight opens with a leap, until its first act (DR11 (1);
     Dangerous Rooms DR-T22). `how`: the act, in the door's words, a blow or
-    a shot (PJ4 (1); Projectiles PJ-T11).
+    a shot (PJ4 (1); Projectiles PJ-T11), written by `begin` and after it by
+    `change_act` alone (PJ-T12).
     """
 
     marker: object
@@ -2666,16 +2685,33 @@ def loaded(body):
     return shooting is not None and shooting.launcher is mark
 
 
-def _cannot_shoot(shooting):
+def cannot_shoot(body, shooting, none=OUT_OF):
     """
-    The line that ends a shot's fight, or None (PJ-T11's STOPP 0, val 3): no
-    usable launcher, or nothing of its kind carried.
+    The line that refuses a shot, or None (PJ-T11's STOPP 0, val 3; PJ-T12's,
+    val 2): the one reader of what a body shoots with, for the beat, which
+    ends the fight with it, and for `shoot`, which asks before the slot.
+
+    Args:
+        body (Object): the shooter, who reads the launcher's name.
+        shooting (ShootingWith or None): `shooting_with(body)`'s answer.
+        none (str): the line for none of the kind carried, its `{kind}` the
+            kind's word: the beat's `OUT_OF` when not given.
+
+    Returns:
+        str or None: `NOTHING_TO_SHOOT` for no usable launcher;
+            `NOTHING_MADE` for a launcher whose kind no item is of (PJD8
+            (3)), asked before what is carried; `none` for a kind carried
+            none of; None for a shot that can be loosed.
     """
     if shooting is None:
         return NOTHING_TO_SHOOT
     if shooting.projectile is None:
         kind = gear.weapon(shooting.launcher)["ammunition"]
-        return OUT_OF.format(kind=gear.AMMUNITION_KINDS[kind])
+        word = gear.AMMUNITION_KINDS[kind]
+        if not gear.any_of_kind(kind):
+            return NOTHING_MADE.format(
+                kind=word, item=shooting.launcher.get_display_name(body))
+        return none.format(kind=word)
     return None
 
 
@@ -2779,6 +2815,35 @@ def turn_to(attacker, target):
                 BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
                                                    "target": names.InSentence(target)})
     target.at_attacked(attacker)
+    return True
+
+
+def change_act(attacker, how):
+    """
+    Change a running fight's act (PJ-T12's STOPP 0, val 1): the one writer
+    of the intent's `how` after `begin`. Asks nothing and says nothing --
+    the questions and the line are the command's -- and touches neither the
+    target, the slot, the pending call nor the loaded mark (PJD7 (1)), so
+    the beat already called does the new act at its time.
+
+    Args:
+        attacker (Object): a body whose fight runs (`intent_of`).
+        how (str): the act, in the door's words.
+
+    Returns:
+        bool: True when the act was written; False, and nothing written,
+            when no fight runs or its act is `how` already.
+
+    Raises:
+        ValueError: for an act the door does not take, before anything is
+            read or written.
+    """
+    if how not in DOOR_HOWS:
+        raise ValueError(f"change_act: not an act: {how!r}")
+    intent = intent_of(attacker)
+    if intent is None or intent.how == how:
+        return False
+    intent.how = how
     return True
 
 
@@ -3035,7 +3100,7 @@ def _beat(char, marker):
     shot = intent.how == HOW_SHOT
     if shot:
         shooting = shooting_with(char)
-        why = _cannot_shoot(shooting)
+        why = cannot_shoot(char, shooting)
         if why:
             _end(char, marker, why)
             return

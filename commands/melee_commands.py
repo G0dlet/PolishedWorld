@@ -5,6 +5,8 @@ Close combat's commands (Combat Design §4.16; the Close Combat Decomposition):
 
     attack <target>   begin a fight, or turn a running one on another
                       (CT1, ML8, ML17, MLD2; ML-T14b, ML-T16)
+    shoot <target>    the same fight, its act a shot (Combat Design §4.19,
+                      PJ3 (1), PJ4, PJ8; Projectiles PJ-T12)
     stop              leave off whatever keeps you busy (ML19; ML-T5)
     tactics           the setting and the two standing lists (CT5, CM1,
                       ML12, MLD5; ML-T19)
@@ -42,6 +44,32 @@ taken, and `attack` asks first, in this order:
 Then, once the fight has begun, a line for each thing held that is no part
 of it (`fighting_with(...).outside`): a broken weapon (ML13), or anything
 else (MLD6): a torch, or a knife beside a club.
+
+WHAT `shoot` ASKS, AND THE ACT OF A RUNNING FIGHT (PJ-T12)
+----------------------------------------------------------
+`shoot` asks `attack`'s questions 1 to 6 by the same helpers, in the same
+order, and then, before a fight already running and before the slot, what
+the body shoots with, each refusal spending nothing:
+
+- a launcher held and broken, `BROKEN_LAUNCHER`, the command's own line,
+  since `shooting_with` passes over it and *nothing to shoot with* would
+  not say why (STOPP 0, val 3);
+- `melee.cannot_shoot`, the beat's own reader: no usable launcher; a
+  launcher whose kind no item is of, the bow's line (PJD8 (3)); none of
+  the kind carried, here `NONE_AT_HAND` and not the beat's *left*, which
+  is as true of a bullet in a sack (PJ7 (4); val 2).
+
+So a resting body with no sling hears of the sling, and its rest is not
+asked. Nothing is taken or loaded here: the first beat loads (PJ4 (2)).
+
+The verb says the act (val 1). In a running fight `shoot` writes a shot and
+`attack` a blow through `melee.change_act`, the one writer: on the same
+target a line to the one who typed, `NOW_SHOOTING` or `NOW_STRIKING`, and
+nothing to the room, for which nothing changes (PJD13 (2)); on another the
+fight turns as well, and `TURNED` is the line. The same act on the same
+target changes nothing and says `ALREADY`. The loaded mark is not touched
+(PJD7 (1)). `shoot` says nothing of what else is held: a shield beside a
+sling parries (PJD11), and `attack` with a launcher is PJ-T23's.
 
 WHY `stop` IS GENERAL
 ---------------------
@@ -105,6 +133,14 @@ ALREADY = "You are already fighting {target}."
 BROKEN = "Your {item} is broken: you fight without it."
 NO_PART = "Your {item} plays no part in how you fight."
 
+# PJ-T12's STOPP 0, val 1 to 3: `shoot`'s own lines, and the act changed in
+# a running fight, each to the one who typed alone.
+SHOOT_WHAT = "Shoot what?"
+BROKEN_LAUNCHER = "Your {item} is broken: you cannot shoot with it."
+NONE_AT_HAND = "You have no {kind} at hand."
+NOW_SHOOTING = "You will shoot at {target} now."
+NOW_STRIKING = "You will strike at {target} now."
+
 # ML-T19's STOPP 0, val 1 and 4: `tactics`' own lines.
 TACTICS_SET = {
     melee.GUARDED: ("Your tactics are now guarded: you strike only when that "
@@ -130,6 +166,22 @@ _ORDER = {melee.ATTACK: melee.ATTACK_ORDER, melee.DEFENCE: melee.DEFENCE_ORDER}
 _OTHER = {melee.ATTACK: melee.DEFENCE, melee.DEFENCE: melee.ATTACK}
 
 
+def _broken_launcher(body):
+    """
+    A launcher the body holds that is broken, the right hand before the
+    left, or None: what `melee.shooting_with` passes over (PJ-T12).
+    """
+    hands = gear.held(body)
+    for hand in gear.HANDS:
+        obj = hands[hand]
+        if obj is None or gear.usable(obj):
+            continue
+        row = gear.weapon(obj)
+        if row is not None and row["ammunition"] is not None:
+            return obj
+    return None
+
+
 class CmdAttack(Command):
     """
     go for something, and keep at it
@@ -142,6 +194,7 @@ class CmdAttack(Command):
     first blow comes after a moment's wait, which a good Strike Rank
     shortens. While you fight you cannot rest, work or craft.
     Name another while you fight and your next blow falls on it instead.
+    If you were shooting, |wattack|n puts the shot aside and you strike.
     No hand is raised in a haven.
     """
 
@@ -179,10 +232,12 @@ class CmdAttack(Command):
             return
         intent = melee.intent_of(caller)
         if intent is not None:
-            if intent.target is target:
-                caller.msg(ALREADY.format(target=target.name_in_sentence(caller)))
-            else:
+            changed = melee.change_act(caller, melee.HOW_BLOW)
+            if intent.target is not target:
                 melee.turn_to(caller, target)
+            else:
+                line = NOW_STRIKING if changed else ALREADY
+                caller.msg(line.format(target=target.name_in_sentence(caller)))
             return
         if melee.begin(caller, target) is None:
             return   # start() has told the caller
@@ -190,6 +245,78 @@ class CmdAttack(Command):
             broken = gear.weapon(item) is not None and not gear.usable(item)
             line = BROKEN if broken else NO_PART
             caller.msg(line.format(item=item.get_display_name(caller)))
+
+
+class CmdShoot(Command):
+    """
+    shoot at something, and keep at it
+
+    Usage:
+      shoot <target>
+
+    Goes for a creature here with the sling in your hand and keeps
+    shooting until it falls or is gone, until you walk away, or until you
+    |wstop|n. A shot is two things, one after the other: you ready it, and
+    then you loose it. Each shot takes a bullet from what you carry
+    yourself, not from a sack or a pack, and wears the sling a little.
+    Name another while you fight and your next shot is for it instead.
+    If you were striking, |wshoot|n takes up the sling again, and
+    |wattack|n puts it aside.
+    A bow has nothing to loose yet: no arrows are made.
+    No hand is raised in a haven.
+    """
+
+    key = "shoot"
+    locks = "cmd:all()"
+    help_category = "Combat"
+
+    def func(self):
+        """
+        Ask `attack`'s questions in order, then what the body shoots with,
+        each refusal spending nothing; then write a running fight's act,
+        turning it when another is named, or begin one whose act is a shot.
+        """
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
+        text = self.args.strip()
+        if not text:
+            caller.msg(SHOOT_WHAT)
+            return
+        target = names.find_other(caller, text)
+        if not target:
+            return   # find_other() has told the caller
+        if target is caller:
+            caller.msg(ONESELF)
+            return
+        if not target.is_body():
+            caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
+            return
+        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+        shooting = melee.shooting_with(caller)
+        broken = _broken_launcher(caller) if shooting is None else None
+        if broken is not None:
+            caller.msg(BROKEN_LAUNCHER.format(item=broken.get_display_name(caller)))
+            return
+        why = melee.cannot_shoot(caller, shooting, none=NONE_AT_HAND)
+        if why:
+            caller.msg(why)
+            return
+        intent = melee.intent_of(caller)
+        if intent is not None:
+            changed = melee.change_act(caller, melee.HOW_SHOT)
+            if intent.target is not target:
+                melee.turn_to(caller, target)
+            else:
+                line = NOW_SHOOTING if changed else ALREADY
+                caller.msg(line.format(target=target.name_in_sentence(caller)))
+            return
+        melee.begin(caller, target, how=melee.HOW_SHOT)   # start() tells a refusal
 
 
 class CmdStop(Command):
