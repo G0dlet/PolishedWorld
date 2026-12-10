@@ -1,7 +1,7 @@
 """
-Unit tests for `world/distance.py`. Projectiles Decomposition, Task PJ-T7
-(the Combat Design's §4.19: PJ2 (2), (3), PJ6 (5); the decomposition's
-PJD3 (3) and PJD5).
+Unit tests for `world/distance.py`. Projectiles Decomposition, Tasks PJ-T7
+and PJ-T13 (the Combat Design's §4.19: PJ2, PJ6 (5); the decomposition's
+PJD3 (3), PJD4 and PJD5).
 
 WHAT IS WORTH TESTING HERE
 --------------------------
@@ -31,6 +31,31 @@ WHAT IS WORTH TESTING HERE
 `tests/test_seeding.py` holds the field beside the room's other data
 (`test_rooms_carry_their_data`).
 
+THE PAIR'S TABLE (PJ-T13)
+-------------------------
+6. **The reader** (`TestBetween`): a pair with no row stands at its room's
+   start, open in a room made by hand and close in a den; a pair that does
+   not stand in one room, a body and itself, and no body at all have no
+   distance, `None`; and the reader writes nothing, with a table and
+   without one.
+7. **The writers** (`TestNearer`): a step nearer, never past `close`, and
+   nothing written where nothing changes; the pair has one value whichever
+   body is named first; three bodies, and only the pair that was written
+   moves; `set_close`.
+8. **A row that is old is never counted** (`TestARowThatIsOld`). The
+   room's hook strikes a leaver's rows, read off the table itself; a body
+   that went and came back stands at the room's start, by the hook, by a
+   move with no hook both ways, and by an assignment; a body moved out with
+   no hook has no distance to the one that stayed; a body deleted; a
+   reload, by emptying `ndb`; the other pairs' rows stand through each.
+9. **The stamp** (`TestTheStamp`): a body's every change of room stamps it,
+   an item's none; a save that changes no room stamps nothing; neither the
+   stamp nor the strike raises.
+10. **One function writes the table** (`TestTableCensus`, PJD4 (3)): in
+    `world/distance.py` the table's name is held by `_row` and `_write`
+    alone and only `_write` stores; no other production file names the
+    table or the stamp. With the census's own fixtures.
+
 WHAT THE CENSUS DOES NOT READ
 -----------------------------
 The name held in a variable -- `distance.ATTRIBUTE` itself, imported and
@@ -57,6 +82,7 @@ from evennia.utils.test_resources import EvenniaTest
 
 from world import distance, seed_data
 from world.distance import CLOSE, OPEN, STEPS, start
+from world import creature_turn
 from world.seeding import find_seeded, seed_world
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -67,6 +93,13 @@ WARN = "world.distance.logger.log_warn"
 
 DEN = "alpha.room.den"
 HOLLOW = "alpha.room.hollow"
+
+CHARACTER = "typeclasses.characters.Character"
+CREATURE = "typeclasses.creatures.Creature"
+ROOM = "typeclasses.rooms.Room"
+TABLE = "distance_pairs"
+STAMP = "distance_moved"
+TRACE = "world.distance.logger.log_trace"
 
 
 class TestSteps(TestCase):
@@ -281,3 +314,372 @@ class TestDistanceCensusFixtures(TestCase):
                 "from world.distance import start\n\n\ndef g(room):\n"
                 "    return start(room)\n", encoding="utf-8")
             self.assertEqual(production_census(root), {"world/planted.py"})
+
+
+# ---------------------------------------------------------------------------
+# PJ-T13: the pair's table
+# ---------------------------------------------------------------------------
+
+class _Pairs(EvenniaTest):
+    """Three bodies in an open room, a den beside it, and a third room."""
+
+    def setUp(self):
+        super().setUp()
+        # A walk in makes the creatures look about on the next reactor
+        # turn; no test here waits for it.
+        patcher = mock.patch.object(creature_turn, "look_about_soon")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.field = create_object(ROOM, key="field")
+        self.den = create_object(ROOM, key="den")
+        self.den.db.start_distance = CLOSE
+        self.away = create_object(ROOM, key="away")
+        self.ann = create_object(CHARACTER, key="ann", location=self.field)
+        self.bo = create_object(CHARACTER, key="bo", location=self.field)
+        self.wolf = create_object(CREATURE, key="wolf", location=self.field)
+
+    def table(self, room):
+        """The room's table as the module keeps it; None when it has none."""
+        return getattr(room.ndb, TABLE, None)
+
+    def rows_of(self, body, room):
+        return [key for key in (self.table(room) or {}) if body.id in key]
+
+    def hookless(self, body, room):
+        self.assertTrue(body.move_to(room, quiet=True, move_hooks=False))
+
+    def hooked(self, body, room):
+        self.assertTrue(body.move_to(room, quiet=True, move_type="teleport"))
+
+
+class TestBetween(_Pairs):
+    """The reader (PJ2 (4), PJD4 (1), (4))."""
+
+    def test_a_pair_with_no_row_stands_open_in_an_open_room(self):
+        self.assertEqual(distance.between(self.ann, self.wolf), OPEN)
+
+    def test_a_pair_with_no_row_stands_close_in_a_den(self):
+        self.hooked(self.ann, self.den)
+        self.hooked(self.wolf, self.den)
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+
+    def test_a_pair_in_two_rooms_has_no_distance(self):
+        self.hooked(self.wolf, self.away)
+        self.assertIsNone(distance.between(self.ann, self.wolf))
+        self.assertIsNone(distance.between(self.wolf, self.ann))
+
+    def test_a_body_in_no_room_has_no_distance(self):
+        self.ann.location = None
+        self.wolf.location = None
+        self.assertIsNone(distance.between(self.ann, self.wolf))
+
+    def test_a_body_and_itself_have_no_distance(self):
+        self.assertIsNone(distance.between(self.ann, self.ann))
+
+    def test_no_body_has_no_distance(self):
+        self.assertIsNone(distance.between(self.ann, None))
+        self.assertIsNone(distance.between(None, self.ann))
+
+    def test_the_reader_makes_no_table(self):
+        distance.between(self.ann, self.wolf)
+        self.assertIsNone(self.table(self.field))
+
+    def test_the_reader_leaves_a_table_as_it_was(self):
+        distance.nearer(self.ann, self.wolf)
+        before = dict(self.table(self.field))
+        distance.between(self.ann, self.bo)
+        distance.between(self.ann, self.wolf)
+        self.assertEqual(self.table(self.field), before)
+
+
+class TestNearer(_Pairs):
+    """The writers: a step nearer, and `set_close` (PJD4 (2), (3))."""
+
+    def test_a_step_nearer_is_close(self):
+        self.assertEqual(distance.nearer(self.ann, self.wolf), CLOSE)
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+
+    def test_a_step_is_never_past_close(self):
+        distance.nearer(self.ann, self.wolf)
+        self.assertEqual(distance.nearer(self.ann, self.wolf), CLOSE)
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+
+    def test_a_step_nearer_walks_the_steps_one_at_a_time(self):
+        # With a third step the walk shows: one place at a time, and the
+        # nearest held. Two steps cannot tell a step from a leap.
+        far = ("close", "open", "far")
+        self.field.db.start_distance = "far"
+        with mock.patch.object(distance, "STEPS", far):
+            self.assertEqual(distance.nearer(self.ann, self.wolf), "open")
+            self.assertEqual(distance.nearer(self.ann, self.wolf), "close")
+            self.assertEqual(distance.nearer(self.ann, self.wolf), "close")
+
+    def test_a_step_in_a_den_writes_nothing(self):
+        self.hooked(self.ann, self.den)
+        self.hooked(self.wolf, self.den)
+        self.assertEqual(distance.nearer(self.ann, self.wolf), CLOSE)
+        self.assertIsNone(self.table(self.den))
+
+    def test_the_pair_has_one_value_whoever_is_named_first(self):
+        distance.nearer(self.ann, self.wolf)
+        self.assertEqual(distance.between(self.wolf, self.ann), CLOSE)
+        self.assertEqual(len(self.table(self.field)), 1)
+        distance.nearer(self.wolf, self.ann)
+        self.assertEqual(len(self.table(self.field)), 1)
+
+    def test_three_bodies_and_only_the_pair_written_moves(self):
+        distance.nearer(self.wolf, self.bo)
+        self.assertEqual(distance.between(self.wolf, self.bo), CLOSE)
+        self.assertEqual(distance.between(self.wolf, self.ann), OPEN)
+        self.assertEqual(distance.between(self.ann, self.bo), OPEN)
+
+    def test_set_close_sets_the_pair_and_no_other(self):
+        self.assertEqual(distance.set_close(self.wolf, self.ann), CLOSE)
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+        self.assertEqual(distance.between(self.wolf, self.bo), OPEN)
+        self.assertEqual(distance.between(self.ann, self.bo), OPEN)
+
+    def test_no_pair_is_written_across_two_rooms(self):
+        self.hooked(self.wolf, self.away)
+        self.assertIsNone(distance.nearer(self.ann, self.wolf))
+        self.assertIsNone(distance.set_close(self.ann, self.wolf))
+        self.assertIsNone(self.table(self.field))
+        self.assertIsNone(self.table(self.away))
+
+
+class TestARowThatIsOld(_Pairs):
+    """A row is counted only while it is the pair's own (PJ2 (4), OQ-PJ9)."""
+
+    def setUp(self):
+        super().setUp()
+        distance.nearer(self.ann, self.wolf)
+        distance.nearer(self.bo, self.wolf)
+
+    def test_the_hook_strikes_a_leavers_rows(self):
+        self.hooked(self.ann, self.away)
+        self.assertEqual(self.rows_of(self.ann, self.field), [])
+
+    def test_the_hook_leaves_the_other_pairs(self):
+        self.hooked(self.ann, self.away)
+        self.assertEqual(len(self.rows_of(self.bo, self.field)), 1)
+        self.assertEqual(distance.between(self.bo, self.wolf), CLOSE)
+
+    def test_an_item_that_leaves_strikes_nothing(self):
+        stone = create_object("typeclasses.objects.Object", key="stone",
+                              location=self.field)
+        before = dict(self.table(self.field))
+        self.hooked(stone, self.away)
+        self.assertEqual(self.table(self.field), before)
+
+    def test_back_by_the_hook_stands_at_the_rooms_start(self):
+        self.hooked(self.ann, self.away)
+        self.hooked(self.ann, self.field)
+        self.assertEqual(distance.between(self.ann, self.wolf), OPEN)
+
+    def test_gone_with_no_hook_has_no_distance(self):
+        self.hookless(self.wolf, self.away)
+        self.assertIsNone(distance.between(self.ann, self.wolf))
+
+    def test_back_with_no_hook_stands_at_the_rooms_start(self):
+        # No hook ran either way, so the row still lies in the table: the
+        # reader itself does not count it.
+        self.hookless(self.ann, self.away)
+        self.hookless(self.ann, self.field)
+        self.assertEqual(len(self.rows_of(self.ann, self.field)), 1)
+        self.assertEqual(distance.between(self.ann, self.wolf), OPEN)
+
+    def test_back_by_an_assignment_stands_at_the_rooms_start(self):
+        self.wolf.location = self.away
+        self.wolf.location = self.field
+        self.assertEqual(distance.between(self.ann, self.wolf), OPEN)
+        self.assertEqual(distance.between(self.bo, self.wolf), OPEN)
+
+    def test_the_one_that_stayed_keeps_its_other_pairs(self):
+        self.hookless(self.ann, self.away)
+        self.hookless(self.ann, self.field)
+        self.assertEqual(distance.between(self.bo, self.wolf), CLOSE)
+
+    def test_a_row_written_after_the_return_counts(self):
+        self.hookless(self.ann, self.away)
+        self.hookless(self.ann, self.field)
+        distance.nearer(self.ann, self.wolf)
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+        self.assertEqual(len(self.rows_of(self.ann, self.field)), 1)
+
+    def test_a_body_deleted_has_no_distance_and_the_rest_stands(self):
+        self.wolf2 = create_object(CREATURE, key="wolf", location=self.field)
+        distance.nearer(self.ann, self.wolf2)
+        self.wolf2.delete()
+        self.assertIsNone(distance.between(self.ann, self.wolf2))
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+
+    def test_a_reload_sets_every_pair_at_its_rooms_start(self):
+        # CT7: a reload empties every `ndb`, the room's and the bodies'.
+        for obj in (self.field, self.ann, self.bo, self.wolf):
+            obj.nattributes.clear()
+        self.assertEqual(distance.between(self.ann, self.wolf), OPEN)
+        self.assertEqual(distance.between(self.bo, self.wolf), OPEN)
+
+    def test_after_a_reload_a_row_is_written_and_goes_old_as_before(self):
+        for obj in (self.field, self.ann, self.bo, self.wolf):
+            obj.nattributes.clear()
+        distance.nearer(self.ann, self.wolf)
+        self.assertEqual(distance.between(self.ann, self.wolf), CLOSE)
+        self.hookless(self.ann, self.away)
+        self.hookless(self.ann, self.field)
+        self.assertEqual(distance.between(self.ann, self.wolf), OPEN)
+
+
+class TestTheStamp(_Pairs):
+    """A body's change of room is stamped, however it moved (OQ-PJ9)."""
+
+    def stamp(self, obj):
+        return getattr(obj.ndb, STAMP, None)
+
+    def test_a_body_made_in_a_room_is_stamped(self):
+        self.assertIsNotNone(self.stamp(self.ann))
+        self.assertIsNotNone(self.stamp(self.wolf))
+
+    def test_every_way_out_of_a_room_stamps_anew(self):
+        seen = [self.stamp(self.ann)]
+        self.hooked(self.ann, self.away)
+        seen.append(self.stamp(self.ann))
+        self.hookless(self.ann, self.field)
+        seen.append(self.stamp(self.ann))
+        self.ann.location = self.away
+        seen.append(self.stamp(self.ann))
+        self.assertEqual(len(set(seen)), 4, seen)
+
+    def test_a_save_that_changes_no_room_stamps_nothing(self):
+        before = self.stamp(self.ann)
+        distance.moved(self.ann)
+        self.ann.at_db_location_postsave(False)
+        self.assertEqual(self.stamp(self.ann), before)
+
+    def test_an_item_is_not_stamped(self):
+        stone = create_object("typeclasses.objects.Object", key="stone",
+                              location=self.field)
+        self.hookless(stone, self.away)
+        self.assertIsNone(self.stamp(stone))
+        self.assertIsNone(self.stamp(self.field))
+
+    def test_the_stamp_never_raises(self):
+        class Broken:
+            id = 1
+            key = "broken"
+
+            @property
+            def ndb(self):
+                raise RuntimeError("no ndb")
+
+        with mock.patch(TRACE) as trace:
+            distance.moved(Broken())
+        self.assertEqual(trace.call_count, 1)
+
+    def test_the_strike_never_raises(self):
+        with mock.patch.object(distance, "_write", side_effect=RuntimeError("x")), \
+                mock.patch(TRACE) as trace:
+            distance.strike(self.ann, self.field)
+        self.assertEqual(trace.call_count, 1)
+        distance.strike(self.ann, None)
+        distance.strike(None, self.field)
+
+    def test_a_walk_out_goes_through_though_the_strike_fails(self):
+        distance.nearer(self.ann, self.wolf)
+        with mock.patch.object(distance, "_write", side_effect=RuntimeError("x")), \
+                mock.patch(TRACE):
+            self.hooked(self.ann, self.away)
+        self.assertEqual(self.ann.location, self.away)
+
+
+def table_census(source):
+    """
+    In one module: the functions that name `_TABLE`, and those of them that
+    store -- a subscript assigned or deleted, or `setattr`/`delattr` called.
+    """
+    names, stores = set(), set()
+    for func in ast.walk(ast.parse(textwrap.dedent(source))):
+        if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        inner = list(ast.walk(func))
+        if not any(isinstance(n, ast.Name) and n.id == "_TABLE" for n in inner):
+            continue
+        names.add(func.name)
+        for n in inner:
+            if (isinstance(n, ast.Subscript)
+                    and isinstance(n.ctx, (ast.Store, ast.Del))):
+                stores.add(func.name)
+            elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                    and n.func.id in ("setattr", "delattr")):
+                stores.add(func.name)
+    return names, stores
+
+
+def names_in_production(words, root=ROOT):
+    """The production files that hold any of `words`, as a constant or an attribute."""
+    found = set()
+    for top in PRODUCTION:
+        for path in sorted((root / top).rglob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if ((isinstance(node, ast.Constant) and node.value in words)
+                        or (isinstance(node, ast.Attribute) and node.attr in words)):
+                    found.add(path.relative_to(root).as_posix())
+                    break
+    return found
+
+
+class TestTableCensus(TestCase):
+    """One function writes the table, and one reads a row (PJD4 (3), (4))."""
+
+    def test_one_function_stores_and_one_more_names_the_table(self):
+        source = (ROOT / "world" / "distance.py").read_text(encoding="utf-8")
+        names, stores = table_census(source)
+        self.assertEqual(
+            (names, stores), ({"_row", "_write"}, {"_write"}),
+            "PJD4: the pair's table has one writer, `_write`, and `_row` "
+            "hands out one row and never the table. A third function that "
+            "names `_TABLE` is a second road to it.",
+        )
+
+    def test_no_other_file_names_the_table_or_the_stamp(self):
+        self.assertEqual(names_in_production({TABLE, STAMP}), {"world/distance.py"})
+
+    def test_a_second_writer_is_found(self):
+        names, stores = table_census('''
+            def _write(room):
+                getattr(room.ndb, _TABLE)[1] = 2
+
+            def sneak(room):
+                del getattr(room.ndb, _TABLE)[1]
+
+            def reads(room):
+                return getattr(room.ndb, _TABLE, None)
+
+            def other(room):
+                table = {}
+                table[1] = 2
+        ''')
+        self.assertEqual(names, {"_write", "sneak", "reads"})
+        self.assertEqual(stores, {"_write", "sneak"})
+
+    def test_a_setattr_is_a_store(self):
+        _, stores = table_census('''
+            def make(room):
+                setattr(room.ndb, _TABLE, {})
+        ''')
+        self.assertEqual(stores, {"make"})
+
+    def test_a_planted_name_in_a_module_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "world").mkdir()
+            (root / "world" / "planted.py").write_text(
+                "def f(room):\n    return room.ndb.distance_pairs\n", encoding="utf-8")
+            (root / "world" / "stamped.py").write_text(
+                "def g(body):\n    return getattr(body.ndb, 'distance_moved')\n",
+                encoding="utf-8")
+            (root / "world" / "asks.py").write_text(
+                "from world import distance\n\n\ndef h(a, b):\n"
+                "    return distance.between(a, b)\n", encoding="utf-8")
+            self.assertEqual(names_in_production({TABLE, STAMP}, root),
+                             {"world/planted.py", "world/stamped.py"})

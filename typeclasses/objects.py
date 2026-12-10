@@ -10,6 +10,8 @@ with a location in the game world (like Characters, Rooms, Exits).
 
 from evennia.objects.objects import DefaultObject
 
+from world import distance
+
 
 class ObjectParent:
     """
@@ -36,6 +38,24 @@ class ObjectParent:
 
         client_state.push_after_removal(self.location)
         return super().at_object_delete()
+
+    def at_db_location_postsave(self, new):
+        """
+        Stamp a body's change of room (Projectiles PJ-T13, OQ-PJ9). Evennia
+        calls this after the location field is saved, *no matter how*
+        (`objects/models.py:374`): a move with its hooks, one with
+        `move_hooks=False`, an assignment, a creation, a delete. The pair's
+        table counts a row only while both bodies carry the stamps it was
+        written with (`world/distance.py`), so a row never outlives a move
+        that ran no hook. The parent keeps the contents cache and runs
+        first. An item is not stamped, and `distance.moved` never raises.
+
+        Args:
+            new (bool): True at the first save of a location.
+        """
+        super().at_db_location_postsave(new)
+        if self.is_body():
+            distance.moved(self)
 
     def is_body(self):
         """
