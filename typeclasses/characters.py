@@ -1237,6 +1237,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         return melee.from_hands(self)
 
+    def shooting_with(self):
+        """
+        What this body shoots with: the launcher it holds, read by
+        `melee.launcher_from_hands` (Projectiles PJD11 (3)). A creature
+        answers None by the same name (PJ10 (5)).
+
+        Returns:
+            melee.ShootingWith or None
+        """
+        # At the call: `world.melee` imports `world.names`, which imports this
+        # module (BACKLOG *`world/melee.py` reaches `typeclasses/characters.py`
+        # through `world/names.py`, and back*).
+        from world import melee
+
+        return melee.launcher_from_hands(self)
+
     def armour_at(self, location):
         """
         The Armour Points that protect one Hit Location now: what is worn

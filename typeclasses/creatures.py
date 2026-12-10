@@ -232,6 +232,18 @@ class Creature(ObjectParent, DefaultObject):
         row = gear.natural_weapon(*best) if best is not None else None
         return melee.FightingWith(None, row, None, ())
 
+    def shooting_with(self):
+        """
+        What the creature shoots with: nothing (Combat Design PJ10 (5);
+        Projectiles PJD11 (3)). A character answers its launcher by the
+        same name, so `world/melee.py` never asks which kind of body it
+        holds.
+
+        Returns:
+            None
+        """
+        return None
+
     def evade_value(self):
         """
         Evade %, the field the prototype sets (ML2; MLD8).

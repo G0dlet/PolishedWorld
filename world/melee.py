@@ -29,6 +29,8 @@ CE9 gave them `apply_health_damage`:
     rolls_fumble_table()  -> True: a fumble rolls a table (ML9; DR8 (4))
     fumble_table()        -> which table: CLOSE, NATURAL on a creature
                              (DR-T25)
+    shooting_with()       -> what is shot with; None on a creature
+                             (PJ-T8, below)
 
 `attackers_of` asks one of the slot's readers, `may_hold_slot()`
 (world/timed_actions.py; DR2), in place of `has_account`. The census
@@ -80,6 +82,30 @@ made by `gear.natural_weapon` -- a weapon row with no item (OQ-DR8), which
 row `main` is None: a species with no natural weapon cannot attack (DR8
 (2)), which the exchange reads. No trait is made here: the caller that
 rolls calls `skill_base.ensure_style`.
+
+WHAT IS SHOT WITH (PJD11 (3), PJ10 (5))
+---------------------------------------
+    shooting_with(body)        -> ShootingWith(style, launcher, projectile)
+                                  or None
+    launcher_from_hands(body)  -> the same, read from what `body` holds
+
+A shot asks what a body shoots with apart from what it fights with, so
+`from_hands` and `fighting_with` answer as they did: a launcher stays
+outside the close style there (rule 2 above). `shooting_with` asks the
+body, `body.shooting_with()`, by the same name on both (MLD8). A character
+answers `launcher_from_hands(self)`; a creature answers None, a creature
+never shooting (PJ10 (5)).
+
+`launcher_from_hands` reads `gear.held` alone, so a useless arm is an
+empty hand (GR22). The launcher is the first item, right hand before
+left, that is usable and whose row has a style in `combat_styles.STYLES`
+with its type and hand among the ranged ones: a broken sling is passed
+over, a whole one in the other hand taken, and a shield is never a
+launcher. `style` is that style's key; `projectile` is the first item of
+the launcher's kind the body carries itself (`gear.carried_of_kind`), or
+None -- none carried, or a kind no item is of, which the caller tells
+apart by `gear.any_of_kind` (PJD8 (3)). No usable launcher: None. No
+trait is made here, as for `from_hands`.
 
 THE POOL (CT4, ML8 (3), ML11, MLD7)
 -----------------------------------
@@ -642,11 +668,31 @@ class FightingWith(NamedTuple):
     outside: tuple
 
 
+class ShootingWith(NamedTuple):
+    """What a body shoots with (PJD11 (3)): see the module docstring."""
+
+    style: str
+    launcher: object
+    projectile: object
+
+
 def _close_style(row):
     """The key of the close-combat style for a weapon row, or None."""
     for key, style in combat_styles.STYLES.items():
         if (
             not style["ranged"]
+            and style["main"] == row["weapon_type"]
+            and style["hand"] == row["hand"]
+        ):
+            return key
+    return None
+
+
+def _ranged_style(row):
+    """The key of the ranged style for a weapon row, or None (PJD11 (3))."""
+    for key, style in combat_styles.STYLES.items():
+        if (
+            style["ranged"]
             and style["main"] == row["weapon_type"]
             and style["hand"] == row["hand"]
         ):
@@ -726,6 +772,49 @@ def from_hands(body):
 
     outside = tuple(obj for obj in items if obj is not main and obj is not second)
     return FightingWith(style, main, second, outside)
+
+
+def shooting_with(body):
+    """
+    What a body shoots with: its own answer (PJD11 (3); MLD8).
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        ShootingWith or None: a character's from what it holds
+            (`launcher_from_hands`); None for a creature, which never
+            shoots (PJ10 (5)).
+    """
+    return body.shooting_with()
+
+
+def launcher_from_hands(body):
+    """
+    The launcher a body holds, its ranged style and what it would loose.
+
+    Args:
+        body (Object): a body with hands, a character (`gear.held`).
+
+    Returns:
+        ShootingWith or None: `style` a ranged key of
+            `combat_styles.STYLES`, `launcher` the first usable launcher,
+            right hand before left, and `projectile` the first item of its
+            kind the body carries itself, or None; None for no usable
+            launcher.
+    """
+    hands = gear.held(body)
+    for hand in gear.HANDS:
+        obj = hands[hand]
+        if obj is None or not gear.usable(obj):
+            continue
+        row = gear.weapon(obj)
+        style = _ranged_style(row) if row is not None else None
+        if style is None:
+            continue
+        carried = gear.carried_of_kind(body, row["ammunition"])
+        return ShootingWith(style, obj, carried[0] if carried else None)
+    return None
 
 
 def _now():
