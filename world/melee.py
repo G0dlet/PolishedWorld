@@ -373,6 +373,7 @@ THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
     intent_of(body)            -> Intent(marker, target, leap, how), or None
     attackers_of(target)       -> who attacks it, read from the room
     loaded(body)               -> whether the body's shot is loaded (PJD7 (1))
+    disengage(body)            -> whether a body walking out may go (SR3)
 
 A fight is the attacker's timed action (CT6): the slot's key is "attack",
 its label "attacking", so `rest`, `work` and `craft` are refused while it
@@ -457,6 +458,18 @@ stands (PJ-T14's STOPP 0, val 1). A pair the reader has no distance for
 takes no step (val 2): the room test has already ended a fight across
 rooms, and a step `nearer` would not write is a beat spent for ever. A
 shot asks for no step, and a step gives a third body nothing (PJD6 (5)).
+
+A body that walks out under attack takes one free exchange from each
+attacker (SR3, ML19; `disengage`, which `at_pre_move` asks for a
+traverse), and the free attack needs reach (PJ6 (4); PJ-T15): the
+attacker's act decides. A blow needs the pair close, as the beat's step
+reads it (`_stands_off`), so a wolf a step away has none; a shot needs the
+loaded mark, and is a shot -- `exchange(..., how=HOW_SHOT)`, the bullet
+spent by the exchange and the mark cleared once it is loosed, as at the
+beat. A shooter that is not loaded has none, close or not; one loaded
+with nothing to loose meets the exchange's None, and nothing is spent or
+cleared. A no is only no attack and says nothing; `cannot_shoot` and the
+tactics are not asked (PJ-T15's STOPP 0, val 2).
 
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
 the target reading *you* (CT3); `TURNED` at a change of target, to the
@@ -2460,23 +2473,42 @@ def _may_strike_free(attacker, target):
     """
     What the beat asks before a blow, asked of one attacker before a free
     exchange (SR3, ML6 (3)): the guard, helpless, a running clock, the
-    hold. A no is only no blow: it ends nothing and says nothing -- the
-    attacker's own beat ends its fight with its line. The tactics are not
-    asked: SR3 says *a Combat Action*, and `exchange` asks for one.
+    hold; then reach, by the attacker's act (PJ6 (4); PJ-T15's STOPP 0,
+    val 1): a blow needs the pair close, as the beat's step reads it, a
+    pair with no distance counting as close (PJ-T14's STOPP 0, val 2); a
+    shot needs the loaded mark, close or not. A no is only no blow: it ends
+    nothing and says nothing -- the attacker's own beat ends its fight with
+    its line. The tactics are not asked: SR3 says *a Combat Action*, and
+    `exchange` asks for one.
     """
     if haven.attack_refusal(attacker, target):
         return False
     if attacker.is_helpless() or wounds.out_of_the_fight(attacker):
         return False
     until = getattr(attacker.ndb, _HOLD, None)
-    return until is None or until <= _now()
+    if until is not None and until > _now():
+        return False
+    if _free_act(attacker) == HOW_SHOT:
+        return loaded(attacker)
+    return not _stands_off(attacker, target)
+
+
+def _free_act(attacker):
+    """
+    The act a free exchange makes (PJ-T15): the intent's `how`, which
+    `attackers_of` has read already; a blow when the intent is gone.
+    """
+    intent = intent_of(attacker)
+    return intent.how if intent is not None else HOW_BLOW
 
 
 def disengage(body):
     """
     Leaving a room under attack (SR3, ML19): every attacker of `body`, in
-    the room's order, has one free exchange, which spends its Combat Action
-    and does not move its pending call; what the exchange writes stands
+    the room's order, that reaches it (`_may_strike_free`; PJ6 (4)) has
+    one free exchange in its own act -- a blow, or a loaded shot, whose
+    mark is cleared once it is loosed (PJ-T15) -- which spends its Combat
+    Action and does not move its pending call; what the exchange writes stands
     (Evade's price, *Falter*, a blow on oneself), and its lines are said.
     The leaver's fall -- no `pk`, no longer in the room (a death moves it),
     helpless (senseless, collapsed), or laid on the ground by the exchange
@@ -2498,7 +2530,12 @@ def disengage(body):
         if not _may_strike_free(attacker, body):
             continue
         try:
-            result = exchange(attacker, body)
+            if _free_act(attacker) == HOW_SHOT:
+                result = exchange(attacker, body, how=HOW_SHOT)
+                if result is not None:
+                    _load(attacker, None)
+            else:
+                result = exchange(attacker, body)
             if result is not None:
                 _say(attacker, body, result, room)
         except Exception:
