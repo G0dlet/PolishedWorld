@@ -190,12 +190,15 @@ shot (Projectiles PJ5, PJD3; PJ-T9). Any other word raises ValueError
 before anything is read or written. A shot is the exchange a blow is, with
 PJ5's three differences and one of PJD18's: what strikes is
 `shooting_with`'s launcher and its ranged style, and a body with no usable
-launcher has no shot, the answer None and nothing written; only an item
+launcher, or nothing of its kind to loose, has no shot, the answer None and
+nothing written (PJ-T10); only an item
 whose row has `parries_ranged` parries it (core p. 106, p. 140), else the
 defender Evades; the Damage Modifier is added only where the launcher's
 row says so (p. 141); and a fumbled shot is a plain miss, no table rolled,
-until the Ranged Weapon Fumbles are built (PJD18, PJ-T22). The door is
-handed `how`. Everything else is the road as written below. In this order:
+until the Ranged Weapon Fumbles are built (PJD18, PJ-T22). And a shot is
+paid for at every loosing, hit or miss: its projectile spent where its row
+says so (PJ9) and its launcher worn one use (PJ10 (1)), both among the
+writes before the door (step 7; PJ-T10). The door is handed `how`. Everything else is the road as written below. In this order:
 
 1. What the attacker fights with, `fighting_with`: the style, or None for
    Unarmed, and the weapon -- an item, a natural weapon's row, or None. A
@@ -242,10 +245,12 @@ handed `how`. Everything else is the road as written below. In this order:
    under, none two or more under (core p. 129, `SIZES`; Unarmed is Small,
    p. 128); the location is rolled here on the 1D20 and named to the door
    (MLD8); the defender's `armour_at` there is taken off.
-7. The writes, the door last (ML6): a use of the attacker's weapon on a hit
-   and of the parrying item on a parry made against a hit
-   (`gear.wear_weapon`; a miss, a dodge and a parry against a miss wear
-   nothing, ML13); both bodies' `note_fought()`; Evade's price; the fumble
+7. The writes, the door last (ML6): for a shot, its projectile deleted
+   where its row is `spent` (PJ9; `gear.ammunition`); a use of the
+   attacker's weapon on a hit, and of a launcher at every shot, hit or miss
+   (PJ10 (1)), one use either way; and of the parrying item on a parry made
+   against a hit (`gear.wear_weapon`; for a blow a miss, a dodge and a parry
+   against a miss wear nothing, ML13); both bodies' `note_fought()`; Evade's price; the fumble
    table for a fumbled roll, the attacker's then the defender's (ML9: see
    THE FUMBLE TABLE); the lessons (ML20), each
    body's own roll through its own `attempt_skill_improvement`, whose
@@ -1941,9 +1946,9 @@ def exchange(attacker, defender, how=HOW_BLOW):
 
     Returns:
         Exchange or None: None, and nothing written, when the attacker has
-            nothing to strike with (DR8 (2)), no usable launcher for a shot,
-            or no Combat Action left; else the record the lines are written
-            from.
+            nothing to strike with (DR8 (2)), no usable launcher or nothing
+            to loose for a shot (PJ-T10), or no Combat Action left; else the
+            record the lines are written from.
 
     Raises:
         ValueError: for a word the door does not take, before anything is
@@ -1955,7 +1960,9 @@ def exchange(attacker, defender, how=HOW_BLOW):
     if shot:
         # PJ5 (1): the launcher and its ranged style (PJ-T8's reader).
         shooting = shooting_with(attacker)
-        if shooting is None:
+        # PJ4 (4), PJ9: the projectile read again here, at the loosing; a
+        # shot with none is no shot and costs nothing (PJ-T10).
+        if shooting is None or shooting.projectile is None:
             return None
         style, weapon = shooting.style, shooting.launcher
     else:
@@ -2035,7 +2042,12 @@ def exchange(attacker, defender, how=HOW_BLOW):
 
     # ML6: everything the exchange writes is written before the door, whose
     # death runs hooks that may start another exchange.
-    if hit and weapon is not None:
+    if shot and gear.ammunition(shooting.projectile)["spent"]:
+        # PJ9 (1): a clay bullet breaks where it strikes, hit or miss.
+        shooting.projectile.delete()
+    # ML13; PJ10 (1): a blow wears its weapon at a hit, a shot at every
+    # loosing -- one use, never two.
+    if (hit or shot) and weapon is not None:
         gear.wear_weapon(weapon)
     if hit and parry_made:
         gear.wear_weapon(parry)

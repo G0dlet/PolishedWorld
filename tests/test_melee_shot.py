@@ -30,7 +30,8 @@ A blow resolving as before is held by every other test of the exchange,
 which call it without the word.
 
 The dice are patched as in tests/test_melee_exchange.py. char1 holds a sling
-in the right hand, its style at 70 and Unarmed at 50, so a d100 of 60 hits
+in the right hand and carries one sling bullet (PJ-T10: a shot with none is
+no shot), its style at 70 and Unarmed at 50, so a d100 of 60 hits
 on the sling's style and misses on Unarmed; an 80 misses on both. Red before green: against
 `e4e15b3` `exchange` takes no word, and a sling held through the exchange
 rolls on Unarmed (`style` None, a miss at 60).
@@ -53,11 +54,29 @@ AIM = 70            # char1's sling style: a 60 hits, and misses on Unarmed's 50
 
 
 class _Shot(_Exchange):
-    """char1 holds a sling, its style at `AIM`."""
+    """char1 holds a sling, its style at `AIM`, and carries `BULLETS`."""
+
+    # PJ-T10: a shot with no projectile is no shot, so char1 carries one.
+    BULLETS = 1
 
     def setUp(self):
         super().setUp()
         self.sling = self.launcher(self.char1)
+        self.bullets(self.char1, self.BULLETS)
+
+    def bullets(self, char, count, prototype_key="sling_bullet"):
+        """Spawn `count` bullets into what `char` carries itself."""
+        made = []
+        for _ in range(count):
+            obj = spawn(prototype_key)[0]
+            self.addCleanup(lambda obj=obj: obj.pk and obj.delete())
+            obj.location = char
+            made.append(obj)
+        return made
+
+    def carried(self, char=None):
+        """The bullets `char`, char1 when not given, carries itself."""
+        return gear.carried_of_kind(char or self.char1, "bullet")
 
     def launcher(self, char, prototype_key="sling", value=AIM):
         obj = spawn(prototype_key)[0]
