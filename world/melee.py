@@ -361,20 +361,24 @@ here: their states are not built. A body with both natural and worn armour
 
 THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
 -----------------------------------------------------
-    begin(attacker, target, leap=False)
+    begin(attacker, target, leap=False, how=HOW_BLOW)
                                -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
     opening_wait(body)         -> seconds before the first blow, or None
     tactics_of(body)           -> GUARDED or AGGRESSIVE
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
-    intent_of(body)            -> Intent(marker, target, leap), or None
+    intent_of(body)            -> Intent(marker, target, leap, how), or None
     attackers_of(target)       -> who attacks it, read from the room
+    loaded(body)               -> whether the body's shot is loaded (PJD7 (1))
 
 A fight is the attacker's timed action (CT6): the slot's key is "attack",
 its label "attacking", so `rest`, `work` and `craft` are refused while it
 runs and a walk interrupts it. Beside the slot lies the intent,
-`ndb.melee`, the marker and the target; it counts only while the slot holds
-the same marker (MLD7), so an old one is never cleaned. Who attacks a
+`ndb.melee`, the marker, the target and the act, `how` in the door's own
+words (`HOW_BLOW` when not given, `HOW_SHOT` for a shot; PJ4 (1), PJ-T11);
+it counts only while the slot holds the same marker (MLD7), so an old one
+is never cleaned. `begin` raises `ValueError` for a word the door does not
+take, before anything is written. Who attacks a
 target is read from the room through it (ML8 (2)): nothing is stored on the
 target.
 
@@ -396,12 +400,13 @@ a macro cannot roll the Initiative again.
 
 `_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
 form; each beat reads everything again (ML6 (3)), in this order:
-`is_current`; the intent; the target's `pk` and room (TR2); the guard,
+`is_current`; the intent; the target's room (TR2); the guard,
 `haven.attack_refusal` (MLD2); the attacker's own `is_helpless`, which
 wakes no one; a running Major Wound's clock, `wounds.out_of_the_fight`,
 which ends the fight with `wounds.BLEEDING_TOO_FAST` (ML14; ML-T23); the
 hold, `ndb.melee_hold_until`, which strikes nothing and calls again at its
-time (MLD7); the setting, `tactics_of` (CT5, ML12):
+time (MLD7); for a shot, what it shoots with (below); the setting,
+`tactics_of` (CT5, ML12):
 under GUARDED the beat attacks only when a Combat Action is left after it
 (for a pool of one, when it is full), under AGGRESSIVE whenever one is
 there, and a beat that does not attack says nothing; one `exchange` and
@@ -411,6 +416,23 @@ is a beat away. An end clears the slot with `claim` before any line. The
 setting is `db.tactics`, GUARDED when missing; `tactics` sets it through
 `set_tactics`, which removes the Attribute for GUARDED.
 
+A fight whose act is a shot does one thing a beat (PJ4 (2), PJ-T11): not
+loaded, the beat loads -- one Combat Action spent (`spend`), the mark
+written and `LOADS` to the shooter alone (PJD13 (2)) -- and loaded, it
+looses, `exchange(..., how=HOW_SHOT)`, and the mark is cleared once the
+shot is loosed. The tactics are asked at each. The mark is the body's,
+`ndb.melee_loaded`, and names the launcher (PJD7 (1)): one writer, `_load`,
+and one reader, `loaded`, which counts it only while the launcher is the
+one `shooting_with` would loose -- held, usable, the right hand before the
+left -- so a launcher dropped, broken, given away or behind another is no
+load, and one taken back is loaded again. Nothing cleans the mark but the
+shot, and a reload empties it by its being `ndb`. Before the setting is
+asked, a shot reads what it shoots with: no usable launcher ends the fight
+with `NOTHING_TO_SHOOT`, and nothing to loose with `OUT_OF`, the kind's own
+word (`gear.AMMUNITION_KINDS`), as `GONE` ends one; the mark stays. The
+last shot's beat says nothing of it: the next beat does (PJ-T11's STOPP 0,
+val 3).
+
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
 the target reading *you* (CT3); `TURNED` at a change of target, to the
 whole room, naming the old target and the new (`BEGUN` when the old is
@@ -418,7 +440,8 @@ deleted or gone from the room, since it cannot be named); `BROKEN_OFF`, the slot
 for a walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted
 or in another room; the guard's own line for a haven;
 `wounds.BLEEDING_TOO_FAST` for a clock that runs (ML14); and the room's
-`STOPPED` at every end but a death, whose lines are the body's (ML18). A
+`STOPPED` at every end but a death; `NOTHING_TO_SHOOT` and `OUT_OF` for a
+shot with no launcher or nothing to loose (PJ-T11), whose lines are the body's (ML18). A
 beat that finds the attacker helpless, logged out or with an old marker
 ends without a line: what put it there has already spoken, or nobody is
 there. An exchange that raises, or its lines, is logged and ends the fight
@@ -2282,6 +2305,12 @@ BEGUN = "$You(attacker) $conj(go) for $you(target)."
 TURNED = "$You(attacker) $conj(leave) $you(old) and $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
+# A shot's beat (PJ4 (2), PJD13 (2); PJ-T11's STOPP 0, val 3): the loading
+# to the shooter alone, and the two ends, to the shooter, the room hearing
+# `STOPPED`. `OUT_OF` takes the kind's word from `gear.AMMUNITION_KINDS`.
+LOADS = "You ready your next shot."
+NOTHING_TO_SHOOT = "You have nothing to shoot with."
+OUT_OF = "You have no {kind} left."
 STOPPED = "$You(attacker) $conj(stop) fighting."
 
 # The prone state's lines (DR10, DRD7 (3); Dangerous Rooms DR-T20): the fall
@@ -2334,12 +2363,14 @@ class Intent:
     counts only while the slot holds the same marker; `intent_of` reads it.
     A change of target writes `target` and nothing else (`turn_to`).
     `leap`: the fight opens with a leap, until its first act (DR11 (1);
-    Dangerous Rooms DR-T22).
+    Dangerous Rooms DR-T22). `how`: the act, in the door's words, a blow or
+    a shot (PJ4 (1); Projectiles PJ-T11).
     """
 
     marker: object
     target: object
     leap: bool = False
+    how: str = HOW_BLOW
 
 
 def intent_of(body):
@@ -2599,6 +2630,55 @@ def set_tactics(body, word):
     return True
 
 
+_LOADED = "melee_loaded"
+
+
+def _load(body, launcher):
+    """
+    The loaded mark's one writer (PJD7 (1); PJ-T11): `launcher` names it,
+    None clears it.
+    """
+    if launcher is None:
+        body.nattributes.remove(_LOADED)
+    else:
+        setattr(body.ndb, _LOADED, launcher)
+
+
+def loaded(body):
+    """
+    Whether the body's shot is loaded (PJ4 (2), PJD7 (1)): its mark names
+    the launcher `shooting_with` would loose -- held, usable, the right hand
+    before the left. A mark is never cleaned but by the shot; it counts only
+    then.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        bool: False for no mark, or a mark naming another launcher, one
+            not held or not usable; False for a creature, which never
+            shoots.
+    """
+    mark = getattr(body.ndb, _LOADED, None)
+    if mark is None:
+        return False
+    shooting = shooting_with(body)
+    return shooting is not None and shooting.launcher is mark
+
+
+def _cannot_shoot(shooting):
+    """
+    The line that ends a shot's fight, or None (PJ-T11's STOPP 0, val 3): no
+    usable launcher, or nothing of its kind carried.
+    """
+    if shooting is None:
+        return NOTHING_TO_SHOOT
+    if shooting.projectile is None:
+        kind = gear.weapon(shooting.launcher)["ammunition"]
+        return OUT_OF.format(kind=gear.AMMUNITION_KINDS[kind])
+    return None
+
+
 def _may_attack(body):
     """
     Whether the beat attacks now (ML12): under AGGRESSIVE when one Combat
@@ -2617,7 +2697,7 @@ def _announce_stopping(char):
                                    mapping={"attacker": names.InSentence(char)})
 
 
-def begin(attacker, target, leap=False):
+def begin(attacker, target, leap=False, how=HOW_BLOW):
     """
     Begin a fight (CT1, CT3, MLD2): roll the Initiative, take the slot, and
     then write the intent, the attacker's stamp and the room's line. Asks
@@ -2628,6 +2708,9 @@ def begin(attacker, target, leap=False):
         target (Object): what it attacks.
         leap (bool): the fight opens with a leap (DR11 (1); DR-T22):
             `creature_turn._engage` hands the species' answer.
+        how (str): the act, in the door's words: `HOW_BLOW` when not
+            given, `HOW_SHOT` for a fight that loads and looses (PJ4 (1);
+            PJ-T11).
 
     Returns:
         object or None: the slot's marker; None when `start` refused, and
@@ -2635,11 +2718,17 @@ def begin(attacker, target, leap=False):
             before the slot is asked and with nothing written or said, for
             a body with no Strike Rank (`opening_wait`; DR-T10).
 
+    Raises:
+        ValueError: for an act the door does not take, before anything is
+            read or written.
+
     Last, the target's body is told that an attack on it has begun,
     `at_attacked` (DR9; Dangerous Rooms DRD3, DR-T13): a character does
     nothing, a creature with no temper flees. This module never imports
     the creature's turn; the body does.
     """
+    if how not in DOOR_HOWS:
+        raise ValueError(f"begin: not an act: {how!r}")
     wait = opening_wait(attacker)
     if wait is None:
         return None
@@ -2648,7 +2737,7 @@ def begin(attacker, target, leap=False):
         label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
     if marker is None:
         return None
-    setattr(attacker.ndb, _INTENT, Intent(marker, target, leap))
+    setattr(attacker.ndb, _INTENT, Intent(marker, target, leap, how))
     attacker.note_fought()
     if attacker.location:
         attacker.location.msg_contents(
@@ -2906,6 +2995,11 @@ def _beat(char, marker):
 
     The first beat that acts reads the intent's `leap` and writes it False:
     a leap when `_may_leap` allows it, else the exchange (DR11 (1); DR-T22).
+
+    A shot (PJ4 (2); PJ-T11): what it shoots with is read before the
+    setting, and nothing ends the fight with its line; then, not loaded, a
+    Combat Action, the mark and `LOADS` to the shooter; loaded, the shot,
+    and the mark cleared once it is loosed.
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -2914,7 +3008,7 @@ def _beat(char, marker):
         _over(char, marker)
         return
     target = intent.target
-    if not target.pk or char.location is None or target.location != char.location:
+    if char.location is None or target.location != char.location:
         _end(char, marker, GONE)
         return
     refusal = haven.attack_refusal(char, target)
@@ -2938,12 +3032,28 @@ def _beat(char, marker):
     if until is not None and until > _now():
         delay(until - _now(), _beat, char, marker)
         return
+    shot = intent.how == HOW_SHOT
+    if shot:
+        shooting = shooting_with(char)
+        why = _cannot_shoot(shooting)
+        if why:
+            _end(char, marker, why)
+            return
     result = None
     if _may_attack(char):
         try:
             room = char.location
             opening, intent.leap = intent.leap, False
-            if opening and _may_leap(char, target):
+            if shot:
+                if loaded(char):
+                    result = exchange(char, target, how=HOW_SHOT)
+                    if result is not None:
+                        _load(char, None)
+                        _say(char, target, result, room)
+                elif spend(char):
+                    _load(char, shooting.launcher)
+                    char.msg(LOADS)
+            elif opening and _may_leap(char, target):
                 record = leap(char, target)
                 if record is not None:
                     _say_leap(char, target, record, room)
