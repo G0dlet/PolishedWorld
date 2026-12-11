@@ -7,6 +7,8 @@ Close combat's commands (Combat Design §4.16; the Close Combat Decomposition):
                       (CT1, ML8, ML17, MLD2; ML-T14b, ML-T16)
     shoot <target>    the same fight, its act a shot (Combat Design §4.19,
                       PJ3 (1), PJ4, PJ8; Projectiles PJ-T12)
+    load              ready the shot outside a fight (PJ4 (3), PJD7;
+                      Projectiles PJ-T19)
     stop              leave off whatever keeps you busy (ML19; ML-T5)
     tactics           the setting and the two standing lists (CT5, CM1,
                       ML12, MLD5; ML-T19)
@@ -70,6 +72,22 @@ fight turns as well, and `TURNED` is the line. The same act on the same
 target changes nothing and says `ALREADY`. The loaded mark is not touched
 (PJD7 (1)). `shoot` says nothing of what else is held: a shield beside a
 sling parries (PJD11), and `attack` with a launcher is PJ-T23's.
+
+WHAT `load` ASKS (PJ-T19)
+-------------------------
+`load` names no target, so it asks `shoot`'s questions of the body (1) and
+of what it shoots with, by the same helpers, and none of the target's; a
+haven refuses nothing, since no hand is raised (STOPP 0, val 2). Then a
+shot ready already, `LOADED_ALREADY`; then a fight -- the body's own
+intent, or an intent against it in the room (`melee.attackers_of`) --
+`LOAD_IN_A_FIGHT`, so that neither a body bitten before it fights nor a
+`stop` in a running fight loads for free (val 1). A wolf's round of
+warning is no fight: no intent names the body yet. Then the mark, through
+`melee._load`, its one writer: no slot, no time, no bullet taken (PJ4 (3);
+the bullet goes at the loosing, PJ4 (4)), and `melee.LOADS` to the loader
+alone (PJD13 (2)). A mark is never cleaned (PJD7 (1)): it counts while the
+body holds the sling it names, so a sling dropped and taken up is ready
+again, and a reload empties it.
 
 WHY `stop` IS GENERAL
 ---------------------
@@ -140,6 +158,11 @@ BROKEN_LAUNCHER = "Your {item} is broken: you cannot shoot with it."
 NONE_AT_HAND = "You have no {kind} at hand."
 NOW_SHOOTING = "You will shoot at {target} now."
 NOW_STRIKING = "You will strike at {target} now."
+
+# PJ-T19's STOPP 0, val 3: `load`'s own lines, to the loader alone; its
+# success is the beat's own, `melee.LOADS`.
+LOADED_ALREADY = "Your next shot is ready already."
+LOAD_IN_A_FIGHT = "In a fight, each shot is readied in its turn."
 
 # ML-T19's STOPP 0, val 1 and 4: `tactics`' own lines.
 TACTICS_SET = {
@@ -319,6 +342,57 @@ class CmdShoot(Command):
                 caller.msg(line.format(target=target.name_in_sentence(caller)))
             return
         melee.begin(caller, target, how=melee.HOW_SHOT)   # start() tells a refusal
+
+
+class CmdLoad(Command):
+    """
+    ready a shot before a fight
+
+    Usage:
+      load
+
+    Readies the sling in your hand, so that when you |wshoot|n the first
+    thing you do is loose. It takes no time and spends nothing: the
+    bullet is taken when the shot is loosed, so you need one at hand.
+    In a fight each shot is readied in its turn, and |wload|n does not
+    hurry it.
+    """
+
+    key = "load"
+    locks = "cmd:all()"
+    help_category = "Combat"
+
+    def func(self):
+        """
+        Ask `shoot`'s questions of the body and of what it shoots with,
+        then whether the shot is ready already, then whether a fight is
+        running -- the body's own, or one against it (PJ-T19's STOPP 0,
+        val 1 and 2); then write the loaded mark through its one writer,
+        taking no slot and no time, and tell the loader alone (PJ4 (3),
+        PJD7 (1), PJD13 (2)). A haven refuses nothing: there is no target.
+        """
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
+        shooting = melee.shooting_with(caller)
+        broken = _broken_launcher(caller) if shooting is None else None
+        if broken is not None:
+            caller.msg(BROKEN_LAUNCHER.format(item=broken.get_display_name(caller)))
+            return
+        why = melee.cannot_shoot(caller, shooting, none=NONE_AT_HAND)
+        if why:
+            caller.msg(why)
+            return
+        if melee.loaded(caller):
+            caller.msg(LOADED_ALREADY)
+            return
+        if melee.intent_of(caller) is not None or melee.attackers_of(caller):
+            caller.msg(LOAD_IN_A_FIGHT)
+            return
+        melee._load(caller, shooting.launcher)
+        caller.msg(melee.LOADS)
 
 
 class CmdStop(Command):

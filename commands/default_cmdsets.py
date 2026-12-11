@@ -29,7 +29,7 @@ from commands.currency_commands import CmdWallet, CmdPay, CmdEconomy
 from commands.work_commands import CmdWork
 from commands.inventory_commands import CmdDrop, CmdGet, CmdGive, CmdInventory, CmdPut
 from commands.gear_commands import CmdUnwield, CmdWield
-from commands.melee_commands import CmdAttack, CmdShoot, CmdStop, CmdTactics
+from commands.melee_commands import CmdAttack, CmdLoad, CmdShoot, CmdStop, CmdTactics
 from commands.crafting_commands import (
     CmdCraftGated,
     CmdRecipes,
@@ -191,6 +191,8 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdAttack())
         # The same fight, its act a shot (PJ3 (1), PJ4; PJ-T12).
         self.add(CmdShoot())
+        # The loaded mark, outside a fight (PJ4 (3); PJ-T19).
+        self.add(CmdLoad())
         # Leave off whatever the timed-action slot holds (ML19, ML-T5).
         self.add(CmdStop())
         # The setting and the two standing lists (CT5, CM1, MLD5; ML-T19).

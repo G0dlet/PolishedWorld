@@ -29,16 +29,16 @@ it), The Hollow and Game Trail (the range, *open*) and Edge of the Woods
 what she would see (0.5, 1 and 2) and waits `GAP` seconds at the edge; her
 body (11 in every characteristic, the sling's style at 70 as
 `tests.test_melee_shot` has it, Evade 30, no Hero Points, ten bullets and a
-new sling each trial, a shot wearing the sling); the loaded mark written by
-hand before each step in, standing for PJ-T19's `load` outside a fight,
-which is not built -- at once and free, as PJ-T19's approach has it (no
-slot and no time), and Q2 (d) runs without it; the exit taken by `at_traverse`
+new sling each trial, a shot wearing the sling); `load` typed before each
+step in -- PJ-T19's command since PJ-T19, the mark written by hand before
+it -- and each row counts the times it refused, a fight being on her (PJ-T19's
+STOPP 0, val 1), and Q2 (d) runs without it; the exit taken by `at_traverse`
 directly, past the exit command's lock and signal; the counting, by
 wrappers round `melee.exchange`, `melee.leap` and `distance.nearer` that
 call the real ones. A death is the death hook patched to a mark.
 
 **Left out:** a second player, Hero Points, the aim (PJ-T20) and p. 141's
-terms (PJ-T21); the time a real `load` will take; a wolf that lies or is
+terms (PJ-T21); a wolf that lies or is
 lame at the start; the room's lines to others.
 
 Not a test: the suite's discovery (test*.py) never finds it. Run by label,
@@ -60,7 +60,7 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from commands.melee_commands import CmdShoot
+from commands.melee_commands import CmdLoad, CmdShoot
 from tests.test_melee_leave import _accounts
 from tests.test_melee_shot import _Shot
 from world import creature_turn, creature_wounds, distance, melee, timed_actions
@@ -90,6 +90,7 @@ class _Edge(_Shot):
         self.now = START
         self.queue, self.seq = [], count()
         self.acts, self.log, self.phase = [], [], ""
+        self.load_refused = Counter()
         real_exchange, real_leap, real_nearer = melee.exchange, melee.leap, distance.nearer
 
         def exchange(attacker, target, *args, **kwargs):
@@ -238,8 +239,22 @@ class _Edge(_Shot):
         return melee.intent_of(me) is not None
 
     def load(self):
-        """The probe's: PJ-T19's `load`, at once and free."""
-        melee._load(self.char1, self.sling)
+        """`load`, typed (PJ-T19); a refusal counted by its line."""
+        me = self.char1
+        cmd = CmdLoad()
+        cmd.caller = me
+        cmd.args = ""
+        with mock.patch.object(me, "msg", side_effect=me.msg) as msg:   # the trace still hears it
+            cmd.func()
+        line = msg.call_args.args[0] if msg.call_args and msg.call_args.args else None
+        if line != melee.LOADS:
+            self.load_refused[line] += 1
+
+    def refused(self):
+        """The row's refusals of `load`, said and emptied."""
+        said = ", ".join(f"{line!r} {k}" for line, k in self.load_refused.items()) or "none"
+        self.load_refused = Counter()
+        return f" | load refused: {said}"
 
     def loosed(self, since):
         return [a for a in self.acts if a[0] >= since and a[2] is self.char1 and a[3] == "shot"]
@@ -339,7 +354,8 @@ class TestStepInLooseStepOut(_Edge):
                     per_round[i]["shot"] += r["shot"]
                     after[i][r.get("after", "down")] += 1
             print(f"{label:<34} R {reaction:3.1f} | shots per luring {self.spread(shots, N)}"
-                  f" | went down {100 * downs / N:4.0f}%  bites/luring {bites / N:4.2f}", flush=True)
+                  f" | went down {100 * downs / N:4.0f}%  bites/luring {bites / N:4.2f}"
+                  f"{self.refused()}", flush=True)
             for i in range(3):
                 print(f"{'':<34}   round {i + 1}: wolf there {100 * per_round[i]['wolf there'] / N:4.0f}%"
                       f"  shot {100 * per_round[i]['shot'] / N:4.0f}%  wolf 1 s after: {self.spread(after[i], N)}",
@@ -468,13 +484,14 @@ class TestRunningInside(_Edge):
                 its = [r["gap"] for r in kept if "gap" in r and r["first"].startswith("its")]
                 print(f"{label:<26} R {reaction:3.1f} | kept {len(kept)}/{N} | first: {self.spread(firsts, n)}"
                       f" | her shot at {sum(gaps) / len(gaps) if gaps else float('nan'):4.1f}s,"
-                      f" its act at {sum(its) / len(its) if its else float('nan'):4.1f}s after it came",
-                      flush=True)
+                      f" its act at {sum(its) / len(its) if its else float('nan'):4.1f}s after it came"
+                      f"{self.refused()}", flush=True)
             else:
                 print(f"{label:<26} R {reaction:3.1f} | kept {len(kept)}/{N} | walks {sum(r['walks'] for r in kept) / n:4.1f}"
                       f"  shots {sum(r['shots'] for r in kept) / n:4.2f}  bites on her {sum(r['bit'] for r in kept) / n:4.2f}"
                       f" (free on a walk {sum(r['free'] for r in kept) / n:4.2f})"
-                      f"  went down {100 * sum(r['down'] for r in kept) / n:4.0f}%", flush=True)
+                      f"  went down {100 * sum(r['down'] for r in kept) / n:4.0f}%"
+                      f"{self.refused()}", flush=True)
 
     def test_a_run_on(self):
         print(f"\n--- Q2 (a), she walks on at each arrival, six walks; N={N}")
@@ -565,7 +582,7 @@ class TestTheHold(_Edge):
                          f" first: {self.spread(Counter(r.get('first', '-') for r in kept), n)}")
             else:
                 line += f" | {GAP:.0f} s later: {self.spread(Counter(r.get('later', '-') for r in kept), n)}"
-            print(line, flush=True)
+            print(line + self.refused(), flush=True)
 
     def test_a_inside(self):
         print(f"\n--- Q3 (a), the wolf held by Evade's price, she walks west inside the range; N={N}")
