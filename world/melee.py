@@ -138,9 +138,9 @@ book ties the bonus to the off hand beside a main weapon (core p. 124,
 *Missing Weapons*) and gives one-handed styles none. A body whose own is 0
 does not defend (MLD8): no pool and no beat, with a shield or without.
 
-THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3)
--------------------------------------------
-    modifiers(attacker, defender, weapon, parry=None)
+THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3; PJ5 (3))
+---------------------------------------------------
+    modifiers(attacker, defender, weapon, parry=None, shot=False)
                            -> Modifiers(attack, defence, helpless)
 
 One function sums the situational rows that apply to a blow (ML10). A row
@@ -171,6 +171,29 @@ belongs to the choice of defence. Five rows:
 no roll (HB1), not a number. The sums are counted all the same, and it
 changes neither. The attacker's own state is the command's bar (HB2,
 MLD2), not the blow's.
+
+A shot (`shot=True`; PJ5 (3), Projectiles PJ-T21) sums `_SHOT_ROWS`
+instead: `_physical` and `_minimum` as for a blow, the weapon being the
+launcher, and three of core p. 141's groups (*Ranged Attack Situational
+Modifiers*), each on the attack alone. Rows 3 to 5 are p. 135's, close
+combat's, and are not a shot's: no +20 for a surprised target, though
+`_surprise` still writes the stamp and breaks the chore (CT6), and no
+prone row of a blow's.
+
+6. `_target_size` -- SIZE_SMALL_STEP, -10, a point of SIZ under
+   SIZE_SMALL, 5; SIZE_LARGE_STEP, +10, for every whole 10 of SIZ above
+   SIZE_LARGE, 20 (SIZ 21 to 29 is 0). `size_value()` is read; None is 0.
+7. `_target_condition` -- HELPLESS_SHOT_BONUS, +10, for a body
+   `is_helpless()` says is, and PRONE_SHOT_PENALTY, -20, while it `lies`;
+   the worst of the two when both hold (p. 141's note 1; Projectile
+   RWP-L6). Helpless is collapsed or senseless and lying is `fall`'s
+   stamp, so the two can meet.
+8. `_shooter_lies` -- PRONE_SHOT_PENALTY, -20, while the shooter `lies`.
+   The book sums the shooter's group (p. 141's note 2), where RWP-L6 takes
+   the worst; with one term built the two agree.
+
+`helpless` is False for a shot: a helpless body is +10 to a shot and no
+critical with no roll (HB1 is a blow's; PJ5 (3)).
 
 `weapon` and `parry` are the caller's -- what strikes from `fighting_with`,
 what parries from the choice of defence (ML12) -- so this function never
@@ -221,14 +244,17 @@ writes before the door (step 7; PJ-T10). The door is handed `how`. Everything el
    `lies` has no Evade (DR10 (2)): with an item to parry with it parries,
    at -20 (`_target_lies`), and with none it is NONE and spends nothing,
    so a creature that lies is undefended.
-4. `modifiers(attacker, defender, weapon, parry)`, now that the parry is
-   known. `is_helpless` is read again inside it, at the same moment, by a
+4. `modifiers(attacker, defender, weapon, parry, shot)`, now that the
+   parry is known. `is_helpless` is read again inside it, at the same moment, by a
    reader that writes nothing; the defence is chosen from the first read.
 5. The rolls (MLD3). A style is made a trait at its first use (BD3,
    `skill_base.ensure_style`) and read by `value_of`; Unarmed is `unarmed`;
    a natural weapon's row gives its own `skill` (DR8 (2));
    Evade is the defender's `evade_value()`. HELPLESS rolls nothing: a hit,
-   the attacker's, two levels (critical over failure). EVADE is
+   the attacker's, two levels (critical over failure). A shot at a helpless
+   body is rolled as NONE's is, with +10 among its modifiers (PJ5 (3)),
+   and the defence is still HELPLESS: it spends nothing and surprises no
+   one (`_surprise`). EVADE is
    `opposed_check`, which takes the over-100 excess off both; its winner
    hits, and its levels are `compare_levels` on the two results, so a win
    at the same level gives none. PARRY rolls `skill_check` for each side,
@@ -574,7 +600,8 @@ many rolls it asks for (*Unlucky* 2, *Doomed* 3), whether it can apply
 to this fumble and what it does, both on a `_Fumbled` (the body, the
 other, ATTACK, PARRY or EVADE, and the item), and its line. A fumbled
 attack, parry or Evade rolls it, in `exchange` among the writes before
-the door (ML6); HELPLESS and NONE roll no die and cannot fumble. A body
+the door (ML6); HELPLESS and NONE roll no die for the defence and
+cannot fumble it. A body
 whose `rolls_fumble_table()` answers False rolls nothing (ML9); one that
 rolls rolls the table its `fumble_table()` names -- a character the close
 combat table, a creature the natural weapons table, for each of its
@@ -1118,32 +1145,94 @@ def _striker_lies(attacker, defender, weapon, parry):
     return (PRONE_PENALTY, 0) if lies(attacker) else (0, 0)
 
 
+# Core p. 141, *Ranged Attack Situational Modifiers*: the three groups a
+# shot reads (PJ5 (3)). Target Size: -10 a point of SIZ under 5, +10 for
+# every 10 of SIZ above 20. Target Condition: helpless +10, prone -20.
+# Attacker Condition: prone -20.
+SIZE_SMALL = 5
+SIZE_SMALL_STEP = -10
+SIZE_LARGE = 20
+SIZE_LARGE_STEP = 10
+HELPLESS_SHOT_BONUS = 10
+PRONE_SHOT_PENALTY = -20
+
+
+def _target_size(attacker, defender, weapon, parry):
+    """
+    The target's size, to a shot's attack (core p. 141; PJ5 (3)): -10 a
+    point of SIZ under 5, +10 for every whole 10 of SIZ above 20. A body
+    whose `size_value()` is None is 0.
+    """
+    siz = defender.size_value()
+    if siz is None:
+        return 0, 0
+    siz = int(siz)
+    if siz < SIZE_SMALL:
+        return SIZE_SMALL_STEP * (SIZE_SMALL - siz), 0
+    if siz > SIZE_LARGE:
+        return SIZE_LARGE_STEP * ((siz - SIZE_LARGE) // 10), 0
+    return 0, 0
+
+
+def _target_condition(attacker, defender, weapon, parry):
+    """
+    The target's condition, to a shot's attack (core p. 141; PJ5 (3)):
+    +10 helpless, -20 lying, and the worst of them when both hold -- a
+    group's terms do not add up (p. 141's note 1), and the worst is the
+    one that counts (Projectile RWP-L6). It only reads.
+    """
+    terms = []
+    if defender.is_helpless():
+        terms.append(HELPLESS_SHOT_BONUS)
+    if lies(defender):
+        terms.append(PRONE_SHOT_PENALTY)
+    return (min(terms) if terms else 0), 0
+
+
+def _shooter_lies(attacker, defender, weapon, parry):
+    """
+    -20 to the attack of a shooter that lies (core p. 141; PJ5 (3)). The
+    book sums this group (p. 141's note 2); its one term built, there is
+    nothing to sum.
+    """
+    return (PRONE_SHOT_PENALTY, 0) if lies(attacker) else (0, 0)
+
+
 # The rows that apply to a blow, summed in this order (ML10); prone's two
 # last (DR10 (2)).
 _ROWS = (_physical, _minimum, _surprised, _target_lies, _striker_lies)
 
+# The rows that apply to a shot (PJ5 (3); Projectiles PJ-T21): the body's
+# and the weapon's, then p. 141's three groups. None of p. 135's.
+_SHOT_ROWS = (_physical, _minimum, _target_size, _target_condition, _shooter_lies)
 
-def modifiers(attacker, defender, weapon, parry=None):
+
+def modifiers(attacker, defender, weapon, parry=None, shot=False):
     """
-    The blow's situational modifiers (ML10, ML13, HB1, HB3).
+    The blow's situational modifiers (ML10, ML13, HB1, HB3), or a shot's
+    (PJ5 (3)).
 
     Args:
         attacker (Object): who strikes.
         defender (Object): who is struck.
         weapon (Object or None): what the attacker strikes with; None unarmed.
+            For a shot, the launcher.
         parry (Object or None): what the defender parries with; None for
             Evade, no defence, or a helpless defender.
+        shot (bool): the act is a shot: `_SHOT_ROWS` are summed and not
+            `_ROWS` (Projectiles PJ-T21).
 
     Returns:
         Modifiers: `attack` and `defence`, the sums of the rows; `helpless`,
-            True when the blow is a critical with no roll (HB1).
+            True when the blow is a critical with no roll (HB1) -- never
+            for a shot.
     """
     attack = defence = 0
-    for row in _ROWS:
+    for row in (_SHOT_ROWS if shot else _ROWS):
         a, d = row(attacker, defender, weapon, parry)
         attack += a
         defence += d
-    return Modifiers(attack, defence, bool(defender.is_helpless()))
+    return Modifiers(attack, defence, not shot and bool(defender.is_helpless()))
 
 
 # -- the exchange (ML1, ML6, ML13, ML18, MLD3, MLD8) --------------------------------
@@ -2072,7 +2161,7 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
     # HB3, CT6: a body caught at a chore, before the modifiers, so this
     # blow has the +20 too, and before the door (ML6).
     _surprise(defender, defence)
-    mods = modifiers(attacker, defender, weapon, parry)
+    mods = modifiers(attacker, defender, weapon, parry, shot)
     value = _skill_value(attacker, style, weapon)
     if aimed:
         # PJ4 (5), core p. 140: the skill's own critical range, before the
@@ -2080,7 +2169,9 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
         value = int(value) + aim_bonus(value, aimed)
 
     attack = defended = made = None
-    if defence == HELPLESS:
+    # HB1 is a blow's: a shot at a helpless body is rolled, with the +10
+    # `_target_condition` gives, as against no defence (PJ5 (3)).
+    if defence == HELPLESS and not shot:
         made = _automatic_critical(int(value) + mods.attack)
         hit, winner = True, skillcheck.ATTACKER
         levels = skillcheck.compare_levels(skillcheck.CRITICAL, skillcheck.FAILURE)["levels"]

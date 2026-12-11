@@ -12,11 +12,11 @@ with PJ5's three differences, and the door is told it was a shot:
   usable launcher shoots nothing and writes nothing; a word the door does
   not know raises with nothing written.
 - **TestTheDefence** -- a creature Evades a shot, and one with no Combat
-  Action is undefended; a helpless body is helpless; a target shield
-  parries, beside a club or alone, and stops a shot of its own size whole
-  (core p. 129); a club does not parry a shot and its bearer Evades, and
-  Evade's price is written (core p. 140, p. 136); a club still parries a
-  blow.
+  Action is undefended; a helpless body is helpless, and the shot is
+  rolled at it (PJ-T21); a target shield parries, beside a club or alone,
+  and stops a shot of its own size whole (core p. 129); a club does not
+  parry a shot and its bearer Evades, and Evade's price is written (core
+  p. 140, p. 136); a club still parries a blow.
 - **TestTheDamageModifier** -- added where the launcher's row says so, and
   not where a planted row does not (core p. 141).
 - **TestTheRoad** -- the manoeuvres are asked for a shot (ML4); a fumbled
@@ -146,15 +146,20 @@ class TestTheDefence(_Shot):
     def test_a_creature_with_no_combat_action_is_undefended(self):
         rabbit = self.rabbit(evade=30)
         self.drain(rabbit)
-        record = self.shoot(rabbit, d100=(60,), dice=(1,))
-        self.assertEqual((record.defence, record.hit), (melee.NONE, True))
+        # PJ-T21: 70, -5 for the sling's DEX and -10 for the rabbit's SIZ
+        # 4 (core p. 141): a 50 hits at 55.
+        record = self.shoot(rabbit, d100=(50,), dice=(1,))
+        self.assertEqual((record.defence, record.hit, record.attack["target"]),
+                         (melee.NONE, True, 55))
 
     def test_a_helpless_body(self):
+        # PJ-T21 (PJ5 (3)): a helpless body is no automatic critical to a
+        # shot, as it is to a blow (HB1); the shot is rolled, at 70, -5 for
+        # the sling's DEX and +10 for the helpless target (core p. 141).
         self.char2.db.collapsed = True
-        # Two levels give the sling's *Stun Location*, whose test is rolled.
         record = self.shoot(d100=(50,), dice=(1,))
-        self.assertEqual((record.defence, record.attack, record.hit),
-                         (melee.HELPLESS, None, True))
+        self.assertEqual((record.defence, record.attack["target"], record.hit),
+                         (melee.HELPLESS, 75, True))
 
     def test_a_target_shield_beside_a_club_parries_it_whole(self):
         self.hold(self.char2, "club", value=DODGE)
