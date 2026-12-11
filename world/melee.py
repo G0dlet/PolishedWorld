@@ -409,6 +409,16 @@ nothing else -- not the target, not the slot, not the loaded mark (PJD7
 says the act: `shoot` writes a shot and `attack` a blow, on the same target
 or on another, and `turn_to` alone keeps the act it finds.
 
+An aim is a fight whose act is a shot and whose intent is `aiming` (PJ4
+(5), PJD7 (2), (3); Projectiles PJ-T20a): `begin(..., aim=True)` tells the
+room `AIM_BEGUN` and not the target, and each loaded beat that may act
+counts one, a Combat Action, to `AIM_CEILING`, and looses nothing. `end_aim`
+ends it for its shot; `change_act` and `turn_to` end it and empty its
+count. The target is told at the beat's first act that is not an aim or a
+load (`_tell`). An aimer holds an intent, so it counts as an attacker
+(`attackers_of`) and is not surprised (`_surprise`), and nothing there
+changes. Its fields die with the slot: a walk or `stop` takes them all.
+
 `_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
 form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's room (TR2); the guard,
@@ -2350,6 +2360,15 @@ GONE = "What you were fighting is no longer here."
 # to the shooter alone, and the two ends, to the shooter, the room hearing
 # `STOPPED`. `OUT_OF` takes the kind's word from `gear.AMMUNITION_KINDS`.
 LOADS = "You ready your next shot."
+# An aim (PJ4 (5), PJD13 (4); PJ-T20a): the room hears it once, when it
+# begins, in `BEGUN`'s form; the beats counted are the aimer's alone, the
+# last when the ceiling is reached; a beat at the ceiling says nothing.
+AIM_BEGUN = "$You(attacker) $conj(take) aim at $you(target)."
+AIM_STEADIER = "You steady your aim."
+AIM_STEADIEST = "Your aim is as steady as it will get."
+# The project's ceiling (PJ4 (5), Combat Design section 5): the book has
+# none, and without one a rabbit is aimed at for ever.
+AIM_CEILING = 3
 NOTHING_TO_SHOOT = "You have nothing to shoot with."
 OUT_OF = "You have no {kind} left."
 # A launcher whose kind no item is of (PJD8 (3); PJ-T12's STOPP 0, val 2):
@@ -2415,12 +2434,26 @@ class Intent:
     Dangerous Rooms DR-T22). `how`: the act, in the door's words, a blow or
     a shot (PJ4 (1); Projectiles PJ-T11), written by `begin` and after it by
     `change_act` alone (PJ-T12).
+
+    The aim (PJ4 (5), PJD7 (2), (3); Projectiles PJ-T20a): `aiming`, the
+    beat counts the aim and looses nothing, written True by `begin` and
+    False by `end_aim`, `change_act` and `turn_to`; `aimed`, the beats
+    counted, to `AIM_CEILING`, written by the beat and emptied by the
+    loosing, `change_act` and `turn_to`; `opened`, the fight's first shot
+    is loosed, written by the beat; `told`, the target has been told that
+    an attack on it has begun (`at_attacked`), False for an aim until the
+    beat's first act that is not an aim or a load (`_tell`), and True when
+    `turn_to` tells another. All of it dies with the slot.
     """
 
     marker: object
     target: object
     leap: bool = False
     how: str = HOW_BLOW
+    aiming: bool = False
+    aimed: int = 0
+    opened: bool = False
+    told: bool = True
 
 
 def intent_of(body):
@@ -2788,7 +2821,7 @@ def _announce_stopping(char):
                                    mapping={"attacker": names.InSentence(char)})
 
 
-def begin(attacker, target, leap=False, how=HOW_BLOW):
+def begin(attacker, target, leap=False, how=HOW_BLOW, aim=False):
     """
     Begin a fight (CT1, CT3, MLD2): roll the Initiative, take the slot, and
     then write the intent, the attacker's stamp and the room's line. Asks
@@ -2802,6 +2835,10 @@ def begin(attacker, target, leap=False, how=HOW_BLOW):
         how (str): the act, in the door's words: `HOW_BLOW` when not
             given, `HOW_SHOT` for a fight that loads and looses (PJ4 (1);
             PJ-T11).
+        aim (bool): the fight is an aim (PJ4 (5); PJ-T20a): its act a
+            shot, the intent `aiming`, the room told `AIM_BEGUN` in place
+            of `BEGUN`, and the target *not* told (PJD7 (3)) -- the beat
+            tells it at its first act that is not an aim or a load.
 
     Returns:
         object or None: the slot's marker; None when `start` refused, and
@@ -2810,8 +2847,8 @@ def begin(attacker, target, leap=False, how=HOW_BLOW):
             a body with no Strike Rank (`opening_wait`; DR-T10).
 
     Raises:
-        ValueError: for an act the door does not take, before anything is
-            read or written.
+        ValueError: for an act the door does not take, or an aim whose act
+            is not a shot, before anything is read or written.
 
     Last, the target's body is told that an attack on it has begun,
     `at_attacked` (DR9; Dangerous Rooms DRD3, DR-T13): a character does
@@ -2820,6 +2857,8 @@ def begin(attacker, target, leap=False, how=HOW_BLOW):
     """
     if how not in DOOR_HOWS:
         raise ValueError(f"begin: not an act: {how!r}")
+    if aim and how != HOW_SHOT:
+        raise ValueError(f"begin: an aim is a shot's, not {how!r}")
     wait = opening_wait(attacker)
     if wait is None:
         return None
@@ -2828,13 +2867,16 @@ def begin(attacker, target, leap=False, how=HOW_BLOW):
         label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
     if marker is None:
         return None
-    setattr(attacker.ndb, _INTENT, Intent(marker, target, leap, how))
+    setattr(attacker.ndb, _INTENT,
+            Intent(marker, target, leap, how, aiming=aim, told=not aim))
     attacker.note_fought()
     if attacker.location:
         attacker.location.msg_contents(
-            BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
-                                               "target": names.InSentence(target)})
-    target.at_attacked(attacker)
+            AIM_BEGUN if aim else BEGUN, from_obj=attacker,
+            mapping={"attacker": names.InSentence(attacker),
+                     "target": names.InSentence(target)})
+    if not aim:
+        target.at_attacked(attacker)
     return marker
 
 
@@ -2845,7 +2887,8 @@ def turn_to(attacker, target):
     command's -- and touches neither the slot nor the pending call, so the
     next blow falls at its time, on `target`, with no new Initiative. The new
     target is told, as `begin` tells it (`at_attacked`; DR9, DR-T13): an
-    attack on it has begun.
+    attack on it has begun. An aim is at its target, so a turn ends it and
+    empties its count (`_drop_aim`; PJ-T20a).
 
     Args:
         attacker (Object): a character whose fight runs (`intent_of`).
@@ -2859,6 +2902,10 @@ def turn_to(attacker, target):
         return False
     old = intent.target
     intent.target = target
+    # An aim is at a target (PJ4 (5); PJ-T20a): turned, it is gone, and the
+    # new target is told below.
+    _drop_aim(intent)
+    intent.told = True
     room = attacker.location
     if room is not None:
         if old.pk and old.location == room:
@@ -2899,7 +2946,49 @@ def change_act(attacker, how):
     if intent is None or intent.how == how:
         return False
     intent.how = how
+    # An aim is a shot's (PJ-T20a): another act ends it.
+    _drop_aim(intent)
     return True
+
+
+def _drop_aim(intent):
+    """An aim ended and its count emptied (PJ-T20a): a turn, another act."""
+    intent.aiming, intent.aimed = False, 0
+
+
+def end_aim(attacker):
+    """
+    End an aim for its shot (PJ4 (5); PJ-T20a): `shoot` at the target aimed
+    at. The beat counts no more and looses at its next loaded beat; the
+    count is kept for that shot. Says nothing -- the line is the command's.
+
+    Args:
+        attacker (Object): a body whose fight runs (`intent_of`).
+
+    Returns:
+        bool: True when an aim was ended; False, and nothing written, when
+            no fight runs or it is not aiming.
+    """
+    intent = intent_of(attacker)
+    if intent is None or not intent.aiming:
+        return False
+    intent.aiming = False
+    return True
+
+
+def _tell(char, intent, target, room, result=None):
+    """
+    Tell the target of an aim, at the beat's first act that is not an aim
+    or a load (PJD7 (3); PJ-T20a): the shot loosed, or a blow or a step
+    once `attack` has ended the aim. Once, and never a target that is gone
+    or that the act killed; the exchange's record is read only for a target
+    not yet told, so a fight that tells nobody reads no more than before.
+    """
+    if intent.told:
+        return
+    intent.told = True
+    if not _killed(result) and target.pk and target.location == room:
+        target.at_attacked(char)
 
 
 def _spoken(outcome):
@@ -3124,6 +3213,11 @@ def _end(char, marker, line=None):
     _announce_stopping(char)
 
 
+def _killed(result):
+    """Whether an exchange's record says its target died."""
+    return bool(result is not None and result.outcome and result.outcome.get("dies"))
+
+
 def _beat(char, marker):
     """
     One beat of a fight (CT1, CT2, TR2, ML6 (3), MLD2, MLD7): everything is
@@ -3147,6 +3241,13 @@ def _beat(char, marker):
     setting, and nothing ends the fight with its line; then, not loaded, a
     Combat Action, the mark and `LOADS` to the shooter; loaded, the shot,
     and the mark cleared once it is loosed.
+
+    An aim (PJ4 (5); PJ-T20a): loaded and aiming, a Combat Action counts
+    one, to `AIM_CEILING`, a line to the aimer alone; at the ceiling the
+    beat spends and says nothing. It looses only once `end_aim` has ended
+    the aim. The loosing empties the count and marks the fight's first shot;
+    the target of an aim is told after the lines of the first act that is
+    not an aim or a load (`_tell`; PJD7 (3)).
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -3191,11 +3292,18 @@ def _beat(char, marker):
         try:
             room = char.location
             if shot:
-                if loaded(char):
+                if loaded(char) and intent.aiming:
+                    if intent.aimed < AIM_CEILING and spend(char):
+                        intent.aimed += 1
+                        char.msg(AIM_STEADIEST if intent.aimed == AIM_CEILING
+                                 else AIM_STEADIER)
+                elif loaded(char):
                     result = exchange(char, target, how=HOW_SHOT)
                     if result is not None:
                         _load(char, None)
+                        intent.aimed, intent.opened = 0, True
                         _say(char, target, result, room)
+                        _tell(char, intent, target, room, result)
                 elif spend(char):
                     _load(char, shooting.launcher)
                     char.msg(LOADS)
@@ -3203,6 +3311,7 @@ def _beat(char, marker):
                 if not lies(char) and spend(char):
                     distance.nearer(char, target)
                     _say_step(char, target, room)
+                    _tell(char, intent, target, room)
             else:
                 opening, intent.leap = intent.leap, False
                 if opening and _may_leap(char, target):
@@ -3213,13 +3322,14 @@ def _beat(char, marker):
                     result = exchange(char, target)
                     if result is not None:
                         _say(char, target, result, room)
+                        _tell(char, intent, target, room, result)
         except Exception:
             logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
             _end(char, marker, BROKEN_OFF)
             return
     if not timed_actions.is_current(char, marker):
         return
-    if result is not None and result.outcome and result.outcome.get("dies"):
+    if _killed(result):
         _over(char, marker)
         return
     seconds = beat_seconds(char)

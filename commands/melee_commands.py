@@ -9,6 +9,8 @@ Close combat's commands (Combat Design §4.16; the Close Combat Decomposition):
                       PJ3 (1), PJ4, PJ8; Projectiles PJ-T12)
     load              ready the shot outside a fight (PJ4 (3), PJD7;
                       Projectiles PJ-T19)
+    aim <target>      begin a fight that aims before its first shot (PJ4
+                      (5), PJD7; Projectiles PJ-T20a)
     stop              leave off whatever keeps you busy (ML19; ML-T5)
     tactics           the setting and the two standing lists (CT5, CM1,
                       ML12, MLD5; ML-T19)
@@ -72,6 +74,21 @@ fight turns as well, and `TURNED` is the line. The same act on the same
 target changes nothing and says `ALREADY`. The loaded mark is not touched
 (PJD7 (1)). `shoot` says nothing of what else is held: a shield beside a
 sling parries (PJD11), and `attack` with a launcher is PJ-T23's.
+
+WHAT `aim` ASKS (PJ-T20a)
+-------------------------
+`aim` asks `shoot`'s questions in `shoot`'s order, by the same helpers,
+and then, in place of the act of a running fight, refuses one: an aim is
+for the opening shot and begins its fight (PJ4 (5); STOPP 0, val 4). The
+fight's first shot loosed, `AIM_AFTER_THE_SHOT`; an aim at the same
+target, `ALREADY_AIMING`, so a macro cannot roll the Initiative again
+(ML8); anything else, `AIM_IN_A_FIGHT`. A fight against the body that it
+has not begun is no bar: one who is attacked may aim back. Then the slot,
+through `melee.begin(..., aim=True)`.
+
+`shoot` at the target aimed at ends the aim for its shot (`melee.end_aim`)
+and says `NOW_SHOOTING`; at another target the fight turns, and the aim is
+gone. `attack` ends it through `change_act`.
 
 WHAT `load` ASKS (PJ-T19)
 -------------------------
@@ -158,6 +175,12 @@ BROKEN_LAUNCHER = "Your {item} is broken: you cannot shoot with it."
 NONE_AT_HAND = "You have no {kind} at hand."
 NOW_SHOOTING = "You will shoot at {target} now."
 NOW_STRIKING = "You will strike at {target} now."
+
+# PJ-T20a's STOPP 0, val 4: `aim`'s own lines, to the one who typed.
+AIM_WHAT = "Aim at what?"
+AIM_IN_A_FIGHT = "You take aim before a fight, not in the middle of one."
+AIM_AFTER_THE_SHOT = "Your first shot is loosed: there is no aiming now."
+ALREADY_AIMING = "You are already taking aim at {target}."
 
 # PJ-T19's STOPP 0, val 3: `load`'s own lines, to the loader alone; its
 # success is the beat's own, `melee.LOADS`.
@@ -338,6 +361,8 @@ class CmdShoot(Command):
             if intent.target is not target:
                 melee.turn_to(caller, target)
             else:
+                # An aim ended for its shot (PJ-T20a).
+                changed = melee.end_aim(caller) or changed
                 line = NOW_SHOOTING if changed else ALREADY
                 caller.msg(line.format(target=target.name_in_sentence(caller)))
             return
@@ -393,6 +418,75 @@ class CmdLoad(Command):
             return
         melee._load(caller, shooting.launcher)
         caller.msg(melee.LOADS)
+
+
+class CmdAim(Command):
+    """
+    take aim before your first shot
+
+    Usage:
+      aim <target>
+
+    Takes aim at a creature here with the sling in your hand, steadier
+    for each moment you give it, up to three. Nothing is loosed until you
+    |wshoot|n it. If your shot is not ready, readying it comes first.
+    What you aim at does not know it until the shot, but others here see
+    you take aim. Walking away spoils the aim. An aim is for the first
+    shot of a fight: once you are fighting, there is no aiming.
+    No hand is raised in a haven.
+    """
+
+    key = "aim"
+    locks = "cmd:all()"
+    help_category = "Combat"
+
+    def func(self):
+        """
+        Ask `shoot`'s questions in its order, then refuse a running fight
+        of one's own (STOPP 0, val 4), each refusal spending nothing; then
+        begin a fight that aims (`melee.begin(..., aim=True)`).
+        """
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
+        text = self.args.strip()
+        if not text:
+            caller.msg(AIM_WHAT)
+            return
+        target = names.find_other(caller, text)
+        if not target:
+            return   # find_other() has told the caller
+        if target is caller:
+            caller.msg(ONESELF)
+            return
+        if not target.is_body():
+            caller.msg(NOT_A_BODY.format(target=target.get_display_name(caller)))
+            return
+        refusal = haven.attack_refusal(caller, target)
+        if refusal:
+            caller.msg(refusal)
+            return
+        shooting = melee.shooting_with(caller)
+        broken = _broken_launcher(caller) if shooting is None else None
+        if broken is not None:
+            caller.msg(BROKEN_LAUNCHER.format(item=broken.get_display_name(caller)))
+            return
+        why = melee.cannot_shoot(caller, shooting, none=NONE_AT_HAND)
+        if why:
+            caller.msg(why)
+            return
+        intent = melee.intent_of(caller)
+        if intent is not None:
+            if intent.opened:
+                caller.msg(AIM_AFTER_THE_SHOT)
+            elif intent.aiming and intent.target is target:
+                caller.msg(ALREADY_AIMING.format(target=target.name_in_sentence(caller)))
+            else:
+                caller.msg(AIM_IN_A_FIGHT)
+            return
+        melee.begin(caller, target, how=melee.HOW_SHOT, aim=True)   # start() tells a refusal
 
 
 class CmdStop(Command):
