@@ -49,6 +49,14 @@ Then, once the fight has begun, a line for each thing held that is no part
 of it (`fighting_with(...).outside`): a broken weapon (ML13), or anything
 else (MLD6): a torch, or a knife beside a club.
 
+A launcher, with nothing held that is fought with, strikes Unarmed (PJ10
+(4), OQ-PJ2): the line for it is `UP_CLOSE`, that the hand strikes, in
+place of `NO_PART` (PJD13 (5); PJ-T23's STOPP 0, val 1). It is the
+attacker's alone and names no command, and `attack` says it again when it
+turns a running shot into blows, after `NOW_STRIKING` or the room's
+`TURNED` (val 2). A shield beside the sling strikes, so the sling plays no
+part (PJD11); a broken sling keeps `BROKEN`, which says the hand fights.
+
 WHAT `shoot` ASKS, AND THE ACT OF A RUNNING FIGHT (PJ-T12)
 ----------------------------------------------------------
 `shoot` asks `attack`'s questions 1 to 6 by the same helpers, in the same
@@ -73,7 +81,7 @@ nothing to the room, for which nothing changes (PJD13 (2)); on another the
 fight turns as well, and `TURNED` is the line. The same act on the same
 target changes nothing and says `ALREADY`. The loaded mark is not touched
 (PJD7 (1)). `shoot` says nothing of what else is held: a shield beside a
-sling parries (PJD11), and `attack` with a launcher is PJ-T23's.
+sling parries (PJD11), and `attack` with a launcher is said below.
 
 WHAT `aim` ASKS (PJ-T20a)
 -------------------------
@@ -167,6 +175,9 @@ NOT_A_BODY = "You cannot fight {target}."
 ALREADY = "You are already fighting {target}."
 BROKEN = "Your {item} is broken: you fight without it."
 NO_PART = "Your {item} plays no part in how you fight."
+# PJ-T23's STOPP 0, val 1 and 2 (PJ10 (4), PJD13 (5)): a launcher, with
+# nothing that is fought with, strikes Unarmed; said in place of `NO_PART`.
+UP_CLOSE = "Your {item} is no weapon up close: it is your hand that strikes."
 
 # PJ-T12's STOPP 0, val 1 to 3: `shoot`'s own lines, and the act changed in
 # a running fight, each to the one who typed alone.
@@ -228,6 +239,26 @@ def _broken_launcher(body):
     return None
 
 
+def _launcher_alone(body, held=None):
+    """
+    The launcher a body would shoot with when nothing it holds is fought
+    with, or None (PJ-T23): a sling or a bow strikes Unarmed (OQ-PJ2), and
+    a shield beside it strikes instead (PJD11).
+
+    Args:
+        body (Object): a character.
+        held (FightingWith, optional): `melee.fighting_with(body)`, if read.
+
+    Returns:
+        Object or None: `melee.shooting_with(body).launcher`, or None.
+    """
+    held = held if held is not None else melee.fighting_with(body)
+    if held.main is not None:
+        return None
+    shooting = melee.shooting_with(body)
+    return None if shooting is None else shooting.launcher
+
+
 class CmdAttack(Command):
     """
     go for something, and keep at it
@@ -254,7 +285,8 @@ class CmdAttack(Command):
         """
         Ask MLD2's questions in order, each refusal spending nothing; then
         turn a running fight on the new target, or begin, and tell the
-        attacker what in their hands takes no part.
+        attacker what in their hands takes no part, and that the hand
+        strikes when a launcher is all that is held (PJ-T23).
         """
         caller = self.caller
         if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
@@ -286,12 +318,21 @@ class CmdAttack(Command):
             else:
                 line = NOW_STRIKING if changed else ALREADY
                 caller.msg(line.format(target=target.name_in_sentence(caller)))
+            launcher = _launcher_alone(caller) if changed else None
+            if launcher is not None:
+                caller.msg(UP_CLOSE.format(item=launcher.get_display_name(caller)))
             return
         if melee.begin(caller, target) is None:
             return   # start() has told the caller
-        for item in melee.fighting_with(caller).outside:
-            broken = gear.weapon(item) is not None and not gear.usable(item)
-            line = BROKEN if broken else NO_PART
+        held = melee.fighting_with(caller)
+        launcher = _launcher_alone(caller, held)
+        for item in held.outside:
+            if item is launcher:
+                line = UP_CLOSE
+            elif gear.weapon(item) is not None and not gear.usable(item):
+                line = BROKEN
+            else:
+                line = NO_PART
             caller.msg(line.format(item=item.get_display_name(caller)))
 
 

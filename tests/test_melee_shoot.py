@@ -310,7 +310,10 @@ class TestTheAct(_Shoot):
         intent = melee.intent_of(self.char1)
         self.assertEqual(intent.how, cw.HOW_BLOW)
         self.assertIs(intent.marker, marker)
-        self.assertEqual(seen[self.char1], ["You will strike at the rabbit now."])
+        # PJ-T23's STOPP 0, val 2: a sling alone, so the hand strikes.
+        self.assertEqual(seen[self.char1], [
+            "You will strike at the rabbit now.",
+            cmds.UP_CLOSE.format(item=self.sling.get_display_name(self.char1))])
         self.assertEqual(seen[self.char2], [])
         self.die.assert_not_called()
         self.beat(marker)

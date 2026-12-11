@@ -20,6 +20,11 @@ HB2, MLD2, MLD6, MLD7, MLD11).
 - **TestWhatIsHeld** -- after `BEGUN`, a line for each thing held outside
   the style: a broken weapon (ML13), a torch; none when nothing is, nor
   for a shield beside a knife, its second hand (DRD11).
+- **TestALauncherAlone** (PJ-T23) -- a sling or a bow, with nothing held
+  that is fought with, strikes Unarmed, and the attacker alone hears
+  `UP_CLOSE` in place of `NO_PART` for it: when the fight begins, and when
+  `attack` turns a running shot into blows. A shield or a club beside the
+  sling strikes, and the sling plays no part; a broken sling keeps `BROKEN`.
 - **TestIsBody** -- `is_body()`: a character and a creature are bodies, an
   item and an exit are not.
 
@@ -31,7 +36,10 @@ Red before green: against `009074a` the module does not import --
 `CmdAttack` does not exist -- so it is one import error, not red tests.
 Against `d4e14fe` (ML-T16) `test_a_shared_word_finds_the_other` is red: the
 caller is among the candidates and `youth` is a multimatch. Against
-`13c1966` (DR-T7) a shield beside a knife plays no part.
+`13c1966` (DR-T7) a shield beside a knife plays no part. Against `ba853f2`
+(PJ-T23), with `UP_CLOSE` alone added, six of `TestALauncherAlone`'s
+twelve are red: a sling or a bow alone hears `NO_PART`, and a shot turned
+into blows hears nothing of the hand.
 """
 
 from unittest import mock
@@ -330,6 +338,127 @@ class TestWhatIsHeld(_Attack):
         torch = self.item("torch", self.char1)
         self.assertEqual(self.lines_after(torch), [cmds.NO_PART.format(
             item=torch.get_display_name(self.char1))])
+
+
+class TestALauncherAlone(_Attack):
+    """
+    PJ-T23 (PJ10 (4), PJD13 (5)): a launcher, and nothing that is fought
+    with, strikes Unarmed; the attacker alone is told that the hand strikes,
+    in place of `NO_PART` for the launcher, when `attack` begins a fight and
+    when it turns a shot into blows (STOPP 0, val 1 and 2).
+    """
+
+    def held(self, *held):
+        for hand, obj in zip(("right", "left"), held):
+            if obj is not None:
+                self.wield(obj, hand)
+
+    def lines_after(self, *held):
+        self.held(*held)
+        seen = self.attack("rabbit")
+        self.assertIsNotNone(melee.intent_of(self.char1))     # premise: begun
+        return seen
+
+    def up_close(self, item):
+        return cmds.UP_CLOSE.format(item=item.get_display_name(self.char1))
+
+    def no_part(self, item):
+        return cmds.NO_PART.format(item=item.get_display_name(self.char1))
+
+    def test_a_sling_alone(self):
+        sling = self.carried("sling")
+        seen = self.lines_after(sling)
+        self.assertEqual(seen[self.char1][1:], [self.up_close(sling)])
+
+    def test_the_room_and_the_target_hear_nothing_of_it(self):
+        seen = self.lines_after(self.carried("sling"))
+        self.assertEqual(len(seen[self.char2]), 1)              # BEGUN alone
+        self.assertNotIn("hand that strikes", " ".join(
+            str(line) for line in seen[self.char2] + seen[self.target]))
+
+    def test_a_bow(self):
+        bow = self.carried("bow")
+        seen = self.lines_after(bow)
+        self.assertEqual(seen[self.char1][1:], [self.up_close(bow)])
+
+    def test_a_sling_and_a_shield(self):
+        # PJD11: the shield strikes, so the hand is not what strikes.
+        sling, shield = self.carried("sling"), self.carried("target_shield")
+        seen = self.lines_after(sling, shield)
+        self.assertIs(melee.fighting_with(self.char1).main, shield)   # premise
+        self.assertEqual(seen[self.char1][1:], [self.no_part(sling)])
+
+    def test_a_sling_and_a_club(self):
+        sling, club = self.carried("sling"), self.carried("club")
+        seen = self.lines_after(sling, club)
+        self.assertEqual(seen[self.char1][1:], [self.no_part(sling)])
+
+    def test_a_sling_and_a_torch(self):
+        sling, torch = self.carried("sling"), self.item("torch", self.char1)
+        seen = self.lines_after(sling, torch)
+        self.assertEqual(seen[self.char1][1:],
+                         [self.up_close(sling), self.no_part(torch)])
+
+    def test_a_broken_sling_keeps_its_own_line(self):
+        sling = self.carried("sling")
+        sling.condition = 0
+        seen = self.lines_after(sling)
+        self.assertEqual(seen[self.char1][1:], [cmds.BROKEN.format(
+            item=sling.get_display_name(self.char1))])
+
+    def test_once_in_a_fight_and_again_in_the_next(self):
+        sling = self.carried("sling")
+        seen = self.lines_after(sling)
+        self.assertEqual(seen[self.char1].count(self.up_close(sling)), 1)
+        again = self.attack("rabbit")                        # the same fight
+        self.assertNotIn(self.up_close(sling), again[self.char1])
+        timed_actions.interrupt(self.char1)
+        self.assertIsNone(melee.intent_of(self.char1))          # premise: ended
+        nxt = self.attack("rabbit")
+        self.assertIsNotNone(melee.intent_of(self.char1))       # premise: begun
+        self.assertEqual(nxt[self.char1][1:], [self.up_close(sling)])
+
+    def shooting(self, *held):
+        self.held(*held)
+        self.carried("sling_bullet")
+        with mock.patch(DIE, return_value=5):
+            melee.begin(self.char1, self.target, how=melee.HOW_SHOT)
+        self.assertEqual(melee.intent_of(self.char1).how, melee.HOW_SHOT)  # premise
+
+    def test_a_shot_turned_to_blows(self):
+        # STOPP 0, val 2: the slinger who shoots and then types `attack`.
+        sling = self.carried("sling")
+        self.shooting(sling)
+        seen = self.attack("rabbit")
+        self.assertEqual(seen[self.char1], [
+            cmds.NOW_STRIKING.format(target=self.target.name_in_sentence(self.char1)),
+            self.up_close(sling)])
+        self.assertEqual(seen[self.char2], [])
+
+    def test_a_shot_turned_to_blows_on_another(self):
+        sling = self.carried("sling")
+        self.shooting(sling)
+        other = self.rabbit()
+        other.key = "hare"
+        with mock.patch("world.timed_actions.delay"):
+            seen = self.attack("hare")
+        self.assertIs(melee.intent_of(self.char1).target, other)
+        self.assertEqual(seen[self.char1], [
+            "You leave the rabbit and go for the hare.", self.up_close(sling)])
+
+    def test_a_shot_turned_to_blows_with_a_shield_says_nothing_of_it(self):
+        sling, shield = self.carried("sling"), self.carried("target_shield")
+        self.shooting(sling, shield)
+        seen = self.attack("rabbit")
+        self.assertEqual(seen[self.char1], [
+            cmds.NOW_STRIKING.format(target=self.target.name_in_sentence(self.char1))])
+
+    def test_blows_already_say_nothing_more(self):
+        sling = self.carried("sling")
+        self.lines_after(sling)
+        seen = self.attack("rabbit")
+        self.assertEqual(seen[self.char1], [cmds.ALREADY.format(
+            target=self.target.name_in_sentence(self.char1))])
 
 
 class TestIsBody(_Attack):
