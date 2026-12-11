@@ -3221,9 +3221,10 @@ def _say(attacker, defender, record, room):
     The exchange's line, to the two or to the room (ML5, TR3), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
     (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
-    said -- then `AIM_BROKEN` to it alone for an aim the exchange broke,
-    unless the door killed it (PJ-T20b), then `FELL` to the room for each body the exchange laid down
-    (DR10 (3), DR-T21), then a line
+    said -- then `AIM_BROKEN` to it alone for an aim the exchange broke
+    and the door left it, not to a body the door killed or took out of
+    the fight (PJ-T20b), then `FELL` to the room for each body the
+    exchange laid down (DR10 (3), DR-T21), then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
     lesson to its learner: the attacker's, the defender's, each wound's
@@ -3245,7 +3246,9 @@ def _say(attacker, defender, record, room):
     for wound in (record.outcome or {}).get("wounds", ()):
         if wound.get("glancing"):
             defender.msg(glancing.format(noun=noun))
-    if record.aim_broken and not _killed(record):
+    # PJ-T20b's in-game check: a door that lays the body out empties its
+    # slot, and the aim goes with the fight (*You break off the fight.*).
+    if record.aim_broken and not _killed(record) and intent_of(defender) is not None:
         defender.msg(AIM_BROKEN.format(noun=noun))
     if room is not None:
         for body in record.fell:

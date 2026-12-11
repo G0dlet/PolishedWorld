@@ -48,7 +48,7 @@ from tests.test_melee_beat import DIE, EXCHANGE, _record, heard
 from tests.test_melee_exchange import D100, DICE, DODGE, _Exchange
 from tests.test_melee_leap import LOST, WON, _Leap
 from tests.test_melee_shot import AIM, _Shot
-from world import melee, skill_base, skillcheck
+from world import melee, skill_base, skillcheck, timed_actions
 from world import creature_wounds as cw
 
 
@@ -285,6 +285,27 @@ class TestTheLine(_Aimer):
 
     def test_none_for_a_body_the_door_killed(self):
         seen = self.said(_record(dies=True)._replace(aim_broken=True))
+        self.assertFalse(any("aim" in line for line in seen[self.char2]), seen[self.char2])
+
+    def test_none_for_a_body_the_door_takes_out_of_the_fight(self):
+        # PJ-T20b's in-game check: the bite laid Tester2 out, the door
+        # emptied his slot (*You break off the fight.*), and the line still
+        # followed *the world goes dark*. The door here is the real one,
+        # with the slot's interruption the laying out would bring.
+        self.hold(self.char1, "club")
+        self.drain(self.char2)
+        door = self.char2.apply_health_damage
+
+        def laid_out(*args, **kwargs):
+            outcome = door(*args, **kwargs)
+            timed_actions.interrupt(self.char2)
+            return outcome
+
+        with mock.patch.object(self.char2, "apply_health_damage", side_effect=laid_out):
+            record = self.strike(d100=(30,), dice=(4,))
+        self.assertTrue(record.aim_broken)                        # premise
+        self.assertIsNone(melee.intent_of(self.char2))            # premise
+        seen = self.said(record)
         self.assertFalse(any("aim" in line for line in seen[self.char2]), seen[self.char2])
 
     def test_none_when_nothing_was_broken(self):
