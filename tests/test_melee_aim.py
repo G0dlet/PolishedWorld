@@ -20,7 +20,8 @@ target told after the shot's lines. The fields die with the slot.
   a rabbit that does not flee, nothing spent.
 - **TestTheCount** -- one, two, three and a fourth beat; a load first; the
   lines; the room hears nothing; nothing loosed.
-- **TestTheShot** -- `shoot` ends the aim and the next beat looses; the
+- **TestTheShot** -- `shoot` ends the aim and the next beat looses, handed
+  the count (PJ-T20b; its bonus is tests/test_melee_aim_bonus.py's); the
   count emptied, the first shot marked, the target told once, after the
   shot; a rabbit that flees the shot; `shoot` at another and `attack`.
 - **TestAnAttacker** -- the aimer is an attacker from its first beat: a wolf
@@ -307,7 +308,8 @@ class TestTheShot(_Aim):
         intent = self.aimed_three()
         self.shoot_at("rabbit")
         self.beats(1)
-        self.exchange.assert_called_once_with(self.char1, self.target, how=cw.HOW_SHOT)
+        self.exchange.assert_called_once_with(self.char1, self.target, how=cw.HOW_SHOT,
+                                              aimed=3)
         self.assertEqual(intent.aimed, 0)
         self.assertTrue(intent.opened)
         self.assertFalse(melee.loaded(self.char1))

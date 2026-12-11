@@ -419,6 +419,20 @@ load (`_tell`). An aimer holds an intent, so it counts as an attacker
 (`attackers_of`) and is not surprised (`_surprise`), and nothing there
 changes. Its fields die with the slot: a walk or `stop` takes them all.
 
+The aim's bonus, and what breaks it (PJ4 (5); Projectiles PJ-T20b): the
+shot that looses an aim is handed its count, `exchange(..., aimed=n)`,
+which adds `aim_bonus` to the value -- the skill's own critical range for
+each beat, before the modifiers (core p. 140) -- and the call is as it was
+when nothing was aimed. An exchange that hits and is not parried, blow or
+shot, and a leap that lays the body down, break the defender's aim
+(`_break_aim`, before the door): the count goes to nothing and the aim goes
+on, an aim ended for its shot losing its count too, and `AIM_BROKEN` is
+said to the aimer alone when there was a count to lose. A free exchange
+(SR3) looses an aim's shot as the beat does, with its count; the target
+of a fight that has not told it is told only when the free exchanges keep
+it in the room -- one that walks on is gone from the fight already, and a
+creature told on its way out would begin a fight it walks away from.
+
 `_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
 form; each beat reads everything again (ML6 (3)), in this order:
 `is_current`; the intent; the target's room (TR2); the guard,
@@ -1764,6 +1778,7 @@ class Exchange(NamedTuple):
     defender_blows: tuple = ()
     fell: tuple = ()
     knockback: dict | None = None
+    aim_broken: bool = False
 
 
 def _sorted(words, answers):
@@ -2008,7 +2023,7 @@ def _parried(rolled, weapon, parry, shift=0):
     return 0
 
 
-def exchange(attacker, defender, how=HOW_BLOW):
+def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
     """
     One blow between two bodies, resolved in one synchronous call (ML1, ML6).
 
@@ -2017,6 +2032,9 @@ def exchange(attacker, defender, how=HOW_BLOW):
         defender (Object): who is struck.
         how (str): the act, in the door's words: `HOW_BLOW` when not given,
             `HOW_SHOT` for a shot (PJ5; PJD3). It is handed to the door.
+        aimed (int): the beats an aim counted before this shot (PJ4 (5);
+            PJ-T20b): `aim_bonus` is added to the value. The beat and the
+            free exchange hand it only when it is above nothing.
 
     Returns:
         Exchange or None: None, and nothing written, when the attacker has
@@ -2056,6 +2074,10 @@ def exchange(attacker, defender, how=HOW_BLOW):
     _surprise(defender, defence)
     mods = modifiers(attacker, defender, weapon, parry)
     value = _skill_value(attacker, style, weapon)
+    if aimed:
+        # PJ4 (5), core p. 140: the skill's own critical range, before the
+        # modifiers, for each beat aimed.
+        value = int(value) + aim_bonus(value, aimed)
 
     attack = defended = made = None
     if defence == HELPLESS:
@@ -2081,6 +2103,10 @@ def exchange(attacker, defender, how=HOW_BLOW):
         made = attack
 
     parry_made = defence == PARRY and defended["success"]
+    # PJ4 (5); PJ-T20b's STOPP 0, val 5: a hit that is not parried, blow or
+    # shot, with or without armour, breaks the defender's aim -- written
+    # before the door (ML6).
+    aim_broken = hit and not parry_made and _break_aim(defender)
     # The manoeuvres, before the damage and the location (core p. 132; ML4,
     # MLD4): the winner's own roll says whether it is a critical, and
     # whether the target carries armour is asked before the location (MLD5).
@@ -2209,7 +2235,7 @@ def exchange(attacker, defender, how=HOW_BLOW):
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
                     attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
-                    tuple(fell), knockback)
+                    tuple(fell), knockback, aim_broken)
 
 
 # -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
@@ -2229,6 +2255,7 @@ class Leap(NamedTuple):
     extra: int
     fell: bool
     defender_improved: dict | None
+    aim_broken: bool = False
 
 
 def _ready_shield(held):
@@ -2317,11 +2344,15 @@ def leap(attacker, target):
     if winner == skillcheck.DEFENDER:
         defender_improved = target.attempt_skill_improvement(
             _EVADE if defence == EVADE else style, defended)
-    extra, fell = 0, False
+    extra, fell, aim_broken = 0, False, False
     if won and target.pk and target.location == room:
         extra = _leap_die(3)
         fell = _felled(target, extra)
-    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved)
+        # PJ-T20b's STOPP 0, val C (c): a leap that lays the body down breaks
+        # its aim, as a blow that lands does.
+        aim_broken = fell and _break_aim(target)
+    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved,
+                aim_broken)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
@@ -2369,6 +2400,11 @@ AIM_STEADIEST = "Your aim is as steady as it will get."
 # The project's ceiling (PJ4 (5), Combat Design section 5): the book has
 # none, and without one a rabbit is aimed at for ever.
 AIM_CEILING = 3
+# What breaks an aim (PJ4 (5); PJ-T20b's STOPP 0, vals 5 and D): to the
+# aimer alone, after the exchange's line, in the blow's own noun -- *The
+# bite throws off your aim.* -- or the leap's, which has no weapon.
+AIM_BROKEN = "The {noun} throws off your aim."
+LEAP_NOUN = "leap"
 NOTHING_TO_SHOOT = "You have nothing to shoot with."
 OUT_OF = "You have no {kind} left."
 # A launcher whose kind no item is of (PJD8 (3); PJ-T12's STOPP 0, val 2):
@@ -2439,8 +2475,10 @@ class Intent:
     beat counts the aim and looses nothing, written True by `begin` and
     False by `end_aim`, `change_act` and `turn_to`; `aimed`, the beats
     counted, to `AIM_CEILING`, written by the beat and emptied by the
-    loosing, `change_act` and `turn_to`; `opened`, the fight's first shot
-    is loosed, written by the beat; `told`, the target has been told that
+    loosing, `change_act`, `turn_to` and an exchange or a leap that breaks
+    the aim (`_break_aim`; PJ-T20b); `opened`, the fight's first shot is
+    loosed, written by the loosing, the beat's or a free exchange's, which
+    ends `aiming` too (`_loosed`); `told`, the target has been told that
     an attack on it has begun (`at_attacked`), False for an aim until the
     beat's first act that is not an aim or a load (`_tell`), and True when
     `turn_to` tells another. All of it dies with the slot.
@@ -2549,8 +2587,11 @@ def disengage(body):
     protocol) -- calls the move off in silence, the exchange's own lines
     having said the fall, and those who have not struck keep their Combat
     Action. A conscious body with a running clock goes on (ML14, HL8). Each
-    exchange has said its lines before the next begins (ML6). `at_pre_move`
-    asks it for a traverse.
+    exchange has said its lines before the next begins (ML6). An aim's
+    free shot is its loosing, with its count (`_loose`, `_loosed`;
+    PJ-T20b); a leaver kept in the room is told by each fight that struck
+    it and has not told it (`_tell_kept`), and one that walks on is not.
+    `at_pre_move` asks it for a traverse.
 
     Args:
         body (Object): a character or a creature about to walk out.
@@ -2559,23 +2600,44 @@ def disengage(body):
         bool: True when the body may go, False when it fell.
     """
     room = body.location
+    struck = []
     for attacker in attackers_of(body):
         if not _may_strike_free(attacker, body):
             continue
         try:
+            intent = intent_of(attacker)
             if _free_act(attacker) == HOW_SHOT:
-                result = exchange(attacker, body, how=HOW_SHOT)
+                result = _loose(attacker, body, intent)
                 if result is not None:
                     _load(attacker, None)
+                    if intent is not None:
+                        _loosed(intent)
             else:
                 result = exchange(attacker, body)
             if result is not None:
                 _say(attacker, body, result, room)
+                if intent is not None:
+                    struck.append((attacker, intent, result))
         except Exception:
             logger.log_trace(f"melee: a free exchange failed for {attacker.dbref}")
         if not body.pk or body.location != room or body.is_helpless() or lies(body):
+            _tell_kept(body, room, struck)
             return False
     return True
+
+
+def _tell_kept(body, room, struck):
+    """
+    Tell a leaver the free exchanges kept in the room (PJD7 (3); PJ-T20b's
+    STOPP 0, val A): each attacker that struck, in order, whose fight has
+    not told it -- an aim's -- as the beat does (`_tell`), never a body
+    gone or killed. One that walks on is told nothing.
+    """
+    for attacker, intent, result in struck:
+        try:
+            _tell(attacker, intent, body, room, result)
+        except Exception:
+            logger.log_trace(f"melee: a kept leaver was not told by {attacker.dbref}")
 
 
 def opening_wait(body):
@@ -2976,6 +3038,57 @@ def end_aim(attacker):
     return True
 
 
+def aim_bonus(value, aimed):
+    """
+    What an aim adds to a shot (PJ4 (5), core p. 140; PJ-T20b): the skill's
+    own critical range, `max(1, ceil(value / 10))`, for each beat aimed --
+    Alaric's Sling 46 gains 5 a beat. The skill before any modifier.
+
+    Args:
+        value (int): the skill the shot is rolled with.
+        aimed (int): the beats counted.
+
+    Returns:
+        int: the bonus; 0 for no beat.
+    """
+    return aimed * max(1, ceil(int(value) / 10))
+
+
+def _break_aim(body):
+    """
+    Break `body`'s aim (PJ4 (5); PJ-T20b): its count to nothing and the aim
+    going on; an aim ended for its shot (`end_aim`) loses its count too.
+    `exchange` and `leap` call it before any door.
+
+    Returns:
+        bool: True when there was a count to lose, so `AIM_BROKEN` is said.
+    """
+    intent = intent_of(body)
+    if intent is None or not intent.aimed:
+        return False
+    intent.aimed = 0
+    return True
+
+
+def _loose(attacker, target, intent):
+    """
+    The shot that looses (PJ4 (2), (5); PJ-T20b), the beat's or a free
+    exchange's: `exchange` handed the count an aim kept, and called as it
+    always was when there is none.
+    """
+    if intent is not None and intent.aimed:
+        return exchange(attacker, target, how=HOW_SHOT, aimed=intent.aimed)
+    return exchange(attacker, target, how=HOW_SHOT)
+
+
+def _loosed(intent):
+    """
+    A shot is loosed (PJ-T20a, PJ-T20b): the aim over, its count emptied and
+    the fight's first shot marked, so no aim follows it.
+    """
+    intent.aiming, intent.aimed, intent.opened = False, 0, True
+
+
 def _tell(char, intent, target, room, result=None):
     """
     Tell the target of an aim, at the beat's first act that is not an aim
@@ -3108,7 +3221,8 @@ def _say(attacker, defender, record, room):
     The exchange's line, to the two or to the room (ML5, TR3), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
     (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
-    said -- then `FELL` to the room for each body the exchange laid down
+    said -- then `AIM_BROKEN` to it alone for an aim the exchange broke,
+    unless the door killed it (PJ-T20b), then `FELL` to the room for each body the exchange laid down
     (DR10 (3), DR-T21), then a line
     for each fumble row carried out, the attacker's first (ML9), then
     `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
@@ -3131,6 +3245,8 @@ def _say(attacker, defender, record, room):
     for wound in (record.outcome or {}).get("wounds", ()):
         if wound.get("glancing"):
             defender.msg(glancing.format(noun=noun))
+    if record.aim_broken and not _killed(record):
+        defender.msg(AIM_BROKEN.format(noun=noun))
     if room is not None:
         for body in record.fell:
             room.msg_contents(FELL, from_obj=body, mapping={"body": names.InSentence(body)})
@@ -3173,7 +3289,8 @@ def _say_step(attacker, target, room):
 def _say_leap(attacker, target, record, room):
     """
     The leap's lines (DRD7 (3); DR-T22): `LEAPS` to the two alone; won,
-    `DOWN_UNDER` to the target and `FELL` to the rest of the room; lost or
+    `DOWN_UNDER` to the target, then `AIM_BROKEN` when it broke an aim
+    (PJ-T20b), and `FELL` to the rest of the room; lost or
     parried, `KEEP_FEET` to the target alone; then the target's lesson
     (ML20). `room` is the leap's, read before it.
     """
@@ -3184,6 +3301,8 @@ def _say_leap(attacker, target, record, room):
             exclude=[obj for obj in room.contents if obj != attacker and obj != target])
     if record.fell:
         target.msg(DOWN_UNDER)
+        if record.aim_broken:
+            target.msg(AIM_BROKEN.format(noun=LEAP_NOUN))
         if room is not None:
             room.msg_contents(FELL, from_obj=target, exclude=[target],
                               mapping={"body": names.InSentence(target)})
@@ -3247,7 +3366,8 @@ def _beat(char, marker):
     beat spends and says nothing. It looses only once `end_aim` has ended
     the aim. The loosing empties the count and marks the fight's first shot;
     the target of an aim is told after the lines of the first act that is
-    not an aim or a load (`_tell`; PJD7 (3)).
+    not an aim or a load (`_tell`; PJD7 (3)). The shot is handed the count
+    (`_loose`; PJ-T20b).
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -3298,10 +3418,10 @@ def _beat(char, marker):
                         char.msg(AIM_STEADIEST if intent.aimed == AIM_CEILING
                                  else AIM_STEADIER)
                 elif loaded(char):
-                    result = exchange(char, target, how=HOW_SHOT)
+                    result = _loose(char, target, intent)
                     if result is not None:
                         _load(char, None)
-                        intent.aimed, intent.opened = 0, True
+                        _loosed(intent)
                         _say(char, target, result, room)
                         _tell(char, intent, target, room, result)
                 elif spend(char):

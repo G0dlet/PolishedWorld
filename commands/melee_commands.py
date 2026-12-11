@@ -428,12 +428,13 @@ class CmdAim(Command):
       aim <target>
 
     Takes aim at a creature here with the sling in your hand, steadier
-    for each moment you give it, up to three. Nothing is loosed until you
-    |wshoot|n it. If your shot is not ready, readying it comes first.
-    What you aim at does not know it until the shot, but others here see
-    you take aim. Walking away spoils the aim. An aim is for the first
-    shot of a fight: once you are fighting, there is no aiming.
-    No hand is raised in a haven.
+    and surer for each moment you give it, up to three. Nothing is
+    loosed until you |wshoot|n it; an unready shot is readied first.
+    What you aim at does not know it until the shot; others here see
+    you take aim. Walking away spoils the aim, and a blow that gets
+    through or knocks you down throws it off: you steady it again from
+    nothing. An aim comes before a fight, never in one. No hand is
+    raised in a haven.
     """
 
     key = "aim"
