@@ -93,6 +93,16 @@ gives the fight or the warning up and takes the slot with its walk home
 with no wait. One that has other prey in the room, one at home and a
 lame one are left as they were; a pursuit or a walk home is never read.
 
+Projectiles PJ-T18b closes the two gaps PJ-T18's probe found inside a
+range (PJ6 (2), (3); OQ-PJ4). A body that attacked a creature while it
+warned, and walks on inside its range, is followed as a fight is (`left`).
+A pursuit keeps its prey beside it (`_PURSUING`, MLD7's form), and the
+prey that comes back into the pursuer's room before the call falls due --
+`came_in` asks -- has the pursuit given up as it comes in and stands close
+to its pursuer, as an arrival does; the room's look then has the creature
+go for it at once. A body a creature follows is kept among those it has
+met (`_MET`), so neither the arrival nor the return warns it again.
+
 Three rules hold the module, and tests/test_creature_turn_census.py reads
 them off its source:
 
@@ -150,6 +160,13 @@ _WATCHING = "creature_watching"
 # by the time a body's walk reaches `left` its own slot is interrupted
 # (`Character.at_pre_move`), so its intent no longer names anything.
 _WARNED_BY = "creature_warned_by"
+
+# Beside a pursuit, the prey it follows (PJ6 (2); PJ-T18b's STOPP 0, val
+# 1): (the pursuit's marker, the prey), written by `left` and read by
+# `came_in` when a body comes into the pursuer's room, so the prey that
+# comes back before the call falls due is met at once. It counts only
+# while the slot holds that pursuit, and an old one is never cleaned.
+_PURSUING = "creature_pursuing"
 
 # A home is a room that counts the creature: the spawn script's flag
 # (`typeclasses/scripts.py`, `CreatureSpawnScript`).
@@ -223,7 +240,8 @@ def attacked(creature, attacker):
     due (DR-T16); a fight goes on, the beat choosing again -- or when it has
     no Strike Rank, which has no Initiative and stands (DR-T10). A warning
     that stands keeps the attacker beside it (`_warned_by`; PJ6 (3),
-    PJ-T17), for `left` to read when that body walks out. A walk home
+    PJ-T17), for `left` to read when that body walks out: out of the
+    range it is sent home, inside it is followed (PJ-T18b). A walk home
     in the slot is ended first (DR7 (4), DR-T14): the creature then flees,
     or fights, as one with an empty slot does.
 
@@ -315,17 +333,35 @@ def going_home(creature):
     return _held(creature, _HOMEWARD)
 
 
+def _beside(creature, name):
+    """
+    The body kept beside `creature`'s slot under `name`, as (the slot's
+    marker, the body), or None: it counts only while the slot holds that
+    marker (MLD7's form). Reads only.
+    """
+    stamp = getattr(creature.ndb, name, None)
+    record = timed_actions.is_busy(creature)
+    if not stamp or record is None or record.marker is not stamp[0]:
+        return None
+    return stamp[1]
+
+
 def _warned_by(creature):
     """
     The body that attacked `creature` while it warned (PJ-T17), or None:
     the mark counts only while the slot holds the warning it was written
     beside. Reads only.
     """
-    stamp = getattr(creature.ndb, _WARNED_BY, None)
-    record = timed_actions.is_busy(creature)
-    if not stamp or record is None or record.marker is not stamp[0]:
-        return None
-    return stamp[1]
+    return _beside(creature, _WARNED_BY)
+
+
+def _pursuing(creature):
+    """
+    The prey `creature`'s pursuit follows (PJ-T18b), or None: the mark
+    counts only while the slot holds the pursuit it was written beside.
+    Reads only.
+    """
+    return _beside(creature, _PURSUING)
 
 
 def _away(creature):
@@ -484,13 +520,25 @@ def _look_about(room):
 def came_in(body, room):
     """
     Stamp `body` as come into `room` now (DR4 (3)): called by
-    `Room.at_object_receive` for a body, before the look. Writes `ndb`
-    only, and never raises.
+    `Room.at_object_receive` for a body, before the look. Then every
+    creature in `room` whose pursuit follows `body` -- the prey come back
+    before the pursuit's call fell due -- gives the pursuit up, its slot
+    claimed and nothing said, and stands close to it, as an arrival in
+    pursuit does (PJ6 (2); PJ-T18b's STOPP 0, val 1): the look that
+    follows has it go for `body` at once, a body it follows being one it
+    has met. The pursuit's call then falls due on a slot that no longer
+    holds it, and does nothing. Writes `ndb` only, and never raises.
     """
     try:
         setattr(body.ndb, _CAME_IN, (room, next(_ARRIVALS)))
     except Exception:
         logger.log_trace(f"creature_turn: an arrival could not be stamped for {body!r}")
+    try:
+        for creature in [obj for obj in room.contents if _pursuing(obj) is body]:
+            timed_actions.claim(creature, timed_actions.is_busy(creature).marker)
+            distance.set_close(creature, body)
+    except Exception:
+        logger.log_trace(f"creature_turn: a pursuer could not meet {body!r} again")
 
 
 def _arrival(body):
@@ -711,6 +759,12 @@ def left(body, room, exit_obj=None):
     (DR11 (3); DR-T23): its fight goes on. It sets delayed calls and nothing
     else (DRD3), and never raises.
 
+    A creature that `body` attacked while it warned (`_warned_by`) is
+    followed as one whose fight names it (PJ6 (3) inside the range;
+    PJ-T18b's STOPP 0, val 2): its warning is given up as a fight is. The
+    prey is kept beside each pursuit (`_PURSUING`), for `came_in`, and
+    among the bodies the creature has met, so it is gone for at once.
+
     A creature that cannot reach its attacker goes home at once (PJ6 (3);
     PJ-T17): one whose fight names `body`, or that `body` attacked while it
     warned (`_warned_by`), that has a temper, is not lame, stands away from
@@ -735,13 +789,13 @@ def left(body, room, exit_obj=None):
         if exit_obj is None or exit_obj.location != room:
             return started
         destination = exit_obj.destination
-        followers = [obj for obj in melee.attackers_of(body)
-                     if obj.has_temper() and _inside(obj, destination)]
-        followers = [obj for obj in followers if not creature_wounds.is_lame(obj)]
         warned = [obj for obj in room.contents
                   if obj is not body and _warned_by(obj) is body]
-        homeward = [obj for obj in dict.fromkeys(melee.attackers_of(body) + warned)
-                    if _cannot_reach(obj, body, destination)]
+        attackers = list(dict.fromkeys(melee.attackers_of(body) + warned))
+        followers = [obj for obj in attackers
+                     if obj.has_temper() and _inside(obj, destination)]
+        followers = [obj for obj in followers if not creature_wounds.is_lame(obj)]
+        homeward = [obj for obj in attackers if _cannot_reach(obj, body, destination)]
     except Exception:
         logger.log_trace(f"creature_turn: a pursuit could not be read for {body!r}")
         return started
@@ -756,6 +810,8 @@ def left(body, room, exit_obj=None):
             marker = timed_actions.start(creature, PURSUE, seconds, _pursue,
                                          body, exit_obj, label=FOLLOWING)
             if marker is not None:
+                setattr(creature.ndb, _PURSUING, (marker, body))
+                _remember(creature, body)
                 started.append(marker)
         except Exception:
             logger.log_trace(f"creature_turn: a pursuit failed to begin for {creature.dbref}")
@@ -799,7 +855,10 @@ def _pursue(creature, prey, exit_, marker):
     left is told. Arrived, it chooses with the prey kept: nobody leaves the
     walk home its arrival set; a body met or an attacker is gone for at
     once, the walk ended first (DR-T14), with a new Initiative and no
-    warning (`_engage`); any other is the arrival's look's to warn.
+    warning (`_engage`) -- the prey it followed among them, `left` having
+    kept it among those met (PJ-T18b); any other is the arrival's look's
+    to warn. A prey come back with a hook has had the pursuit given up
+    by `came_in`, so this call does nothing.
 
     Arrived, and before the room is told or it chooses, it stands close to
     the prey it followed (PJ6 (2); PJ-T16's STOPP 0, val 1 and 2): the

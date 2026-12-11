@@ -362,6 +362,10 @@ class TestTheDistanceOnArrival(_Pursuit):
         self.no_row(self.room1, self.room2, self.room3)
 
     def test_a_prey_come_back_stands_at_the_rooms_start(self):
+        # A return with no hook, as a `py` move makes it: `came_in` is not
+        # asked, so the call finds her back and writes nothing. A return
+        # through an exit is met close as she comes in (Projectiles
+        # PJ-T18b; tests/test_creature_turn_back.py).
         self.char1.location = self.room1
         self.assertIsNone(self.fire_pursuit())
         self.assertIs(self.wolf.location, self.room1)           # premise
