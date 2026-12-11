@@ -217,8 +217,8 @@ launcher, or nothing of its kind to loose, has no shot, the answer None and
 nothing written (PJ-T10); only an item
 whose row has `parries_ranged` parries it (core p. 106, p. 140), else the
 defender Evades; the Damage Modifier is added only where the launcher's
-row says so (p. 141); and a fumbled shot is a plain miss, no table rolled,
-until the Ranged Weapon Fumbles are built (PJD18, PJ-T22). And a shot is
+row says so (p. 141); and a fumbled shot rolls the Ranged Weapon Fumbles,
+chosen by the act (PJ10 (2); PJ-T22; THE FUMBLE TABLE). And a shot is
 paid for at every loosing, hit or miss: its projectile spent where its row
 says so (PJ9) and its launcher worn one use (PJ10 (1)), both among the
 writes before the door (step 7; PJ-T10). The door is handed `how`. Everything else is the road as written below. In this order:
@@ -592,21 +592,27 @@ THE FUMBLE TABLE (ML9, MLD7; ML-T20)
     FUMBLES          the nine rows of core p. 130, `FumbleRow`
     NATURAL_FUMBLES  the nine of *Natural Weapon Fumbles*, the same page
                      (DR8 (4); DR-T25)
+    RANGED_FUMBLES   the nine of *Ranged Weapon Fumbles*, p. 131 (PJ10
+                     (2), (3); Projectiles PJ-T22)
     FUMBLE_ROLLS     the guard on the dice one fumble may roll
 
 The book prints nine rows over the faces of a 1D20; ML9's *twenty rows*
 are the die's twenty faces. Each row is data -- its word, its faces, how
 many rolls it asks for (*Unlucky* 2, *Doomed* 3), whether it can apply
 to this fumble and what it does, both on a `_Fumbled` (the body, the
-other, ATTACK, PARRY or EVADE, and the item), and its line. A fumbled
+other, ATTACK, PARRY or EVADE, the item, and whether it was a shot), and
+its line. A fumbled
 attack, parry or Evade rolls it, in `exchange` among the writes before
 the door (ML6); HELPLESS and NONE roll no die for the defence and
 cannot fumble it. A body
 whose `rolls_fumble_table()` answers False rolls nothing (ML9); one that
-rolls rolls the table its `fumble_table()` names -- a character the close
-combat table, a creature the natural weapons table, for each of its
-fumbles, an Evade's too (DR8 (4); DR-T25). A row not built, or one that cannot apply, is rolled again (ML9);
-inside *Unlucky* and *Doomed* a 19 or a 20 is rolled again too (p. 130).
+rolls a shot's fumble rolls the ranged weapons table, chosen by the act
+and not by the body (PJ10 (2); PJ-T22), and one that rolls any other
+rolls the table its `fumble_table()` names -- a character the close
+combat table, a parry's and an Evade's too, a creature the natural
+weapons table, for each of its fumbles (DR8 (4); DR-T25). A row not
+built, or one that cannot apply, is rolled again (ML9); inside *Unlucky*
+and *Doomed* a 19 or a 20 is rolled again too (p. 130).
 The dice are the fumble's own, `_fumble_die`. Past `FUMBLE_ROLLS` the
 rest is dropped and logged.
 
@@ -669,6 +675,34 @@ same rule:
                       General Hit Points (CE4). Rolled again
     Fated, Cursed     two and three rows, as *Unlucky* and *Doomed*
 
+A shot's table (PJ10 (2), (3); PJ-T22), the item that fumbled being the
+launcher:
+
+    Disoriented       the next attack put off a beat, *Falter*'s form,
+                      `_disorient`; the load and the aim are lost by the
+                      loosing itself, as at every shot, and the fight goes
+                      on (PJ-T22's STOPP 0, val 2)
+    Drop Weapon       the close combat row's own: the launcher to the
+                      ground of the room (MLD1)
+    Snare Weapon      *Lose Balance* by another name, `_lose_balance`
+    Lose Weapon       the cord snaps: the launcher's condition to 0,
+                      `_snap`, still held, mended by `repair` (GR24)
+    Damage Weapon     the launcher's own dice, whatever parried the shot,
+                      ignoring its Armour Points, `_damage_launcher`. A
+                      sling's Hit Points are 2, so a 2 or more breaks it
+    Hit Ally          not built: nothing names an ally, with player
+                      against player shut or open. Rolled again
+    Misfire           the shot's damage on the shooter, `_misfire`: the
+                      launcher's dice and the Damage Modifier where its
+                      row says so, a location on the fumble's own die and
+                      the body's `armour_at` there, as a `SelfBlow`. Its
+                      door is `exchange`'s, `made` None and `how` the
+                      shot's; it kills only through the clock (OQ-WN1),
+                      and the `death` line reads blood after `character`
+                      (OQ-PJ7)
+    Bedevilled, Damned
+                      two and three rows, as *Unlucky* and *Doomed*
+
 Drop Weapon and Damage Weapon ask for the item still in the hand and
 usable, so in a *Doomed* a dropped item is not struck and a broken one not
 dropped twice; Evade and empty hands have no item, and roll again.
@@ -676,15 +710,17 @@ dropped twice; Evade and empty hands have no item, and roll again.
 Each row carried out that has a line says it to the two (ML5): one line a
 row, after the exchange's own and before the lessons -- ML5's *never two*
 is the exchange's telling, as the lessons' are their own. Only *Drop
-Weapon* and *Hit Ally* reach the room: a weapon on the ground is anyone's
-to see, and so is a body that wounds itself. *Hit Ally*'s line is
-`HIT_SELF`, or `HIT_SELF_GLANCES` when the armour took it all, and none
-when the door's answer says the body has spoken (ML18, MLD11). The
+Weapon*, *Hit Ally* and *Misfire* reach the room: a weapon on the ground
+is anyone's to see, and so is a body that wounds itself. *Hit Ally*'s line
+is `HIT_SELF`, or `HIT_SELF_GLANCES` when the armour took it all, and none
+when the door's answer says the body has spoken (ML18, MLD11); *Misfire*'s
+`MISFIRED` and `MISFIRED_GLANCES` alike. The
 item is named to each reader (`{item}`); the piece of armour is not.
 *Unlucky* and *Doomed* have no line: the rows they give speak. Then a
 weapon or a parrying item the exchange broke, by a use or by *Damage
 Weapon*, says `GIVES_WAY` to the two (ML13, ML19): the next blow is
-Unarmed. A fumble teaches nothing.
+Unarmed. A shot's *Lose Weapon* says `SNAPPED` and no `GIVES_WAY`
+(PJ-T22). A fumble teaches nothing.
 
 THE PRONE STATE (DR10, DRD7 (3); Dangerous Rooms DR-T20)
 ---------------------------------------------------------
@@ -1467,6 +1503,16 @@ INJURE_LIMB = "injure limb"
 FATED = "fated"
 CURSED = "cursed"
 
+# Core p. 131, *Ranged Weapon Fumbles*: a shot's (PJ10 (2), (3); Projectiles
+# PJ-T22). *Drop Weapon*, *Damage Weapon* and *Hit Ally* are the close
+# combat table's words.
+DISORIENTED = "disoriented"
+SNARE_WEAPON = "snare weapon"
+LOSE_WEAPON = "lose weapon"
+MISFIRE = "misfire"
+BEDEVILLED = "bedevilled"
+DAMNED = "damned"
+
 # Which table a body rolls, its `fumble_table()` (DR-T25).
 CLOSE = "close"
 NATURAL = "natural"
@@ -1493,6 +1539,18 @@ HESITATED = "$You(fumbler) $conj(hesitate, fumbler) and $conj(lose, fumbler) the
 TRIPPED = "$You(fumbler) $conj(trip, fumbler) over $pron(yourself, fumbler)."
 WRENCHED = ("$You(fumbler) $conj(wrench, fumbler) $pron(yourself, fumbler) "
             "with a wild twist.")
+# A shot's rows (PJ-T22's STOPP 0, val 6): *Disoriented*, *Snare Weapon*
+# and *Lose Weapon* to the two; *Misfire* to the room, as `HIT_SELF`, with
+# its glance. *Drop Weapon* and *Damage Weapon* say the close table's lines.
+LOST_MARK = "$You(fumbler) $conj(lose, fumbler) sight of the mark."
+SNARED = "The {item} tangles in $your(fumbler) hand."
+SNAPPED = "The cord of the {item} snaps."
+MISFIRED = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
+            "with the shot.")
+MISFIRED_GLANCES = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
+                    "with the shot, but it glances off.")
+# A blow on oneself's line, and the one said when the armour took it all.
+_GLANCES = {HIT_SELF: HIT_SELF_GLANCES, MISFIRED: MISFIRED_GLANCES}
 # A weapon or a parrying item the exchange broke (ML13, ML19), to the two.
 GIVES_WAY = "The {item} cracks and gives way."
 
@@ -1500,7 +1558,9 @@ GIVES_WAY = "The {item} cracks and gives way."
 # roll again and every roll inside *Unlucky* and *Doomed* counted. At most
 # fourteen faces in twenty are rolled again today -- a body with no pool,
 # nothing in the hand and no armour -- so a hundred misses in a row come
-# about once in 10^15 fumbles; the guard is for a die patched to one face.
+# about once in 10^15 fumbles; the ranged table rolls at most thirteen again,
+# for a shooter whose launcher the shot broke. The guard is for a die patched
+# to one face.
 FUMBLE_ROLLS = 100
 
 
@@ -1510,7 +1570,9 @@ class _Fumbled(NamedTuple):
     the action (ATTACK, PARRY or EVADE), and the item that fumbled -- the
     weapon for an attack, the parrying item for a parry, None for an
     Evade or empty hands -- and the other's parrying item when the other
-    parried this body's attack, else None (*Damage Weapon*, ML-T21).
+    parried this body's attack, else None (*Damage Weapon*, ML-T21); and
+    whether the act was a shot, which chooses the Ranged Weapon Fumbles
+    (PJ10 (2); Projectiles PJ-T22).
     """
 
     body: object
@@ -1518,6 +1580,7 @@ class _Fumbled(NamedTuple):
     action: str
     item: object
     against: object = None
+    shot: bool = False
 
 
 class FumbleRow(NamedTuple):
@@ -1691,6 +1754,56 @@ def _wrench_self(fumbled):
     return SelfBlow(location, rolled, 0, rolled)
 
 
+def _disorient(fumbled):
+    """
+    *Disoriented* (core p. 131; PJ10 (3)): the next attack put off a beat,
+    *Falter*'s form; defence does not read the hold. The load and the aim
+    are lost by the loosing itself, as at every shot (`_beat`, `disengage`;
+    PJ-T22's STOPP 0, val 2), and the fight goes on.
+    """
+    _put_off(fumbled.body, 1)
+
+
+def _snap(fumbled):
+    """
+    *Lose Weapon* (core p. 131; PJ10 (3)): the cord snaps, the launcher's
+    condition to 0 by `apply_wear`, which logs the break. Still held, not
+    usable (`gear.usable`), and `repair` mends it (GR24): no state of its
+    own.
+    """
+    fumbled.item.apply_wear(fumbled.item.condition)
+
+
+def _damage_launcher(fumbled):
+    """
+    A shot's *Damage Weapon* (core p. 131; PJ10 (3)): the launcher's own
+    dice, whatever parried the shot, to its Hit Points ignoring its Armour
+    Points, as the close table's row (PJ-T22's STOPP 0, val 3). No Damage
+    Modifier: it is the bearer's, not the item's.
+    """
+    gear.damage_weapon(fumbled.item, _weapon_damage(fumbled.item), ignore_ap=True)
+
+
+def _misfire(fumbled):
+    """
+    *Misfire* (core p. 131; PJ10 (3)): the shot's damage on the shooter --
+    the launcher's dice, and the Damage Modifier where its row says so
+    (`_adds_modifier`), never below 0 -- on a Hit Location rolled on the
+    fumble's own die, less the body's armour there. The shot was loosed, so
+    the launcher's dice whether or not it is still in the hand. No
+    manoeuvre, parry or wear. Rolled now, in the table's order; the door is
+    `exchange`'s, after the target's, handed `HOW_SHOT` (ML6; PJ-T22).
+    """
+    body = fumbled.body
+    rolled = _weapon_damage(fumbled.item)
+    if _adds_modifier(fumbled.item, True):
+        rolled += _damage_modifier(body)
+    rolled = max(0, rolled)
+    location = wounds.location_for(_fumble_die(20))
+    armour = body.armour_at(location)
+    return SelfBlow(location, rolled, armour, max(0, rolled - armour))
+
+
 FUMBLES = (
     FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
     FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
@@ -1715,13 +1828,31 @@ NATURAL_FUMBLES = (
     FumbleRow(FATED, 19, 19, 2, None, None, None, False),
     FumbleRow(CURSED, 20, 20, 3, None, None, None, False),
 )
+# Core p. 131, *Ranged Weapon Fumbles* (PJ10 (2), (3); Projectiles PJ-T22):
+# a shot's, chosen by the act. *Hit Ally* is not built -- nothing names an
+# ally, with player against player shut or open -- and is rolled again.
+RANGED_FUMBLES = (
+    FumbleRow(DISORIENTED, 1, 3, 0, _has_pool, _disorient, LOST_MARK, False),
+    FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
+    FumbleRow(SNARE_WEAPON, 7, 9, 0, _has_pool, _lose_balance, SNARED, False),
+    FumbleRow(LOSE_WEAPON, 10, 12, 0, _in_hand, _snap, SNAPPED, False),
+    FumbleRow(DAMAGE_WEAPON, 13, 14, 0, _in_hand, _damage_launcher, JARRED, False),
+    FumbleRow(HIT_ALLY, 15, 16, 0, None, None, None, False),
+    FumbleRow(MISFIRE, 17, 18, 0, _always, _misfire, MISFIRED, True),
+    FumbleRow(BEDEVILLED, 19, 19, 2, None, None, None, False),
+    FumbleRow(DAMNED, 20, 20, 3, None, None, None, False),
+)
 
 
-def _table_of(body):
+def _table_of(body, shot=False):
     """
-    The table a body rolls, by its `fumble_table()` (DR-T25), read from the
-    module now, so a test may plant a row.
+    The table a fumble rolls, read from the module now, so a test may plant
+    a row: the Ranged Weapon Fumbles for a shot, chosen by the act and not
+    by the body (PJ10 (2); PJ-T22), else the body's `fumble_table()`
+    (DR-T25).
     """
+    if shot:
+        return RANGED_FUMBLES
     which = body.fumble_table()
     if which == CLOSE:
         return FUMBLES
@@ -1740,8 +1871,8 @@ def _fumble_row(die, table=None):
 
 def _roll_fumble(fumbled):
     """
-    Roll the body's table for one fumble (ML9; DR-T25) and carry out what
-    it gives. Nothing for a body that rolls none (ML9). A row not
+    Roll the fumble's table (`_table_of`; ML9, DR-T25, PJ-T22) and carry
+    out what it gives. Nothing for a body that rolls none (ML9). A row not
     built, or one that cannot apply, is rolled again; *Unlucky* and
     *Doomed* ask for two and three rows, and a 19 or a 20 among those is
     rolled again (p. 130). Past `FUMBLE_ROLLS` dice the rest is dropped and
@@ -1751,12 +1882,12 @@ def _roll_fumble(fumbled):
         tuple: `(words, blows)` -- the words rolled and carried out, in
             order, *unlucky* and *doomed* among them; and what the rows
             carried out answered, in order: a `SelfBlow` for each *Hit
-            Ally*, whose door is the caller's (ML6), and the 1D3 for each
+            Ally* and *Misfire*, whose door is the caller's (ML6), and the 1D3 for each
             *Stumble* and *Sprawl*, whose fall is the caller's (DR-T21).
     """
     if not fumbled.body.rolls_fumble_table():
         return (), ()
-    table = _table_of(fumbled.body)
+    table = _table_of(fumbled.body, fumbled.shot)
     taken, blows = [], []
     owed, inside = 1, False
     for _ in range(FUMBLE_ROLLS):
@@ -1782,19 +1913,22 @@ def _roll_fumble(fumbled):
     return tuple(taken), tuple(blows)
 
 
-def _land(body, room, blows):
+def _land(body, room, blows, how=None):
     """
     Open the fumbler's door for each blow on itself that got through (ML-T22),
     `made` None: a fumble is no successful roll, so no Resilience test
     (OQ-WN1). Only while the body stands in the exchange's room: a death
-    moves it, and a second blow would wound a new life. Answers the blows
-    with each door's answer in `outcome`.
+    moves it, and a second blow would wound a new life. `how`, the door's
+    word, is handed only when given: `HOW_SHOT` for a shot's *Misfire*
+    (PJ-T22); a blow on oneself leaves it out, the door's *blow*. Answers
+    the blows with each door's answer in `outcome`.
     """
+    word = {} if how is None else {"how": how}
     landed = []
     for blow in blows:
         if blow.through > 0 and body.location == room:
             blow = blow._replace(outcome=body.apply_health_damage(
-                blow.through, location=blow.location, source=body, made=None))
+                blow.through, location=blow.location, source=body, made=None, **word))
         landed.append(blow)
     return tuple(landed)
 
@@ -1868,18 +2002,24 @@ class Exchange(NamedTuple):
     fell: tuple = ()
     knockback: dict | None = None
     aim_broken: bool = False
+    shot: bool = False
+
+
+# The rows whose answer is a `SelfBlow` (ML-T22, DR-T25, PJ-T22).
+_SELF_BLOWS = (HIT_ALLY, MISFIRE)
 
 
 def _sorted(words, answers):
     """
-    A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and the
-    1D3 of *Stumble* and of a creature's *Sprawl* (DR-T25), each in order,
-    read off the words, which name every row that answered.
+    A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and of
+    a shot's *Misfire* (PJ-T22), and the 1D3 of *Stumble* and of a
+    creature's *Sprawl* (DR-T25), each in order, read off the words, which
+    name every row that answered.
     """
     blows, stumbles = [], []
-    answering = [word for word in words if word in (HIT_ALLY, STUMBLE, SPRAWL)]
+    answering = [word for word in words if word in _SELF_BLOWS + (STUMBLE, SPRAWL)]
     for word, answer in zip(answering, answers):
-        (blows if word == HIT_ALLY else stumbles).append(answer)
+        (blows if word in _SELF_BLOWS else stumbles).append(answer)
     return tuple(blows), tuple(stumbles)
 
 
@@ -2248,14 +2388,13 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
     if defence == EVADE:
         _put_off(defender, 1)
     # ML9: a fumbled roll rolls the table, the attacker's first; its rows
-    # write the hold and the pool, before the door (ML6).
+    # write the hold and the pool, before the door (ML6). A fumbled shot
+    # rolls the Ranged Weapon Fumbles, chosen by the act (PJ10 (2); PJ-T22).
     attacker_fumbles = defender_fumbles = attacker_blows = defender_blows = ()
     attacker_stumbles = defender_stumbles = ()
-    # PJD18: a fumbled shot is a plain miss until the Ranged Weapon Fumbles
-    # are built (PJ-T22); the close table is a blow's.
-    if not shot and attack is not None and attack["result"] == skillcheck.FUMBLE:
+    if attack is not None and attack["result"] == skillcheck.FUMBLE:
         attacker_fumbles, answers = _roll_fumble(_Fumbled(
-            attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
+            attacker, defender, ATTACK, weapon, parry if defence == PARRY else None, shot))
         attacker_blows, attacker_stumbles = _sorted(attacker_fumbles, answers)
     if defended is not None and defended["result"] == skillcheck.FUMBLE:
         defender_fumbles, answers = _roll_fumble(
@@ -2274,8 +2413,9 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
         outcome = defender.apply_health_damage(
             through, location=location, source=attacker, made=made, how=how)
     # ML-T22: a fumbler's blow on itself, after the target's door, the
-    # attacker's first; each door may run a death's hooks (ML6).
-    attacker_blows = _land(attacker, room, attacker_blows)
+    # attacker's first; each door may run a death's hooks (ML6). A shot's
+    # *Misfire* is handed the shot's word (PJ-T22).
+    attacker_blows = _land(attacker, room, attacker_blows, HOW_SHOT if shot else None)
     defender_blows = _land(defender, room, defender_blows)
     # ML-T23: what each door answered does to its body's next blows, read
     # after every door, the target's first: no write between two doors (ML6).
@@ -2326,7 +2466,7 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
                     attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
-                    tuple(fell), knockback, aim_broken)
+                    tuple(fell), knockback, aim_broken, shot)
 
 
 # -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
@@ -3251,30 +3391,31 @@ def _lesson(body, result):
             body.msg(text)
 
 
-def _fumble_lines(room, fumbler, other, words, item, blows=()):
+def _fumble_lines(room, fumbler, other, words, item, blows=(), shot=False):
     """
     One line for each row carried out that has one (ML9), to the two
     alone unless the row changes something the room should read (ML5).
     `item` is what fumbled, named to each reader where a line asks.
-    `blows` are the fumbler's blows on itself, one for each *Hit Ally* in
-    order: the glance when the armour took it all, and no line when the
-    door's answer says the body has spoken (ML18, MLD11). The rows are
-    the fumbler's table's (DR-T25); a creature's wrench takes no armour
-    and has no glance.
+    `blows` are the fumbler's blows on itself, one for each *Hit Ally* and
+    *Misfire* in order: the glance when the armour took it all, and no
+    line when the door's answer says the body has spoken (ML18, MLD11).
+    The rows are the table `_table_of` gives the fumbler and the act
+    (DR-T25, PJ-T22); a creature's wrench takes no armour and has no
+    glance.
     """
     blows = iter(blows)
-    rows = {row.word: row for row in _table_of(fumbler)} if words else {}
+    rows = {row.word: row for row in _table_of(fumbler, shot)} if words else {}
     for word in words:
         row = rows[word]
         if row.line is None:
             continue
         line = row.line
-        if word == HIT_ALLY:
+        if word in _SELF_BLOWS:
             blow = next(blows)
             if _spoken(blow.outcome):
                 continue
-            if blow.through == 0 and line == HIT_SELF:
-                line = HIT_SELF_GLANCES
+            if blow.through == 0:
+                line = _GLANCES.get(line, line)
         others = None if row.to_room else [
             obj for obj in room.contents if obj != fumbler and obj != other]
         room.msg_contents(
@@ -3317,7 +3458,8 @@ def _say(attacker, defender, record, room):
     the fight (PJ-T20b), then `FELL` to the room for each body the
     exchange laid down (DR10 (3), DR-T21), then a line
     for each fumble row carried out, the attacker's first (ML9), then
-    `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
+    `GIVES_WAY` for an item the exchange broke (ML13, ML19) -- not after
+    a shot's *Lose Weapon*, whose line said it (PJ-T22) -- then each
     lesson to its learner: the attacker's, the defender's, each wound's
     Resilience test's (ML20, WN8). `room` is the exchange's, read before
     it: a fumbler its own blow killed stands elsewhere now (ML-T22).
@@ -3345,10 +3487,12 @@ def _say(attacker, defender, record, room):
         for body in record.fell:
             room.msg_contents(FELL, from_obj=body, mapping={"body": names.InSentence(body)})
         _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
-                      record.attacker_blows)
+                      record.attacker_blows, record.shot)
         _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry,
                       record.defender_blows)
-        _gave_way(room, attacker, defender, record.weapon)
+        # PJ-T22's STOPP 0, val 6: *Lose Weapon* has said the break.
+        if LOSE_WEAPON not in record.attacker_fumbles:
+            _gave_way(room, attacker, defender, record.weapon)
         _gave_way(room, defender, attacker, record.parry)
     _lesson(attacker, record.attacker_improved)
     _lesson(defender, record.defender_improved)

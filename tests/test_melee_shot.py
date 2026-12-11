@@ -20,8 +20,9 @@ with PJ5's three differences, and the door is told it was a shot:
 - **TestTheDamageModifier** -- added where the launcher's row says so, and
   not where a planted row does not (core p. 141).
 - **TestTheRoad** -- the manoeuvres are asked for a shot (ML4); a fumbled
-  shot is a plain miss until PJ-T22 (PJD18; PJ-T9's STOPP 0, val 2), while
-  the defender's fumbled Evade rolls its table as before.
+  shot rolls the Ranged Weapon Fumbles (PJ-T22; its rows are
+  tests/test_melee_shot_fumbles.py's), while the defender's fumbled Evade
+  rolls its table as before.
 - **TestTheDoor** -- the door is handed `shot` for a shot and `blow` for a
   blow (PJ12 (2)); a rabbit shot dead leaves a `slay` line that says `shot`.
 - **TestTheWords** -- a shot's line says *shoot* (PJD13 (1)).
@@ -230,12 +231,13 @@ class TestTheRoad(_Shot):
             self.shoot(d100=(30,), dice=(4,))
         chosen.assert_called_once()
 
-    def test_a_fumbled_shot_is_a_plain_miss(self):
+    def test_a_fumbled_shot_rolls_the_ranged_table(self):
+        # PJ-T22: no longer a plain miss (PJD18).
         self.drain(self.char2)
-        record = self.shoot(d100=(99,))
+        record = self.shoot(d100=(99,), fumble=(2,))
         self.assertEqual(record.attack["result"], skillcheck.FUMBLE)    # premise
-        self.assertEqual((record.hit, record.attacker_fumbles), (False, ()))
-        self.fumble.assert_not_called()
+        self.assertEqual((record.hit, record.attacker_fumbles),
+                         (False, (melee.DISORIENTED,)))
 
     def test_the_defenders_fumbled_evade_rolls_as_before(self):
         record = self.shoot(d100=(80, 99), fumble=(2,))

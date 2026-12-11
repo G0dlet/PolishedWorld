@@ -75,7 +75,9 @@ class TestEveryShot(_Spent):
         self.assertEqual((len(self.carried()), self.sling.condition), (9, 99))
 
     def test_a_fumble(self):
-        record = self.shoot(d100=(FUMBLE,))
+        # PJ-T22: the fumble rolls the Ranged Weapon Fumbles; *Disoriented*
+        # (face 2) touches neither the bullets nor the sling.
+        record = self.shoot(d100=(FUMBLE,), fumble=(2,))
         self.assertEqual(record.attack["result"], skillcheck.FUMBLE)    # premise
         self.assertEqual((len(self.carried()), self.sling.condition), (9, 99))
 
