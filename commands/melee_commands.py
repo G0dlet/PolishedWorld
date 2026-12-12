@@ -274,7 +274,7 @@ class CmdAttack(Command):
     blow waits until you have closed on it.
     Name another while you fight and your next blow falls on it instead.
     If you were shooting, |wattack|n puts the shot aside and you strike.
-    No hand is raised in a haven.
+    No hand is raised in a haven. See |whelp shooting|n.
     """
 
     key = "attack"
@@ -351,8 +351,7 @@ class CmdShoot(Command):
     Name another while you fight and your next shot is for it instead.
     If you were striking, |wshoot|n takes up the sling again, and
     |wattack|n puts it aside.
-    A bow has nothing to loose yet: no arrows are made.
-    No hand is raised in a haven.
+    No hand is raised in a haven. See |whelp shooting|n.
     """
 
     key = "shoot"
@@ -421,7 +420,7 @@ class CmdLoad(Command):
     thing you do is loose. It takes no time and spends nothing: the
     bullet is taken when the shot is loosed, so you need one at hand.
     In a fight each shot is readied in its turn, and |wload|n does not
-    hurry it.
+    hurry it. See |whelp shooting|n.
     """
 
     key = "load"
@@ -469,13 +468,13 @@ class CmdAim(Command):
       aim <target>
 
     Takes aim at a creature here with the sling in your hand, steadier
-    and surer for each moment you give it, up to three. Nothing is
-    loosed until you |wshoot|n it; an unready shot is readied first.
-    What you aim at does not know it until the shot; others here see
-    you take aim. Walking away spoils the aim, and a blow that gets
-    through or knocks you down throws it off: you steady it again from
-    nothing. An aim comes before a fight, never in one. No hand is
-    raised in a haven.
+    and surer for each moment you give it, until it is as steady as it
+    will get. Nothing is loosed until you |wshoot|n it; an unready shot
+    is readied first. What you aim at does not know it until the shot;
+    others here see you take aim. Walking away spoils the aim, and a
+    blow that gets through or knocks you down throws it off: you steady
+    it again from nothing. An aim comes before a fight, never in one.
+    No hand is raised in a haven. See |whelp shooting|n.
     """
 
     key = "aim"

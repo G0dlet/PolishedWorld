@@ -168,12 +168,17 @@ import time
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
 from evennia.utils import logger
 from evennia.utils.utils import iter_to_str
 
 from typeclasses.durable import DurableObject
 from world import body, combat_styles, wounds
+
+# The clothing contrib is imported inside `layer_conflict` and `_worn_rows`,
+# not here: `help shooting` reads this module while Evennia builds
+# `default_cmds`, and the contrib defines a cmdset on it at import, which
+# would stop the server from starting (Projectiles PJ-T25's STOPP 0, val 1;
+# `world/shooting_help.py`).
 
 # The tag category `spawn` writes (evennia/prototypes/prototypes.py:58),
 # spelt here so this module imports nothing from Evennia's prototype system.
@@ -478,6 +483,8 @@ def layer_conflict(char, obj):
     row = armour(obj)
     if row is None:
         return None
+    from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
+
     for worn in get_worn_clothes(char):
         if worn == obj:
             continue
@@ -504,6 +511,8 @@ def shared_locations(obj, other):
 
 def _worn_rows(char):
     """Each worn garment with an armour row, and its row."""
+    from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
+
     for worn in get_worn_clothes(char):
         row = armour(worn)
         if row is not None:
