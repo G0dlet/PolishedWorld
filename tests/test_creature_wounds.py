@@ -524,6 +524,27 @@ class TestTheDoor(_AtZero):
         rabbit.apply_health_damage(6, location="chest")
         self.assertIsNone(rabbit.apply_health_damage(3, location="chest"))
 
+    def test_the_doors_words_are_the_blows_and_the_shots(self):
+        # PJ-T1 (PJ12, PJD15 (3)): `shot` beside the three, and the door says
+        # only `blow` or `shot` (PJ-T1's STOPP 0) -- `wounds` is the alarm's
+        # and `hunt` the command's. Typed here, as the log writes them.
+        self.assertEqual((cw.HOW_SHOT, cw.DOOR_HOWS),
+                         ("shot", frozenset({"blow", "shot"})))
+
+    def test_a_word_the_door_does_not_say_raises_before_anything_is_written(self):
+        # PJ-T1's STOPP 0: as for a location (WO5), before `damage` writes;
+        # a word outside the door's would make the `slay` line lie, or fall
+        # outside the report's pair unseen (PJD16).
+        for how in ("wounds", "hunt", "shoot", ""):
+            with self.subTest(how=how):
+                rabbit = _rabbit_in(self.room1)
+                with self.assertRaises(ValueError):
+                    rabbit.apply_health_damage(6, location="chest",
+                                               source=self.char1, how=how)
+                self.assertEqual((rabbit.pk is not None, _rows(rabbit)),
+                                 (True, (False, False, False, False)))
+        self.assertEqual(_corpses(self.room1), [])
+
 
 # --- CE-T3: the state at 0 Hit Points -------------------------------------
 

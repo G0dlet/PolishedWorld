@@ -232,6 +232,18 @@ class Creature(ObjectParent, DefaultObject):
         row = gear.natural_weapon(*best) if best is not None else None
         return melee.FightingWith(None, row, None, ())
 
+    def shooting_with(self):
+        """
+        What the creature shoots with: nothing (Combat Design PJ10 (5);
+        Projectiles PJD11 (3)). A character answers its launcher by the
+        same name, so `world/melee.py` never asks which kind of body it
+        holds.
+
+        Returns:
+            None
+        """
+        return None
+
     def evade_value(self):
         """
         Evade %, the field the prototype sets (ML2; MLD8).
@@ -476,7 +488,8 @@ class Creature(ObjectParent, DefaultObject):
             return wounds.OUT_COLD
         return None
 
-    def apply_health_damage(self, amount, *, location, source=None, made=None):
+    def apply_health_damage(self, amount, *, location, source=None, made=None,
+                            how=None):
         """
         The one door for a creature's hurt, with a character's name and
         arguments (Creatures CE9; Combat Design PV2, PD1): ML's blow and
@@ -496,10 +509,16 @@ class Creature(ObjectParent, DefaultObject):
                 with no killer, and the room reads *dies*.
             made (dict or None): the attack roll's successful `skill_check`
                 dict, when the source has one.
+            how (str or None): how the hurt was dealt, which a death at
+                this door hands to `at_death` for the `slay` line:
+                `creature_wounds.HOW_BLOW` or `HOW_SHOT` (PJ12, PJD15).
+                Left out, it is a blow; only the exchange knows a shot.
 
         Raises:
-            ValueError: from `creature_wounds.damage`, before anything is
-                written -- among them a creature without CON (CE13).
+            ValueError: for a `how` outside `creature_wounds.DOOR_HOWS`
+                (PJ-T1's STOPP 0), and from `creature_wounds.damage` --
+                among them a creature without CON (CE13) -- each before
+                anything is written.
 
         Returns:
             dict or None: the door's answer -- None if nothing was written,
@@ -507,10 +526,18 @@ class Creature(ObjectParent, DefaultObject):
                 caller to read. `dies` is whether this blow kills, by the
                 rating or by the Critical Wound table (CE5, CE8).
         """
+        # PJ-T1: the word is checked before `damage` writes, as a location
+        # is (WO5), so a wrong word leaves no wound behind it.
+        how = creature_wounds.HOW_BLOW if how is None else how
+        if how not in creature_wounds.DOOR_HOWS:
+            raise ValueError(
+                f"apply_health_damage: how {how!r} is not one of "
+                f"{sorted(creature_wounds.DOOR_HOWS)}"
+            )
         outcome = creature_wounds.damage(self, amount, location, made, source=source)
         if outcome and outcome["dies"]:
             self.at_death(source if isinstance(source, DefaultObject) else None,
-                          how=creature_wounds.HOW_BLOW)
+                          how=how)
         return outcome
 
     def at_death(self, killer=None, *, how, by=None):
@@ -525,8 +552,9 @@ class Creature(ObjectParent, DefaultObject):
         Args:
             killer (Object or None): the hunter, for messaging/attribution.
             how (str): how it died, for the `slay` line: one of
-                `creature_wounds.HOW_BLOW`, `HOW_WOUNDS`, `HOW_HUNT`, told by
-                the door, the alarm and `hunt` (DR-T5). Required, so a new
+                `creature_wounds.HOW_BLOW` or `HOW_SHOT`, told by the door
+                (PJ-T1), `HOW_WOUNDS` by the alarm and `HOW_HUNT` by `hunt`
+                (DR-T5). Required, so a new
                 road to death cannot leave it out.
             by (Object or None): who struck, for the `slay` line; None means
                 the killer. The alarm passes the stored source, which may

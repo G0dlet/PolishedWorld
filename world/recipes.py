@@ -797,11 +797,14 @@ class ClubRecipe(MongooseCraftRecipe):
         _apply_quality_condition(obj)
 
 class SlingBulletRecipe(MongooseCraftRecipe):
-    """Roll a lump of clay into a sling bullet and dry it: clay's first consumer (AC2.3).
+    """Roll a lump of clay into sling bullets and dry them: clay's first consumer (AC2.3).
 
-    One lump, one bullet. AoL counts bullets in tens, but each bullet is its own
-    object here, and nothing consumes bullets in the alpha (the sling exists, but
-    there is no combat), so the batch size waits for the mechanic that uses them.
+    One lump, a batch whose number follows the craft (Projectiles PJ-T4; PJ7 (3),
+    PJD9): a bullet for every ten points of the quality the outcome stamps,
+    rounded down and never under one -- a fumble 2, a failure 5, a success 10
+    (core p. 110 counts *Sling bullets (10)*), a critical 10 and one more for
+    every hundred of the modified skill. Each bullet is its own object (PJ7 (1)),
+    and a bullet's quality is read by nothing, so the roll shows in the number.
     AC4.0 struck the stone variant (B7); the fired variant is BLOCKED: kiln.
     """
 
@@ -815,7 +818,22 @@ class SlingBulletRecipe(MongooseCraftRecipe):
     craft_duration = 20                 # a quick hand-craft; mirrors twine
     min_skill = 0                       # E.1 rung 0 (AC5.1)
 
-    # consume_policy inherits "raw" -> every attempt yields a bullet.
+    # The card says what a success gives, not the one key in the list.
+    card_output = "10x sling bullet at a success; fewer on a poor roll"
+
+    # consume_policy inherits "raw" -> every attempt yields a batch, never fewer
+    # than two (a fumble's 25), so the two lines whose verb agrees with
+    # {outputs} are plural, as the bandage's are; the others read either way.
+    tier_messages = {
+        **MongooseCraftRecipe.tier_messages,
+        "failure": "The work fights you; {outputs} come out poorly made.",
+        "fumble": "You botch the work badly — {outputs} are shoddy, barely usable.",
+    }
+
+    def _products_for(self, outcome):
+        """One bullet for every ten points of this outcome's quality, at least one."""
+        count = max(1, self._quality_for(outcome) // 10)
+        return list(self.output_prototypes) * count
 
 # --- Future garments (one-liners once their materials have a source) ---
 # class WoolTunicRecipe(MongooseCraftRecipe):   # needs a "wool" source (shearing)

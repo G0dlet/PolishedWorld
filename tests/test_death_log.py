@@ -17,7 +17,10 @@ prototype, so its species tag is the prototype's; the wolf comes at DR-T12.
   read from the gauges at their floor under `"survival"` (DRM16); a species'
   key for a creature's blow, `character` for a character's; and the reader's
   edges, `unknown` for no killer, a string read as itself, `survival` when no
-  gauge stands at its floor. A line that is not `blood` has no `after`.
+  gauge stands at its floor. A line that is not `blood` has no `after`. A
+  body's own shot, its *Misfire*, reads `character` and the line has no
+  `how`: the door takes the word and writes nothing of it, whatever the
+  word (Projectiles PJ-T1's STOPP 0; OQ-PJ7, PJD15).
 - `TestBlood` -- a death by the clock is `blood`, and `after` is always there:
   the rabbit that made the wound, or None when no source is kept (DRM17).
 - `TestOneLineWhereItFell` -- one line for one death, none for a second call
@@ -77,12 +80,12 @@ class _Deaths(ActivityLogMixin, _Clock):
         with mock.patch(WEATHER):
             survival_ticker._deplete_character(self.char1)
 
-    def hit(self, amount, location, source, roll=WIN):
+    def hit(self, amount, location, source, roll=WIN, **door):
         """The door, with an object as the source and the die fixed."""
         with mock.patch(ROLL, return_value=roll), mock.patch.object(self.char1, "msg"):
             return self.char1.apply_health_damage(
                 amount, location=location, source=source,
-                made=None if location == wounds.ALL else MADE)
+                made=None if location == wounds.ALL else MADE, **door)
 
 
 class TestTheCause(_Deaths):
@@ -118,6 +121,19 @@ class TestTheCause(_Deaths):
     def test_a_characters_blow_reads_character(self):
         self.hit(8, wounds.ALL, self.char2)
         self.assertEqual(self.the_death()["cause"], "character")
+
+    def test_a_misfire_reads_character_and_writes_no_how(self):
+        # OQ-PJ7: the one shot that can kill a character is its own, and
+        # the line reads as a fumbled blow on oneself does (`melee._land`).
+        self.hit(8, wounds.ALL, self.char1, how="shot")
+        entry = self.the_death()
+        self.assertEqual((entry["cause"], "how" in entry), ("character", False))
+
+    def test_a_word_the_door_does_not_know_is_taken_and_not_written(self):
+        # The character imports none of the creature's words (PJD15).
+        self.hit(8, wounds.ALL, self.char2, how="shoot")
+        entry = self.the_death()
+        self.assertEqual((entry["cause"], "how" in entry), ("character", False))
 
     def test_no_killer_reads_unknown(self):
         self.char1.at_character_death()

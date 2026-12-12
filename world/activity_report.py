@@ -13,7 +13,9 @@ only), copper paid by ``work`` per actor and per task, skill-improvement ticks
 per skill, a census of the kinds seen against ``KINDS``, and three views of
 the dangerous rooms (DR13; DRD10 (4)): ``death`` lines per room and cause,
 ``slay`` lines per species and how, and the pair for each species -- players
-killed against creatures slain in a fight, OQ-DR3's question.
+killed against creatures slain in a fight, OQ-DR3's question -- and what was
+crafted, per recipe (Projectiles PJD16 (3)): the crafts and the products of
+each, from the ``craft`` lines.
 
 Design notes:
 
@@ -42,7 +44,17 @@ Design notes:
   species is a non-empty string outside ``NOT_SPECIES`` -- a copy of the
   words ``typeclasses.characters._cause_of`` gives that name no species, for
   the reason ``KINDS`` is a copy -- so a new cause shows as its own row. The
-  pair lists a species with a count on either side.
+  pair lists a species with a count on either side. ``PAIR_HOW`` is a copy
+  too, of the door's words and the alarm's (``creature_wounds.DOOR_HOWS``
+  and ``HOW_WOUNDS``), held by its test since PJ-T2: a shot is slain in a
+  fight (PJD16 (1)).
+* **Crafted, by recipe (PJ-T2's STOPP 0).** Every ``craft`` line is a craft,
+  product or not: every rolled craft spends its inputs (``crafting_base``'s
+  ``_should_consume``), so the crafts of a recipe are its inputs spent, and
+  the products are the length of ``product`` when it is a list -- anything
+  else is a craft with no products, never a string's length. It counts what
+  was made, not what was used, and its heading says so. Totals over the
+  file, not per month: OQ-PJ5 asks of the whole alpha.
 * Standard library only, plain text to stdout.
 """
 
@@ -81,8 +93,11 @@ NOT_SPECIES = frozenset(
 )
 BLOOD = "blood"
 
-# The `slay` lines that count as a creature slain in a fight, in the pair.
-PAIR_HOW = frozenset({"blow", "wounds"})
+# The `slay` lines that count as a creature slain in a fight, in the pair: a
+# copy of world.creature_wounds.DOOR_HOWS | {HOW_WOUNDS} -- the door's blow and
+# shot, and the alarm's wounds -- held by tests/test_activity_report.py
+# (Projectiles PJ-T2). `hunt` stays out: a hunt is no fight.
+PAIR_HOW = frozenset({"blow", "shot", "wounds"})
 
 
 def _is_int(value):
@@ -238,7 +253,8 @@ def aggregate(lines):
         lines), ``malformed``, ``kinds``, ``months``, ``prices``, ``trades``,
         ``work``, ``improve``, ``deaths`` (room -> cause -> count),
         ``slain`` (species -> how -> count), ``pair`` (species ->
-        ``{"killed", "slain"}``) and ``census``.
+        ``{"killed", "slain"}``), ``crafted`` (recipe -> ``{"crafts",
+        "products"}``) and ``census``.
     """
     total = 0
     malformed = 0
@@ -253,6 +269,7 @@ def aggregate(lines):
     slain = defaultdict(Counter)
     killed = Counter()
     slain_in_fight = Counter()
+    crafted = defaultdict(lambda: {"crafts": 0, "products": 0})
 
     for raw in lines:
         if not raw.strip():
@@ -280,6 +297,12 @@ def aggregate(lines):
             if _is_int(copper):
                 work_actor[_actor_label(entry.get("actor"))] += copper
                 work_task[str(entry.get("task"))] += copper
+        elif kind == "craft":
+            row = crafted[str(entry.get("recipe"))]
+            row["crafts"] += 1
+            product = entry.get("product")
+            if isinstance(product, list):
+                row["products"] += len(product)
         elif kind == "improve":
             row = improve[str(entry.get("skill"))]
             row["ticks"] += 1
@@ -324,6 +347,7 @@ def aggregate(lines):
             species: {"killed": killed[species], "slain": slain_in_fight[species]}
             for species in sorted(set(killed) | set(slain_in_fight))
         },
+        "crafted": {recipe: dict(crafted[recipe]) for recipe in sorted(crafted)},
         "census": {
             "seen": sorted(seen & KINDS),
             "missing": sorted(KINDS - seen),
@@ -389,6 +413,13 @@ def render(agg, source=""):
         out.append("  (none)")
     for skill, row in agg["improve"].items():
         out.append(f"  {skill:<20} ticks {row['ticks']}  xp {row['xp']}")
+
+    out.append("")
+    out.append("crafted (per recipe: crafts · products made, not what was used)")
+    if not agg["crafted"]:
+        out.append("  (none)")
+    for recipe, row in agg["crafted"].items():
+        out.append(f"  {recipe:<20} crafts {row['crafts']} · products {row['products']}")
 
     out.append("")
     out.append("deaths (per room and cause)")

@@ -34,6 +34,15 @@ in two rooms, so a count by actor shows (DRM26); two of the wolf's three
 deaths are by the clock, ``blood`` with ``after`` (DRM27); two of the rabbit's
 three are hunts (DRM28). Choices at DR-T6's STOPP 0 (2026-12-05).
 
+Projectiles PJ-T2 (PJ12, PJD16; choices at its STOPP 0, 2026-12-09):
+``TestPair`` reads a wolf shot dead as slain in a fight, the task's red;
+``TestPairHowPinned`` holds ``PAIR_HOW`` to the door's words and the
+alarm's, ``creature_wounds.DOOR_HOWS | {HOW_WOUNDS}``, as ``KINDS`` and
+``NOT_SPECIES`` are held; ``TestCrafted`` reads ``CRAFT_LINES``, crafts and
+products per recipe, a craft with no product still a craft, and odd fields
+counted as crafts with no products -- ``"sling bullet"`` as a string is no
+twelve products. PJM5-PJM9 name the class that kills each.
+
 Mutations LM-R1-R7 (STOPP 0, 2026-11-01) and LM-R8 (STOPP 1, 2026-11-02) name
 the class that kills each.
 """
@@ -155,6 +164,20 @@ DR_LINES = [
     _slay(RABBIT, "#2", "rabbit", BO, "hunt"),
     _slay(RABBIT, "#2", "rabbit", BO, "blow"),
     _slay(["#62", "thing"], "#2", "unknown", ANN, "blow"),
+]
+
+
+def _craft(actor, recipe, product, **fields):
+    """A ``craft`` line as ``crafting_base`` writes it (L2.2); odd fields by hand."""
+    return _line("craft", actor, M1, recipe=recipe, consumed=["lump of clay"],
+                 product=product, quality=50, tier="success", duration=20, **fields)
+
+
+CRAFT_LINES = [
+    _craft(ANN, "sling bullet", ["sling bullet"] * 10),
+    _craft(BO, "sling bullet", ["sling bullet"] * 5),
+    _craft(ANN, "leather hood", ["leather hood"]),
+    _craft(BO, "leather hood", []),                  # failed: a craft, no product
 ]
 
 
@@ -321,6 +344,7 @@ class TestEmptyFile(_FileTest):
         self.assertEqual(agg["work"], {"by_actor": {}, "by_task": {}})
         self.assertEqual(agg["improve"], {})
         self.assertEqual((agg["deaths"], agg["slain"], agg["pair"]), ({}, {}, {}))
+        self.assertEqual(agg["crafted"], {})
         self.assertEqual(agg["census"]["missing"], sorted(activity_report.KINDS))
 
     def test_render_does_not_raise(self):
@@ -423,6 +447,13 @@ class TestPair(_FileTest):
     def test_a_hunt_is_not_a_fight(self):
         self.assertEqual(self.agg["pair"]["rabbit"]["slain"], 1)
 
+    def test_a_shot_is_slain_in_a_fight(self):
+        # PJ-T2's red (PJD16 (1)): before it, a wolf shot dead read *slain 0*.
+        agg = activity_report.aggregate(DR_LINES + [_slay(WOLF, DEN, "wolf", ANN, "shot")])
+        self.assertEqual((agg["pair"]["wolf"], agg["slain"]["wolf"]),
+                         ({"killed": 3, "slain": 3},
+                          {"blow": 1, "shot": 1, "wounds": 1}))
+
     def test_an_unbeaten_species_has_its_row(self):
         agg = activity_report.aggregate([_death(ANN, DEN, "wolf")])
         self.assertEqual(agg["pair"], {"wolf": {"killed": 1, "slain": 0}})
@@ -495,6 +526,62 @@ class TestOddFields(TestCase):
         self.assertEqual(json.loads(json.dumps(agg)), agg)
 
 
+class TestCrafted(_FileTest):
+    """
+    Crafts and products per recipe (PJD16 (3)). Pressured by PJM7 (products
+    counted as crafts), PJM8 (a craft with no product not counted) and PJM9
+    (an odd field raising).
+    """
+
+    LINES = CRAFT_LINES
+
+    def test_crafts_and_products_per_recipe(self):
+        self.assertEqual(
+            self.agg["crafted"],
+            {
+                "leather hood": {"crafts": 2, "products": 1},
+                "sling bullet": {"crafts": 2, "products": 15},
+            },
+        )
+
+    def test_the_first_fixture(self):
+        agg = activity_report.aggregate(FIXTURE)
+        self.assertEqual(
+            agg["crafted"],
+            {"iron knife": {"crafts": 1, "products": 1},
+             "leather hood": {"crafts": 1, "products": 1}},
+        )
+
+    def test_odd_fields_are_crafts_with_no_products(self):
+        no_product = json.loads(_craft(ANN, "sling bullet", []))
+        del no_product["product"]
+        no_recipe = json.loads(_craft(ANN, "x", ["sling bullet"]))
+        del no_recipe["recipe"]
+        lines = [
+            _craft(ANN, "sling bullet", "sling bullet"),   # a string: not twelve
+            _craft(ANN, "sling bullet", None),
+            _craft(ANN, "sling bullet", {"sling bullet": 10}),
+            json.dumps(no_product),
+            json.dumps(no_recipe),
+        ]
+        agg = activity_report.aggregate(lines)
+        self.assertEqual(agg["malformed"], 0)
+        self.assertEqual(
+            agg["crafted"],
+            {"None": {"crafts": 1, "products": 1},
+             "sling bullet": {"crafts": 4, "products": 0}},
+        )
+
+    def test_text(self):
+        text = activity_report.render(self.agg, "craft.jsonl")
+        self.assertIn("crafted (per recipe: crafts · products made, not what was used)", text)
+        self.assertIn(f"  {'sling bullet':<20} crafts 2 · products 15", text)
+        self.assertIn(f"  {'leather hood':<20} crafts 2 · products 1", text)
+
+    def test_aggregates_are_json(self):
+        self.assertEqual(json.loads(json.dumps(self.agg)), self.agg)
+
+
 class TestOldFile(_FileTest):
     """A file with neither kind: every section as before, the three new ones empty."""
 
@@ -509,7 +596,9 @@ class TestOldFile(_FileTest):
         order = [
             "per kind", "per game-month",
             "price list (copper; one item against coin only)",
-            "work (copper paid)", "improve (ticks per skill)", *self.NEW,
+            "work (copper paid)", "improve (ticks per skill)",
+            "crafted (per recipe: crafts · products made, not what was used)",
+            *self.NEW,
         ]
         indices = [lines.index(header) for header in order]
         self.assertEqual(indices, sorted(indices))
@@ -542,6 +631,20 @@ class TestNotSpeciesPinned(EvenniaTest):
         answers.add(_cause_of(None, self.char1))
         answers.add(_cause_of(self.char1, self.char1))
         self.assertEqual(answers, activity_report.NOT_SPECIES)
+
+
+class TestPairHowPinned(TestCase):
+    """
+    The report's ``PAIR_HOW`` is the door's words and the alarm's (PJ-T2's
+    STOPP 0): a new word the door is given fails here before it falls
+    outside the pair unseen (PJD16). Pressured by PJM5 and PJM6.
+    """
+
+    def test_copy_matches_the_creatures_words(self):
+        from world import creature_wounds  # Django is configured under `evennia test`
+
+        self.assertEqual(activity_report.PAIR_HOW,
+                         creature_wounds.DOOR_HOWS | {creature_wounds.HOW_WOUNDS})
 
 
 class TestKindsPinned(TestCase):

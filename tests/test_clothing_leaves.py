@@ -30,11 +30,10 @@ expressions the in-game protocol uses.
 from unittest import mock
 
 from evennia import create_object
-from evennia.commands.default.general import CmdDrop, CmdGive
 from evennia.contrib.game_systems.clothing.clothing import CmdRemove, get_worn_clothes
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
-from commands.inventory_commands import CmdGet, CmdPut
+from commands.inventory_commands import CmdDrop, CmdGet, CmdGive, CmdPut
 from tests.test_activity_log import ActivityLogMixin
 from tests.test_barter_currency import TradeFixtureMixin
 from tests.test_currency import LedgerIsolationMixin

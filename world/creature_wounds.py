@@ -124,10 +124,17 @@ OUT = "out"             # senseless with Hit Points left; `due` is its waking
 
 # How a creature died, as `Creature.at_death` is told by its three callers and
 # a `slay` line names it (Dangerous Rooms DR-T5; DR13, DRD10 (3)): the door's
-# blow, this module's alarm, `hunt`. The log's words, read by the report.
+# blow or shot (Projectiles PJ-T1; PJ12, PJD15), this module's alarm, `hunt`.
+# The log's words, read by the report.
 HOW_BLOW = "blow"
 HOW_WOUNDS = "wounds"
 HOW_HUNT = "hunt"
+HOW_SHOT = "shot"
+
+# The words the door may be told (PJ-T1's STOPP 0): the blow's and the shot's.
+# `wounds` is the alarm's and `hunt` the command's; the door saying either
+# would make the `slay` line lie.
+DOOR_HOWS = frozenset({HOW_BLOW, HOW_SHOT})
 
 # The room's line when the test is lost (CE12; Tone Guide §5): what someone
 # there sees and hears, not the game's word. The death has its own line in

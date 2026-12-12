@@ -9,7 +9,10 @@ layer and Hit Location (GR-T4; AR3, GR6) -- and for the Armour Points a
 body has on each location and carries in all, which Strike Rank reads
 (GR-T5; AR1, AR4, GR18; core pp. 13, 95) -- and for the stamp of a fight
 (GR-T6; GR20), which the garment wear tick reads (tests/test_garment_wear.py)
--- and for the piece of armour a fumble takes off (Close Combat ML-T21).
+-- and for the piece of armour a fumble takes off (Close Combat ML-T21)
+-- and for a launcher's ammunition and its two words, three fields more on
+every row (Projectiles PJ-T3; PJD8 (1), PJD13 (1)); the ammunition's own
+table and readers are tests/test_gear_ammunition.py.
 
 Every expected row is typed here by hand from the decomposition's §3, not
 read from the module, so a row that drifts from the book fails by its cell.
@@ -35,27 +38,35 @@ from world import recipes, sdesc, thermal
 WEAPON_FIELDS = (
     "weapon_type", "hand", "damage", "str_min", "dex_min", "size", "reach",
     "manoeuvres", "ap", "hp", "damage_modifier", "range_m", "load",
-    "parries_ranged",
+    "parries_ranged", "ammunition", "verb", "noun",
 )
 
 # §3, in WEAPON_FIELDS order.
 EIGHT = {
     "club": ("bludgeon", "1H", "1D6", 7, None, "M", "S",
-             ("stun_location",), 4, 4, None, None, None, False),
+             ("stun_location",), 4, 4, None, None, None, False,
+             None, None, None),
     "quarterstaff": ("bludgeon", "2H", "1D8", 7, 7, "M", "L",
-                     ("stun_location",), 4, 8, None, None, None, False),
+                     ("stun_location",), 4, 8, None, None, None, False,
+                     None, None, None),
     "spear": ("spear", "1H", "1D8+1", 5, 5, "M", "L",
-              ("impale",), 4, 5, None, None, None, False),
+              ("impale",), 4, 5, None, None, None, False,
+              None, None, None),
     "stone_knife": ("knife", "1H", "1D3", None, None, "S", "S",
-                    ("bleed", "impale"), 5, 4, None, None, None, False),
+                    ("bleed", "impale"), 5, 4, None, None, None, False,
+                    None, None, None),
     "stone_axe": ("axe", "1H", "1D6", None, 9, "S", "S",
-                  ("bleed",), 3, 6, None, None, None, False),
+                  ("bleed",), 3, 6, None, None, None, False,
+                  None, None, None),
     "target_shield": ("shield", "1H", "1D6", 9, None, "L", "S",
-                      ("impale",), 4, 12, None, None, None, True),
+                      ("impale",), 4, 12, None, None, None, True,
+                      None, None, None),
     "bow": ("bow", "2H", "1D6", 9, 11, "L", None,
-            ("impale",), 4, 4, True, 80, 1, False),
+            ("impale",), 4, 4, True, 80, 1, False,
+            "arrow", "shoot", "shot"),
     "sling": ("sling", "1H", "1D8", None, 11, "L", None,
-              ("stun_location",), 1, 2, True, 200, 1, False),
+              ("stun_location",), 1, 2, True, 200, 1, False,
+              "bullet", "shoot", "shot"),
 }
 
 # §3: (ap, locations, layer, material).
@@ -233,14 +244,16 @@ class TestTheCensus(TestCase):
         }
 
     def test_every_row_is_a_prototype(self):
-        rows = set(gear.WEAPONS) | set(gear.ARMOUR)
+        rows = set(gear.WEAPONS) | set(gear.ARMOUR) | set(gear.AMMUNITION)
         self.assertEqual(rows - self._module_prototype_keys(), NOT_YET_MADE)
 
     def test_no_table_shares_a_key(self):
         self.assertEqual(set(gear.WEAPONS) & set(gear.ARMOUR), set())
+        self.assertEqual(set(gear.AMMUNITION) & set(gear.WEAPONS), set())
+        self.assertEqual(set(gear.AMMUNITION) & set(gear.ARMOUR), set())
 
     def test_every_key_is_lower_case(self):
-        for key in list(gear.WEAPONS) + list(gear.ARMOUR):
+        for key in list(gear.WEAPONS) + list(gear.ARMOUR) + list(gear.AMMUNITION):
             with self.subTest(key=key):
                 self.assertEqual(key, key.lower())
 

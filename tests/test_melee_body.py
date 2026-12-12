@@ -8,6 +8,10 @@ one class per question:
 
 - **TestTheSameQuestions** -- the eight names stand in each class's own
   `vars()`, not inherited from somewhere that answers for both.
+- **TestTheSameDoor** -- the door, `apply_health_damage`, stands in each
+  class's own `vars()` with one signature: names, kinds and defaults, so a
+  word given to one body's door is given to the other's (Projectiles PJ-T1;
+  PJD15 (6)). Green before PJ-T1 too; PJM3 is its red.
 - **TestArmourAt** -- a creature's natural armour at every location; a
   location the body does not have fails on both; a character's goes to
   `gear.armour_at`.
@@ -31,6 +35,7 @@ Red before green: against `4f43e12` the readers do not exist.
     evennia test --settings settings.py tests.test_melee_body
 """
 
+import inspect
 from unittest import mock
 
 from evennia.prototypes.spawner import spawn
@@ -84,6 +89,24 @@ class TestTheSameQuestions(_Bodies):
              for kind in (Character, Creature)},
             {"Character": [], "Creature": []},
         )
+
+
+class TestTheSameDoor(_Bodies):
+    def test_both_classes_open_the_door_themselves_with_one_signature(self):
+        self.assertEqual(
+            [kind.__name__ for kind in (Character, Creature)
+             if "apply_health_damage" not in vars(kind)],
+            [],
+        )
+        self.assertEqual(inspect.signature(Character.apply_health_damage),
+                         inspect.signature(Creature.apply_health_damage))
+
+    def test_the_word_is_keyword_only_and_left_out(self):
+        # PJD15 (1), (2): `how`, keyword-only, None on both -- a default of
+        # `HOW_BLOW` would have the character import the creature's words.
+        word = inspect.signature(Creature.apply_health_damage).parameters["how"]
+        self.assertEqual((word.kind, word.default),
+                         (inspect.Parameter.KEYWORD_ONLY, None))
 
 
 class TestArmourAt(_Bodies):

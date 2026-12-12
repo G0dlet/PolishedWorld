@@ -25,12 +25,13 @@ WHAT IS WORTH TESTING HERE
 6. **The data is sound before it is built**: unique seed_ids, every node
    prototype resolves, every room carries its desc, is_indoor,
    thermal_regime and is_haven (the flag written on the haven alone, HV-T1),
-   and spawn_wait (written only where the seed gives one, DR-T3),
+   and spawn_wait (written only where the seed gives one, DR-T3) and
+   start_distance (likewise, Projectiles PJ-T7; read in tests/test_distance.py),
    every exit joins the rooms it names, every room can be
    reached from Limbo and every passage leads back, and a missing
    Limbo stops the seeder before it creates anything.
 7. **Scrolls are placed once** (Launch Minimum L3.3): the first run places
-   fifteen stamped scrolls in the temple; a scroll that was learned is not put
+   twenty stamped scrolls in the temple; a scroll that was learned is not put
    back by `seed_world()` (the ledger), nor is one that exists without a ledger
    entry (find_seeded); `reseed_scroll()` adds exactly one, spawns nothing
    while the seeded scroll exists anywhere, and refuses a recipe with no row.
@@ -229,6 +230,12 @@ class TestSeedData(SeedingBase):
                 self.assertIs(bool(room.attributes.has("spawn_wait")),
                               bool(spec["spawn_wait"]))
                 self.assertEqual(room.attributes.get("spawn_wait"), spec["spawn_wait"])
+                # Written where the seed gives a start alone (PJD5 (2)): a
+                # room without one begins open (world/distance.py).
+                self.assertIs(bool(room.attributes.has("start_distance")),
+                              bool(spec["start_distance"]))
+                self.assertEqual(room.attributes.get("start_distance"),
+                                 spec["start_distance"])
         # What is_indoor is for: the temple is temperate whatever the season.
         self.assertEqual(thermal_regime(find_seeded("alpha.room.temple")), "temperate")
 
@@ -521,7 +528,7 @@ class TestScrollSeed(EvenniaCommandTest):
     def seed(self):
         return seed_world(limbo=self.room1)
 
-    def test_first_run_places_nineteen_stamped_scrolls_in_the_temple(self):
+    def test_first_run_places_twenty_stamped_scrolls_in_the_temple(self):
         summary = self.seed()
         self.assertEqual(summary["scrolls"], {"created": 20, "skipped": 0})
         self.assertEqual(scroll_count(), 20)

@@ -298,8 +298,11 @@ def render_recipe_detail(cls, extra_lines=None):
     # A key that repeats is counted in the Needs line's form ("2x bandage";
     # Healing HL-T5, the first recipe with two of one product). A key that
     # appears once is shown as before.
+    # A recipe whose number follows the roll says so itself (card_output,
+    # Projectiles PJ-T4): counting its list would show one sling bullet where
+    # a success gives ten.
     outputs = list(getattr(cls, "output_prototypes", []) or [])
-    produced = ", ".join(
+    produced = getattr(cls, "card_output", None) or ", ".join(
         (f"{qty}x " if qty > 1 else "") + key.replace("_", " ")
         for key, qty in Counter(outputs).items()
     ) if outputs else "something"

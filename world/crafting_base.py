@@ -27,7 +27,8 @@ module itself, the imported base is not registered as a phantom recipe.
 Concrete recipes (world/recipes.py) subclass this and set:
     name              - unique recipe name (used by the `craft` command)
     consumable_tags   - ingredient tag-keys (crafting_material category), repeated per count
-    output_prototypes - prototype_key(s) to spawn on a craft
+    output_prototypes - prototype_key(s) to spawn on a craft, as _products_for
+                        answers them (its default: this list on every tier)
     tool_tag          - OPTIONAL tool tag-key (crafting_tool category) for a bonus; None = none
     craft_duration    - realtime seconds a craft takes: the `craft` command waits
                         this long before the craft resolves (override as needed)
@@ -133,6 +134,11 @@ class MongooseCraftRecipe(CraftingRecipe):
     # We allow extra/optional tools through validation so an optional tool can be
     # supplied without the contrib rejecting it as an unexpected input.
     exact_tools = False
+
+    # The recipe card's Output line, when the products are not simply
+    # output_prototypes (world/knowledge.render_recipe_detail). None: the card
+    # counts the list. Set by a recipe that overrides _products_for.
+    card_output = None
 
     # Tool-wear sink (Component D). A completed craft nicks the used tool's
     # condition by this much (Task D.1). Overridable per recipe; a fumble-scaled
@@ -275,6 +281,25 @@ class MongooseCraftRecipe(CraftingRecipe):
     def _should_consume(self, tier):
         """Whether the validated consumables are deleted (always, for our policies)."""
         return True
+
+    def _products_for(self, outcome):
+        """The prototype keys a craft spawns for this outcome (Projectiles PJ-T4).
+
+        Asked only once `_should_produce` has let the tier through, so it
+        answers how many and what, never whether. The default is the recipe's
+        `output_prototypes` as written, on every tier: a recipe that does not
+        override this is unchanged (the bandage still gives two). A recipe
+        whose number follows the outcome overrides it -- the sling bullet,
+        whose quality is read by nothing, so the roll shows in the count
+        (PJ7 (3), PJD9).
+
+        Args:
+            outcome (dict): the skill_check result do_craft rolled.
+
+        Returns:
+            list: prototype keys, in spawn order; a new list each call.
+        """
+        return list(self.output_prototypes)
 
     def _finalize_item(self, obj, outcome):
         """Hook for item-specific quality effects on a freshly crafted object.
@@ -432,7 +457,7 @@ class MongooseCraftRecipe(CraftingRecipe):
             return None  # non-raw policies: failure/fumble yield nothing
 
         quality = self._quality_for(outcome)
-        result = spawn(*self.output_prototypes)
+        result = spawn(*self._products_for(outcome))
         for obj in result:
             obj.db.quality = quality
             obj.db.crafted_by = self.crafter.key

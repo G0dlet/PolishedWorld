@@ -12,6 +12,8 @@ discovery (`test*.py`) never finds them, and no census reads this folder.
 | `probe_dr1.py` | The game's own `melee.exchange`, `_defence`, pool, hold and `_may_attack`, driven by a loop that mirrors `_beat`; the wolf as an attacker is patched in. | `PROBE_N=150 evennia test --settings settings.py tools.sim.probe_dr1.TestRows.test_22_shield_guarded` | Dangerous Rooms Decomposition DRD4, §4 (2026-12-05, read at `0cd13d6`) |
 | `archer_sim.py` | An archer and a wolf a number of steps away; a shield-bearer who holds the wolf and an archer beside it; the same pair with the archer aiming; the bullets a fight takes; and an archer alone with a shield in her other hand. Reads `wolf_sim.py` beside it. **Not the game's code,** and nothing of PJ was built when it ran. | `python3 -I tools/sim/archer_sim.py . [alone\|party\|aim\|spent\|shield]` | Combat Design PJ3, PJ4, PJ8, PJ9 (2026-12-08, read at `d61717c`); `shield`: Projectiles Decomposition PJD11, §4 (2026-12-09, read at `6cccdcf`) |
 | `probe_pj_stack.py` | The game's own `get`, `put` and `inventory`, and Evennia's `drop` and `give`, with twenty identical sling bullets: which of them count. The loop that spawns and the prints are the probe's. | `evennia test --settings settings.py tools.sim.probe_pj_stack` | Projectiles Decomposition PJD10, §4 (2026-12-09, read at `6cccdcf`); run again at PJ-T5 and PJ-T6, where its answers change |
+| `probe_pj_edge.py` | The game's own exits and every hook they run, `shoot`, the beat, the distance, the warning, `creature_turn.left`, `_pursue` and the walk home, the wolf's prototype; every delayed call the game sets runs from a queue, in the order of its time, on a clock the probe moves. The area, the player's reaction and her body are the probe's; `load` is typed, the game's own since PJ-T19, and each row counts its refusals. | `PROBE_N=200 evennia test --settings settings.py tools.sim.probe_pj_edge.TestRunningInside` (and `TestStepInLooseStepOut`, `TestTheHold`) | Projectiles Decomposition PJ-T18, OQ-PJ4 (2026-12-10, read at `070bbcc`); PJ-T19 (2026-12-11) |
+| `probe_pj_shield.py` | A slinger alone a step from the wolf, with no shield and with a target shield in her other hand, on *guarded* and *aggressive*: `archer_sim.py`'s `shield` row asked of the game. `probe_pj_edge.py`'s area, queue and clock; the fight run to its first end on the game's own code, fumbles, p. 141, wear and wounds included. The body is the model's archer's and the probe's. | `PROBE_N=1000 evennia test --settings settings.py tools.sim.probe_pj_shield.TestGuarded` (and `TestAggressive`) | Projectiles Decomposition PJD11, PJ-T24, OQ-PJ6 (2026-12-11, read at `97b7412`) |
 
 ## Reading a figure from here
 
@@ -27,11 +29,13 @@ discovery (`test*.py`) never finds them, and no census reads this folder.
   it is expected to break as the fight changes, and is mended only when
   someone wants its figures again. `wolf_sim.py` and `party.py` need only the
   two dice modules.
-- **Each docstring says what is modelled and what is left out.** None of the
-  four has Hero Points; the models have no fumble tables, wear or spear; the
+- **Each docstring says what is modelled and what is left out.** None of them
+  has Hero Points; the models have no fumble tables, wear or spear; the
   probe has no leap, prone state or pursuit; `archer_sim.py` has no pursuit,
   no term of core p. 141 and one archer; `probe_pj_stack.py` has no fight at
-  all.
+  all; `probe_pj_edge.py` has one player, no aim and no term of p. 141;
+  `probe_pj_shield.py` has one player, no aim and no armour, and reads a
+  fight only to its first end.
 
 ## Adding one
 

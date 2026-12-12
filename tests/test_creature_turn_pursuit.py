@@ -16,9 +16,19 @@ Design DR3, DR6 (3), DR7 (1)-(4), SR3, HV7, ML6 (3), DRD3, DRD8 (2)):
 - **TestTheSecondRead** -- at the call everything is read again: the prey
   gone on, or back, the room beyond become a haven, the wolf fallen, or
   felled by a free blow on its way out, each leaves it where it was.
-- **TestTheEdge** -- past the range the wolf stops: its fight ends at the
-  next beat, the room told, and the look sets its walk home, which takes it
-  home after its wait.
+- **TestTheDistanceOnArrival** -- the rooms open (Projectiles PJ-T16,
+  PJ6 (2)): the wolf that arrives stands close to the prey it followed and
+  at the room's start to a second body waiting there; a wolf that stays --
+  felled on its way out, or the prey gone on or back -- has no row
+  written; and the prey that walks on from the wolf arrived close is bitten
+  free (PJ6 (4), PJ-T15).
+- **TestTheEdge** -- past the range the wolf goes home at once
+  (Projectiles PJ-T17, PJ6 (3)): as char1 steps on out of the range its
+  fight is given up, nothing said, and its slot holds the walk home with no
+  wait, which takes it home in one move; a wolf at home that finds nobody
+  sets no walk. Until PJ-T17 its fight ended at the next beat and the look
+  set the walk with `HOME_WAIT`. The task's other rows are in
+  tests/test_creature_turn_edge.py.
 - **TestTheHook** -- `Room.at_object_leave` asks for a body and hands the
   exit; a fault is logged and the walk is made.
 
@@ -31,7 +41,10 @@ miss.
 
 Red before green: against `d13e93b` the prey walks out, the wolf's call
 falls due, and it is still in room1 -- the task's red; the module's new
-names are missing.
+names are missing. PJ-T16's, against `4615103` with the tests alone: the
+wolf follows char1 into an open room2 and stands open to her. PJ-T17's,
+against `3714add` with the tests alone: char1 steps on out of the range
+and the wolf's slot still holds its fight.
 
     evennia test --settings settings.py tests.test_creature_turn_pursuit
 """
@@ -42,7 +55,7 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from world import creature_turn, melee, timed_actions
+from world import creature_turn, distance, melee, timed_actions
 from tests.test_creature_turn_attack import _Attack, _quiet
 from tests.test_creature_turn_flight import TRACE
 from tests.test_creature_turn_look import OBJECT, SPAWN_FLAG
@@ -291,39 +304,108 @@ class TestTheSecondRead(_Pursuit):
         self.assertEqual(self.looks(self.room1), looks)
 
 
+class TestTheDistanceOnArrival(_Pursuit):
+    """
+    Rooms 1-3 open; char1 has walked out into room2, and char2 waits there
+    (PJ-T16, PJ6 (2)).
+    """
+
+    def setUp(self):
+        super().setUp()
+        # `tests.test_melee_step._open`'s two lines: that module reaches this
+        # one through `tests.test_melee_prone`, so it cannot be imported here.
+        for room in (self.room1, self.room2, self.room3):
+            room.attributes.remove(distance.ATTRIBUTE)
+        self.char2.location = self.room2
+        self.walk_out()
+
+    def no_row(self, *rooms):
+        """No room holds a row for the wolf and char1."""
+        key = frozenset((self.wolf.id, self.char1.id))
+        for room in rooms:
+            table = getattr(room.ndb, distance._TABLE, None) or {}
+            self.assertNotIn(key, table)
+
+    def test_the_tasks_red_the_wolf_arrives_close_to_its_prey(self):
+        self.assertEqual(distance.between(self.wolf, self.char1),
+                         None)                                  # premise: two rooms
+        self.fire_pursuit()
+        self.assertIs(self.wolf.location, self.room2)           # premise
+        self.assertEqual(distance.start(self.room2), distance.OPEN)  # premise
+        self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
+
+    def test_and_at_the_rooms_start_to_a_second_body(self):
+        self.fire_pursuit()
+        self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
+        self.assertEqual(distance.between(self.char1, self.char2), distance.OPEN)
+
+    def test_close_to_the_prey_it_followed_though_another_is_chosen(self):
+        # Whom the wolf goes for is chosen after the row (DR5); the row is
+        # the prey's it followed, and the other stands where the room says.
+        with mock.patch("world.creature_turn.choose_prey",
+                        return_value=self.char2) as choose:
+            self.fire_pursuit()
+        choose.assert_called_once_with(self.wolf, kept=self.char1)  # premise
+        self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
+        self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
+
+    def test_a_pursuit_that_does_not_arrive_writes_nothing(self):
+        with mock.patch("world.melee.disengage", return_value=False):
+            self.assertIsNone(self.fire_pursuit())
+        self.assertIs(self.wolf.location, self.room1)           # premise
+        self.no_row(self.room1, self.room2)
+
+    def test_a_prey_gone_on_writes_nothing(self):
+        self.char1.location = self.room3
+        self.assertIsNone(self.fire_pursuit())
+        self.assertIs(self.wolf.location, self.room1)           # premise
+        self.no_row(self.room1, self.room2, self.room3)
+
+    def test_a_prey_come_back_stands_at_the_rooms_start(self):
+        # A return with no hook, as a `py` move makes it: `came_in` is not
+        # asked, so the call finds her back and writes nothing. A return
+        # through an exit is met close as she comes in (Projectiles
+        # PJ-T18b; tests/test_creature_turn_back.py).
+        self.char1.location = self.room1
+        self.assertIsNone(self.fire_pursuit())
+        self.assertIs(self.wolf.location, self.room1)           # premise
+        self.assertEqual(distance.between(self.wolf, self.char1), distance.OPEN)
+
+    def test_the_prey_that_walks_on_is_bitten_free(self):
+        # PJ6 (2) with (4): no shot for whoever runs inside the range.
+        self.fire_pursuit()
+        with mock.patch("world.melee.exchange",
+                        return_value=melee.Exchange(**_quiet())) as exchange, \
+                mock.patch(DIE, return_value=5):
+            moved = self.char1.move_to(self.room3, move_type="traverse",
+                                       exit_obj=self.on)
+        self.assertTrue(moved)                                  # premise
+        exchange.assert_called_once_with(self.wolf, self.char1)
+
+
 class TestTheEdge(_Pursuit):
-    """The wolf followed into room2; char1 walks on to room3, outside."""
+    """The wolf followed into room2; char1 steps on to room3, outside."""
 
     def setUp(self):
         super().setUp()
         self.walk_out()
         self.fire_pursuit()
         self.fight = timed_actions.is_busy(self.wolf).marker
-        self.walk_out(exit_=self.on)
 
-    def test_the_wolf_stops_at_the_edge(self):
+    def test_the_wolf_gives_its_fight_up_and_walks_home_with_no_wait(self):
+        self.walk_out(exit_=self.on)
         self.assertEqual(len(self.pursuits()), 1)               # the first alone
         self.assertIs(self.wolf.location, self.room2)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
-        with self.quiet():
-            melee._beat(self.wolf, self.fight)
-        self.assertIsNone(melee.intent_of(self.wolf))           # GONE
-
-    def test_the_look_sets_its_walk_home(self):
-        with self.quiet():
-            melee._beat(self.wolf, self.fight)
-        self.fire_look(self.room2)
+        self.assertIsNone(melee.intent_of(self.wolf))
         self.assertTrue(creature_turn.going_home(self.wolf))
         seconds, callback, wolf, marker = self.flight_calls(self.wolf)[-1]
-        self.assertEqual((seconds, callback),
-                         (creature_turn.HOME_WAIT, creature_turn._go_home))
+        self.assertEqual((seconds, callback), (0, creature_turn._go_home))
 
-    def test_and_after_its_wait_it_is_home(self):
-        with self.quiet():
-            melee._beat(self.wolf, self.fight)
-        self.fire_look(self.room2)
+    def test_and_at_the_call_it_is_home(self):
+        self.walk_out(exit_=self.on)
         self.fire_latest()
         self.assertIs(self.wolf.location, self.room1)
+        self.assertIsNone(timed_actions.is_busy(self.wolf))
 
     def test_a_wolf_at_home_that_finds_nobody_sets_no_walk(self):
         self.wolf.location = self.room1

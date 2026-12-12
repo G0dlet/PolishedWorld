@@ -50,6 +50,7 @@ from .objects import ObjectParent
 
 from world import client_state
 from world import creature_turn
+from world import distance
 from world import room_text
 from world import gametime_utils
 from world import weather as weather_logic
@@ -426,8 +427,10 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         Push the room to everyone left in it (W4.2, WC8), and let the
         creatures that fight a body walking out follow it (DR7 (1); Dangerous
         Rooms DR-T18): an exit hands its `exit_obj` (objects.py:1210), and
-        `creature_turn.left` sets each pursuit's delayed call. An item does
-        not ask.
+        `creature_turn.left` sets each pursuit's delayed call. Last, the
+        body's rows in the pair's table are struck (Projectiles PJ-T13,
+        PJD4 (3)), after everything here that may ask how far it stood. An
+        item does not ask.
 
         `move_to` calls this before `moved_obj` has moved (objects.py:1290;
         the location is set at :1305), so the push is scheduled for the next
@@ -446,6 +449,7 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         is_body = getattr(moved_obj, "is_body", None)
         if is_body is not None and is_body():
             creature_turn.left(moved_obj, self, kwargs.get("exit_obj"))
+            distance.strike(moved_obj, self)
 
     def sweep_expired_corpses(self):
         """

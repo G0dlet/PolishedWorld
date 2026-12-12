@@ -3,20 +3,20 @@ PJ7 probe (Projectiles Decomposition, section 4): what the game's own `get`,
 `drop`, `give`, `put`, `get ... from` and `inventory` do with twenty
 identical sling bullets. Read at 6cccdcf, Evennia 6.1.0.
 
-The game's: commands.inventory_commands.CmdGet, CmdPut, CmdInventory; the
-`sling_bullet` and `sack` prototypes; the characters' search. Evennia's:
-CmdDrop and CmdGive, which the character cmdset does not replace. The
-probe's: the loop that spawns the bullets and the prints.
+The game's: commands.inventory_commands.CmdGet, CmdPut, CmdInventory, and
+since PJ-T6 CmdDrop and CmdGive (Evennia's until then, which the character
+cmdset did not replace); the `sling_bullet` and `sack` prototypes; the
+characters' search. The probe's: the loop that spawns the bullets and the
+prints.
 
 Not a test: the suite's discovery (test*.py) never finds it. Run by label:
 
     evennia test --settings settings.py tools.sim.probe_pj_stack
 """
-from evennia.commands.default.general import CmdDrop, CmdGive
 from evennia.prototypes.spawner import spawn
 from evennia.utils.test_resources import EvenniaCommandTest
 
-from commands.inventory_commands import CmdGet, CmdInventory, CmdPut
+from commands.inventory_commands import CmdDrop, CmdGet, CmdGive, CmdInventory, CmdPut
 
 N = 20
 

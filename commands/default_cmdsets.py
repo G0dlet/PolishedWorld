@@ -27,9 +27,9 @@ from commands.healing_commands import CmdOperate, CmdTreat
 from commands.repair_commands import CmdRepair
 from commands.currency_commands import CmdWallet, CmdPay, CmdEconomy
 from commands.work_commands import CmdWork
-from commands.inventory_commands import CmdGet, CmdInventory, CmdPut
+from commands.inventory_commands import CmdDrop, CmdGet, CmdGive, CmdInventory, CmdPut
 from commands.gear_commands import CmdUnwield, CmdWield
-from commands.melee_commands import CmdAttack, CmdStop, CmdTactics
+from commands.melee_commands import CmdAim, CmdAttack, CmdLoad, CmdShoot, CmdStop, CmdTactics
 from commands.crafting_commands import (
     CmdCraftGated,
     CmdRecipes,
@@ -189,6 +189,12 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdWork())
         # Begin a fight, MLD2's order (CT1, ML17; ML-T14b).
         self.add(CmdAttack())
+        # The same fight, its act a shot (PJ3 (1), PJ4; PJ-T12).
+        self.add(CmdShoot())
+        # The loaded mark, outside a fight (PJ4 (3); PJ-T19).
+        self.add(CmdLoad())
+        # An aim, before the opening shot (PJ4 (5); PJ-T20a).
+        self.add(CmdAim())
         # Leave off whatever the timed-action slot holds (ML19, ML-T5).
         self.add(CmdStop())
         # The setting and the two standing lists (CT5, CM1, MLD5; ML-T19).
@@ -220,8 +226,12 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         # (W4.2 Q2); only containers accept it (ObjectParent, W4.2 Q3).
         # Deliberately NOT the full ContainerCmdSet -- that bundles
         # CmdContainerLook, which would clobber extended_room's seasonal look.
+        # CmdDrop and CmdGive are Evennia's 'drop' and 'give' with a number,
+        # one of identical things with none (Projectiles PJ-T6, PJD10).
         self.add(CmdGet())
         self.add(CmdPut())
+        self.add(CmdDrop())
+        self.add(CmdGive())
 
         # Names (NM4, NM-T5): the project's recog and forget on the contrib's
         # RecogHandler. The contrib's CmdRecog is not added: it takes anything

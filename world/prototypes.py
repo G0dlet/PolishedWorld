@@ -467,11 +467,13 @@ SLING_BULLET = {
     "prototype_key": "sling_bullet",
     "typeclass": "typeclasses.objects.Object",
     "key": "sling bullet",
-    "aliases": ["bullet"],
+    # The plurals answer `get bullets` and `drop sling bullets` (Projectiles
+    # PJD10 (3)); a craft gives ten at a success (PJD9).
+    "aliases": ["bullet", "bullets", "sling bullets"],
     "desc": "A hard oval of sun-dried clay, rolled smooth between the palms.",
-    # SOURCE: SlingBulletRecipe (clay). SINK: none in the alpha -- the sling
-    # exists, but there is no combat (AD5's "use in alpha" column; Q1 decides
-    # inert goods in AC4.0).
+    # SOURCE: SlingBulletRecipe (clay). SINK: every shot spends it, hit or
+    # miss (Combat Design PJ9; `gear.AMMUNITION`'s `spent`, deleted in
+    # `world.melee.exchange`).
     "enc": 0,   # AoL: Sling Bullets (10), ENC "—" -- too light to score (Q6)
 }
 

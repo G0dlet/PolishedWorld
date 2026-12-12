@@ -29,6 +29,8 @@ CE9 gave them `apply_health_damage`:
     rolls_fumble_table()  -> True: a fumble rolls a table (ML9; DR8 (4))
     fumble_table()        -> which table: CLOSE, NATURAL on a creature
                              (DR-T25)
+    shooting_with()       -> what is shot with; None on a creature
+                             (PJ-T8, below)
 
 `attackers_of` asks one of the slot's readers, `may_hold_slot()`
 (world/timed_actions.py; DR2), in place of `has_account`. The census
@@ -81,6 +83,30 @@ row `main` is None: a species with no natural weapon cannot attack (DR8
 (2)), which the exchange reads. No trait is made here: the caller that
 rolls calls `skill_base.ensure_style`.
 
+WHAT IS SHOT WITH (PJD11 (3), PJ10 (5))
+---------------------------------------
+    shooting_with(body)        -> ShootingWith(style, launcher, projectile)
+                                  or None
+    launcher_from_hands(body)  -> the same, read from what `body` holds
+
+A shot asks what a body shoots with apart from what it fights with, so
+`from_hands` and `fighting_with` answer as they did: a launcher stays
+outside the close style there (rule 2 above). `shooting_with` asks the
+body, `body.shooting_with()`, by the same name on both (MLD8). A character
+answers `launcher_from_hands(self)`; a creature answers None, a creature
+never shooting (PJ10 (5)).
+
+`launcher_from_hands` reads `gear.held` alone, so a useless arm is an
+empty hand (GR22). The launcher is the first item, right hand before
+left, that is usable and whose row has a style in `combat_styles.STYLES`
+with its type and hand among the ranged ones: a broken sling is passed
+over, a whole one in the other hand taken, and a shield is never a
+launcher. `style` is that style's key; `projectile` is the first item of
+the launcher's kind the body carries itself (`gear.carried_of_kind`), or
+None -- none carried, or a kind no item is of, which the caller tells
+apart by `gear.any_of_kind` (PJD8 (3)). No usable launcher: None. No
+trait is made here, as for `from_hands`.
+
 THE POOL (CT4, ML8 (3), ML11, MLD7)
 -----------------------------------
     ROUND_SECONDS          CT2's dial, 5 to start (core p. 125)
@@ -112,9 +138,9 @@ book ties the bonus to the off hand beside a main weapon (core p. 124,
 *Missing Weapons*) and gives one-handed styles none. A body whose own is 0
 does not defend (MLD8): no pool and no beat, with a shield or without.
 
-THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3)
--------------------------------------------
-    modifiers(attacker, defender, weapon, parry=None)
+THE BLOW'S MODIFIERS (ML10, ML13, HB1, HB3; PJ5 (3))
+---------------------------------------------------
+    modifiers(attacker, defender, weapon, parry=None, shot=False)
                            -> Modifiers(attack, defence, helpless)
 
 One function sums the situational rows that apply to a blow (ML10). A row
@@ -146,6 +172,29 @@ no roll (HB1), not a number. The sums are counted all the same, and it
 changes neither. The attacker's own state is the command's bar (HB2,
 MLD2), not the blow's.
 
+A shot (`shot=True`; PJ5 (3), Projectiles PJ-T21) sums `_SHOT_ROWS`
+instead: `_physical` and `_minimum` as for a blow, the weapon being the
+launcher, and three of core p. 141's groups (*Ranged Attack Situational
+Modifiers*), each on the attack alone. Rows 3 to 5 are p. 135's, close
+combat's, and are not a shot's: no +20 for a surprised target, though
+`_surprise` still writes the stamp and breaks the chore (CT6), and no
+prone row of a blow's.
+
+6. `_target_size` -- SIZE_SMALL_STEP, -10, a point of SIZ under
+   SIZE_SMALL, 5; SIZE_LARGE_STEP, +10, for every whole 10 of SIZ above
+   SIZE_LARGE, 20 (SIZ 21 to 29 is 0). `size_value()` is read; None is 0.
+7. `_target_condition` -- HELPLESS_SHOT_BONUS, +10, for a body
+   `is_helpless()` says is, and PRONE_SHOT_PENALTY, -20, while it `lies`;
+   the worst of the two when both hold (p. 141's note 1; Projectile
+   RWP-L6). Helpless is collapsed or senseless and lying is `fall`'s
+   stamp, so the two can meet.
+8. `_shooter_lies` -- PRONE_SHOT_PENALTY, -20, while the shooter `lies`.
+   The book sums the shooter's group (p. 141's note 2), where RWP-L6 takes
+   the worst; with one term built the two agree.
+
+`helpless` is False for a shot: a helpless body is +10 to a shot and no
+critical with no roll (HB1 is a blow's; PJ5 (3)).
+
 `weapon` and `parry` are the caller's -- what strikes from `fighting_with`,
 what parries from the choice of defence (ML12) -- so this function never
 chooses the defence. A creature asks no question of its own: its 0 comes
@@ -154,11 +203,25 @@ from a rule; a creature given characteristics and an item would pay it.
 
 THE EXCHANGE (ML1, ML6, ML13, ML18, MLD3, MLD8)
 -----------------------------------------------
-    exchange(attacker, defender) -> Exchange or None
+    exchange(attacker, defender, how=HOW_BLOW) -> Exchange or None
 
 One blow between two bodies, in one synchronous call: no `yield` and no
 `delay` between the attack roll and the last write (ML6 (1); the census in
-tests/test_melee_census.py). In this order:
+tests/test_melee_census.py). `how` is the act, in the door's own words
+(`creature_wounds.DOOR_HOWS`): `blow` when it is not given, `shot` for a
+shot (Projectiles PJ5, PJD3; PJ-T9). Any other word raises ValueError
+before anything is read or written. A shot is the exchange a blow is, with
+PJ5's three differences and one of PJD18's: what strikes is
+`shooting_with`'s launcher and its ranged style, and a body with no usable
+launcher, or nothing of its kind to loose, has no shot, the answer None and
+nothing written (PJ-T10); only an item
+whose row has `parries_ranged` parries it (core p. 106, p. 140), else the
+defender Evades; the Damage Modifier is added only where the launcher's
+row says so (p. 141); and a fumbled shot rolls the Ranged Weapon Fumbles,
+chosen by the act (PJ10 (2); PJ-T22; THE FUMBLE TABLE). And a shot is
+paid for at every loosing, hit or miss: its projectile spent where its row
+says so (PJ9) and its launcher worn one use (PJ10 (1)), both among the
+writes before the door (step 7; PJ-T10). The door is handed `how`. Everything else is the road as written below. In this order:
 
 1. What the attacker fights with, `fighting_with`: the style, or None for
    Unarmed, and the weapon -- an item, a natural weapon's row, or None. A
@@ -181,14 +244,17 @@ tests/test_melee_census.py). In this order:
    `lies` has no Evade (DR10 (2)): with an item to parry with it parries,
    at -20 (`_target_lies`), and with none it is NONE and spends nothing,
    so a creature that lies is undefended.
-4. `modifiers(attacker, defender, weapon, parry)`, now that the parry is
-   known. `is_helpless` is read again inside it, at the same moment, by a
+4. `modifiers(attacker, defender, weapon, parry, shot)`, now that the
+   parry is known. `is_helpless` is read again inside it, at the same moment, by a
    reader that writes nothing; the defence is chosen from the first read.
 5. The rolls (MLD3). A style is made a trait at its first use (BD3,
    `skill_base.ensure_style`) and read by `value_of`; Unarmed is `unarmed`;
    a natural weapon's row gives its own `skill` (DR8 (2));
    Evade is the defender's `evade_value()`. HELPLESS rolls nothing: a hit,
-   the attacker's, two levels (critical over failure). EVADE is
+   the attacker's, two levels (critical over failure). A shot at a helpless
+   body is rolled as NONE's is, with +10 among its modifiers (PJ5 (3)),
+   and the defence is still HELPLESS: it spends nothing and surprises no
+   one (`_surprise`). EVADE is
    `opposed_check`, which takes the over-100 excess off both; its winner
    hits, and its levels are `compare_levels` on the two results, so a win
    at the same level gives none. PARRY rolls `skill_check` for each side,
@@ -205,10 +271,12 @@ tests/test_melee_census.py). In this order:
    under, none two or more under (core p. 129, `SIZES`; Unarmed is Small,
    p. 128); the location is rolled here on the 1D20 and named to the door
    (MLD8); the defender's `armour_at` there is taken off.
-7. The writes, the door last (ML6): a use of the attacker's weapon on a hit
-   and of the parrying item on a parry made against a hit
-   (`gear.wear_weapon`; a miss, a dodge and a parry against a miss wear
-   nothing, ML13); both bodies' `note_fought()`; Evade's price; the fumble
+7. The writes, the door last (ML6): for a shot, its projectile deleted
+   where its row is `spent` (PJ9; `gear.ammunition`); a use of the
+   attacker's weapon on a hit, and of a launcher at every shot, hit or miss
+   (PJ10 (1)), one use either way; and of the parrying item on a parry made
+   against a hit (`gear.wear_weapon`; for a blow a miss, a dodge and a parry
+   against a miss wear nothing, ML13); both bodies' `note_fought()`; Evade's price; the fumble
    table for a fumbled roll, the attacker's then the defender's (ML9: see
    THE FUMBLE TABLE); the lessons (ML20), each
    body's own roll through its own `attempt_skill_improvement`, whose
@@ -319,20 +387,28 @@ here: their states are not built. A body with both natural and worn armour
 
 THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
 -----------------------------------------------------
-    begin(attacker, target, leap=False)
+    begin(attacker, target, leap=False, how=HOW_BLOW)
                                -> the slot's marker, or None
     turn_to(attacker, target)  -> a running fight's new target
+    change_act(attacker, how)  -> whether a running fight's act changed
+    cannot_shoot(body, shooting, none=OUT_OF)
+                               -> the line that refuses a shot, or None
     opening_wait(body)         -> seconds before the first blow, or None
     tactics_of(body)           -> GUARDED or AGGRESSIVE
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
-    intent_of(body)            -> Intent(marker, target, leap), or None
+    intent_of(body)            -> Intent(marker, target, leap, how), or None
     attackers_of(target)       -> who attacks it, read from the room
+    loaded(body)               -> whether the body's shot is loaded (PJD7 (1))
+    disengage(body)            -> whether a body walking out may go (SR3)
 
 A fight is the attacker's timed action (CT6): the slot's key is "attack",
 its label "attacking", so `rest`, `work` and `craft` are refused while it
 runs and a walk interrupts it. Beside the slot lies the intent,
-`ndb.melee`, the marker and the target; it counts only while the slot holds
-the same marker (MLD7), so an old one is never cleaned. Who attacks a
+`ndb.melee`, the marker, the target and the act, `how` in the door's own
+words (`HOW_BLOW` when not given, `HOW_SHOT` for a shot; PJ4 (1), PJ-T11);
+it counts only while the slot holds the same marker (MLD7), so an old one
+is never cleaned. `begin` raises `ValueError` for a word the door does not
+take, before anything is written. Who attacks a
 target is read from the room through it (ML8 (2)): nothing is stored on the
 target.
 
@@ -352,14 +428,46 @@ the room and the guard for the new target first, and a refusal leaves the
 old fight as it was. On the same target `attack` changes nothing (ML8), so
 a macro cannot roll the Initiative again.
 
+`change_act` is a change of act while the fight runs (PJ-T12's STOPP 0,
+val 1): the one writer of the intent's `how` after `begin`, and it writes
+nothing else -- not the target, not the slot, not the loaded mark (PJD7
+(1)) -- so the beat already called does the new act at its time. The verb
+says the act: `shoot` writes a shot and `attack` a blow, on the same target
+or on another, and `turn_to` alone keeps the act it finds.
+
+An aim is a fight whose act is a shot and whose intent is `aiming` (PJ4
+(5), PJD7 (2), (3); Projectiles PJ-T20a): `begin(..., aim=True)` tells the
+room `AIM_BEGUN` and not the target, and each loaded beat that may act
+counts one, a Combat Action, to `AIM_CEILING`, and looses nothing. `end_aim`
+ends it for its shot; `change_act` and `turn_to` end it and empty its
+count. The target is told at the beat's first act that is not an aim or a
+load (`_tell`). An aimer holds an intent, so it counts as an attacker
+(`attackers_of`) and is not surprised (`_surprise`), and nothing there
+changes. Its fields die with the slot: a walk or `stop` takes them all.
+
+The aim's bonus, and what breaks it (PJ4 (5); Projectiles PJ-T20b): the
+shot that looses an aim is handed its count, `exchange(..., aimed=n)`,
+which adds `aim_bonus` to the value -- the skill's own critical range for
+each beat, before the modifiers (core p. 140) -- and the call is as it was
+when nothing was aimed. An exchange that hits and is not parried, blow or
+shot, and a leap that lays the body down, break the defender's aim
+(`_break_aim`, before the door): the count goes to nothing and the aim goes
+on, an aim ended for its shot losing its count too, and `AIM_BROKEN` is
+said to the aimer alone when there was a count to lose. A free exchange
+(SR3) looses an aim's shot as the beat does, with its count; the target
+of a fight that has not told it is told only when the free exchanges keep
+it in the room -- one that walks on is gone from the fight already, and a
+creature told on its way out would begin a fight it walks away from.
+
 `_beat(char, marker)` is the callback, at module level in `_rest_tick`'s
 form; each beat reads everything again (ML6 (3)), in this order:
-`is_current`; the intent; the target's `pk` and room (TR2); the guard,
+`is_current`; the intent; the target's room (TR2); the guard,
 `haven.attack_refusal` (MLD2); the attacker's own `is_helpless`, which
 wakes no one; a running Major Wound's clock, `wounds.out_of_the_fight`,
 which ends the fight with `wounds.BLEEDING_TOO_FAST` (ML14; ML-T23); the
 hold, `ndb.melee_hold_until`, which strikes nothing and calls again at its
-time (MLD7); the setting, `tactics_of` (CT5, ML12):
+time (MLD7); for a shot, what it shoots with (below); the setting,
+`tactics_of` (CT5, ML12):
 under GUARDED the beat attacks only when a Combat Action is left after it
 (for a pool of one, when it is full), under AGGRESSIVE whenever one is
 there, and a beat that does not attack says nothing; one `exchange` and
@@ -369,6 +477,50 @@ is a beat away. An end clears the slot with `claim` before any line. The
 setting is `db.tactics`, GUARDED when missing; `tactics` sets it through
 `set_tactics`, which removes the Attribute for GUARDED.
 
+A fight whose act is a shot does one thing a beat (PJ4 (2), PJ-T11): not
+loaded, the beat loads -- one Combat Action spent (`spend`), the mark
+written and `LOADS` to the shooter alone (PJD13 (2)) -- and loaded, it
+looses, `exchange(..., how=HOW_SHOT)`, and the mark is cleared once the
+shot is loosed. The tactics are asked at each. The mark is the body's,
+`ndb.melee_loaded`, and names the launcher (PJD7 (1)): one writer, `_load`,
+and one reader, `loaded`, which counts it only while the launcher is the
+one `shooting_with` would loose -- held, usable, the right hand before the
+left -- so a launcher dropped, broken, given away or behind another is no
+load, and one taken back is loaded again. Nothing cleans the mark but the
+shot, and a reload empties it by its being `ndb`. Before the setting is
+asked, a shot reads what it shoots with (`cannot_shoot`, which `shoot`
+asks too, before the slot; PJ-T12): no usable launcher ends the fight
+with `NOTHING_TO_SHOOT`, a launcher whose kind no item is of with
+`NOTHING_MADE` (the bow, PJD8 (3)), and nothing to loose with `OUT_OF`, the
+kind's own word (`gear.AMMUNITION_KINDS`), as `GONE` ends one; the mark
+stays. The
+last shot's beat says nothing of it: the next beat does (PJ-T11's STOPP 0,
+val 3).
+
+A fight whose act is a blow closes first (PJ3 (2), (4), PJD6; PJ-T14):
+where the beat may attack and the pair does not stand close
+(`distance.between`), the beat is a step -- one Combat Action spent, the
+pair moved a step by `distance.nearer`, `CLOSES` to the two alone (PJD13
+(3)), and no exchange. It is the same for both kinds of body, and the
+tactics and the hold come before it as before a blow. A body that lies
+takes no step and spends nothing: the beat waits, and it steps once it
+stands (PJ-T14's STOPP 0, val 1). A pair the reader has no distance for
+takes no step (val 2): the room test has already ended a fight across
+rooms, and a step `nearer` would not write is a beat spent for ever. A
+shot asks for no step, and a step gives a third body nothing (PJD6 (5)).
+
+A body that walks out under attack takes one free exchange from each
+attacker (SR3, ML19; `disengage`, which `at_pre_move` asks for a
+traverse), and the free attack needs reach (PJ6 (4); PJ-T15): the
+attacker's act decides. A blow needs the pair close, as the beat's step
+reads it (`_stands_off`), so a wolf a step away has none; a shot needs the
+loaded mark, and is a shot -- `exchange(..., how=HOW_SHOT)`, the bullet
+spent by the exchange and the mark cleared once it is loosed, as at the
+beat. A shooter that is not loaded has none, close or not; one loaded
+with nothing to loose meets the exchange's None, and nothing is spent or
+cleared. A no is only no attack and says nothing; `cannot_shoot` and the
+tactics are not asked (PJ-T15's STOPP 0, val 2).
+
 The lines of a start and an end (ML5, ML19): `BEGUN` to the whole room,
 the target reading *you* (CT3); `TURNED` at a change of target, to the
 whole room, naming the old target and the new (`BEGUN` when the old is
@@ -376,7 +528,9 @@ deleted or gone from the room, since it cannot be named); `BROKEN_OFF`, the slot
 for a walk, `stop`, a collapse or a knock-out; `GONE` for a target deleted
 or in another room; the guard's own line for a haven;
 `wounds.BLEEDING_TOO_FAST` for a clock that runs (ML14); and the room's
-`STOPPED` at every end but a death, whose lines are the body's (ML18). A
+`STOPPED` at every end but a death; `NOTHING_TO_SHOOT`, `NOTHING_MADE` and
+`OUT_OF` for a shot with no launcher or nothing to loose (PJ-T11, PJ-T12),
+whose lines are the body's (ML18). A
 beat that finds the attacker helpless, logged out or with an old marker
 ends without a line: what put it there has already spoken, or nobody is
 there. An exchange that raises, or its lines, is logged and ends the fight
@@ -438,20 +592,27 @@ THE FUMBLE TABLE (ML9, MLD7; ML-T20)
     FUMBLES          the nine rows of core p. 130, `FumbleRow`
     NATURAL_FUMBLES  the nine of *Natural Weapon Fumbles*, the same page
                      (DR8 (4); DR-T25)
+    RANGED_FUMBLES   the nine of *Ranged Weapon Fumbles*, p. 131 (PJ10
+                     (2), (3); Projectiles PJ-T22)
     FUMBLE_ROLLS     the guard on the dice one fumble may roll
 
 The book prints nine rows over the faces of a 1D20; ML9's *twenty rows*
 are the die's twenty faces. Each row is data -- its word, its faces, how
 many rolls it asks for (*Unlucky* 2, *Doomed* 3), whether it can apply
 to this fumble and what it does, both on a `_Fumbled` (the body, the
-other, ATTACK, PARRY or EVADE, and the item), and its line. A fumbled
+other, ATTACK, PARRY or EVADE, the item, and whether it was a shot), and
+its line. A fumbled
 attack, parry or Evade rolls it, in `exchange` among the writes before
-the door (ML6); HELPLESS and NONE roll no die and cannot fumble. A body
+the door (ML6); HELPLESS and NONE roll no die for the defence and
+cannot fumble it. A body
 whose `rolls_fumble_table()` answers False rolls nothing (ML9); one that
-rolls rolls the table its `fumble_table()` names -- a character the close
-combat table, a creature the natural weapons table, for each of its
-fumbles, an Evade's too (DR8 (4); DR-T25). A row not built, or one that cannot apply, is rolled again (ML9);
-inside *Unlucky* and *Doomed* a 19 or a 20 is rolled again too (p. 130).
+rolls a shot's fumble rolls the ranged weapons table, chosen by the act
+and not by the body (PJ10 (2); PJ-T22), and one that rolls any other
+rolls the table its `fumble_table()` names -- a character the close
+combat table, a parry's and an Evade's too, a creature the natural
+weapons table, for each of its fumbles (DR8 (4); DR-T25). A row not
+built, or one that cannot apply, is rolled again (ML9); inside *Unlucky*
+and *Doomed* a 19 or a 20 is rolled again too (p. 130).
 The dice are the fumble's own, `_fumble_die`. Past `FUMBLE_ROLLS` the
 rest is dropped and logged.
 
@@ -514,6 +675,34 @@ same rule:
                       General Hit Points (CE4). Rolled again
     Fated, Cursed     two and three rows, as *Unlucky* and *Doomed*
 
+A shot's table (PJ10 (2), (3); PJ-T22), the item that fumbled being the
+launcher:
+
+    Disoriented       the next attack put off a beat, *Falter*'s form,
+                      `_disorient`; the load and the aim are lost by the
+                      loosing itself, as at every shot, and the fight goes
+                      on (PJ-T22's STOPP 0, val 2)
+    Drop Weapon       the close combat row's own: the launcher to the
+                      ground of the room (MLD1)
+    Snare Weapon      *Lose Balance* by another name, `_lose_balance`
+    Lose Weapon       the cord snaps: the launcher's condition to 0,
+                      `_snap`, still held, mended by `repair` (GR24)
+    Damage Weapon     the launcher's own dice, whatever parried the shot,
+                      ignoring its Armour Points, `_damage_launcher`. A
+                      sling's Hit Points are 2, so a 2 or more breaks it
+    Hit Ally          not built: nothing names an ally, with player
+                      against player shut or open. Rolled again
+    Misfire           the shot's damage on the shooter, `_misfire`: the
+                      launcher's dice and the Damage Modifier where its
+                      row says so, a location on the fumble's own die and
+                      the body's `armour_at` there, as a `SelfBlow`. Its
+                      door is `exchange`'s, `made` None and `how` the
+                      shot's; it kills only through the clock (OQ-WN1),
+                      and the `death` line reads blood after `character`
+                      (OQ-PJ7)
+    Bedevilled, Damned
+                      two and three rows, as *Unlucky* and *Doomed*
+
 Drop Weapon and Damage Weapon ask for the item still in the hand and
 usable, so in a *Doomed* a dropped item is not struck and a broken one not
 dropped twice; Evade and empty hands have no item, and roll again.
@@ -521,15 +710,17 @@ dropped twice; Evade and empty hands have no item, and roll again.
 Each row carried out that has a line says it to the two (ML5): one line a
 row, after the exchange's own and before the lessons -- ML5's *never two*
 is the exchange's telling, as the lessons' are their own. Only *Drop
-Weapon* and *Hit Ally* reach the room: a weapon on the ground is anyone's
-to see, and so is a body that wounds itself. *Hit Ally*'s line is
-`HIT_SELF`, or `HIT_SELF_GLANCES` when the armour took it all, and none
-when the door's answer says the body has spoken (ML18, MLD11). The
+Weapon*, *Hit Ally* and *Misfire* reach the room: a weapon on the ground
+is anyone's to see, and so is a body that wounds itself. *Hit Ally*'s line
+is `HIT_SELF`, or `HIT_SELF_GLANCES` when the armour took it all, and none
+when the door's answer says the body has spoken (ML18, MLD11); *Misfire*'s
+`MISFIRED` and `MISFIRED_GLANCES` alike. The
 item is named to each reader (`{item}`); the piece of armour is not.
 *Unlucky* and *Doomed* have no line: the rows they give speak. Then a
 weapon or a parrying item the exchange broke, by a use or by *Damage
 Weapon*, says `GIVES_WAY` to the two (ML13, ML19): the next blow is
-Unarmed. A fumble teaches nothing.
+Unarmed. A shot's *Lose Weapon* says `SNAPPED` and no `GIVES_WAY`
+(PJ-T22). A fumble teaches nothing.
 
 THE PRONE STATE (DR10, DRD7 (3); Dangerous Rooms DR-T20)
 ---------------------------------------------------------
@@ -571,9 +762,10 @@ THE LEAP (DR11 (1), DRD3, DRD7 (3); Dangerous Rooms DR-T22)
 A fight that opens with a leap is begun so: `begin(..., leap=True)`, which
 writes `Intent.leap`. `creature_turn._engage` hands `begin` the species'
 `leaps` (DRD5 (3): the turn reads it, and no body is asked); a character's
-`attack` never does. The first beat that acts reads the flag and writes it
-False, whatever that act is, and `turn_to` never writes it: one leap a
-fight, at the opening (DR11). It leaps when it stands itself (OQ-DR11)
+`attack` never does. The first beat of blows that acts with the pair close
+reads the flag and writes it False, whatever that act is -- a step and a
+shot leave it (PJD6 (2); PJ-T14) -- and `turn_to` never writes it: one
+leap a fight, when the creature is there (DR11). It leaps when it stands itself (OQ-DR11)
 and the target stands -- not helpless, not lying -- is under twice the
 attacker's SIZ, and the attacker has an Athletics (`_may_leap`); else the
 opening is the exchange, and the leap is spent.
@@ -618,10 +810,12 @@ from evennia.contrib.rpg.dice import roll
 from evennia.utils import gametime, logger
 from evennia.utils.utils import delay
 
-from world import combat_styles, gear, haven, names, skill_base, skillcheck, timed_actions, wounds
+from world import (combat_styles, distance, gear, haven, names, skill_base, skillcheck,
+                   timed_actions, wounds)
 from world.body import LOCATIONS, derived
 from world.creature_wounds import (
-    ARM_DISABLED, DAZED, LEG_DISABLED, PRONE, STUNNED, make_lame)
+    ARM_DISABLED, DAZED, DOOR_HOWS, HOW_BLOW, HOW_SHOT, LEG_DISABLED, PRONE, STUNNED,
+    make_lame)
 
 _SHIELD = "shield"
 
@@ -642,11 +836,31 @@ class FightingWith(NamedTuple):
     outside: tuple
 
 
+class ShootingWith(NamedTuple):
+    """What a body shoots with (PJD11 (3)): see the module docstring."""
+
+    style: str
+    launcher: object
+    projectile: object
+
+
 def _close_style(row):
     """The key of the close-combat style for a weapon row, or None."""
     for key, style in combat_styles.STYLES.items():
         if (
             not style["ranged"]
+            and style["main"] == row["weapon_type"]
+            and style["hand"] == row["hand"]
+        ):
+            return key
+    return None
+
+
+def _ranged_style(row):
+    """The key of the ranged style for a weapon row, or None (PJD11 (3))."""
+    for key, style in combat_styles.STYLES.items():
+        if (
+            style["ranged"]
             and style["main"] == row["weapon_type"]
             and style["hand"] == row["hand"]
         ):
@@ -726,6 +940,49 @@ def from_hands(body):
 
     outside = tuple(obj for obj in items if obj is not main and obj is not second)
     return FightingWith(style, main, second, outside)
+
+
+def shooting_with(body):
+    """
+    What a body shoots with: its own answer (PJD11 (3); MLD8).
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        ShootingWith or None: a character's from what it holds
+            (`launcher_from_hands`); None for a creature, which never
+            shoots (PJ10 (5)).
+    """
+    return body.shooting_with()
+
+
+def launcher_from_hands(body):
+    """
+    The launcher a body holds, its ranged style and what it would loose.
+
+    Args:
+        body (Object): a body with hands, a character (`gear.held`).
+
+    Returns:
+        ShootingWith or None: `style` a ranged key of
+            `combat_styles.STYLES`, `launcher` the first usable launcher,
+            right hand before left, and `projectile` the first item of its
+            kind the body carries itself, or None; None for no usable
+            launcher.
+    """
+    hands = gear.held(body)
+    for hand in gear.HANDS:
+        obj = hands[hand]
+        if obj is None or not gear.usable(obj):
+            continue
+        row = gear.weapon(obj)
+        style = _ranged_style(row) if row is not None else None
+        if style is None:
+            continue
+        carried = gear.carried_of_kind(body, row["ammunition"])
+        return ShootingWith(style, obj, carried[0] if carried else None)
+    return None
 
 
 def _now():
@@ -924,32 +1181,94 @@ def _striker_lies(attacker, defender, weapon, parry):
     return (PRONE_PENALTY, 0) if lies(attacker) else (0, 0)
 
 
+# Core p. 141, *Ranged Attack Situational Modifiers*: the three groups a
+# shot reads (PJ5 (3)). Target Size: -10 a point of SIZ under 5, +10 for
+# every 10 of SIZ above 20. Target Condition: helpless +10, prone -20.
+# Attacker Condition: prone -20.
+SIZE_SMALL = 5
+SIZE_SMALL_STEP = -10
+SIZE_LARGE = 20
+SIZE_LARGE_STEP = 10
+HELPLESS_SHOT_BONUS = 10
+PRONE_SHOT_PENALTY = -20
+
+
+def _target_size(attacker, defender, weapon, parry):
+    """
+    The target's size, to a shot's attack (core p. 141; PJ5 (3)): -10 a
+    point of SIZ under 5, +10 for every whole 10 of SIZ above 20. A body
+    whose `size_value()` is None is 0.
+    """
+    siz = defender.size_value()
+    if siz is None:
+        return 0, 0
+    siz = int(siz)
+    if siz < SIZE_SMALL:
+        return SIZE_SMALL_STEP * (SIZE_SMALL - siz), 0
+    if siz > SIZE_LARGE:
+        return SIZE_LARGE_STEP * ((siz - SIZE_LARGE) // 10), 0
+    return 0, 0
+
+
+def _target_condition(attacker, defender, weapon, parry):
+    """
+    The target's condition, to a shot's attack (core p. 141; PJ5 (3)):
+    +10 helpless, -20 lying, and the worst of them when both hold -- a
+    group's terms do not add up (p. 141's note 1), and the worst is the
+    one that counts (Projectile RWP-L6). It only reads.
+    """
+    terms = []
+    if defender.is_helpless():
+        terms.append(HELPLESS_SHOT_BONUS)
+    if lies(defender):
+        terms.append(PRONE_SHOT_PENALTY)
+    return (min(terms) if terms else 0), 0
+
+
+def _shooter_lies(attacker, defender, weapon, parry):
+    """
+    -20 to the attack of a shooter that lies (core p. 141; PJ5 (3)). The
+    book sums this group (p. 141's note 2); its one term built, there is
+    nothing to sum.
+    """
+    return (PRONE_SHOT_PENALTY, 0) if lies(attacker) else (0, 0)
+
+
 # The rows that apply to a blow, summed in this order (ML10); prone's two
 # last (DR10 (2)).
 _ROWS = (_physical, _minimum, _surprised, _target_lies, _striker_lies)
 
+# The rows that apply to a shot (PJ5 (3); Projectiles PJ-T21): the body's
+# and the weapon's, then p. 141's three groups. None of p. 135's.
+_SHOT_ROWS = (_physical, _minimum, _target_size, _target_condition, _shooter_lies)
 
-def modifiers(attacker, defender, weapon, parry=None):
+
+def modifiers(attacker, defender, weapon, parry=None, shot=False):
     """
-    The blow's situational modifiers (ML10, ML13, HB1, HB3).
+    The blow's situational modifiers (ML10, ML13, HB1, HB3), or a shot's
+    (PJ5 (3)).
 
     Args:
         attacker (Object): who strikes.
         defender (Object): who is struck.
         weapon (Object or None): what the attacker strikes with; None unarmed.
+            For a shot, the launcher.
         parry (Object or None): what the defender parries with; None for
             Evade, no defence, or a helpless defender.
+        shot (bool): the act is a shot: `_SHOT_ROWS` are summed and not
+            `_ROWS` (Projectiles PJ-T21).
 
     Returns:
         Modifiers: `attack` and `defence`, the sums of the rows; `helpless`,
-            True when the blow is a critical with no roll (HB1).
+            True when the blow is a critical with no roll (HB1) -- never
+            for a shot.
     """
     attack = defence = 0
-    for row in _ROWS:
+    for row in (_SHOT_ROWS if shot else _ROWS):
         a, d = row(attacker, defender, weapon, parry)
         attack += a
         defence += d
-    return Modifiers(attack, defence, bool(defender.is_helpless()))
+    return Modifiers(attack, defence, not shot and bool(defender.is_helpless()))
 
 
 # -- the exchange (ML1, ML6, ML13, ML18, MLD3, MLD8) --------------------------------
@@ -1184,6 +1503,16 @@ INJURE_LIMB = "injure limb"
 FATED = "fated"
 CURSED = "cursed"
 
+# Core p. 131, *Ranged Weapon Fumbles*: a shot's (PJ10 (2), (3); Projectiles
+# PJ-T22). *Drop Weapon*, *Damage Weapon* and *Hit Ally* are the close
+# combat table's words.
+DISORIENTED = "disoriented"
+SNARE_WEAPON = "snare weapon"
+LOSE_WEAPON = "lose weapon"
+MISFIRE = "misfire"
+BEDEVILLED = "bedevilled"
+DAMNED = "damned"
+
 # Which table a body rolls, its `fumble_table()` (DR-T25).
 CLOSE = "close"
 NATURAL = "natural"
@@ -1210,6 +1539,18 @@ HESITATED = "$You(fumbler) $conj(hesitate, fumbler) and $conj(lose, fumbler) the
 TRIPPED = "$You(fumbler) $conj(trip, fumbler) over $pron(yourself, fumbler)."
 WRENCHED = ("$You(fumbler) $conj(wrench, fumbler) $pron(yourself, fumbler) "
             "with a wild twist.")
+# A shot's rows (PJ-T22's STOPP 0, val 6): *Disoriented*, *Snare Weapon*
+# and *Lose Weapon* to the two; *Misfire* to the room, as `HIT_SELF`, with
+# its glance. *Drop Weapon* and *Damage Weapon* say the close table's lines.
+LOST_MARK = "$You(fumbler) $conj(lose, fumbler) sight of the mark."
+SNARED = "The {item} tangles in $your(fumbler) hand."
+SNAPPED = "The cord of the {item} snaps."
+MISFIRED = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
+            "with the shot.")
+MISFIRED_GLANCES = ("$You(fumbler) $conj(catch, fumbler) $pron(yourself, fumbler) "
+                    "with the shot, but it glances off.")
+# A blow on oneself's line, and the one said when the armour took it all.
+_GLANCES = {HIT_SELF: HIT_SELF_GLANCES, MISFIRED: MISFIRED_GLANCES}
 # A weapon or a parrying item the exchange broke (ML13, ML19), to the two.
 GIVES_WAY = "The {item} cracks and gives way."
 
@@ -1217,7 +1558,9 @@ GIVES_WAY = "The {item} cracks and gives way."
 # roll again and every roll inside *Unlucky* and *Doomed* counted. At most
 # fourteen faces in twenty are rolled again today -- a body with no pool,
 # nothing in the hand and no armour -- so a hundred misses in a row come
-# about once in 10^15 fumbles; the guard is for a die patched to one face.
+# about once in 10^15 fumbles; the ranged table rolls at most thirteen again,
+# for a shooter whose launcher the shot broke. The guard is for a die patched
+# to one face.
 FUMBLE_ROLLS = 100
 
 
@@ -1227,7 +1570,9 @@ class _Fumbled(NamedTuple):
     the action (ATTACK, PARRY or EVADE), and the item that fumbled -- the
     weapon for an attack, the parrying item for a parry, None for an
     Evade or empty hands -- and the other's parrying item when the other
-    parried this body's attack, else None (*Damage Weapon*, ML-T21).
+    parried this body's attack, else None (*Damage Weapon*, ML-T21); and
+    whether the act was a shot, which chooses the Ranged Weapon Fumbles
+    (PJ10 (2); Projectiles PJ-T22).
     """
 
     body: object
@@ -1235,6 +1580,7 @@ class _Fumbled(NamedTuple):
     action: str
     item: object
     against: object = None
+    shot: bool = False
 
 
 class FumbleRow(NamedTuple):
@@ -1408,6 +1754,56 @@ def _wrench_self(fumbled):
     return SelfBlow(location, rolled, 0, rolled)
 
 
+def _disorient(fumbled):
+    """
+    *Disoriented* (core p. 131; PJ10 (3)): the next attack put off a beat,
+    *Falter*'s form; defence does not read the hold. The load and the aim
+    are lost by the loosing itself, as at every shot (`_beat`, `disengage`;
+    PJ-T22's STOPP 0, val 2), and the fight goes on.
+    """
+    _put_off(fumbled.body, 1)
+
+
+def _snap(fumbled):
+    """
+    *Lose Weapon* (core p. 131; PJ10 (3)): the cord snaps, the launcher's
+    condition to 0 by `apply_wear`, which logs the break. Still held, not
+    usable (`gear.usable`), and `repair` mends it (GR24): no state of its
+    own.
+    """
+    fumbled.item.apply_wear(fumbled.item.condition)
+
+
+def _damage_launcher(fumbled):
+    """
+    A shot's *Damage Weapon* (core p. 131; PJ10 (3)): the launcher's own
+    dice, whatever parried the shot, to its Hit Points ignoring its Armour
+    Points, as the close table's row (PJ-T22's STOPP 0, val 3). No Damage
+    Modifier: it is the bearer's, not the item's.
+    """
+    gear.damage_weapon(fumbled.item, _weapon_damage(fumbled.item), ignore_ap=True)
+
+
+def _misfire(fumbled):
+    """
+    *Misfire* (core p. 131; PJ10 (3)): the shot's damage on the shooter --
+    the launcher's dice, and the Damage Modifier where its row says so
+    (`_adds_modifier`), never below 0 -- on a Hit Location rolled on the
+    fumble's own die, less the body's armour there. The shot was loosed, so
+    the launcher's dice whether or not it is still in the hand. No
+    manoeuvre, parry or wear. Rolled now, in the table's order; the door is
+    `exchange`'s, after the target's, handed `HOW_SHOT` (ML6; PJ-T22).
+    """
+    body = fumbled.body
+    rolled = _weapon_damage(fumbled.item)
+    if _adds_modifier(fumbled.item, True):
+        rolled += _damage_modifier(body)
+    rolled = max(0, rolled)
+    location = wounds.location_for(_fumble_die(20))
+    armour = body.armour_at(location)
+    return SelfBlow(location, rolled, armour, max(0, rolled - armour))
+
+
 FUMBLES = (
     FumbleRow(FALTER, 1, 3, 0, _has_pool, _falter, FALTERED, False),
     FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
@@ -1432,13 +1828,31 @@ NATURAL_FUMBLES = (
     FumbleRow(FATED, 19, 19, 2, None, None, None, False),
     FumbleRow(CURSED, 20, 20, 3, None, None, None, False),
 )
+# Core p. 131, *Ranged Weapon Fumbles* (PJ10 (2), (3); Projectiles PJ-T22):
+# a shot's, chosen by the act. *Hit Ally* is not built -- nothing names an
+# ally, with player against player shut or open -- and is rolled again.
+RANGED_FUMBLES = (
+    FumbleRow(DISORIENTED, 1, 3, 0, _has_pool, _disorient, LOST_MARK, False),
+    FumbleRow(DROP_WEAPON, 4, 6, 0, _drops, _drop_weapon, DROPPED, True),
+    FumbleRow(SNARE_WEAPON, 7, 9, 0, _has_pool, _lose_balance, SNARED, False),
+    FumbleRow(LOSE_WEAPON, 10, 12, 0, _in_hand, _snap, SNAPPED, False),
+    FumbleRow(DAMAGE_WEAPON, 13, 14, 0, _in_hand, _damage_launcher, JARRED, False),
+    FumbleRow(HIT_ALLY, 15, 16, 0, None, None, None, False),
+    FumbleRow(MISFIRE, 17, 18, 0, _always, _misfire, MISFIRED, True),
+    FumbleRow(BEDEVILLED, 19, 19, 2, None, None, None, False),
+    FumbleRow(DAMNED, 20, 20, 3, None, None, None, False),
+)
 
 
-def _table_of(body):
+def _table_of(body, shot=False):
     """
-    The table a body rolls, by its `fumble_table()` (DR-T25), read from the
-    module now, so a test may plant a row.
+    The table a fumble rolls, read from the module now, so a test may plant
+    a row: the Ranged Weapon Fumbles for a shot, chosen by the act and not
+    by the body (PJ10 (2); PJ-T22), else the body's `fumble_table()`
+    (DR-T25).
     """
+    if shot:
+        return RANGED_FUMBLES
     which = body.fumble_table()
     if which == CLOSE:
         return FUMBLES
@@ -1457,8 +1871,8 @@ def _fumble_row(die, table=None):
 
 def _roll_fumble(fumbled):
     """
-    Roll the body's table for one fumble (ML9; DR-T25) and carry out what
-    it gives. Nothing for a body that rolls none (ML9). A row not
+    Roll the fumble's table (`_table_of`; ML9, DR-T25, PJ-T22) and carry
+    out what it gives. Nothing for a body that rolls none (ML9). A row not
     built, or one that cannot apply, is rolled again; *Unlucky* and
     *Doomed* ask for two and three rows, and a 19 or a 20 among those is
     rolled again (p. 130). Past `FUMBLE_ROLLS` dice the rest is dropped and
@@ -1468,12 +1882,12 @@ def _roll_fumble(fumbled):
         tuple: `(words, blows)` -- the words rolled and carried out, in
             order, *unlucky* and *doomed* among them; and what the rows
             carried out answered, in order: a `SelfBlow` for each *Hit
-            Ally*, whose door is the caller's (ML6), and the 1D3 for each
+            Ally* and *Misfire*, whose door is the caller's (ML6), and the 1D3 for each
             *Stumble* and *Sprawl*, whose fall is the caller's (DR-T21).
     """
     if not fumbled.body.rolls_fumble_table():
         return (), ()
-    table = _table_of(fumbled.body)
+    table = _table_of(fumbled.body, fumbled.shot)
     taken, blows = [], []
     owed, inside = 1, False
     for _ in range(FUMBLE_ROLLS):
@@ -1499,19 +1913,22 @@ def _roll_fumble(fumbled):
     return tuple(taken), tuple(blows)
 
 
-def _land(body, room, blows):
+def _land(body, room, blows, how=None):
     """
     Open the fumbler's door for each blow on itself that got through (ML-T22),
     `made` None: a fumble is no successful roll, so no Resilience test
     (OQ-WN1). Only while the body stands in the exchange's room: a death
-    moves it, and a second blow would wound a new life. Answers the blows
-    with each door's answer in `outcome`.
+    moves it, and a second blow would wound a new life. `how`, the door's
+    word, is handed only when given: `HOW_SHOT` for a shot's *Misfire*
+    (PJ-T22); a blow on oneself leaves it out, the door's *blow*. Answers
+    the blows with each door's answer in `outcome`.
     """
+    word = {} if how is None else {"how": how}
     landed = []
     for blow in blows:
         if blow.through > 0 and body.location == room:
             blow = blow._replace(outcome=body.apply_health_damage(
-                blow.through, location=blow.location, source=body, made=None))
+                blow.through, location=blow.location, source=body, made=None, **word))
         landed.append(blow)
     return tuple(landed)
 
@@ -1584,18 +2001,25 @@ class Exchange(NamedTuple):
     defender_blows: tuple = ()
     fell: tuple = ()
     knockback: dict | None = None
+    aim_broken: bool = False
+    shot: bool = False
+
+
+# The rows whose answer is a `SelfBlow` (ML-T22, DR-T25, PJ-T22).
+_SELF_BLOWS = (HIT_ALLY, MISFIRE)
 
 
 def _sorted(words, answers):
     """
-    A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and the
-    1D3 of *Stumble* and of a creature's *Sprawl* (DR-T25), each in order,
-    read off the words, which name every row that answered.
+    A table's answers by row (DR-T21): the `SelfBlow`s of *Hit Ally* and of
+    a shot's *Misfire* (PJ-T22), and the 1D3 of *Stumble* and of a
+    creature's *Sprawl* (DR-T25), each in order, read off the words, which
+    name every row that answered.
     """
     blows, stumbles = [], []
-    answering = [word for word in words if word in (HIT_ALLY, STUMBLE, SPRAWL)]
+    answering = [word for word in words if word in _SELF_BLOWS + (STUMBLE, SPRAWL)]
     for word, answer in zip(answering, answers):
-        (blows if word == HIT_ALLY else stumbles).append(answer)
+        (blows if word in _SELF_BLOWS else stumbles).append(answer)
     return tuple(blows), tuple(stumbles)
 
 
@@ -1674,7 +2098,7 @@ def _size(item):
     return SIZES.index(UNARMED_SIZE if item is None else gear.weapon(item)["size"])
 
 
-def _parry_with(held, weapon):
+def _parry_with(held, weapon, shot=False):
     """
     What parries `weapon` (ML12): the larger of the style's main item and
     its second hand, the main one when they are the same size; None, for
@@ -1686,10 +2110,16 @@ def _parry_with(held, weapon):
     Evades: a creature, whose natural weapons are no style (DR8 (3): a
     creature never parries; DR-T17 found the bite chosen and the roll
     given None).
+
+    A shot is parried only by an item whose row has `parries_ranged` (PJ5
+    (1); core p. 106, p. 140): the target shield. The sizes are read as for
+    a blow, a launcher's size being its ammunition's.
     """
     if held.style is None:
         return None
     items = [obj for obj in (held.main, held.second) if obj is not None]
+    if shot:
+        items = [obj for obj in items if gear.weapon(obj)["parries_ranged"]]
     if not items:
         return None
     item = max(items, key=_size)
@@ -1698,7 +2128,7 @@ def _parry_with(held, weapon):
     return item
 
 
-def _defence(defender, weapon):
+def _defence(defender, weapon, shot=False):
     """
     The defence `weapon` meets, chosen before the die (ML12, MLD3), as
     `(defence, parry, style)`: HELPLESS, which spends nothing; NONE, which
@@ -1708,12 +2138,13 @@ def _defence(defender, weapon):
     spent their Combat Action, and a parry
     spends it whether or not the blow misses (core p. 128: a parry declared
     ahead *cannot be converted back*; p. 129's choice to withhold one is a
-    player's, and the defence here has no player).
+    player's, and the defence here has no player). `shot` reads the parry
+    by a shot's rule (`_parry_with`; PJ5 (1)).
     """
     if defender.is_helpless():
         return HELPLESS, None, None
     held = fighting_with(defender)
-    item = _parry_with(held, weapon)
+    item = _parry_with(held, weapon, shot)
     if item is None and lies(defender):
         return NONE, None, None
     if not spend(defender):
@@ -1798,6 +2229,14 @@ def _damage_modifier(body):
     return sign * roll(dice, sides)
 
 
+def _adds_modifier(weapon, shot):
+    """
+    Whether the attacker's Damage Modifier is added (core p. 141; PJ5 (1)):
+    always to a blow; to a shot only where the launcher's row says so.
+    """
+    return not shot or bool(gear.weapon(weapon)["damage_modifier"])
+
+
 def _parried(rolled, weapon, parry, shift=0):
     """
     What a parry made takes off the damage, by the two sizes (core p. 129):
@@ -1813,37 +2252,66 @@ def _parried(rolled, weapon, parry, shift=0):
     return 0
 
 
-def exchange(attacker, defender):
+def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
     """
     One blow between two bodies, resolved in one synchronous call (ML1, ML6).
 
     Args:
         attacker (Object): who strikes.
         defender (Object): who is struck.
+        how (str): the act, in the door's words: `HOW_BLOW` when not given,
+            `HOW_SHOT` for a shot (PJ5; PJD3). It is handed to the door.
+        aimed (int): the beats an aim counted before this shot (PJ4 (5);
+            PJ-T20b): `aim_bonus` is added to the value. The beat and the
+            free exchange hand it only when it is above nothing.
 
     Returns:
         Exchange or None: None, and nothing written, when the attacker has
-            nothing to strike with (DR8 (2)) or no Combat Action left; else
-            the record the lines are written from.
+            nothing to strike with (DR8 (2)), no usable launcher or nothing
+            to loose for a shot (PJ-T10), or no Combat Action left; else the
+            record the lines are written from.
+
+    Raises:
+        ValueError: for a word the door does not take, before anything is
+            read or written.
     """
-    held = fighting_with(attacker)
-    style, weapon = held.style, held.main
-    # DR8 (2): a creature with no natural weapon has nothing in hand and no
-    # Unarmed. `value_of` writes nothing; `ensure_style` waits for the roll.
-    if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
-        return None
+    if how not in DOOR_HOWS:
+        raise ValueError(f"exchange: not an act: {how!r}")
+    shot = how == HOW_SHOT
+    if shot:
+        # PJ5 (1): the launcher and its ranged style (PJ-T8's reader).
+        shooting = shooting_with(attacker)
+        # PJ4 (4), PJ9: the projectile read again here, at the loosing; a
+        # shot with none is no shot and costs nothing (PJ-T10).
+        if shooting is None or shooting.projectile is None:
+            return None
+        style, weapon = shooting.style, shooting.launcher
+    else:
+        held = fighting_with(attacker)
+        style, weapon = held.style, held.main
+        # DR8 (2): a creature with no natural weapon has nothing in hand and
+        # no Unarmed. `value_of` writes nothing; `ensure_style` waits for the
+        # roll.
+        if weapon is None and skill_base.value_of(attacker, _UNARMED) is None:
+            return None
     if not spend(attacker):
         return None
     room = attacker.location
-    defence, parry, parry_style = _defence(defender, weapon)
+    defence, parry, parry_style = _defence(defender, weapon, shot)
     # HB3, CT6: a body caught at a chore, before the modifiers, so this
     # blow has the +20 too, and before the door (ML6).
     _surprise(defender, defence)
-    mods = modifiers(attacker, defender, weapon, parry)
+    mods = modifiers(attacker, defender, weapon, parry, shot)
     value = _skill_value(attacker, style, weapon)
+    if aimed:
+        # PJ4 (5), core p. 140: the skill's own critical range, before the
+        # modifiers, for each beat aimed.
+        value = int(value) + aim_bonus(value, aimed)
 
     attack = defended = made = None
-    if defence == HELPLESS:
+    # HB1 is a blow's: a shot at a helpless body is rolled, with the +10
+    # `_target_condition` gives, as against no defence (PJ5 (3)).
+    if defence == HELPLESS and not shot:
         made = _automatic_critical(int(value) + mods.attack)
         hit, winner = True, skillcheck.ATTACKER
         levels = skillcheck.compare_levels(skillcheck.CRITICAL, skillcheck.FAILURE)["levels"]
@@ -1866,6 +2334,10 @@ def exchange(attacker, defender):
         made = attack
 
     parry_made = defence == PARRY and defended["success"]
+    # PJ4 (5); PJ-T20b's STOPP 0, val 5: a hit that is not parried, blow or
+    # shot, with or without armour, breaks the defender's aim -- written
+    # before the door (ML6).
+    aim_broken = hit and not parry_made and _break_aim(defender)
     # The manoeuvres, before the damage and the location (core p. 132; ML4,
     # MLD4): the winner's own roll says whether it is a critical, and
     # whether the target carries armour is asked before the location (MLD5).
@@ -1888,8 +2360,11 @@ def exchange(attacker, defender):
     rolled = parried = armour = through = 0
     location = outcome = None
     if hit:
-        rolled = max(0, _weapon_damage(weapon, blow.maximised, blow.impale)
-                     + _damage_modifier(attacker))
+        # The weapon's dice first, then the Damage Modifier's, as ever.
+        rolled = _weapon_damage(weapon, blow.maximised, blow.impale)
+        if _adds_modifier(weapon, shot):
+            rolled += _damage_modifier(attacker)
+        rolled = max(0, rolled)
         if parry_made:
             parried = _parried(rolled, weapon, parry, blow.shift)
         location = wounds.location_for(randint(1, 20))
@@ -1898,7 +2373,12 @@ def exchange(attacker, defender):
 
     # ML6: everything the exchange writes is written before the door, whose
     # death runs hooks that may start another exchange.
-    if hit and weapon is not None:
+    if shot and gear.ammunition(shooting.projectile)["spent"]:
+        # PJ9 (1): a clay bullet breaks where it strikes, hit or miss.
+        shooting.projectile.delete()
+    # ML13; PJ10 (1): a blow wears its weapon at a hit, a shot at every
+    # loosing -- one use, never two.
+    if (hit or shot) and weapon is not None:
         gear.wear_weapon(weapon)
     if hit and parry_made:
         gear.wear_weapon(parry)
@@ -1908,12 +2388,13 @@ def exchange(attacker, defender):
     if defence == EVADE:
         _put_off(defender, 1)
     # ML9: a fumbled roll rolls the table, the attacker's first; its rows
-    # write the hold and the pool, before the door (ML6).
+    # write the hold and the pool, before the door (ML6). A fumbled shot
+    # rolls the Ranged Weapon Fumbles, chosen by the act (PJ10 (2); PJ-T22).
     attacker_fumbles = defender_fumbles = attacker_blows = defender_blows = ()
     attacker_stumbles = defender_stumbles = ()
     if attack is not None and attack["result"] == skillcheck.FUMBLE:
         attacker_fumbles, answers = _roll_fumble(_Fumbled(
-            attacker, defender, ATTACK, weapon, parry if defence == PARRY else None))
+            attacker, defender, ATTACK, weapon, parry if defence == PARRY else None, shot))
         attacker_blows, attacker_stumbles = _sorted(attacker_fumbles, answers)
     if defended is not None and defended["result"] == skillcheck.FUMBLE:
         defender_fumbles, answers = _roll_fumble(
@@ -1930,10 +2411,11 @@ def exchange(attacker, defender):
             _EVADE if defence == EVADE else parry_style, defended)
     if through > 0:
         outcome = defender.apply_health_damage(
-            through, location=location, source=attacker, made=made)
+            through, location=location, source=attacker, made=made, how=how)
     # ML-T22: a fumbler's blow on itself, after the target's door, the
-    # attacker's first; each door may run a death's hooks (ML6).
-    attacker_blows = _land(attacker, room, attacker_blows)
+    # attacker's first; each door may run a death's hooks (ML6). A shot's
+    # *Misfire* is handed the shot's word (PJ-T22).
+    attacker_blows = _land(attacker, room, attacker_blows, HOW_SHOT if shot else None)
     defender_blows = _land(defender, room, defender_blows)
     # ML-T23: what each door answered does to its body's next blows, read
     # after every door, the target's first: no write between two doors (ML6).
@@ -1984,7 +2466,7 @@ def exchange(attacker, defender):
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
                     attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
-                    tuple(fell), knockback)
+                    tuple(fell), knockback, aim_broken, shot)
 
 
 # -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
@@ -2004,6 +2486,7 @@ class Leap(NamedTuple):
     extra: int
     fell: bool
     defender_improved: dict | None
+    aim_broken: bool = False
 
 
 def _ready_shield(held):
@@ -2092,11 +2575,15 @@ def leap(attacker, target):
     if winner == skillcheck.DEFENDER:
         defender_improved = target.attempt_skill_improvement(
             _EVADE if defence == EVADE else style, defended)
-    extra, fell = 0, False
+    extra, fell, aim_broken = 0, False, False
     if won and target.pk and target.location == room:
         extra = _leap_die(3)
         fell = _felled(target, extra)
-    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved)
+        # PJ-T20b's STOPP 0, val C (c): a leap that lays the body down breaks
+        # its aim, as a blow that lands does.
+        aim_broken = fell and _break_aim(target)
+    return Leap(defence, shield, mods, attack, defended, won, extra, fell, defender_improved,
+                aim_broken)
 
 
 # -- the fight: the intent, the opening wait and the beat (CT1-CT7, ML3, ML8, ML19) --
@@ -2131,6 +2618,30 @@ BEGUN = "$You(attacker) $conj(go) for $you(target)."
 TURNED = "$You(attacker) $conj(leave) $you(old) and $conj(go) for $you(target)."
 BROKEN_OFF = "You break off the fight."
 GONE = "What you were fighting is no longer here."
+# A shot's beat (PJ4 (2), PJD13 (2); PJ-T11's STOPP 0, val 3): the loading
+# to the shooter alone, and the two ends, to the shooter, the room hearing
+# `STOPPED`. `OUT_OF` takes the kind's word from `gear.AMMUNITION_KINDS`.
+LOADS = "You ready your next shot."
+# An aim (PJ4 (5), PJD13 (4); PJ-T20a): the room hears it once, when it
+# begins, in `BEGUN`'s form; the beats counted are the aimer's alone, the
+# last when the ceiling is reached; a beat at the ceiling says nothing.
+AIM_BEGUN = "$You(attacker) $conj(take) aim at $you(target)."
+AIM_STEADIER = "You steady your aim."
+AIM_STEADIEST = "Your aim is as steady as it will get."
+# The project's ceiling (PJ4 (5), Combat Design section 5): the book has
+# none, and without one a rabbit is aimed at for ever.
+AIM_CEILING = 3
+# What breaks an aim (PJ4 (5); PJ-T20b's STOPP 0, vals 5 and D): to the
+# aimer alone, after the exchange's line, in the blow's own noun -- *The
+# bite throws off your aim.* -- or the leap's, which has no weapon.
+AIM_BROKEN = "The {noun} throws off your aim."
+LEAP_NOUN = "leap"
+NOTHING_TO_SHOOT = "You have nothing to shoot with."
+OUT_OF = "You have no {kind} left."
+# A launcher whose kind no item is of (PJD8 (3); PJ-T12's STOPP 0, val 2):
+# the bow, until an arrow has its row. `look`'s words (`gear`'s *though none
+# are made yet*), so nobody is sent after what cannot be made.
+NOTHING_MADE = "No {kind} are made yet for your {item} to loose."
 STOPPED = "$You(attacker) $conj(stop) fighting."
 
 # The prone state's lines (DR10, DRD7 (3); Dangerous Rooms DR-T20): the fall
@@ -2146,6 +2657,10 @@ LIES_IT = "It lies on the ground."
 # The leap's lines (DRD7 (3); Dangerous Rooms DR-T22): the leap to the two
 # alone, then the target's own line; the room hears `FELL` and nothing else.
 LEAPS = "$You(attacker) $conj(leap) at $you(target)."
+
+# The step's line (PJD13 (3); PJ-T14's STOPP 0, val 4): to the two alone, as
+# the leap's is; the room is told nothing, pairs being independent.
+CLOSES = "$You(attacker) $conj(close) in on $you(target)."
 DOWN_UNDER = "You go down under it."
 KEEP_FEET = "You keep your feet."
 
@@ -2183,12 +2698,31 @@ class Intent:
     counts only while the slot holds the same marker; `intent_of` reads it.
     A change of target writes `target` and nothing else (`turn_to`).
     `leap`: the fight opens with a leap, until its first act (DR11 (1);
-    Dangerous Rooms DR-T22).
+    Dangerous Rooms DR-T22). `how`: the act, in the door's words, a blow or
+    a shot (PJ4 (1); Projectiles PJ-T11), written by `begin` and after it by
+    `change_act` alone (PJ-T12).
+
+    The aim (PJ4 (5), PJD7 (2), (3); Projectiles PJ-T20a): `aiming`, the
+    beat counts the aim and looses nothing, written True by `begin` and
+    False by `end_aim`, `change_act` and `turn_to`; `aimed`, the beats
+    counted, to `AIM_CEILING`, written by the beat and emptied by the
+    loosing, `change_act`, `turn_to` and an exchange or a leap that breaks
+    the aim (`_break_aim`; PJ-T20b); `opened`, the fight's first shot is
+    loosed, written by the loosing, the beat's or a free exchange's, which
+    ends `aiming` too (`_loosed`); `told`, the target has been told that
+    an attack on it has begun (`at_attacked`), False for an aim until the
+    beat's first act that is not an aim or a load (`_tell`), and True when
+    `turn_to` tells another. All of it dies with the slot.
     """
 
     marker: object
     target: object
     leap: bool = False
+    how: str = HOW_BLOW
+    aiming: bool = False
+    aimed: int = 0
+    opened: bool = False
+    told: bool = True
 
 
 def intent_of(body):
@@ -2241,23 +2775,42 @@ def _may_strike_free(attacker, target):
     """
     What the beat asks before a blow, asked of one attacker before a free
     exchange (SR3, ML6 (3)): the guard, helpless, a running clock, the
-    hold. A no is only no blow: it ends nothing and says nothing -- the
-    attacker's own beat ends its fight with its line. The tactics are not
-    asked: SR3 says *a Combat Action*, and `exchange` asks for one.
+    hold; then reach, by the attacker's act (PJ6 (4); PJ-T15's STOPP 0,
+    val 1): a blow needs the pair close, as the beat's step reads it, a
+    pair with no distance counting as close (PJ-T14's STOPP 0, val 2); a
+    shot needs the loaded mark, close or not. A no is only no blow: it ends
+    nothing and says nothing -- the attacker's own beat ends its fight with
+    its line. The tactics are not asked: SR3 says *a Combat Action*, and
+    `exchange` asks for one.
     """
     if haven.attack_refusal(attacker, target):
         return False
     if attacker.is_helpless() or wounds.out_of_the_fight(attacker):
         return False
     until = getattr(attacker.ndb, _HOLD, None)
-    return until is None or until <= _now()
+    if until is not None and until > _now():
+        return False
+    if _free_act(attacker) == HOW_SHOT:
+        return loaded(attacker)
+    return not _stands_off(attacker, target)
+
+
+def _free_act(attacker):
+    """
+    The act a free exchange makes (PJ-T15): the intent's `how`, which
+    `attackers_of` has read already; a blow when the intent is gone.
+    """
+    intent = intent_of(attacker)
+    return intent.how if intent is not None else HOW_BLOW
 
 
 def disengage(body):
     """
     Leaving a room under attack (SR3, ML19): every attacker of `body`, in
-    the room's order, has one free exchange, which spends its Combat Action
-    and does not move its pending call; what the exchange writes stands
+    the room's order, that reaches it (`_may_strike_free`; PJ6 (4)) has
+    one free exchange in its own act -- a blow, or a loaded shot, whose
+    mark is cleared once it is loosed (PJ-T15) -- which spends its Combat
+    Action and does not move its pending call; what the exchange writes stands
     (Evade's price, *Falter*, a blow on oneself), and its lines are said.
     The leaver's fall -- no `pk`, no longer in the room (a death moves it),
     helpless (senseless, collapsed), or laid on the ground by the exchange
@@ -2265,8 +2818,11 @@ def disengage(body):
     protocol) -- calls the move off in silence, the exchange's own lines
     having said the fall, and those who have not struck keep their Combat
     Action. A conscious body with a running clock goes on (ML14, HL8). Each
-    exchange has said its lines before the next begins (ML6). `at_pre_move`
-    asks it for a traverse.
+    exchange has said its lines before the next begins (ML6). An aim's
+    free shot is its loosing, with its count (`_loose`, `_loosed`;
+    PJ-T20b); a leaver kept in the room is told by each fight that struck
+    it and has not told it (`_tell_kept`), and one that walks on is not.
+    `at_pre_move` asks it for a traverse.
 
     Args:
         body (Object): a character or a creature about to walk out.
@@ -2275,18 +2831,44 @@ def disengage(body):
         bool: True when the body may go, False when it fell.
     """
     room = body.location
+    struck = []
     for attacker in attackers_of(body):
         if not _may_strike_free(attacker, body):
             continue
         try:
-            result = exchange(attacker, body)
+            intent = intent_of(attacker)
+            if _free_act(attacker) == HOW_SHOT:
+                result = _loose(attacker, body, intent)
+                if result is not None:
+                    _load(attacker, None)
+                    if intent is not None:
+                        _loosed(intent)
+            else:
+                result = exchange(attacker, body)
             if result is not None:
                 _say(attacker, body, result, room)
+                if intent is not None:
+                    struck.append((attacker, intent, result))
         except Exception:
             logger.log_trace(f"melee: a free exchange failed for {attacker.dbref}")
         if not body.pk or body.location != room or body.is_helpless() or lies(body):
+            _tell_kept(body, room, struck)
             return False
     return True
+
+
+def _tell_kept(body, room, struck):
+    """
+    Tell a leaver the free exchanges kept in the room (PJD7 (3); PJ-T20b's
+    STOPP 0, val A): each attacker that struck, in order, whose fight has
+    not told it -- an aim's -- as the beat does (`_tell`), never a body
+    gone or killed. One that walks on is told nothing.
+    """
+    for attacker, intent, result in struck:
+        try:
+            _tell(attacker, intent, body, room, result)
+        except Exception:
+            logger.log_trace(f"melee: a kept leaver was not told by {attacker.dbref}")
 
 
 def opening_wait(body):
@@ -2448,6 +3030,72 @@ def set_tactics(body, word):
     return True
 
 
+_LOADED = "melee_loaded"
+
+
+def _load(body, launcher):
+    """
+    The loaded mark's one writer (PJD7 (1); PJ-T11): `launcher` names it,
+    None clears it.
+    """
+    if launcher is None:
+        body.nattributes.remove(_LOADED)
+    else:
+        setattr(body.ndb, _LOADED, launcher)
+
+
+def loaded(body):
+    """
+    Whether the body's shot is loaded (PJ4 (2), PJD7 (1)): its mark names
+    the launcher `shooting_with` would loose -- held, usable, the right hand
+    before the left. A mark is never cleaned but by the shot; it counts only
+    then.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        bool: False for no mark, or a mark naming another launcher, one
+            not held or not usable; False for a creature, which never
+            shoots.
+    """
+    mark = getattr(body.ndb, _LOADED, None)
+    if mark is None:
+        return False
+    shooting = shooting_with(body)
+    return shooting is not None and shooting.launcher is mark
+
+
+def cannot_shoot(body, shooting, none=OUT_OF):
+    """
+    The line that refuses a shot, or None (PJ-T11's STOPP 0, val 3; PJ-T12's,
+    val 2): the one reader of what a body shoots with, for the beat, which
+    ends the fight with it, and for `shoot`, which asks before the slot.
+
+    Args:
+        body (Object): the shooter, who reads the launcher's name.
+        shooting (ShootingWith or None): `shooting_with(body)`'s answer.
+        none (str): the line for none of the kind carried, its `{kind}` the
+            kind's word: the beat's `OUT_OF` when not given.
+
+    Returns:
+        str or None: `NOTHING_TO_SHOOT` for no usable launcher;
+            `NOTHING_MADE` for a launcher whose kind no item is of (PJD8
+            (3)), asked before what is carried; `none` for a kind carried
+            none of; None for a shot that can be loosed.
+    """
+    if shooting is None:
+        return NOTHING_TO_SHOOT
+    if shooting.projectile is None:
+        kind = gear.weapon(shooting.launcher)["ammunition"]
+        word = gear.AMMUNITION_KINDS[kind]
+        if not gear.any_of_kind(kind):
+            return NOTHING_MADE.format(
+                kind=word, item=shooting.launcher.get_display_name(body))
+        return none.format(kind=word)
+    return None
+
+
 def _may_attack(body):
     """
     Whether the beat attacks now (ML12): under AGGRESSIVE when one Combat
@@ -2466,7 +3114,7 @@ def _announce_stopping(char):
                                    mapping={"attacker": names.InSentence(char)})
 
 
-def begin(attacker, target, leap=False):
+def begin(attacker, target, leap=False, how=HOW_BLOW, aim=False):
     """
     Begin a fight (CT1, CT3, MLD2): roll the Initiative, take the slot, and
     then write the intent, the attacker's stamp and the room's line. Asks
@@ -2477,6 +3125,13 @@ def begin(attacker, target, leap=False):
         target (Object): what it attacks.
         leap (bool): the fight opens with a leap (DR11 (1); DR-T22):
             `creature_turn._engage` hands the species' answer.
+        how (str): the act, in the door's words: `HOW_BLOW` when not
+            given, `HOW_SHOT` for a fight that loads and looses (PJ4 (1);
+            PJ-T11).
+        aim (bool): the fight is an aim (PJ4 (5); PJ-T20a): its act a
+            shot, the intent `aiming`, the room told `AIM_BEGUN` in place
+            of `BEGUN`, and the target *not* told (PJD7 (3)) -- the beat
+            tells it at its first act that is not an aim or a load.
 
     Returns:
         object or None: the slot's marker; None when `start` refused, and
@@ -2484,11 +3139,19 @@ def begin(attacker, target, leap=False):
             before the slot is asked and with nothing written or said, for
             a body with no Strike Rank (`opening_wait`; DR-T10).
 
+    Raises:
+        ValueError: for an act the door does not take, or an aim whose act
+            is not a shot, before anything is read or written.
+
     Last, the target's body is told that an attack on it has begun,
     `at_attacked` (DR9; Dangerous Rooms DRD3, DR-T13): a character does
     nothing, a creature with no temper flees. This module never imports
     the creature's turn; the body does.
     """
+    if how not in DOOR_HOWS:
+        raise ValueError(f"begin: not an act: {how!r}")
+    if aim and how != HOW_SHOT:
+        raise ValueError(f"begin: an aim is a shot's, not {how!r}")
     wait = opening_wait(attacker)
     if wait is None:
         return None
@@ -2497,13 +3160,16 @@ def begin(attacker, target, leap=False):
         label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
     if marker is None:
         return None
-    setattr(attacker.ndb, _INTENT, Intent(marker, target, leap))
+    setattr(attacker.ndb, _INTENT,
+            Intent(marker, target, leap, how, aiming=aim, told=not aim))
     attacker.note_fought()
     if attacker.location:
         attacker.location.msg_contents(
-            BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
-                                               "target": names.InSentence(target)})
-    target.at_attacked(attacker)
+            AIM_BEGUN if aim else BEGUN, from_obj=attacker,
+            mapping={"attacker": names.InSentence(attacker),
+                     "target": names.InSentence(target)})
+    if not aim:
+        target.at_attacked(attacker)
     return marker
 
 
@@ -2514,7 +3180,8 @@ def turn_to(attacker, target):
     command's -- and touches neither the slot nor the pending call, so the
     next blow falls at its time, on `target`, with no new Initiative. The new
     target is told, as `begin` tells it (`at_attacked`; DR9, DR-T13): an
-    attack on it has begun.
+    attack on it has begun. An aim is at its target, so a turn ends it and
+    empties its count (`_drop_aim`; PJ-T20a).
 
     Args:
         attacker (Object): a character whose fight runs (`intent_of`).
@@ -2528,6 +3195,10 @@ def turn_to(attacker, target):
         return False
     old = intent.target
     intent.target = target
+    # An aim is at a target (PJ4 (5); PJ-T20a): turned, it is gone, and the
+    # new target is told below.
+    _drop_aim(intent)
+    intent.told = True
     room = attacker.location
     if room is not None:
         if old.pk and old.location == room:
@@ -2540,6 +3211,128 @@ def turn_to(attacker, target):
                                                    "target": names.InSentence(target)})
     target.at_attacked(attacker)
     return True
+
+
+def change_act(attacker, how):
+    """
+    Change a running fight's act (PJ-T12's STOPP 0, val 1): the one writer
+    of the intent's `how` after `begin`. Asks nothing and says nothing --
+    the questions and the line are the command's -- and touches neither the
+    target, the slot, the pending call nor the loaded mark (PJD7 (1)), so
+    the beat already called does the new act at its time.
+
+    Args:
+        attacker (Object): a body whose fight runs (`intent_of`).
+        how (str): the act, in the door's words.
+
+    Returns:
+        bool: True when the act was written; False, and nothing written,
+            when no fight runs or its act is `how` already.
+
+    Raises:
+        ValueError: for an act the door does not take, before anything is
+            read or written.
+    """
+    if how not in DOOR_HOWS:
+        raise ValueError(f"change_act: not an act: {how!r}")
+    intent = intent_of(attacker)
+    if intent is None or intent.how == how:
+        return False
+    intent.how = how
+    # An aim is a shot's (PJ-T20a): another act ends it.
+    _drop_aim(intent)
+    return True
+
+
+def _drop_aim(intent):
+    """An aim ended and its count emptied (PJ-T20a): a turn, another act."""
+    intent.aiming, intent.aimed = False, 0
+
+
+def end_aim(attacker):
+    """
+    End an aim for its shot (PJ4 (5); PJ-T20a): `shoot` at the target aimed
+    at. The beat counts no more and looses at its next loaded beat; the
+    count is kept for that shot. Says nothing -- the line is the command's.
+
+    Args:
+        attacker (Object): a body whose fight runs (`intent_of`).
+
+    Returns:
+        bool: True when an aim was ended; False, and nothing written, when
+            no fight runs or it is not aiming.
+    """
+    intent = intent_of(attacker)
+    if intent is None or not intent.aiming:
+        return False
+    intent.aiming = False
+    return True
+
+
+def aim_bonus(value, aimed):
+    """
+    What an aim adds to a shot (PJ4 (5), core p. 140; PJ-T20b): the skill's
+    own critical range, `max(1, ceil(value / 10))`, for each beat aimed --
+    Alaric's Sling 46 gains 5 a beat. The skill before any modifier.
+
+    Args:
+        value (int): the skill the shot is rolled with.
+        aimed (int): the beats counted.
+
+    Returns:
+        int: the bonus; 0 for no beat.
+    """
+    return aimed * max(1, ceil(int(value) / 10))
+
+
+def _break_aim(body):
+    """
+    Break `body`'s aim (PJ4 (5); PJ-T20b): its count to nothing and the aim
+    going on; an aim ended for its shot (`end_aim`) loses its count too.
+    `exchange` and `leap` call it before any door.
+
+    Returns:
+        bool: True when there was a count to lose, so `AIM_BROKEN` is said.
+    """
+    intent = intent_of(body)
+    if intent is None or not intent.aimed:
+        return False
+    intent.aimed = 0
+    return True
+
+
+def _loose(attacker, target, intent):
+    """
+    The shot that looses (PJ4 (2), (5); PJ-T20b), the beat's or a free
+    exchange's: `exchange` handed the count an aim kept, and called as it
+    always was when there is none.
+    """
+    if intent is not None and intent.aimed:
+        return exchange(attacker, target, how=HOW_SHOT, aimed=intent.aimed)
+    return exchange(attacker, target, how=HOW_SHOT)
+
+
+def _loosed(intent):
+    """
+    A shot is loosed (PJ-T20a, PJ-T20b): the aim over, its count emptied and
+    the fight's first shot marked, so no aim follows it.
+    """
+    intent.aiming, intent.aimed, intent.opened = False, 0, True
+
+
+def _tell(char, intent, target, room, result=None):
+    """
+    Tell the target of an aim, at the beat's first act that is not an aim
+    or a load (PJD7 (3); PJ-T20a): the shot loosed, or a blow or a step
+    once `attack` has ended the aim. Once, and never a target that is gone
+    or that the act killed; the exchange's record is read only for a target
+    not yet told, so a fight that tells nobody reads no more than before.
+    """
+    if intent.told:
+        return
+    intent.told = True
+    if not _killed(result) and target.pk and target.location == room:
+        target.at_attacked(char)
 
 
 def _spoken(outcome):
@@ -2598,30 +3391,31 @@ def _lesson(body, result):
             body.msg(text)
 
 
-def _fumble_lines(room, fumbler, other, words, item, blows=()):
+def _fumble_lines(room, fumbler, other, words, item, blows=(), shot=False):
     """
     One line for each row carried out that has one (ML9), to the two
     alone unless the row changes something the room should read (ML5).
     `item` is what fumbled, named to each reader where a line asks.
-    `blows` are the fumbler's blows on itself, one for each *Hit Ally* in
-    order: the glance when the armour took it all, and no line when the
-    door's answer says the body has spoken (ML18, MLD11). The rows are
-    the fumbler's table's (DR-T25); a creature's wrench takes no armour
-    and has no glance.
+    `blows` are the fumbler's blows on itself, one for each *Hit Ally* and
+    *Misfire* in order: the glance when the armour took it all, and no
+    line when the door's answer says the body has spoken (ML18, MLD11).
+    The rows are the table `_table_of` gives the fumbler and the act
+    (DR-T25, PJ-T22); a creature's wrench takes no armour and has no
+    glance.
     """
     blows = iter(blows)
-    rows = {row.word: row for row in _table_of(fumbler)} if words else {}
+    rows = {row.word: row for row in _table_of(fumbler, shot)} if words else {}
     for word in words:
         row = rows[word]
         if row.line is None:
             continue
         line = row.line
-        if word == HIT_ALLY:
+        if word in _SELF_BLOWS:
             blow = next(blows)
             if _spoken(blow.outcome):
                 continue
-            if blow.through == 0 and line == HIT_SELF:
-                line = HIT_SELF_GLANCES
+            if blow.through == 0:
+                line = _GLANCES.get(line, line)
         others = None if row.to_room else [
             obj for obj in room.contents if obj != fumbler and obj != other]
         room.msg_contents(
@@ -2642,11 +3436,16 @@ def _gave_way(room, holder, other, item):
 
 
 def _words(weapon):
-    """A blow's verb and noun (DRD7 (1)): its natural weapon's, else a strike's."""
+    """
+    A blow's verb and noun (DRD7 (1)): its row's -- a natural weapon's, a
+    launcher's *shoot* and *shot* (Projectiles PJD13 (1)) -- else a
+    strike's. Every weapon row has both fields, None where the row gives
+    no word (PJ-T3's STOPP 0).
+    """
     row = gear.weapon(weapon) if weapon is not None else None
     if row is None:
         return VERB, NOUN
-    return row.get("verb", VERB), row.get("noun", NOUN)
+    return row["verb"] or VERB, row["noun"] or NOUN
 
 
 def _say(attacker, defender, record, room):
@@ -2654,10 +3453,13 @@ def _say(attacker, defender, record, room):
     The exchange's line, to the two or to the room (ML5, TR3), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
     (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
-    said -- then `FELL` to the room for each body the exchange laid down
-    (DR10 (3), DR-T21), then a line
+    said -- then `AIM_BROKEN` to it alone for an aim the exchange broke
+    and the door left it, not to a body the door killed or took out of
+    the fight (PJ-T20b), then `FELL` to the room for each body the
+    exchange laid down (DR10 (3), DR-T21), then a line
     for each fumble row carried out, the attacker's first (ML9), then
-    `GIVES_WAY` for an item the exchange broke (ML13, ML19), then each
+    `GIVES_WAY` for an item the exchange broke (ML13, ML19) -- not after
+    a shot's *Lose Weapon*, whose line said it (PJ-T22) -- then each
     lesson to its learner: the attacker's, the defender's, each wound's
     Resilience test's (ML20, WN8). `room` is the exchange's, read before
     it: a fumbler its own blow killed stands elsewhere now (ML-T22).
@@ -2677,14 +3479,20 @@ def _say(attacker, defender, record, room):
     for wound in (record.outcome or {}).get("wounds", ()):
         if wound.get("glancing"):
             defender.msg(glancing.format(noun=noun))
+    # PJ-T20b's in-game check: a door that lays the body out empties its
+    # slot, and the aim goes with the fight (*You break off the fight.*).
+    if record.aim_broken and not _killed(record) and intent_of(defender) is not None:
+        defender.msg(AIM_BROKEN.format(noun=noun))
     if room is not None:
         for body in record.fell:
             room.msg_contents(FELL, from_obj=body, mapping={"body": names.InSentence(body)})
         _fumble_lines(room, attacker, defender, record.attacker_fumbles, record.weapon,
-                      record.attacker_blows)
+                      record.attacker_blows, record.shot)
         _fumble_lines(room, defender, attacker, record.defender_fumbles, record.parry,
                       record.defender_blows)
-        _gave_way(room, attacker, defender, record.weapon)
+        # PJ-T22's STOPP 0, val 6: *Lose Weapon* has said the break.
+        if LOSE_WEAPON not in record.attacker_fumbles:
+            _gave_way(room, attacker, defender, record.weapon)
         _gave_way(room, defender, attacker, record.parry)
     _lesson(attacker, record.attacker_improved)
     _lesson(defender, record.defender_improved)
@@ -2693,10 +3501,34 @@ def _say(attacker, defender, record, room):
             _lesson(defender, wound["test"].get("improved"))
 
 
+def _stands_off(char, target):
+    """
+    Whether a blow from `char` must close on `target` first (PJ3 (2), (4);
+    PJ-T14): the pair has a distance, and it is not close. None, a pair
+    the reader has no distance for, is no step (PJ-T14's STOPP 0, val 2).
+    """
+    step = distance.between(char, target)
+    return step is not None and step != distance.CLOSE
+
+
+def _say_step(attacker, target, room):
+    """
+    The step's line (PJD13 (3); PJ-T14): `CLOSES` to the two alone, the
+    rest of the room told nothing. `room` is the beat's, read before it.
+    """
+    if room is None:
+        return
+    room.msg_contents(
+        CLOSES, from_obj=attacker,
+        mapping={"attacker": names.InSentence(attacker), "target": names.InSentence(target)},
+        exclude=[obj for obj in room.contents if obj != attacker and obj != target])
+
+
 def _say_leap(attacker, target, record, room):
     """
     The leap's lines (DRD7 (3); DR-T22): `LEAPS` to the two alone; won,
-    `DOWN_UNDER` to the target and `FELL` to the rest of the room; lost or
+    `DOWN_UNDER` to the target, then `AIM_BROKEN` when it broke an aim
+    (PJ-T20b), and `FELL` to the rest of the room; lost or
     parried, `KEEP_FEET` to the target alone; then the target's lesson
     (ML20). `room` is the leap's, read before it.
     """
@@ -2707,6 +3539,8 @@ def _say_leap(attacker, target, record, room):
             exclude=[obj for obj in room.contents if obj != attacker and obj != target])
     if record.fell:
         target.msg(DOWN_UNDER)
+        if record.aim_broken:
+            target.msg(AIM_BROKEN.format(noun=LEAP_NOUN))
         if room is not None:
             room.msg_contents(FELL, from_obj=target, exclude=[target],
                               mapping={"body": names.InSentence(target)})
@@ -2736,6 +3570,11 @@ def _end(char, marker, line=None):
     _announce_stopping(char)
 
 
+def _killed(result):
+    """Whether an exchange's record says its target died."""
+    return bool(result is not None and result.outcome and result.outcome.get("dies"))
+
+
 def _beat(char, marker):
     """
     One beat of a fight (CT1, CT2, TR2, ML6 (3), MLD2, MLD7): everything is
@@ -2748,8 +3587,25 @@ def _beat(char, marker):
     chooses again. Another body is turned to (`turn_to`); none ends the
     fight, the room told.
 
-    The first beat that acts reads the intent's `leap` and writes it False:
-    a leap when `_may_leap` allows it, else the exchange (DR11 (1); DR-T22).
+    A blow at a pair that does not stand close is a step (PJ3 (2), (4),
+    PJD6; PJ-T14): a Combat Action, `distance.nearer` and `CLOSES` to the
+    two, no exchange; a body that lies waits, spending nothing, and steps
+    once it stands. The first beat of blows that acts with the pair close
+    reads the intent's `leap` and writes it False: a leap when `_may_leap`
+    allows it, else the exchange (DR11 (1); DR-T22; PJD6 (2)).
+
+    A shot (PJ4 (2); PJ-T11): what it shoots with is read before the
+    setting, and nothing ends the fight with its line; then, not loaded, a
+    Combat Action, the mark and `LOADS` to the shooter; loaded, the shot,
+    and the mark cleared once it is loosed.
+
+    An aim (PJ4 (5); PJ-T20a): loaded and aiming, a Combat Action counts
+    one, to `AIM_CEILING`, a line to the aimer alone; at the ceiling the
+    beat spends and says nothing. It looses only once `end_aim` has ended
+    the aim. The loosing empties the count and marks the fight's first shot;
+    the target of an aim is told after the lines of the first act that is
+    not an aim or a load (`_tell`; PJD7 (3)). The shot is handed the count
+    (`_loose`; PJ-T20b).
     """
     if not timed_actions.is_current(char, marker):
         return
@@ -2758,7 +3614,7 @@ def _beat(char, marker):
         _over(char, marker)
         return
     target = intent.target
-    if not target.pk or char.location is None or target.location != char.location:
+    if char.location is None or target.location != char.location:
         _end(char, marker, GONE)
         return
     refusal = haven.attack_refusal(char, target)
@@ -2782,26 +3638,56 @@ def _beat(char, marker):
     if until is not None and until > _now():
         delay(until - _now(), _beat, char, marker)
         return
+    shot = intent.how == HOW_SHOT
+    if shot:
+        shooting = shooting_with(char)
+        why = cannot_shoot(char, shooting)
+        if why:
+            _end(char, marker, why)
+            return
     result = None
     if _may_attack(char):
         try:
             room = char.location
-            opening, intent.leap = intent.leap, False
-            if opening and _may_leap(char, target):
-                record = leap(char, target)
-                if record is not None:
-                    _say_leap(char, target, record, room)
+            if shot:
+                if loaded(char) and intent.aiming:
+                    if intent.aimed < AIM_CEILING and spend(char):
+                        intent.aimed += 1
+                        char.msg(AIM_STEADIEST if intent.aimed == AIM_CEILING
+                                 else AIM_STEADIER)
+                elif loaded(char):
+                    result = _loose(char, target, intent)
+                    if result is not None:
+                        _load(char, None)
+                        _loosed(intent)
+                        _say(char, target, result, room)
+                        _tell(char, intent, target, room, result)
+                elif spend(char):
+                    _load(char, shooting.launcher)
+                    char.msg(LOADS)
+            elif _stands_off(char, target):
+                if not lies(char) and spend(char):
+                    distance.nearer(char, target)
+                    _say_step(char, target, room)
+                    _tell(char, intent, target, room)
             else:
-                result = exchange(char, target)
-                if result is not None:
-                    _say(char, target, result, room)
+                opening, intent.leap = intent.leap, False
+                if opening and _may_leap(char, target):
+                    record = leap(char, target)
+                    if record is not None:
+                        _say_leap(char, target, record, room)
+                else:
+                    result = exchange(char, target)
+                    if result is not None:
+                        _say(char, target, result, room)
+                        _tell(char, intent, target, room, result)
         except Exception:
             logger.log_trace(f"melee: the exchange or its lines failed for {char.dbref}")
             _end(char, marker, BROKEN_OFF)
             return
     if not timed_actions.is_current(char, marker):
         return
-    if result is not None and result.outcome and result.outcome.get("dies"):
+    if _killed(result):
         _over(char, marker)
         return
     seconds = beat_seconds(char)
