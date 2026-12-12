@@ -17,6 +17,10 @@
  *   writer     the renderer is not registered for "char", writes into the
  *              wrong element, writes markup instead of text, or a health
  *              row hidden once never shows again.
+ *   tomorrow   today's panel changes when the server sends the slice CL's
+ *              new keys before the panel reads them (Character Panel §4,
+ *              CLD2; kept by CL-T3). CL-T4 rewrites it when charView gains
+ *              `locations`.
  */
 "use strict";
 
@@ -208,5 +212,36 @@ describe("writer", () => {
     it("registers nothing on a page without the panel", () => {
         const { registrations } = load([]);
         assert.deepEqual(registrations, []);
+    });
+});
+
+// ---------------------------------------------------------------- tomorrow
+
+// Seven entries as `wounds.locations_of` gives them (CLD3): one struck arm.
+function locations() {
+    const maxima = [["head", 4], ["chest", 6], ["abdomen", 5], ["right_arm", 3],
+                    ["left_arm", 3], ["right_leg", 4], ["left_leg", 4]];
+    return maxima.map(([key, max]) => ({
+        key: key, name: key.replace("_", " "),
+        hp: key === "left_arm" ? 1 : max, max: max,
+        level: key === "left_arm" ? "minor" : "intact",
+        state: null, bleeding: false, tended: false,
+    }));
+}
+
+describe("tomorrow", () => {
+    it("gives the same view with the slice's new keys as without them", () => {
+        const today = snapshot();
+        const tomorrow = snapshot({
+            locations: locations(),
+            hero_points: { current: 2, max: 4 },
+            combat_actions: null,
+        });
+        assert.deepEqual(charView(tomorrow), charView(today));
+    });
+
+    it("gives the same view with an empty list, a body that cannot be read", () => {
+        const today = snapshot({ health: null });
+        assert.deepEqual(charView(snapshot({ health: null, locations: [] })), charView(today));
     });
 });

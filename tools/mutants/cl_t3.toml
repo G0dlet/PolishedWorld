@@ -1,0 +1,75 @@
+# CL-T3 -- the seven locations in char (Character Panel decomposition §6;
+# CLD3, CLD8).
+# Run: python3 tools/mutate.py tools/mutants/cl_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   CLM12 4 -- the key left out: the keys test, and the three that read
+#          `locations` (the reader's list, one read, the unreadable body),
+#          each a KeyError.
+#   CLM13 2 -- health built from locations (the worst entry's hp out of its
+#          max, floored at 0): health reads like status (the made-before-WN
+#          body reads 0, not 37), and the one-read test, whose stand-in
+#          entries have no `hp`. An unhurt body reads 100 either way.
+#   CLM14 1 -- the reader called twice: only the one-read test, whose
+#          stand-in gives a second list; the real reader gives the same list
+#          twice when nothing writes between.
+#   CLM15 2 -- the list sorted by key: the reader's list (the body's order)
+#          and the one-read test (`sorted` makes a new list, not the one
+#          read). The keys test reads no order.
+# Run (2026-12-12): CLM12 4, CLM13 2, CLM14 1, CLM15 2, as predicted;
+# baseline 7 OK.
+
+modules = [
+    "tests.test_client_state.TestCharSnapshot",
+]
+
+[[mutant]]
+id = "CLM12"
+file = "world/client_state.py"
+old = '''        "locations": locations,
+'''
+new = ""
+expect = [
+    "test_keys_and_types",
+    "test_locations_are_the_readers",
+    "test_locations_are_one_read",
+    "test_a_body_without_con_has_null_health",
+]
+
+[[mutant]]
+id = "CLM13"
+file = "world/client_state.py"
+old = '''            "current": health[0], "max": health[1], "desc": char.health_desc(),
+'''
+new = '''            "current": max(0, min(e["hp"] * 100 // e["max"] for e in locations)),
+            "max": 100, "desc": char.health_desc(),
+'''
+expect = [
+    "test_health_reads_like_status",
+    "test_locations_are_one_read",
+]
+
+[[mutant]]
+id = "CLM14"
+file = "world/client_state.py"
+old = '''    locations = wounds.locations_of(char)
+'''
+new = '''    locations = wounds.locations_of(char)
+    locations = wounds.locations_of(char)
+'''
+expect = [
+    "test_locations_are_one_read",
+]
+
+[[mutant]]
+id = "CLM15"
+file = "world/client_state.py"
+old = '''        "locations": locations,
+'''
+new = '''        "locations": sorted(locations, key=lambda e: e["key"]),
+'''
+expect = [
+    "test_locations_are_the_readers",
+    "test_locations_are_one_read",
+]

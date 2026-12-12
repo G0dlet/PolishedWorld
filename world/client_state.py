@@ -126,8 +126,15 @@ def char_snapshot(char):
     as its word. The encumbrance numbers
     are read once each and the band is computed from those reads, as the
     `inventory` command does, so the three can never disagree.
+
+    `locations` is `wounds.locations_of` as it is, read once: seven entries
+    in the body's order, or [] for a body that cannot be read, where
+    `health` is None (CLD3; Character Panel CL-T3, STOPP 0 A). `health` is
+    not built from it (CLD8). Every write that changes an entry is a door
+    whose caller pushes `char` (CLD9; CL-T1).
     """
     health = wounds.health_shown(char)
+    locations = wounds.locations_of(char)
     carried = encumbrance.carried_enc(char)
     limit = encumbrance.enc_limit(char)
     return {
@@ -141,6 +148,7 @@ def char_snapshot(char):
             "band": encumbrance.band(carried, limit),
         },
         "inventory": inventory_lists(char),
+        "locations": locations,
     }
 
 

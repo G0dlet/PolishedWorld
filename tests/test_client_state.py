@@ -60,17 +60,56 @@ class TestCharSnapshot(EvenniaTest):
     value against the bounds), floats on the wire, a band computed from a
     second read, markup in the name, a missing trait crashing the build, and
     the inventory lists left out of the snapshot (W7.1 lock 1).
+
+    Character Panel CL-T2/CL-T3 (CLD3): `locations` is `wounds.locations_of`
+    as it is -- seven entries, or [] for a body that cannot be read (STOPP 0,
+    A) -- read once, in the body's order, and `health` is not built from it
+    (CLD8).
     """
+
+    LOCATION_KEYS = {"key", "name", "hp", "max", "level", "state", "bleeding", "tended"}
 
     def test_keys_and_types(self):
         snap = client_state.char_snapshot(self.char1)
-        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory"})
+        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations"})
         self.assertEqual(set(snap["health"]), {"current", "max", "desc"})
         for key in ("current", "max"):
             self.assertIs(type(snap["health"][key]), int)
         self.assertEqual(set(snap["encumbrance"]), {"carried", "limit", "band"})
         self.assertEqual(set(snap["inventory"]), {"carried", "worn"})
+        self.assertIs(type(snap["locations"]), list)
+        self.assertEqual(len(snap["locations"]), 7)
+        for entry in snap["locations"]:
+            self.assertEqual(set(entry), self.LOCATION_KEYS)
+            for key in ("key", "name", "level"):
+                self.assertIs(type(entry[key]), str)
+            for key in ("hp", "max"):
+                self.assertIs(type(entry[key]), int)
+            for key in ("bleeding", "tended"):
+                self.assertIs(type(entry[key]), bool)
+            self.assertIsNone(entry["state"])
         self.assertEqual(_json_roundtrip(snap), snap)
+
+    def test_locations_are_the_readers(self):
+        # Two points on the left arm (the fixture's arm is 3): the struck
+        # entry is Minor, the list the reader's, in the body's order.
+        with mock.patch.object(self.char1, "msg"):
+            self.char1.apply_health_damage(2, location="left_arm")
+        snap = client_state.char_snapshot(self.char1)
+        left_arm = next(e for e in snap["locations"] if e["key"] == "left_arm")
+        self.assertEqual((left_arm["hp"], left_arm["level"]), (1, wounds.MINOR))
+        self.assertEqual(snap["locations"], wounds.locations_of(self.char1))
+        self.assertEqual([e["key"] for e in snap["locations"]], list(wounds.LOCATIONS))
+        self.assertEqual(_json_roundtrip(snap["locations"]), snap["locations"])
+
+    def test_locations_are_one_read(self):
+        # A write between two reads would give the second list: the
+        # snapshot carries what one call returned, and calls once.
+        first, second = [{"key": "first"}], [{"key": "second"}]
+        with mock.patch.object(wounds, "locations_of", side_effect=[first, second]) as reader:
+            snap = client_state.char_snapshot(self.char1)
+        self.assertIs(snap["locations"], first)
+        reader.assert_called_once_with(self.char1)
 
     def test_health_reads_like_status(self):
         # Five points on every location of the fixture's body (head 4, arms
@@ -103,7 +142,8 @@ class TestCharSnapshot(EvenniaTest):
         self.char1.stats.remove("con")
         snap = client_state.char_snapshot(self.char1)
         self.assertIsNone(snap["health"])
-        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory"})
+        self.assertEqual(snap["locations"], [])     # the reader's value (CL-T3, A)
+        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations"})
 
 
 CLOTHING = "typeclasses.clothing.ClothingWithBuffs"
