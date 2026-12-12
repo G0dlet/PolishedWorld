@@ -158,7 +158,18 @@ CHAR_IDS = (
     "pw-char-health-desc",
     "pw-char-health-bar",
     "pw-char-enc",
+    "pw-char-locations",
 )
+# The hit locations' table (Character Panel CL-T4): seven rows, always
+# (CLD3 (1)), each a row header and two cells. The count is a literal, as
+# tests/js/test_pw_char.js has it.
+LOCATION_ROWS = 7
+LOCATION_IDS = tuple(
+    "pw-char-loc-%d%s" % (i, part)
+    for i in range(LOCATION_ROWS)
+    for part in ("", "-name", "-numbers", "-word")
+)
+CHAR_IDS += LOCATION_IDS
 # The ids pw_survival.js writes to (W5.2). Literal for the same reason;
 # tests/js/test_pw_survival.js holds the same list.
 SURVIVAL_IDS = (
@@ -522,6 +533,17 @@ class TestCharScript(EvenniaTest):
         # The call, not the bare name: the header comment names it too (W-g).
         self.assertIn('pw_state.on("char", function', self.source)
 
+    def test_level_words_match_the_server(self):
+        # The table's words are `status`' own (Character Panel CL-T4, STOPP 0
+        # choice B): the script's copy is held to wounds.LEVEL_WORDS here, as
+        # TestStateScript holds DOMAINS, so the two cannot drift apart.
+        from world.wounds import LEVEL_WORDS
+
+        found = re.findall(r"^\s*var LEVEL_WORDS = \{([^}]*)\};", self.source, re.M)
+        self.assertEqual(len(found), 1, "one LEVEL_WORDS literal in %s" % CHAR_JS)
+        words = dict(re.findall(r'([a-z_]+): "([^"]*)"', found[0]))
+        self.assertEqual(words, LEVEL_WORDS)
+
     def test_never_writes_markup(self):
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
             self.assertNotIn(sink, self.source, sink)
@@ -577,6 +599,34 @@ class TestCharPanel(_PageTest):
         track_tag, track = self.page.tags[i - 1]
         self.assertEqual((track_tag, track.get("class")), ("span", "pw-bar"))
         self.assertEqual(track.get("aria-hidden"), "true", track)
+
+    def test_table_under_the_figure_before_health(self):
+        # OQ-CL5, closed at CL-T4's STOPP 0: under the figure at every width.
+        # Beside it a row would have 96 px in the 17rem column, 144 in the
+        # drawer.
+        figure = self._index("pw-char-figure")
+        table = self._index("pw-char-locations")
+        self.assertLess(figure, table)
+        self.assertLess(table, self._index("pw-char-health"))
+        self.assertEqual(self.page.tags[table][0], "table")
+
+    def test_table_starts_hidden(self):
+        # Until a snapshot with locations comes: an older server sends none.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-locations")][1])
+
+    def test_table_named_by_its_caption(self):
+        self.assertRegex(
+            self.html, r'<table id="pw-char-locations"[^>]*>\s*<caption>Hit locations</caption>'
+        )
+
+    def test_each_row_a_header_and_two_cells(self):
+        for i in range(LOCATION_ROWS):
+            pattern = (r'<tr id="pw-char-loc-%d">\s*'
+                       r'<th id="pw-char-loc-%d-name" scope="row"></th>\s*'
+                       r'<td id="pw-char-loc-%d-numbers" class="pw-loc-numbers"></td>\s*'
+                       r'<td id="pw-char-loc-%d-word" class="pw-loc-word"></td>\s*'
+                       r'</tr>' % (i, i, i, i))
+            self.assertRegex(self.html, pattern, i)
 
     def test_no_live_region_in_the_panels(self):
         for i, (tag, attrs) in enumerate(self.page.tags):

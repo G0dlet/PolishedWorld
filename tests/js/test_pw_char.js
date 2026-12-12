@@ -17,10 +17,15 @@
  *   writer     the renderer is not registered for "char", writes into the
  *              wrong element, writes markup instead of text, or a health
  *              row hidden once never shows again.
- *   tomorrow   today's panel changes when the server sends the slice CL's
- *              new keys before the panel reads them (Character Panel §4,
- *              CLD2; kept by CL-T3). CL-T4 rewrites it when charView gains
- *              `locations`.
+ *   locations  the table of hit locations (Character Panel CL-T4, CLD3)
+ *              differs from what `status` prints: the rows leave the
+ *              snapshot's order, a figure below 0 is floored, a Serious or
+ *              Major Wound loses its word or its word drifts from
+ *              wounds.LEVEL_WORDS (tests/test_webclient_template.py holds
+ *              the script's table to the server's), or a snapshot without
+ *              locations -- an older server, a body that cannot be read --
+ *              shows a table; and the slice's keys that no panel reads yet
+ *              (`hero_points`, `combat_actions`) change the rest of the view.
  */
 "use strict";
 
@@ -46,7 +51,17 @@ const IDS = [
     "pw-char-health-desc",
     "pw-char-health-bar",
     "pw-char-enc",
+    "pw-char-locations",
 ];
+// The table's seven rows (CLD3 (1): always seven), each with its three
+// cells. The count is a literal (W-z), as the page's side has it.
+const ROWS = 7;
+const ROW_PARTS = ["", "-name", "-numbers", "-word"];
+for (let i = 0; i < ROWS; i++) {
+    for (const part of ROW_PARTS) {
+        IDS.push("pw-char-loc-" + i + part);
+    }
+}
 
 function snapshot(overrides) {
     return Object.assign(
@@ -215,33 +230,119 @@ describe("writer", () => {
     });
 });
 
-// ---------------------------------------------------------------- tomorrow
+// --------------------------------------------------------------- locations
 
-// Seven entries as `wounds.locations_of` gives them (CLD3): one struck arm.
+// Seven entries as `wounds.locations_of` gives them (CLD3), one at each
+// level and two below 0: the right arm at a Serious Wound, the left at a
+// Major one (-max).
 function locations() {
-    const maxima = [["head", 4], ["chest", 6], ["abdomen", 5], ["right_arm", 3],
-                    ["left_arm", 3], ["right_leg", 4], ["left_leg", 4]];
-    return maxima.map(([key, max]) => ({
-        key: key, name: key.replace("_", " "),
-        hp: key === "left_arm" ? 1 : max, max: max,
-        level: key === "left_arm" ? "minor" : "intact",
+    const rows = [
+        ["head", 4, 4, "intact"],
+        ["chest", 3, 6, "minor"],
+        ["abdomen", 0, 5, "serious"],
+        ["right_arm", -1, 3, "serious"],
+        ["left_arm", -3, 3, "major"],
+        ["right_leg", 4, 4, "intact"],
+        ["left_leg", 1, 4, "minor"],
+    ];
+    return rows.map(([key, hp, max, level]) => ({
+        key: key, name: key.replace("_", " "), hp: hp, max: max, level: level,
         state: null, bleeding: false, tended: false,
     }));
 }
 
-describe("tomorrow", () => {
-    it("gives the same view with the slice's new keys as without them", () => {
-        const today = snapshot();
-        const tomorrow = snapshot({
+describe("locations", () => {
+    it("gives seven rows from seven entries, in the snapshot's order", () => {
+        const view = charView(snapshot({ locations: locations() }));
+        assert.deepEqual(view.locations.map((row) => row.name), [
+            "head", "chest", "abdomen", "right arm", "left arm", "right leg", "left leg",
+        ]);
+    });
+
+    it("gives each row its Hit Points as status prints them", () => {
+        const view = charView(snapshot({ locations: locations() }));
+        assert.deepEqual(view.locations.map((row) => row.numbers), [
+            "4/4", "3/6", "0/5", "-1/3", "-3/3", "4/4", "1/4",
+        ]);
+    });
+
+    it("keeps a figure below 0", () => {
+        const view = charView(snapshot({ locations: locations() }));
+        assert.equal(view.locations[3].numbers, "-1/3");
+        assert.equal(view.locations[4].numbers, "-3/3");
+    });
+
+    it("names a Serious and a Major Wound, and Minor and intact not at all", () => {
+        const view = charView(snapshot({ locations: locations() }));
+        assert.deepEqual(view.locations.map((row) => row.word), [
+            "", "", "serious wound", "serious wound", "major wound", "", "",
+        ]);
+    });
+
+    it("has no table without locations, from an older server", () => {
+        assert.equal(charView(snapshot()).locations, null);
+    });
+
+    it("has no table for a body that cannot be read", () => {
+        assert.equal(charView(snapshot({ health: null, locations: [] })).locations, null);
+    });
+
+    it("keeps the rest of the view as it was", () => {
+        const today = charView(snapshot());
+        const tomorrow = charView(snapshot({
             locations: locations(),
             hero_points: { current: 2, max: 4 },
             combat_actions: null,
-        });
-        assert.deepEqual(charView(tomorrow), charView(today));
+        }));
+        delete today.locations;
+        delete tomorrow.locations;
+        assert.deepEqual(tomorrow, today);
+    });
+});
+
+describe("locations writer", () => {
+    it("writes each row into its slot, in order", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-locations"].hidden, false);
+        const cells = [];
+        for (let i = 0; i < ROWS; i++) {
+            assert.equal(elements["pw-char-loc-" + i].hidden, false, "row " + i);
+            cells.push(["-name", "-numbers", "-word"].map(
+                (part) => elements["pw-char-loc-" + i + part].textContent));
+        }
+        assert.deepEqual(cells[0], ["head", "4/4", ""]);
+        assert.deepEqual(cells[3], ["right arm", "-1/3", "serious wound"]);
+        assert.deepEqual(cells[4], ["left arm", "-3/3", "major wound"]);
+        assert.deepEqual(cells[6], ["left leg", "1/4", ""]);
     });
 
-    it("gives the same view with an empty list, a body that cannot be read", () => {
-        const today = snapshot({ health: null });
-        assert.deepEqual(charView(snapshot({ health: null, locations: [] })), charView(today));
+    it("writes a location's name as text", () => {
+        const { registrations, elements } = load(IDS);
+        const entries = locations();
+        entries[0].name = "<b>head</b>";
+        registrations[0][1](snapshot({ locations: entries }), null);
+        assert.equal(elements["pw-char-loc-0-name"].textContent, "<b>head</b>");
+    });
+
+    it("hides the table without locations and shows it again", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: locations() }), null);
+        render(snapshot(), null);
+        assert.equal(elements["pw-char-locations"].hidden, true);
+        render(snapshot({ locations: [] }), null);
+        assert.equal(elements["pw-char-locations"].hidden, true);
+        render(snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-locations"].hidden, false);
+    });
+
+    it("hides a row the snapshot has no entry for", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: locations() }), null);
+        render(snapshot({ locations: locations().slice(0, 6) }), null);
+        assert.equal(elements["pw-char-loc-5"].hidden, false);
+        assert.equal(elements["pw-char-loc-6"].hidden, true);
     });
 });

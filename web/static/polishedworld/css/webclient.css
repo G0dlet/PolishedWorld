@@ -244,6 +244,38 @@ body {
 
 .pw-enc { margin: .5rem 0; }
 
+/* The hit locations' table (Character Panel CL-T4), under the figure at
+   every width (OQ-CL5): a row's words need more than the 96 px beside the
+   figure in the 17rem column. The level is a word, so the table says it
+   all without colour (Art Style Guide §7); the zones' colour is CL-T5's.
+   Figures stand right-aligned in tabular digits, so -1/4 and 4/4 line up.
+   Single digits fit one line in 224 px with room to spare (208 px in the
+   sandbox's render); a two-digit figure below 0 widens its column and may
+   wrap a word to a second line, cutting nothing (CL-T4, measured). */
+.pw-locations {
+  width: 100%;
+  margin: .5rem 0;
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+
+.pw-locations caption {
+  text-align: left;
+  color: var(--pw-muted);
+}
+
+.pw-locations th {
+  text-align: left;
+  font-weight: normal;
+}
+
+.pw-loc-numbers {
+  padding: 0 .375rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* Survival panel (W5.2). Its rows hide as the character panel's do. */
 #pw-survival [hidden] { display: none; }
 
