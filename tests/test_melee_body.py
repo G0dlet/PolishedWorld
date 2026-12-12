@@ -58,6 +58,7 @@ READERS = (
     "is_helpless",
     "physical_modifier",
     "note_fought",
+    "at_fight_changed",
     "attempt_skill_improvement",
     "rolls_fumble_table",
     "fumble_table",

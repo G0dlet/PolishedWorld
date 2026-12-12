@@ -138,6 +138,12 @@ def char_snapshot(char):
     stored and a stored 0 as 0. A point lands in the survival tick, which
     pushes `char` then; a point is spent in `wounds.damage`, whose caller
     `apply_health_damage` pushes `char` for the blow.
+
+    `combat_actions` is None outside a fight and `{"max": n}` in one, `n`
+    the pool's size with a second hand's one more (CLD5; CL-T8): the number
+    left at this moment is not sent (OQ-CL1). The fight pushes `char` at
+    each door where its answer changes, through the body's
+    `at_fight_changed`.
     """
     health = wounds.health_shown(char)
     locations = wounds.locations_of(char)
@@ -156,7 +162,21 @@ def char_snapshot(char):
         "inventory": inventory_lists(char),
         "locations": locations,
         "hero_points": {"current": hero_points.points(char), "max": hero_points.CAP},
+        "combat_actions": combat_actions(char),
     }
+
+
+def combat_actions(char):
+    """
+    The pool's size while a fight holds `char` (`melee.fight_holds`), else
+    None (CLD5 (1), (2); CL-T8): `melee.pool_size`, a shield's one more
+    within it, and never `actions_left`.
+    """
+    # At the call, as `weather` imports this module: `world.melee` reaches
+    # this one as it loads (`creature_wounds` -> `healing` -> `client_state`).
+    from world import melee
+
+    return {"max": melee.pool_size(char)} if melee.fight_holds(char) else None
 
 
 def survival_snapshot(char):

@@ -76,7 +76,8 @@ class TestCharSnapshot(EvenniaTest):
     def test_keys_and_types(self):
         snap = client_state.char_snapshot(self.char1)
         self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations",
-                                     "hero_points"})
+                                     "hero_points", "combat_actions"})
+        self.assertIsNone(snap["combat_actions"])     # no fight (CL-T8)
         self.assertEqual(set(snap["health"]), {"current", "max", "desc"})
         for key in ("current", "max"):
             self.assertIs(type(snap["health"][key]), int)
@@ -149,7 +150,7 @@ class TestCharSnapshot(EvenniaTest):
         self.assertIsNone(snap["health"])
         self.assertEqual(snap["locations"], [])     # the reader's value (CL-T3, A)
         self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations",
-                                     "hero_points"})
+                                     "hero_points", "combat_actions"})
 
     def test_hero_points_with_nothing_stored_read_start_out_of_cap(self):
         snap = client_state.char_snapshot(self.char1)
@@ -1088,6 +1089,9 @@ class TestPushCensus(EvenniaTest):
         # Character Panel CL-T7 (CLD4 (4)): the second pushes `char` when a
         # Hero Point lands.
         ("world/survival_ticker.py", "_deplete_character", "push"): 2,
+        # Character Panel CL-T8 (CLD5 (3)): the fight's doors tell the body,
+        # and a character pushes its own panel.
+        ("typeclasses/characters.py", "Character.at_fight_changed", "push_soon"): 1,
         ("world/weather.py", "broadcast_weather_change", "push_online"): 1,
         # W4.2b: after placements by assignment (no hook runs)
         ("commands/crafting_commands.py", "_complete_craft", "push_soon"): 1,
