@@ -1,5 +1,6 @@
 # PolishedWorld — Pottery, Kilns & Stations Design Notes (clay shaped and dried, the pit firing, the kiln, what fired clay makes, and one contract for every station)
 
+> **Rev 3 · 2026-12-12** — three dated notes, docs only, in the first half of slice PJ's close-out (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 31, PJ-T27a; merged as `909de70`, PR #43, tagged `alpha-20261212`): PJ changed the sun-dried bullet's recipe — a batch that follows the craft's outcome — and a sling now shoots, so PQ16's *not until something shoots them* is met. Nothing of this note's own changes.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
 > **Rev 1 · 2026-11-08** — first version, docs only, with roadmap Rev 57, BACKLOG Rev 82 and README Rev 36. Written from a design chat, the thirteenth in the series of one-system design notes that follows `docs/PolishedWorld_Fishing_Design.md`, `docs/PolishedWorld_Housing_Design.md`, `docs/PolishedWorld_Hunting_Design.md`, `docs/PolishedWorld_Cooking_Design.md`, `docs/PolishedWorld_Temperature_Design.md`, `docs/PolishedWorld_Farming_Design.md`, `docs/PolishedWorld_Textiles_Design.md`, `docs/PolishedWorld_Water_Design.md`, `docs/PolishedWorld_Foraging_Design.md`, `docs/PolishedWorld_Light_Design.md`, `docs/PolishedWorld_Forest_Design.md` and `docs/PolishedWorld_Rendering_Design.md`. Clay exists (a clay bank by the brook, and the sun-dried sling bullet as its one consumer), but nothing is fired: pottery is BLOCKED on a kiln, and no station of any kind exists in the code. Nothing here changes live behaviour, so there is no departures table. **Nothing here is locked.** Every numbered item is a proposal (PP…), a goal (PG…) or an open question (PQ…); the letter is *P*, for pottery, free across `docs/`, `world/`, `commands/`, `typeclasses/` and `server/` when checked. In the chat Adam approved writing the document from the proposal without answering its questions; they are recorded here as PQ1–PQ6 with the leanings recommended in the chat, recorded as *leanings*, not as decisions. The leanings under the other questions are this document's own. Registry open decisions 7–9 (kiln, furnace, forge and anvil) belong to the metallurgy epic's decomposition (roadmap, *[RESOLVED] Metallurgy enters through tools*); this document leans on them and locks none. Prior art was read on 2026-11-08; code seams were read against `main` at `1357ba2` (Evennia 6.1.0).
 > **Canonical:** `docs/system_designs/PolishedWorld_Pottery_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
@@ -78,7 +79,7 @@ Sources: AchaeaWiki, *Forging* and *Weaponsmithing*, and a 2004 forging script o
 - **PG3 — The state lives on the thing, not on the person.** A firing is the pit's or the kiln's, read from a stamp; the potter may walk away, log out or go to bed (Forest YG5's rule).
 - **PG4 — Every ware ships with a consumer that bites.** Rendering ZG1's rule, here for pots, jugs and bricks: a ware ships with its reader or waits.
 - **PG5 — Nothing ticks.** Drying, firing and wear are read from stamps and indexes.
-- **PG6 — No shipped recipe changes.** The sun-dried sling bullet stays as it is (`world/recipes.py:604`).
+- **PG6 — No shipped recipe changes.** The sun-dried sling bullet stays as it is (`world/recipes.py:604`). *(Rev 3, 2026-12-12: PJ changed it, not this note — ten bullets a lump at a success, the number following the craft's outcome (`SlingBulletRecipe`, `world/recipes.py:799`; Combat Design PJ7 (3), Projectiles PJD9), and every shot spends one (PJ9). Pottery's design changes no recipe still.)*
 
 ---
 
@@ -183,7 +184,7 @@ The potter's skill is in the shaping roll, the drying and the choice of a dry ni
 | **crucible** (kiln) | 2 | smelting and casting | the metallurgy epic |
 | **glazed ware**, **roof tiles** (kiln) | — | glaze from ash (Rendering ZP13); a Housing roof part (BP7) | later (PP12) |
 
-The pot is the ware five readers wait for: Rendering ZP3 and Water VP5 both wrote *after the kiln*, and with the pit firing **the pot needs no kiln**. Fired sling bullets stay in the recipe's note (`world/recipes.py:609`) and wait for something that shoots them (PQ16).
+The pot is the ware five readers wait for: Rendering ZP3 and Water VP5 both wrote *after the kiln*, and with the pit firing **the pot needs no kiln**. Fired sling bullets stay in the recipe's note (`world/recipes.py:609`) and wait for something that shoots them (PQ16). *(Rev 3, 2026-12-12: since PJ a sling shoots them — PQ16's note.)*
 
 **PP11 — Fired clay wears and breaks.** Every ware is a `DurableObject` on `condition` (`typeclasses/durable.py:41`). A jug wears per refill (Water VG5), a pot per use on a fire, a fire seed per carrying; at zero a ware is broken and gone, with no sherds (§19). A better-shaped ware lasts longer, through the quality stamped at shaping (PP-L4). Breakage is the potter's steady market.
 
@@ -297,7 +298,7 @@ Re-read every row against live source before the decomposition locks anything (l
 - **PQ13** — Activity-log kinds for shaping, firing and building a kiln: new kinds or fields on existing ones? The family of Hunting TQ10, Textiles WQ8, Farming GQ6, Fishing FQ6, Water VQ9, Foraging RQ11, Light LQ12, Forest YQ13 and Rendering ZQ14. *Open.*
 - **PQ14** — Does a burning pit or kiln light and warm its room like a fire? *Leaning: yes, through the same duck-typed readers (§15).*
 - **PQ15** — Does green wood fire a pit as well as seasoned? *Leaning: yes, by its hours on Forest YP1's table — twice the lengths, with its thick smoke.*
-- **PQ16** — Fired sling bullets. *Leaning: not until something shoots them (Stage 5); the sun-dried bullet is unchanged.*
+- **PQ16** — Fired sling bullets. *Leaning: not until something shoots them (Stage 5); the sun-dried bullet is unchanged.* *(Rev 3, 2026-12-12: something shoots them since `alpha-20261212` — `shoot` with a sling (Combat Design PJ1). A fired bullet would be a second row of the kind `bullet` in `world/gear.py`'s ammunition table, saying for itself whether a shot spends it (Projectiles PJD8, PJ9 (2)); the recipe still marks the fired variant `BLOCKED: kiln`, and the sun-dried bullet's batch is PJ's (PG6's note).)*
 
 ---
 

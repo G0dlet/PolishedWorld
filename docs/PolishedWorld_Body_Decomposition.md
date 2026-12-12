@@ -1,5 +1,6 @@
 # PolishedWorld — Body Decomposition (Stage 5, slice 3: BD)
 
+> **Rev 7 · 2026-12-12** — one dated note, docs only, in the first half of slice PJ's close-out (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 31, PJ-T27a; merged as `909de70`, PR #43, tagged `alpha-20261212`): the sling has its use; the bow has none still. No lock changes.
 > **Rev 6 · 2026-12-04** — two dated notes, docs only, in the first half of slice ML's close-out (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 30, ML-T27a; merged as `bdf70be`, PR #40, tagged `alpha-20261204`): OQ-BD5 is closed by ML3 and built. No lock changes.
 > **Rev 5 · 2026-11-29** — one dated note, docs only, in the first half of slice HL's close-out (`docs/PolishedWorld_Healing_Decomposition.md` Rev 3, HL-T14a; merged as `d70b3b9`, PR #39): the nine skills are ten since `first_aid`, and Healing has a ladder of its own. No lock changes.
 > **Rev 4 · 2026-11-25** — **BD4 gains its seventh style,** docs only, in the first half of the commit pair that closes Stage 5's slice GR (`docs/PolishedWorld_Gear_Decomposition.md` Rev 7; merged as `e6c9e2b`, PR #36, tagged `alpha-20261125`): *Staff* (`bludgeon`, 2H, no second hand, STR + DEX), added by GR15 under BD4's own rule. The quarterstaff is two-handed in *Arms of Legend*, and BD's count of the types with an item missed it; the line that said no item needed a two-handed style is corrected beside its words. No other line changes.
@@ -88,7 +89,7 @@ Adam took the nine as recommended, one at a time.
 - **The rule:** *the slice that adds the first weapon of a type adds its style in the same commit.* Under BD3 that is one row of data.
 - **A style is named for the combination before the shield exists.** Whoever fights with a club trains *Mace and Shield*; the book's rule for a missing weapon (p. 124) leaves the skill unchanged and takes only the shield's protection and its Combat Action. When GR builds a shield, the club fighter has already trained for it.
 - **Players do not invent styles. *A departure from the book*** (p. 124: *Adventurers can create their own combinations*): the list is the server's. BD-T9 enters it in Combat Design §5.
-- ***Bow* and *Sling* have no use until PJ.** `hunt` keeps `hunting` (CS3, HQ2) and `shoot` is slice 12. They are listed because the items exist, by the rule above.
+- ***Bow* and *Sling* have no use until PJ.** `hunt` keeps `hunting` (CS3, HQ2) and `shoot` is slice 12. They are listed because the items exist, by the rule above. *(Rev 7, 2026-12-12: since PJ the sling has its use — `shoot`, rolled on the *Sling* style (Combat Design PJ5 (1)); the bow has none still, no arrow being made (PJ8).)*
 - *Not listed, with reasons:* *Thrown* (no thrown weapon exists; a short spear is no javelin) and any two-handed style.
 - *Rejected:* the book's sword examples now (nine styles, three with nothing to hold); the whole system now (fifteen, nine with nothing to hold).
 
