@@ -1,0 +1,70 @@
+# CL-T9 -- Combat Actions in the panel: the script's mutants (Character
+# Panel decomposition §8; CLD5). The task changes no Python, so it has no
+# spec for tools/mutate.py.
+#
+# Not a spec for tools/mutate.py: CLM46-CLM48 are in
+# web/static/polishedworld/js/pw_char.js and are killed in Node, which
+# `evennia test` never runs (Testing Reference §22.1). Run by hand, as at
+# CL-T4 to CL-T7: the file's `old` must occur exactly once; replace it with
+# `new`; run
+#     node --test tests/js/test_pw_char.js
+# from the repository root; read the failing `it` names; restore the file
+# from a copy and check its sha256. `modules` names the Node file, so
+# mutate.py, if pointed here, stops at its baseline.
+#
+# Predicted fail counts, in Node tests (`it`s), worked through before the
+# run (lesson 497). The fakes start the block and its two rows hidden, as
+# the page does, so CLM46 and CLM48 part:
+#   CLM46 3 -- the row shown for None (never hidden): every test that
+#          expects the row hidden -- *hides the row outside a fight and
+#          keeps the Hero Points*, *hides the row and empties it when the
+#          fight ends* and *hides the block when neither row has its
+#          field*. The view is unchanged, so the five view tests hold, and
+#          the tests that expect the row shown hold.
+#   CLM47 2 -- the squares one short: the two writer tests that count
+#          squares in a fight -- *shows the row in a fight, with a square
+#          for each action* and *writes the squares anew, as the pool grows
+#          and shrinks*. At 0 the loop writes none either way, and the view
+#          still says the size.
+#   CLM48 2 -- the row shown in a fight and left shown after a snapshot
+#          without the field: only the tests that end a fight -- *hides the
+#          row and empties it when the fight ends* and *hides the block when
+#          neither row has its field*. A first snapshot outside a fight
+#          finds the row hidden, as the page starts it.
+# Run (2026-12-12, sandbox, Node 22): each as predicted -- CLM46 3,
+# CLM47 2, CLM48 2; the file restored and its sha256 checked after each.
+
+modules = ["tests/js/test_pw_char.js"]
+
+[[mutant]]
+id = "CLM46"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        byId("pw-char-ca").hidden = combat === null;'''
+new = '''        byId("pw-char-ca").hidden = false;'''
+expect = [
+    "hides the row outside a fight and keeps the Hero Points",
+    "hides the row and empties it when the fight ends",
+    "hides the block when neither row has its field",
+]
+
+[[mutant]]
+id = "CLM47"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            for (var i = 0; i < combat.squares; i++) {'''
+new = '''            for (var i = 0; i < combat.squares - 1; i++) {'''
+expect = [
+    "shows the row in a fight, with a square for each action",
+    "writes the squares anew, as the pool grows and shrinks",
+]
+
+[[mutant]]
+id = "CLM48"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        byId("pw-char-ca").hidden = combat === null;
+        if (combat !== null) {'''
+new = '''        if (combat !== null) {
+            byId("pw-char-ca").hidden = false;'''
+expect = [
+    "hides the row and empties it when the fight ends",
+    "hides the block when neither row has its field",
+]

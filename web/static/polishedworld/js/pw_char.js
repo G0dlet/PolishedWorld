@@ -205,6 +205,21 @@
         };
     }
 
+    // Combat Actions (CL-T9, CLD5): the pool's size while a fight holds the
+    // body, and a square for each; null outside a fight (the server sends
+    // None) and without the field. `n` alone and never `n/n`: the number
+    // left at this moment is not sent (OQ-CL1).
+    function combatRow(actions) {
+        if (actions === undefined || actions === null) {
+            return null;
+        }
+        var size = Number(actions.max);
+        return {
+            numbers: String(size),
+            squares: size,
+        };
+    }
+
     function charView(snapshot) {
         var name = String(snapshot.name);
         var health = snapshot.health;
@@ -217,6 +232,7 @@
             zones: null,
             states: null,
             hero: heroRow(snapshot.hero_points),
+            combat: combatRow(snapshot.combat_actions),
             encumbrance: "Carrying " + enc.carried + "/" + enc.limit + " ENC"
                 + (enc.band !== FREE ? " (overloaded)" : ""),
         };
@@ -256,11 +272,33 @@
         writeLocations(byId, view.locations);
         writeZones(byId, view.zones);
         writeStates(byId, view.states);
+        // The block answers both rows (CL-T9, STOPP 0 choice 3): shown while
+        // either has its field, and each row hides on its own.
+        byId("pw-char-combat").hidden = view.combat === null && view.hero === null;
+        writeCombat(byId, view.combat);
         writeHero(byId, view.hero);
     }
 
+    // The squares are written by count (CL-T9, STOPP 0 choice 1): the rule
+    // has no ceiling, so the page holds none. Rebuilt from the snapshot each
+    // time, so no square outlives its fight.
+    function writeCombat(byId, combat) {
+        var box = byId("pw-char-ca-squares");
+        var squares = [];
+        byId("pw-char-ca").hidden = combat === null;
+        if (combat !== null) {
+            byId("pw-char-ca-numbers").textContent = combat.numbers;
+            for (var i = 0; i < combat.squares; i++) {
+                var square = document.createElement("span");
+                square.className = "pw-square pw-ca-square";
+                squares.push(square);
+            }
+        }
+        box.replaceChildren.apply(box, squares);
+    }
+
     function writeHero(byId, hero) {
-        byId("pw-char-combat").hidden = hero === null;
+        byId("pw-char-hero").hidden = hero === null;
         if (hero === null) {
             return;
         }

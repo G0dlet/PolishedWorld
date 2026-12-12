@@ -185,6 +185,10 @@ CHAR_IDS += ("pw-char-states", "pw-char-states-list")
 # Hero Points (Character Panel CL-T7): the script hides and shows the block,
 # writes the numbers and marks the squares.
 CHAR_IDS += ("pw-char-combat", "pw-char-hero-numbers", "pw-char-hero-squares")
+# Combat Actions (Character Panel CL-T9): the script hides and shows each row
+# and the block (STOPP 0 choice 3), writes the number and writes the squares,
+# one for each action (choice 1).
+CHAR_IDS += ("pw-char-hero", "pw-char-ca", "pw-char-ca-numbers", "pw-char-ca-squares")
 # The key's words, the Art Style Guide's (§6), in the levels' order. A
 # literal (W-z): the page must say them, and the figure's alt says the same,
 # lower-cased (TestCharPanel.test_alt_says_the_keys_words).
@@ -744,15 +748,37 @@ class TestCharPanel(_PageTest):
     def test_hero_points_row_says_its_words_and_hides_its_squares(self):
         # The label is the book's term and Art Style Guide §6's; the number
         # is the script's; the squares repeat it and are hidden from a
-        # screen reader (§7).
+        # screen reader (§7). The row hides on its own since CL-T9 (STOPP 0
+        # choice 3), and stands last in the block.
         self.assertRegex(
             self.html,
-            r'<div id="pw-char-combat" class="pw-combat" hidden>\s*'
-            r'<p class="pw-resource">\s*'
+            r'<p id="pw-char-hero" class="pw-resource" hidden>\s*'
             r'<span class="pw-resource-label">Hero Points</span>\s*'
             r'<span id="pw-char-hero-numbers" class="pw-resource-numbers"></span>\s*'
             r'<span id="pw-char-hero-squares" class="pw-squares" aria-hidden="true">'
             r'(?:<span class="pw-square"></span>)+</span>\s*</p>\s*</div>',
+        )
+
+    def test_combat_actions_above_hero_points_in_the_block(self):
+        # CL-T9: the row joins the block above the Hero Points, as the
+        # reference's *Stridsresurser* has it (Rev 9's note at the task).
+        self.assertRegex(self.html, re.compile(
+            r'<div id="pw-char-combat" class="pw-combat" hidden>\s*'
+            r'<p id="pw-char-ca" class="pw-resource" hidden>.*?</p>\s*'
+            r'<p id="pw-char-hero" class="pw-resource" hidden>', re.S))
+
+    def test_combat_actions_row_says_its_words_and_leaves_the_squares_to_the_script(self):
+        # The label is the book's term and Art Style Guide §6's; the number
+        # and the squares are the script's, written by count (STOPP 0 choice
+        # 1: the rule has no ceiling), so the page's box is empty and hidden
+        # from a screen reader (§7).
+        self.assertRegex(
+            self.html,
+            r'<p id="pw-char-ca" class="pw-resource" hidden>\s*'
+            r'<span class="pw-resource-label">Combat Actions</span>\s*'
+            r'<span id="pw-char-ca-numbers" class="pw-resource-numbers"></span>\s*'
+            r'<span id="pw-char-ca-squares" class="pw-squares" aria-hidden="true"></span>\s*'
+            r'</p>',
         )
 
     def test_hero_points_a_square_for_each_point_the_cap_allows(self):

@@ -763,6 +763,37 @@ class TestCharacterZones(_ThemeTest):
             self.assertTrue(self.palette[name]["status"], name)
             self.assertNotIn(name, levels)
 
+    def test_combat_actions_squares_are_info_and_no_other_rows_colour(self):
+        # Character Panel CL-T9, STOPP 0 choice 4: every square is full, a
+        # size and not a count left, in Info, a status colour (Art Style
+        # Guide §3); not a colour the zones give a level -- the reference's
+        # green is the key's Intact -- and not the Hero Points' Gold, so
+        # the two rows are told apart by more than their labels.
+        decls = self.merged(".pw-ca-square")
+        self.assertEqual(decls.get("background-color"), "var(--pw-info)")
+        self.assertEqual(decls.get("border-color"), "var(--pw-info)")
+        self.assertTrue(self.palette["info"]["status"])
+        levels = set()
+        for rule in self.rules:
+            if any(s.startswith(".pw-zone[data-level=") for s in rule.selectors):
+                for _prop, value in rule.decls:
+                    levels.update(VAR.findall(value))
+        self.assertNotIn("info", levels)
+        self.assertNotEqual(
+            self.merged(".pw-square[data-full]").get("background-color"), "var(--pw-info)")
+
+    def test_combat_actions_colour_after_the_square(self):
+        # .pw-square and .pw-ca-square have one class each: the later wins,
+        # so the square's Stone border must come first (lesson: a rule's
+        # place decides, CL-T5b).
+        square = [i for i, rule in enumerate(self.rules)
+                  if rule.media is None and rule.selectors == (".pw-square",)]
+        ca = [i for i, rule in enumerate(self.rules)
+              if rule.media is None and ".pw-ca-square" in rule.selectors]
+        self.assertEqual(len(square), 1, square)
+        self.assertEqual(len(ca), 1, ca)
+        self.assertLess(square[0], ca[0])
+
     def test_shown_after_it_is_hidden(self):
         # The rule that hides the zones and the key and the one in @supports
         # that shows them have one class each: the later wins, so the

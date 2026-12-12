@@ -59,6 +59,12 @@
  *              counted from the max, a square outlives its point, the row is
  *              hidden at 0, or a snapshot without the field -- an older
  *              server -- shows a row or throws.
+ *   combat     Combat Actions (Character Panel CL-T9, CLD5) show outside a
+ *              fight, say a number left that the server never sent (n/n
+ *              where CLD5 gives n), write a square too few or too many, keep
+ *              the last fight's squares or row, or the block that holds
+ *              both rows (STOPP 0 choice 3) is hidden while one of them has
+ *              its field, or shown while neither has.
  */
 "use strict";
 
@@ -90,6 +96,10 @@ const IDS = [
     "pw-char-states",
     "pw-char-states-list",
     "pw-char-combat",
+    "pw-char-ca",
+    "pw-char-ca-numbers",
+    "pw-char-ca-squares",
+    "pw-char-hero",
     "pw-char-hero-numbers",
     "pw-char-hero-squares",
 ];
@@ -251,6 +261,14 @@ function load(ids) {
             .filter((key) => elements["pw-char-zone-" + key])
             .map((key) => elements["pw-char-zone-" + key]);
     }
+    // The combat block and its two rows start hidden, as the page's markup
+    // has them (tests/test_webclient_template.py), so a row that is never
+    // hidden again after a fight (CLM48) is told from one never hidden.
+    for (const id of ["pw-char-combat", "pw-char-ca", "pw-char-hero"]) {
+        if (elements[id]) {
+            elements[id].hidden = true;
+        }
+    }
     // The squares' box holds its squares, as the page's markup does.
     if (elements["pw-char-hero-squares"]) {
         elements["pw-char-hero-squares"].children =
@@ -375,6 +393,8 @@ describe("locations", () => {
             delete view.states;
             delete view.hero;   // describe("hero") tests it (CL-T7)
         }
+        // combat_actions: null is no row (describe("combat"), CL-T9).
+        assert.equal(tomorrow.combat, null);
         assert.deepEqual(tomorrow, today);
     });
 });
@@ -823,7 +843,118 @@ describe("hero writer", () => {
         const render = registrations[0][1];
         render(snapshot(), null);
         assert.equal(elements["pw-char-combat"].hidden, true);
+        assert.equal(elements["pw-char-hero"].hidden, true);
         render(snapshot({ hero_points: { current: 2, max: 4 } }), null);
         assert.equal(elements["pw-char-combat"].hidden, false);
+        assert.equal(elements["pw-char-hero"].hidden, false);
+    });
+
+    it("hides its own row, not the block, in a fight without the field", () => {
+        // CL-T9, STOPP 0 choice 3: the block answers both rows.
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ combat_actions: { max: 2 } }), null);
+        assert.equal(elements["pw-char-combat"].hidden, false);
+        assert.equal(elements["pw-char-hero"].hidden, true);
+        assert.equal(elements["pw-char-ca"].hidden, false);
+    });
+});
+
+// --------------------------------------------------------------- combat
+
+function caSquares(elements) {
+    return elements["pw-char-ca-squares"].children;
+}
+
+describe("combat", () => {
+    it("says the pool's size alone, never a number left", () => {
+        // CLD5: the reference's 3/3 is 3; OQ-CL1 is open.
+        const view = charView(snapshot({ combat_actions: { max: 3 } }));
+        assert.deepEqual(view.combat, { numbers: "3", squares: 3 });
+    });
+
+    it("reads four, a shield's one more", () => {
+        const view = charView(snapshot({ combat_actions: { max: 4 } }));
+        assert.deepEqual(view.combat, { numbers: "4", squares: 4 });
+    });
+
+    it("keeps the row at 0, a body that does not defend", () => {
+        const view = charView(snapshot({ combat_actions: { max: 0 } }));
+        assert.deepEqual(view.combat, { numbers: "0", squares: 0 });
+    });
+
+    it("has no row outside a fight", () => {
+        assert.equal(charView(snapshot({ combat_actions: null })).combat, null);
+    });
+
+    it("has no row without the field, from an older server", () => {
+        assert.equal(charView(snapshot()).combat, null);
+    });
+});
+
+describe("combat writer", () => {
+    it("shows the row in a fight, with a square for each action", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({
+            combat_actions: { max: 3 }, hero_points: { current: 2, max: 4 },
+        }), null);
+        assert.equal(elements["pw-char-combat"].hidden, false);
+        assert.equal(elements["pw-char-ca"].hidden, false);
+        assert.equal(elements["pw-char-ca-numbers"].textContent, "3");
+        const squares = caSquares(elements);
+        assert.equal(squares.length, 3);
+        for (const sq of squares) {
+            assert.equal(sq.tagName, "span");
+            assert.equal(sq.className, "pw-square pw-ca-square");
+        }
+    });
+
+    it("writes the squares anew, as the pool grows and shrinks", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ combat_actions: { max: 4 } }), null);
+        assert.equal(caSquares(elements).length, 4);
+        render(snapshot({ combat_actions: { max: 2 } }), null);
+        assert.equal(caSquares(elements).length, 2);
+        assert.equal(elements["pw-char-ca-numbers"].textContent, "2");
+        render(snapshot({ combat_actions: { max: 5 } }), null);
+        assert.equal(caSquares(elements).length, 5);
+    });
+
+    it("shows the row at 0 with no square", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ combat_actions: { max: 0 } }), null);
+        assert.equal(elements["pw-char-ca"].hidden, false);
+        assert.equal(elements["pw-char-ca-numbers"].textContent, "0");
+        assert.equal(caSquares(elements).length, 0);
+    });
+
+    it("hides the row outside a fight and keeps the Hero Points", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({
+            combat_actions: null, hero_points: { current: 2, max: 4 },
+        }), null);
+        assert.equal(elements["pw-char-ca"].hidden, true);
+        assert.equal(elements["pw-char-combat"].hidden, false);
+        assert.equal(elements["pw-char-hero"].hidden, false);
+    });
+
+    it("hides the row and empties it when the fight ends", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ combat_actions: { max: 2 }, hero_points: { current: 1, max: 4 } }), null);
+        render(snapshot({ combat_actions: null, hero_points: { current: 1, max: 4 } }), null);
+        assert.equal(elements["pw-char-ca"].hidden, true);
+        assert.equal(caSquares(elements).length, 0);
+    });
+
+    it("hides the block when neither row has its field", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ combat_actions: { max: 2 } }), null);
+        assert.equal(elements["pw-char-combat"].hidden, false);
+        render(snapshot(), null);
+        assert.equal(elements["pw-char-combat"].hidden, true);
+        assert.equal(elements["pw-char-ca"].hidden, true);
+        assert.equal(elements["pw-char-hero"].hidden, true);
     });
 });

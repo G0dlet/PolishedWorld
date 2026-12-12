@@ -386,7 +386,14 @@ body {
    repeat it for the eye. A full square is Gold, an empty one an outline in
    Stone: neither is a wound level's colour, so the row is not read against
    the key above it. The block is hidden by #pw-char [hidden] while a
-   snapshot has no field. */
+   snapshot has no field.
+   Combat Actions (CL-T9) stand above, in the same block: shown only in a
+   fight (CLD5), each row hidden on its own and the block while neither has
+   its field (STOPP 0 choice 3). Their squares are the script's, one for
+   each action, and all full -- a size, not a count left -- in Info
+   (choice 4): not a wound level's colour (the reference's green is the
+   key's Intact) and not the Hero Points' Gold. .pw-ca-square stands after
+   .pw-square, one class each, so its colour wins. */
 .pw-combat { margin: .5rem 0; }
 
 .pw-resource {
@@ -412,6 +419,11 @@ body {
 .pw-square[data-full] {
   border-color: var(--pw-gold_link);
   background-color: var(--pw-gold_link);
+}
+
+.pw-ca-square {
+  border-color: var(--pw-info);
+  background-color: var(--pw-info);
 }
 
 /* The hit locations' table (Character Panel CL-T4), under the figure at
