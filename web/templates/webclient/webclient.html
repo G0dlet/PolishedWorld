@@ -57,7 +57,18 @@ leaves one tab in the Tab sequence. Each tab's unread mark starts hidden
 <aside id="pw-panel-left" aria-label="Character and survival" tabindex="-1">
   <section id="pw-char" aria-labelledby="pw-char-name">
     <h2 id="pw-char-name" class="pw-char-name">Character</h2>
-    <img id="pw-char-figure" class="pw-figure" src="{% static 'polishedworld/characters/body/body_base.png' %}" width="128" height="256" alt="Character">
+    <div class="pw-figure-box">
+      <img id="pw-char-figure" class="pw-figure" src="{% static 'polishedworld/characters/body/body_base.png' %}" width="128" height="256" alt="Character">
+      <div id="pw-char-zones" class="pw-zones" aria-hidden="true" hidden>
+        <span id="pw-char-zone-head" class="pw-zone"></span>
+        <span id="pw-char-zone-chest" class="pw-zone"></span>
+        <span id="pw-char-zone-abdomen" class="pw-zone"></span>
+        <span id="pw-char-zone-right_arm" class="pw-zone"></span>
+        <span id="pw-char-zone-left_arm" class="pw-zone"></span>
+        <span id="pw-char-zone-right_leg" class="pw-zone"></span>
+        <span id="pw-char-zone-left_leg" class="pw-zone"></span>
+      </div>
+    </div>
     <table id="pw-char-locations" class="pw-locations" hidden>
       <caption>Hit locations</caption>
       <tr id="pw-char-loc-0">

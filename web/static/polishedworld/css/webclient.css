@@ -236,10 +236,84 @@ body {
   color: var(--pw-highlight);
 }
 
+/* The figure and its zones share a box as wide as the image, so the zones
+   lie exactly over it at the template's size (Character Panel CL-T5a). */
+.pw-figure-box {
+  position: relative;
+  width: fit-content;
+  margin: .5rem auto;
+}
+
 .pw-figure {
   display: block;
-  margin: .5rem auto;
   image-rendering: pixelated;
+}
+
+/* The zones: a block of the level's colour seen through the location's
+   mask, which split-body writes for each key (Art Style Guide §5). The
+   colour is flat, as in the reference (STOPP 0, choice 5); the outline and
+   the eyes belong to no mask and stay as drawn. Masks are 32x64 like the
+   figure and drawn over its whole box, pixelated: Chromium smooths a mask's
+   edges without it, as it does an image's (measured at CL-T5a). Each
+   location's file is its own key's: the figure faces the viewer, so
+   body_right_arm.png lies on the image's left. The level is the script's
+   data-level, from the server's entry (CLD3 (2)); a zone without one shows
+   nothing. The table beside says every level in words (§7). */
+.pw-zones {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+.pw-zone {
+  position: absolute;
+  inset: 0;
+  image-rendering: pixelated;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+#pw-char-zone-head {
+  -webkit-mask-image: url("../characters/body/body_head.png");
+  mask-image: url("../characters/body/body_head.png");
+}
+#pw-char-zone-chest {
+  -webkit-mask-image: url("../characters/body/body_chest.png");
+  mask-image: url("../characters/body/body_chest.png");
+}
+#pw-char-zone-abdomen {
+  -webkit-mask-image: url("../characters/body/body_abdomen.png");
+  mask-image: url("../characters/body/body_abdomen.png");
+}
+#pw-char-zone-right_arm {
+  -webkit-mask-image: url("../characters/body/body_right_arm.png");
+  mask-image: url("../characters/body/body_right_arm.png");
+}
+#pw-char-zone-left_arm {
+  -webkit-mask-image: url("../characters/body/body_left_arm.png");
+  mask-image: url("../characters/body/body_left_arm.png");
+}
+#pw-char-zone-right_leg {
+  -webkit-mask-image: url("../characters/body/body_right_leg.png");
+  mask-image: url("../characters/body/body_right_leg.png");
+}
+#pw-char-zone-left_leg {
+  -webkit-mask-image: url("../characters/body/body_left_leg.png");
+  mask-image: url("../characters/body/body_left_leg.png");
+}
+
+.pw-zone[data-level="intact"] { background-color: var(--pw-health); }
+.pw-zone[data-level="minor"] { background-color: var(--pw-warning); }
+.pw-zone[data-level="serious"] { background-color: var(--pw-serious); }
+.pw-zone[data-level="major"] { background-color: var(--pw-critical); }
+
+/* Without mask-image each zone would be a solid box over the whole figure:
+   such a browser keeps the untinted figure and the table. #pw-char [hidden]
+   outranks this class, so a snapshot without locations still hides them. */
+@supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+  .pw-zones { display: block; }
 }
 
 .pw-enc { margin: .5rem 0; }

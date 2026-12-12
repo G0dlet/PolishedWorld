@@ -4,9 +4,10 @@
  *
  * Shows the `char` snapshot (world/client_state.py char_snapshot): the
  * name, health as numbers and its own description, the encumbrance line,
- * the untinted silhouette (WC12), and the table of the seven hit locations
- * (Character Panel CL-T4). The zones' colour and the rest of Legend's
- * combat state are the slice's later tasks (CL-T5 on).
+ * the silhouette (WC12) with its seven zones coloured by wound level
+ * (Character Panel CL-T5a), and the table of the seven hit locations
+ * (CL-T4). The key, the figure's alt in words and the rest of Legend's
+ * combat state are the slice's later tasks (CL-T5b on).
  *
  * Not an Evennia plugin: it registers a renderer with pw_state.on("char")
  * and never with Evennia's plugin handler (tests/test_webclient_template.py
@@ -43,6 +44,17 @@
  * the script never needs to know a body's locations (CLD3 (1)). A snapshot
  * with no `locations`, or an empty list (a body that cannot be read), hides
  * the table: an empty list is true in JavaScript, so its length is asked.
+ *
+ * Locked at CL-T5's STOPP 0 (Adam took every recommendation; the task is
+ * split, and CL-T5a is the zones and their colour):
+ *   3   The zones are a list of their own, view.zones, each the entry's key
+ *       and level; the writer puts the level in the zone's data-level and
+ *       the stylesheet colours by it. The table's rows stay text.
+ *   4   A zone is found by its entry's key, not by its place: the page
+ *       holds the seven zones, since each mask is named by a key, and this
+ *       file holds none of them. Every zone is cleared first, so a zone
+ *       the snapshot does not name shows nothing rather than an old level,
+ *       and a key the page has no zone for is skipped.
  */
 (function () {
     "use strict";
@@ -60,6 +72,10 @@
         };
     }
 
+    function zone(entry) {
+        return { key: String(entry.key), level: String(entry.level) };
+    }
+
     // The page loads pw_gauge.js first and leaves it as a global; Node
     // requires it (W5.2, lock 2B).
     var gauge = (typeof module !== "undefined" && module.exports)
@@ -75,6 +91,7 @@
             health: null,
             alt: name,
             locations: null,
+            zones: null,
             encumbrance: "Carrying " + enc.carried + "/" + enc.limit + " ENC"
                 + (enc.band !== FREE ? " (overloaded)" : ""),
         };
@@ -89,6 +106,7 @@
         var entries = snapshot.locations;
         if (entries && entries.length > 0) {
             view.locations = entries.map(locationRow);
+            view.zones = entries.map(zone);
         }
         return view;
     }
@@ -104,6 +122,24 @@
         }
         byId("pw-char-enc").textContent = view.encumbrance;
         writeLocations(byId, view.locations);
+        writeZones(byId, view.zones);
+    }
+
+    function writeZones(byId, zones) {
+        var box = byId("pw-char-zones");
+        box.hidden = zones === null;
+        for (var i = 0; i < box.children.length; i++) {
+            box.children[i].removeAttribute("data-level");
+        }
+        if (zones === null) {
+            return;
+        }
+        zones.forEach(function (z) {
+            var el = byId("pw-char-zone-" + z.key);
+            if (el !== null) {
+                el.setAttribute("data-level", z.level);
+            }
+        });
     }
 
     function writeLocations(byId, rows) {

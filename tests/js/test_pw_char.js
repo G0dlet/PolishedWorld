@@ -26,6 +26,13 @@
  *              locations -- an older server, a body that cannot be read --
  *              shows a table; and the slice's keys that no panel reads yet
  *              (`hero_points`, `combat_actions`) change the rest of the view.
+ *   zones      the figure's seven zones (Character Panel CL-T5a, STOPP 0
+ *              choices 3 and 4) lose the level their entry gives, a zone
+ *              keeps a wound's colour when the next snapshot has it intact,
+ *              or a snapshot without locations leaves the zones tinted. A
+ *              zone is found by its entry's key, so a reordered list still
+ *              colours the right limb; which mask a key gets is the
+ *              stylesheet's, held by tests/test_webclient_theme.py.
  */
 "use strict";
 
@@ -52,7 +59,15 @@ const IDS = [
     "pw-char-health-bar",
     "pw-char-enc",
     "pw-char-locations",
+    "pw-char-zones",
 ];
+// The figure's seven zones, one per location key, in body.LOCATIONS' order.
+// A literal (W-z); tests/test_webclient_template.py ZONES holds the same and
+// holds it to the server's.
+const ZONES = ["head", "chest", "abdomen", "right_arm", "left_arm", "right_leg", "left_leg"];
+for (const key of ZONES) {
+    IDS.push("pw-char-zone-" + key);
+}
 // The table's seven rows (CLD3 (1): always seven), each with its three
 // cells. The count is a literal (W-z), as the page's side has it.
 const ROWS = 7;
@@ -139,8 +154,12 @@ function fakeElement(id) {
         hidden: false,
         style: {},
         attrs: {},
+        children: [],
         setAttribute(name, value) {
             this.attrs[name] = String(value);
+        },
+        removeAttribute(name) {
+            delete this.attrs[name];
         },
     };
     for (const sink of ["innerHTML", "outerHTML"]) {
@@ -183,6 +202,12 @@ function load(ids) {
         },
         console: console,
     });
+    // The zones' box holds the zones, as the page's markup does.
+    if (elements["pw-char-zones"]) {
+        elements["pw-char-zones"].children = ZONES
+            .filter((key) => elements["pw-char-zone-" + key])
+            .map((key) => elements["pw-char-zone-" + key]);
+    }
     for (const file of [GAUGE_FILE, FILE]) {
         vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
     }
@@ -294,8 +319,10 @@ describe("locations", () => {
             hero_points: { current: 2, max: 4 },
             combat_actions: null,
         }));
-        delete today.locations;
-        delete tomorrow.locations;
+        for (const view of [today, tomorrow]) {
+            delete view.locations;
+            delete view.zones;
+        }
         assert.deepEqual(tomorrow, today);
     });
 });
@@ -344,5 +371,86 @@ describe("locations writer", () => {
         render(snapshot({ locations: locations().slice(0, 6) }), null);
         assert.equal(elements["pw-char-loc-5"].hidden, false);
         assert.equal(elements["pw-char-loc-6"].hidden, true);
+    });
+});
+
+// ------------------------------------------------------------------- zones
+
+function levels(elements) {
+    return ZONES.map((key) => elements["pw-char-zone-" + key].attrs["data-level"]);
+}
+
+describe("zones", () => {
+    it("gives each zone its entry's key and level, intact too", () => {
+        const view = charView(snapshot({ locations: locations() }));
+        assert.deepEqual(view.zones, [
+            { key: "head", level: "intact" },
+            { key: "chest", level: "minor" },
+            { key: "abdomen", level: "serious" },
+            { key: "right_arm", level: "serious" },
+            { key: "left_arm", level: "major" },
+            { key: "right_leg", level: "intact" },
+            { key: "left_leg", level: "minor" },
+        ]);
+    });
+
+    it("has no zones without locations, or for a body that cannot be read", () => {
+        assert.equal(charView(snapshot()).zones, null);
+        assert.equal(charView(snapshot({ locations: [] })).zones, null);
+    });
+});
+
+describe("zones writer", () => {
+    it("writes each zone's level on the zone its key names", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-zones"].hidden, false);
+        assert.deepEqual(levels(elements), [
+            "intact", "minor", "serious", "serious", "major", "intact", "minor",
+        ]);
+    });
+
+    it("finds a zone by its key, not by its place in the list", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ locations: locations().reverse() }), null);
+        assert.equal(elements["pw-char-zone-left_arm"].attrs["data-level"], "major");
+        assert.equal(elements["pw-char-zone-head"].attrs["data-level"], "intact");
+    });
+
+    it("turns a wounded zone intact when the next snapshot has it intact", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: locations() }), null);
+        const healed = locations().map((entry) => Object.assign(entry, { level: "intact" }));
+        render(snapshot({ locations: healed }), null);
+        assert.deepEqual(levels(elements), ZONES.map(() => "intact"));
+    });
+
+    it("hides the zones without locations, untinted, and shows them again", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: locations() }), null);
+        render(snapshot(), null);
+        assert.equal(elements["pw-char-zones"].hidden, true);
+        assert.deepEqual(levels(elements), ZONES.map(() => undefined));
+        render(snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-zones"].hidden, false);
+    });
+
+    it("leaves a zone untinted that the snapshot has no entry for", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: locations() }), null);
+        render(snapshot({ locations: locations().slice(0, 6) }), null);
+        assert.equal(elements["pw-char-zone-right_leg"].attrs["data-level"], "intact");
+        assert.equal(elements["pw-char-zone-left_leg"].attrs["data-level"], undefined);
+    });
+
+    it("skips a key the page has no zone for", () => {
+        const { registrations, elements } = load(IDS);
+        const entries = locations();
+        entries.push(Object.assign({}, entries[0], { key: "tail", level: "major" }));
+        registrations[0][1](snapshot({ locations: entries }), null);
+        assert.equal(elements["pw-char-zone-head"].attrs["data-level"], "intact");
     });
 });

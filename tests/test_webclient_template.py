@@ -170,6 +170,12 @@ LOCATION_IDS = tuple(
     for part in ("", "-name", "-numbers", "-word")
 )
 CHAR_IDS += LOCATION_IDS
+# The figure's seven zones (Character Panel CL-T5a), one per location key in
+# body.LOCATIONS' order; TestCharScript holds this literal to the server's,
+# and tests/js/test_pw_char.js holds the same.
+ZONES = ("head", "chest", "abdomen", "right_arm", "left_arm", "right_leg", "left_leg")
+ZONE_IDS = ("pw-char-zones",) + tuple("pw-char-zone-%s" % key for key in ZONES)
+CHAR_IDS += ZONE_IDS
 # The ids pw_survival.js writes to (W5.2). Literal for the same reason;
 # tests/js/test_pw_survival.js holds the same list.
 SURVIVAL_IDS = (
@@ -548,6 +554,14 @@ class TestCharScript(EvenniaTest):
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
             self.assertNotIn(sink, self.source, sink)
 
+    def test_zones_are_the_servers_locations(self):
+        # The page knows the seven keys, since each mask is named by one
+        # (CL-T5a, STOPP 0 choice 4); the script knows none. A key the
+        # server adds or renames would leave a limb without a colour.
+        from world.body import LOCATIONS
+
+        self.assertEqual(ZONES, tuple(LOCATIONS))
+
 
 class TestCharPanel(_PageTest):
     """
@@ -627,6 +641,21 @@ class TestCharPanel(_PageTest):
                        r'<td id="pw-char-loc-%d-word" class="pw-loc-word"></td>\s*'
                        r'</tr>' % (i, i, i, i))
             self.assertRegex(self.html, pattern, i)
+
+    def test_zones_lie_over_the_figure(self):
+        # The figure and its zones share a box; the zones come after the
+        # image, so they are painted over it, and before the table. The box
+        # is decoration to a screen reader: the figure's alt says it.
+        zones = "".join(r'<span id="pw-char-zone-%s" class="pw-zone"></span>\s*' % key for key in ZONES)
+        pattern = (r'<div class="pw-figure-box">\s*'
+                   r'<img id="pw-char-figure" [^>]*>\s*'
+                   r'<div id="pw-char-zones" class="pw-zones" aria-hidden="true" hidden>\s*'
+                   + zones + r'</div>\s*</div>\s*<table id="pw-char-locations"')
+        self.assertRegex(self.html, pattern)
+
+    def test_zones_start_hidden(self):
+        # Until a snapshot with locations comes, the figure is untinted.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-zones")][1])
 
     def test_no_live_region_in_the_panels(self):
         for i, (tag, attrs) in enumerate(self.page.tags):

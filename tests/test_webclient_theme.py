@@ -9,7 +9,8 @@ as text; no browser is involved.
 Each class names the bug it pressures:
 
     TestCssReader          the reader these tests rely on misses a rule
-                           (inside @media, after a comment) or the contrast
+                           (inside @media or @supports, after a comment) or
+                           the contrast
                            arithmetic disagrees with palette.json's own
                            numbers -- every other test would then pass or
                            fail for the wrong reason.
@@ -118,6 +119,14 @@ Each class names the bug it pressures:
                            (it would scroll with the text or overlap it), or
                            a hidden unread mark shows (W6.2 locks 2A, 5B,
                            7A).
+    TestCharacterZones     a zone is masked by another location's file (right
+                           and left exchanged), a published mask is used by
+                           nothing, a mask is smoothed or stretched instead
+                           of drawn pixelated at the figure's size, a level
+                           takes another level's colour, or a browser without
+                           mask-image gets seven solid boxes over the figure
+                           instead of the untinted figure (Character Panel
+                           CL-T5a, STOPP 0 choices 2, 4 and 5).
 """
 
 import hashlib
@@ -251,7 +260,8 @@ def parse_css(css, media=None):
     Return (rules, at_rules) for a stylesheet.
 
     rules: Rule(media, selectors, decls) for every style rule, including those
-    inside @media blocks (media holds the @media prelude, None at top level).
+    inside @media and @supports blocks (media holds the block's prelude, None
+    at top level).
     decls is a list of (property, value) in source order.
     at_rules: every at-rule prelude seen (@media, @import, @font-face, ...).
     Blocks of other at-rules (@keyframes, @font-face) are not read as rules.
@@ -276,7 +286,7 @@ def parse_css(css, media=None):
             depth += {"{": 1, "}": -1}.get(css[end], 0)
             end += 1
         body = css[brace + 1:end - 1]
-        if prelude.startswith("@media"):
+        if prelude.startswith(("@media", "@supports")):
             at_rules.append(prelude)
             inner_rules, inner_at = parse_css(body, prelude)
             rules += inner_rules
@@ -406,6 +416,11 @@ class TestCssReader(SimpleTestCase):
         media = [r.media for r in rules if r.selectors == ("#main", "aside")]
         self.assertEqual(media, ["@media (min-width: 80rem)"])
         self.assertTrue(any(a.startswith("@import") for a in at_rules), at_rules)
+
+    def test_reader_sees_supports_rules(self):
+        rules, at_rules = parse_css("@supports (mask-image: none) { .z { display: block; } }")
+        self.assertEqual(rules, [Rule("@supports (mask-image: none)", (".z",), [("display", "block")])])
+        self.assertEqual(at_rules, ["@supports (mask-image: none)"])
 
     def test_font_face_reader_sees_the_block(self):
         self.assertEqual(
@@ -613,6 +628,90 @@ class TestCharacterFigure(_ThemeTest):
 
     def test_hidden_wins_in_the_character_panel(self):
         self.assertEqual(_decl_values(self.rules, "#pw-char [hidden]", ("display",)), ["none"])
+
+
+# The figure's zones (Character Panel CL-T5a): each location's zone, by key,
+# masked by the file split-body writes for it (Art Style Guide §5).
+BODY_DIR = "polishedworld/characters/body/"
+ZONE_LEVELS = (
+    ("intact", "var(--pw-health)"),
+    ("minor", "var(--pw-warning)"),
+    ("serious", "var(--pw-serious)"),
+    ("major", "var(--pw-critical)"),
+)
+MASK_PROPS = ("mask-image", "-webkit-mask-image")
+
+
+class TestCharacterZones(_ThemeTest):
+    """
+    Seven zones lie over the figure, each a block of its level's colour seen
+    through its location's mask. The mask is the zone's own: the figure
+    faces the viewer, so the character's right arm is on the image's left
+    (Art Style Guide §5), and the file named for the key already says so.
+    """
+
+    def zones(self):
+        from world.body import LOCATIONS
+
+        return LOCATIONS
+
+    def test_each_zone_masked_by_its_own_file(self):
+        for key in self.zones():
+            with self.subTest(key=key):
+                name = "body_%s.png" % key
+                self.assertIsNotNone(finders.find(BODY_DIR + name), name)
+                decls = self.merged("#pw-char-zone-%s" % key)
+                for prop in MASK_PROPS:
+                    self.assertEqual(decls.get(prop), 'url("../characters/body/%s")' % name, prop)
+
+    def test_every_published_mask_is_used(self):
+        folder = finders.find(BODY_DIR.rstrip("/"))
+        self.assertIsNotNone(folder, BODY_DIR)
+        masks = sorted(p.name for p in Path(folder).iterdir() if p.name != "body_base.png")
+        self.assertEqual(masks, sorted("body_%s.png" % key for key in self.zones()))
+
+    def test_masks_drawn_pixelated_at_the_figures_size(self):
+        # The masks are 32x64 like the figure and are drawn over its whole
+        # box, four times their size. Without pixelated the browser smooths
+        # their edges into a blur (measured in Chromium at CL-T5a: 704 grey
+        # edge pixels on one arm, none with it).
+        decls = self.merged(".pw-zone")
+        self.assertEqual(decls.get("image-rendering"), "pixelated")
+        for prop in ("mask-size", "-webkit-mask-size"):
+            self.assertEqual(decls.get(prop), "100% 100%", prop)
+        for prop in ("mask-repeat", "-webkit-mask-repeat"):
+            self.assertEqual(decls.get(prop), "no-repeat", prop)
+
+    def test_each_level_its_colour(self):
+        # Flat colour, as the reference has it (STOPP 0 choice 5). The words
+        # beside the figure say the level; the colour only reinforces it
+        # (Art Style Guide §7).
+        for level, colour in ZONE_LEVELS:
+            with self.subTest(level=level):
+                self.assertEqual(
+                    self.merged('.pw-zone[data-level="%s"]' % level).get("background-color"), colour
+                )
+
+    def test_zones_shown_only_where_masks_work(self):
+        # Without mask-image each zone is a solid box over the whole figure;
+        # such a browser shows the untinted figure and the table instead.
+        self.assertEqual(self.merged(".pw-zones").get("display"), "none")
+        shown = [
+            rule.media for rule in self.rules
+            if rule.media and rule.media.startswith("@supports")
+            and ".pw-zones" in rule.selectors and ("display", "block") in rule.decls
+        ]
+        self.assertEqual(len(shown), 1, shown)
+        for prop in MASK_PROPS:
+            self.assertIn("(%s:" % prop, shown[0])
+
+    def test_hidden_wins_over_the_zones(self):
+        # #pw-char [hidden] (an id and an attribute) outranks the class that
+        # shows the zones; an !important would undo it.
+        for rule in self.rules:
+            if ".pw-zones" in rule.selectors:
+                for prop, value in rule.decls:
+                    self.assertNotIn("!important", value, (rule.selectors, prop))
 
 
 class TestSurvivalBars(_ThemeTest):
