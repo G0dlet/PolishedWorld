@@ -1,0 +1,47 @@
+# CL-T5b -- the key and the figure's alt: the script's mutant (Character
+# Panel decomposition §7; CLD2). The template's mutant stands in
+# tools/mutants/cl_t5b.toml and is run by tools/mutate.py.
+#
+# Not a spec for tools/mutate.py: CLM23 is in
+# web/static/polishedworld/js/pw_char.js and is killed in Node, which
+# `evennia test` never runs (Testing Reference §22.1). Run by hand, as at
+# CL-T4 and CL-T5a: the file's `old` must occur exactly once; replace it
+# with `new`; run
+#     node --test tests/js/test_pw_char.js
+# from the repository root; read the failing `it` names; restore the file
+# from a copy and check its sha256. `modules` names the Node file, so
+# mutate.py, if pointed here, stops at its baseline.
+#
+# Predicted fail count, in Node tests (`it`s), worked through before the run
+# (lesson 497):
+#   CLM23 6 -- the alt without the wounds: name and health alone, as before
+#          the task. Every alt test with a wound fails: one, two, every
+#          wounded location, the wounds without health, the unknown level,
+#          and the writer's alt. The unhurt body's stays green (it never
+#          had a wound to say), as do the writer's tests without locations
+#          and *keeps the rest of the view*, which leaves the alt out.
+# Baseline: node --test tests/js/test_pw_char.js, 41 of 41.
+# Run (2026-12-12, sandbox, Node 22): CLM23 6, as predicted, the failing set
+# the `expect` list; the file's sha256 matched its copy afterwards.
+
+modules = ["tests/js/test_pw_char.js"]
+
+[[mutant]]
+id = "CLM23"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            if (wounds.length > 0) {
+                view.alt += ": " + wounds.map(wound).join("; ");
+            }
+'''
+new = '''            if (wounds.length > 0) {
+                view.alt += "";
+            }
+'''
+expect = [
+    "names one wound with its level, a Minor Wound too",
+    "names two wounds in the snapshot's order, a semicolon between",
+    "names every wounded location and no intact one",
+    "names the wounds without health, after the name",
+    "says a level the client has no word for as itself",
+    "writes the alt with the wounds on the figure",
+]

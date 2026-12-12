@@ -33,6 +33,15 @@
  *              zone is found by its entry's key, so a reordered list still
  *              colours the right limb; which mask a key gets is the
  *              stylesheet's, held by tests/test_webclient_theme.py.
+ *   alt        the figure's alt (Character Panel CL-T5b, STOPP 0 choice 3)
+ *              no longer says in words what the zones' colours say: a
+ *              wounded location goes unnamed, loses its level's word or its
+ *              place in the snapshot's order, an unhurt one is named, or a
+ *              Minor Wound -- which the table leaves to its Hit Points -- has
+ *              no word. The words are the key's, lower-cased
+ *              (tests/test_webclient_template.py holds the two together).
+ *   key        the key under the table (CL-T5b, choice 2) shows when the
+ *              zones do not, so it would explain colours no limb carries.
  */
 "use strict";
 
@@ -60,6 +69,7 @@ const IDS = [
     "pw-char-enc",
     "pw-char-locations",
     "pw-char-zones",
+    "pw-char-key",
 ];
 // The figure's seven zones, one per location key, in body.LOCATIONS' order.
 // A literal (W-z); tests/test_webclient_template.py ZONES holds the same and
@@ -319,9 +329,11 @@ describe("locations", () => {
             hero_points: { current: 2, max: 4 },
             combat_actions: null,
         }));
+        // The alt names the wounds now (CL-T5b); describe("alt") tests it.
         for (const view of [today, tomorrow]) {
             delete view.locations;
             delete view.zones;
+            delete view.alt;
         }
         assert.deepEqual(tomorrow, today);
     });
@@ -452,5 +464,82 @@ describe("zones writer", () => {
         entries.push(Object.assign({}, entries[0], { key: "tail", level: "major" }));
         registrations[0][1](snapshot({ locations: entries }), null);
         assert.equal(elements["pw-char-zone-head"].attrs["data-level"], "intact");
+    });
+});
+
+// --------------------------------------------------------------------- alt
+
+// A body as `wounds.locations_of` gives it, every location intact but those
+// named: [[key, level], ...].
+function body(wounded) {
+    const levels = Object.fromEntries(wounded);
+    return ZONES.map((key) => ({
+        key: key, name: key.replace("_", " "), hp: 1, max: 4,
+        level: levels[key] || "intact", state: null, bleeding: false, tended: false,
+    }));
+}
+
+function health(desc) {
+    return { current: 10, max: 20, desc: desc };
+}
+
+describe("alt", () => {
+    it("names no location for an unhurt body", () => {
+        const view = charView(snapshot({ health: health("healthy"), locations: body([]) }));
+        assert.equal(view.alt, "Tester, healthy");
+    });
+
+    it("names one wound with its level, a Minor Wound too", () => {
+        const view = charView(snapshot({
+            health: health("bruised"), locations: body([["chest", "minor"]]),
+        }));
+        assert.equal(view.alt, "Tester, bruised: chest minor wound");
+    });
+
+    it("names two wounds in the snapshot's order, a semicolon between", () => {
+        const view = charView(snapshot({
+            health: health("badly hurt"),
+            locations: body([["left_arm", "major"], ["head", "serious"]]),
+        }));
+        assert.equal(view.alt, "Tester, badly hurt: head serious wound; left arm major wound");
+    });
+
+    it("names every wounded location and no intact one", () => {
+        const view = charView(snapshot({ locations: locations() }));
+        assert.equal(view.alt, "Tester, wounded: chest minor wound; abdomen serious wound; "
+            + "right arm serious wound; left arm major wound; left leg minor wound");
+    });
+
+    it("names the wounds without health, after the name", () => {
+        const view = charView(snapshot({ health: null, locations: body([["chest", "minor"]]) }));
+        assert.equal(view.alt, "Tester: chest minor wound");
+    });
+
+    it("says a level the client has no word for as itself", () => {
+        const view = charView(snapshot({ locations: body([["head", "grave"]]) }));
+        assert.equal(view.alt, "Tester, wounded: head grave");
+    });
+
+    it("writes the alt with the wounds on the figure", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ locations: body([["right_leg", "serious"]]) }), null);
+        assert.equal(elements["pw-char-figure"].attrs.alt, "Tester, wounded: right leg serious wound");
+    });
+});
+
+// --------------------------------------------------------------------- key
+
+describe("key writer", () => {
+    it("shows the key with the zones, hides it without them, and shows it again", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-key"].hidden, false);
+        render(snapshot(), null);
+        assert.equal(elements["pw-char-key"].hidden, true);
+        render(snapshot({ locations: [] }), null);
+        assert.equal(elements["pw-char-key"].hidden, true);
+        render(snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-key"].hidden, false);
     });
 });

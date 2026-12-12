@@ -304,16 +304,49 @@ body {
   mask-image: url("../characters/body/body_left_leg.png");
 }
 
-.pw-zone[data-level="intact"] { background-color: var(--pw-health); }
-.pw-zone[data-level="minor"] { background-color: var(--pw-warning); }
-.pw-zone[data-level="serious"] { background-color: var(--pw-serious); }
-.pw-zone[data-level="major"] { background-color: var(--pw-critical); }
+/* The key (CL-T5b): the four levels in their order, each a swatch and the
+   Art Style Guide's word (§6). The word carries the level; the swatch is
+   hidden from a screen reader and only reinforces it (§7). The items wrap
+   in order, as many to a line as fit; one item never breaks. Before the
+   @supports below, which shows it: the later of two equal rules wins. */
+.pw-key {
+  display: none;
+  flex-wrap: wrap;
+  gap: .125rem .75rem;
+  margin: .5rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+}
+
+.pw-key li { white-space: nowrap; }
+
+.pw-key-swatch {
+  display: inline-block;
+  width: .75rem;
+  height: .75rem;
+  margin-right: .25rem;
+  vertical-align: -.0625rem;
+}
+
+/* Each level's colour in one rule, for the zone and the key's swatch
+   (Character Panel CL-T5b, choice 2), so the two cannot drift apart. */
+.pw-zone[data-level="intact"],
+.pw-key-swatch[data-level="intact"] { background-color: var(--pw-health); }
+.pw-zone[data-level="minor"],
+.pw-key-swatch[data-level="minor"] { background-color: var(--pw-warning); }
+.pw-zone[data-level="serious"],
+.pw-key-swatch[data-level="serious"] { background-color: var(--pw-serious); }
+.pw-zone[data-level="major"],
+.pw-key-swatch[data-level="major"] { background-color: var(--pw-critical); }
 
 /* Without mask-image each zone would be a solid box over the whole figure:
-   such a browser keeps the untinted figure and the table. #pw-char [hidden]
-   outranks this class, so a snapshot without locations still hides them. */
+   such a browser keeps the untinted figure and the table, and no key for
+   colours no limb carries. #pw-char [hidden] outranks these classes, so a
+   snapshot without locations still hides them. */
 @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
   .pw-zones { display: block; }
+  .pw-key { display: flex; }
 }
 
 .pw-enc { margin: .5rem 0; }

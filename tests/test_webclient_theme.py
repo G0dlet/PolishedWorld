@@ -126,7 +126,10 @@ Each class names the bug it pressures:
                            takes another level's colour, or a browser without
                            mask-image gets seven solid boxes over the figure
                            instead of the untinted figure (Character Panel
-                           CL-T5a, STOPP 0 choices 2, 4 and 5).
+                           CL-T5a, STOPP 0 choices 2, 4 and 5); or the key's
+                           swatch gets its colour from a rule of its own,
+                           where it can drift from the zone's, or shows in
+                           a browser that shows no zones (CL-T5b, choice 2).
 """
 
 import hashlib
@@ -705,11 +708,56 @@ class TestCharacterZones(_ThemeTest):
         for prop in MASK_PROPS:
             self.assertIn("(%s:" % prop, shown[0])
 
+    def test_key_swatch_in_each_levels_rule(self):
+        # One colour, one place (Character Panel CL-T5b, choice 2): the
+        # key's swatch stands in the zone's rule for its level, and in no
+        # other rule that colours it.
+        for level, colour in ZONE_LEVELS:
+            with self.subTest(level=level):
+                swatch = '.pw-key-swatch[data-level="%s"]' % level
+                rules = [rule for rule in self.rules if swatch in rule.selectors]
+                self.assertEqual(len(rules), 1, rules)
+                self.assertIn('.pw-zone[data-level="%s"]' % level, rules[0].selectors)
+                self.assertEqual(dict(rules[0].decls).get("background-color"), colour)
+
+    def test_key_shown_only_where_the_zones_are(self):
+        # A browser without masks shows no zones, so no key for their
+        # colours: the key is shown in the zones' own @supports.
+        self.assertEqual(self.merged(".pw-key").get("display"), "none")
+
+        def shown(selector, display):
+            return [
+                rule.media for rule in self.rules
+                if rule.media and rule.media.startswith("@supports")
+                and selector in rule.selectors and ("display", display) in rule.decls
+            ]
+
+        key = shown(".pw-key", "flex")
+        self.assertEqual(len(key), 1, key)
+        self.assertEqual(key, shown(".pw-zones", "block"))
+
+    def test_shown_after_it_is_hidden(self):
+        # The rule that hides the zones and the key and the one in @supports
+        # that shows them have one class each: the later wins, so the
+        # showing rule must come after (found in CL-T5b's render, where the
+        # key stood hidden in every browser).
+        for selector, display in ((".pw-zones", "block"), (".pw-key", "flex")):
+            with self.subTest(selector=selector):
+                hide = [i for i, rule in enumerate(self.rules)
+                        if rule.media is None and selector in rule.selectors
+                        and ("display", "none") in rule.decls]
+                show = [i for i, rule in enumerate(self.rules)
+                        if rule.media and rule.media.startswith("@supports")
+                        and selector in rule.selectors and ("display", display) in rule.decls]
+                self.assertEqual(len(hide), 1, hide)
+                self.assertEqual(len(show), 1, show)
+                self.assertLess(hide[0], show[0])
+
     def test_hidden_wins_over_the_zones(self):
-        # #pw-char [hidden] (an id and an attribute) outranks the class that
-        # shows the zones; an !important would undo it.
+        # #pw-char [hidden] (an id and an attribute) outranks the classes
+        # that show the zones and the key; an !important would undo it.
         for rule in self.rules:
-            if ".pw-zones" in rule.selectors:
+            if {".pw-zones", ".pw-key"} & set(rule.selectors):
                 for prop, value in rule.decls:
                     self.assertNotIn("!important", value, (rule.selectors, prop))
 

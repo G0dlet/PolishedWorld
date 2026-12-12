@@ -5,9 +5,9 @@
  * Shows the `char` snapshot (world/client_state.py char_snapshot): the
  * name, health as numbers and its own description, the encumbrance line,
  * the silhouette (WC12) with its seven zones coloured by wound level
- * (Character Panel CL-T5a), and the table of the seven hit locations
- * (CL-T4). The key, the figure's alt in words and the rest of Legend's
- * combat state are the slice's later tasks (CL-T5b on).
+ * (Character Panel CL-T5a), the table of the seven hit locations (CL-T4),
+ * and under it the key, with the wounds said in the figure's alt (CL-T5b).
+ * The rest of Legend's combat state is the slice's later tasks (CL-T6 on).
  *
  * Not an Evennia plugin: it registers a renderer with pw_state.on("char")
  * and never with Evennia's plugin handler (tests/test_webclient_template.py
@@ -55,6 +55,20 @@
  *       file holds none of them. Every zone is cleared first, so a zone
  *       the snapshot does not name shows nothing rather than an old level,
  *       and a key the page has no zone for is skipped.
+ *
+ * Locked at CL-T5b's STOPP 0 (Adam took every recommendation):
+ *   1   The key is the Art Style Guide's four words without bounds, static
+ *       in the page (1A); the table already gives the figures.
+ *   2   Its swatches stand in the zones' colour rules, so a colour lives in
+ *       one place, and the key shows and hides with the zones: hidden with
+ *       no locations, and not shown where masks do not work.
+ *   3   The alt names the wounded locations alone, in the snapshot's order,
+ *       each with its level in the key's words lower-cased, a semicolon
+ *       between: "Tester, badly hurt: chest minor wound; left arm major
+ *       wound". An unhurt body is its name and health. A Minor Wound has a
+ *       word here (WOUND_WORDS) and none in the table, whose Hit Points say
+ *       it. No state yet: the alt says what the colours say, and a limb's
+ *       state is CL-T6's, which gives it a word of its own.
  */
 (function () {
     "use strict";
@@ -62,6 +76,10 @@
     var FREE = "free";
     // wounds.LEVEL_WORDS, word for word (STOPP 0, B).
     var LEVEL_WORDS = { serious: "serious wound", major: "major wound" };
+    // The key's words, lower-cased, for the alt (CL-T5b, choice 3); held to
+    // the page's key by tests/test_webclient_template.py TestCharPanel.
+    var WOUND_WORDS = Object.assign({ minor: "minor wound" }, LEVEL_WORDS);
+    var INTACT = "intact";
     var ROWS = 7;   // the page's slots, CLD3 (1)
 
     function locationRow(entry) {
@@ -74,6 +92,13 @@
 
     function zone(entry) {
         return { key: String(entry.key), level: String(entry.level) };
+    }
+
+    // "chest minor wound"; a level this file has no word for is said as
+    // itself.
+    function wound(entry) {
+        var level = String(entry.level);
+        return String(entry.name) + " " + (WOUND_WORDS[level] || level);
     }
 
     // The page loads pw_gauge.js first and leaves it as a global; Node
@@ -107,6 +132,12 @@
         if (entries && entries.length > 0) {
             view.locations = entries.map(locationRow);
             view.zones = entries.map(zone);
+            var wounds = entries.filter(function (entry) {
+                return String(entry.level) !== INTACT;
+            });
+            if (wounds.length > 0) {
+                view.alt += ": " + wounds.map(wound).join("; ");
+            }
         }
         return view;
     }
@@ -128,6 +159,7 @@
     function writeZones(byId, zones) {
         var box = byId("pw-char-zones");
         box.hidden = zones === null;
+        byId("pw-char-key").hidden = zones === null;
         for (var i = 0; i < box.children.length; i++) {
             box.children[i].removeAttribute("data-level");
         }

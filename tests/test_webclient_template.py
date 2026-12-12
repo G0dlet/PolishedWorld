@@ -176,6 +176,13 @@ CHAR_IDS += LOCATION_IDS
 ZONES = ("head", "chest", "abdomen", "right_arm", "left_arm", "right_leg", "left_leg")
 ZONE_IDS = ("pw-char-zones",) + tuple("pw-char-zone-%s" % key for key in ZONES)
 CHAR_IDS += ZONE_IDS
+# The key under the table (Character Panel CL-T5b): the script hides and
+# shows it with the zones, and writes nothing else into it.
+CHAR_IDS += ("pw-char-key",)
+# The key's words, the Art Style Guide's (§6), in the levels' order. A
+# literal (W-z): the page must say them, and the figure's alt says the same,
+# lower-cased (TestCharPanel.test_alt_says_the_keys_words).
+KEY_WORDS = ("Intact", "Minor Wound", "Serious Wound", "Major Wound")
 # The ids pw_survival.js writes to (W5.2). Literal for the same reason;
 # tests/js/test_pw_survival.js holds the same list.
 SURVIVAL_IDS = (
@@ -568,7 +575,10 @@ class TestCharPanel(_PageTest):
     The character panel's markup (W5.1, WC10, WC12, WC14): it sits in the
     left panel, holds every id the renderer writes, shows the figure at a
     whole factor with words in its alt, and nothing in a panel is a live
-    region, so a gauge change never interrupts the text being read.
+    region, so a gauge change never interrupts the text being read. The key
+    (Character Panel CL-T5b) names the four levels in their order with the
+    guide's words, its swatches hidden from a screen reader, and the
+    figure's alt says the same words.
     """
 
     def _index(self, element_id):
@@ -656,6 +666,56 @@ class TestCharPanel(_PageTest):
     def test_zones_start_hidden(self):
         # Until a snapshot with locations comes, the figure is untinted.
         self.assertIn("hidden", self.page.tags[self._index("pw-char-zones")][1])
+
+    def _key(self):
+        """The key's items as (level, word), each a swatch and a word."""
+        found = re.findall(r'<ul id="pw-char-key" class="pw-key" hidden>(.*?)</ul>', self.html, re.S)
+        self.assertEqual(len(found), 1, "one key, hidden")
+        items = re.findall(
+            r'<li><span class="pw-key-swatch" data-level="([a-z]+)" aria-hidden="true"></span>'
+            r'\s*([^<]*?)\s*</li>', found[0])
+        self.assertEqual(len(items), found[0].count("<li"), "every item a swatch and a word")
+        return items
+
+    def test_key_under_the_table_before_health(self):
+        # Under the table, as the decomposition and the reference have it.
+        key = self._index("pw-char-key")
+        self.assertLess(self._index("pw-char-locations"), key)
+        self.assertLess(key, self._index("pw-char-health"))
+        self.assertEqual(self.page.tags[key][0], "ul")
+
+    def test_key_starts_hidden(self):
+        # With the zones: a key for colours no limb carries says nothing.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-key")][1])
+
+    def test_key_names_the_levels_in_their_order(self):
+        # Intact to Major, as the wounds grow (CLM26).
+        from world.wounds import INTACT, MAJOR, MINOR, SERIOUS
+
+        self.assertEqual([level for level, _word in self._key()], [INTACT, MINOR, SERIOUS, MAJOR])
+
+    def test_key_says_the_guides_words(self):
+        # Art Style Guide §6; the words carry the level, the swatch only
+        # reinforces it (§7), so the swatch is hidden from a screen reader.
+        from world.wounds import INTACT, MAJOR, MINOR, SERIOUS
+
+        self.assertEqual(dict(self._key()), dict(zip((INTACT, MINOR, SERIOUS, MAJOR), KEY_WORDS)))
+
+    def test_alt_says_the_keys_words(self):
+        # The alt says in words what the colours say (CL-T5b, choice 3): the
+        # key's word for each level a wound can have, lower-cased. Serious
+        # and Major are LEVEL_WORDS', held to the server by TestCharScript;
+        # Minor is the script's own.
+        from world.wounds import LEVEL_WORDS
+
+        source = _read_static(CHAR_JS)
+        found = re.findall(
+            r"^\s*var WOUND_WORDS = Object\.assign\(\{([^}]*)\}, LEVEL_WORDS\);", source, re.M)
+        self.assertEqual(len(found), 1, "one WOUND_WORDS literal in %s" % CHAR_JS)
+        words = dict(LEVEL_WORDS)
+        words.update(re.findall(r'([a-z_]+): "([^"]*)"', found[0]))
+        key = {level: word.lower() for level, word in self._key() if level != "intact"}
+        self.assertEqual(words, key)
 
     def test_no_live_region_in_the_panels(self):
         for i, (tag, attrs) in enumerate(self.page.tags):
