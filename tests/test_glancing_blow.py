@@ -37,7 +37,7 @@ from unittest import mock
 from evennia.utils.test_resources import EvenniaTest
 
 from tests.test_wound_states import LOSE, MADE, ROLL, WIN
-from world import hero_points, wounds
+from world import client_state, hero_points, wounds
 
 NOW = 1_000_000.0
 
@@ -146,6 +146,19 @@ class TestTheTrim(_Glancing):
         )
         self.assertFalse(self.char1.attributes.has("wound_clocks"))
         self.assertEqual(self.char1.location, self.room1)
+
+    def test_through_the_writer_char_is_pushed_with_the_point_gone(self):
+        # Character Panel CL-T7 (CLD4): nobody chose this push; it is
+        # `apply_health_damage`'s, after the death check. Pinned here.
+        held = []
+
+        def record(obj, *domains, **kwargs):
+            if "char" in domains:
+                held.append(client_state.char_snapshot(obj)["hero_points"]["current"])
+
+        with mock.patch.object(client_state, "push", side_effect=record):
+            self.writer(self.heavy("right_arm"), "right_arm")
+        self.assertEqual(held, [hero_points.START - 1])
 
     def test_a_leg_is_disabled_on_a_lost_test_and_never_maimed(self):
         outcome = self.blow(self.heavy("left_leg"), "left_leg", roll=LOSE)

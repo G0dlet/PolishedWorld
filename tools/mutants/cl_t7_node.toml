@@ -1,0 +1,54 @@
+# CL-T7 -- Hero Points in the panel: the script's mutants (Character Panel
+# decomposition §8; CLD4). The server's, CLM32-CLM35, stand in
+# tools/mutants/cl_t7.toml and are run by tools/mutate.py.
+#
+# Not a spec for tools/mutate.py: CLM36 and CLM37 are in
+# web/static/polishedworld/js/pw_char.js and are killed in Node, which
+# `evennia test` never runs (Testing Reference §22.1). Run by hand, as at
+# CL-T4 to CL-T6: the file's `old` must occur exactly once; replace it with
+# `new`; run
+#     node --test tests/js/test_pw_char.js
+# from the repository root; read the failing `it` names; restore the file
+# from a copy and check its sha256. `modules` names the Node file, so
+# mutate.py, if pointed here, stops at its baseline.
+#
+# Predicted fail counts, in Node tests (`it`s), worked through before the
+# run (lesson 497):
+#   CLM36 6 -- the squares counted from `max`: every test that reads `full`
+#          or the squares with a snapshot whose current is below its max --
+#          the view's *says n/max*, *keeps the row at 0* and *reads the max
+#          from the snapshot*, and the writer's *writes the numbers and
+#          fills a square*, *shows the row at 0* and *empties a square*.
+#          The text and the hidden state are unchanged, so the two tests
+#          without the field stay green.
+#   CLM37 2 -- the row hidden at 0 (a falsy `current` read as no field):
+#          *keeps the row at 0* and *shows the row at 0 with every square
+#          empty*. Every other test holds at least one point.
+# Run (2026-12-12, sandbox, Node 22): each as predicted -- CLM36 6,
+# CLM37 2; the file restored and its sha256 checked after each.
+
+modules = ["tests/js/test_pw_char.js"]
+
+[[mutant]]
+id = "CLM36"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            full: current,'''
+new = '''            full: Number(points.max),'''
+expect = [
+    "says n/max as hero and sheet do",
+    "keeps the row at 0",
+    "reads the max from the snapshot",
+    "writes the numbers and fills a square for each point held",
+    "shows the row at 0 with every square empty",
+    "empties a square when its point is spent",
+]
+
+[[mutant]]
+id = "CLM37"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        if (points === undefined || points === null) {'''
+new = '''        if (!points || !Number(points.current)) {'''
+expect = [
+    "keeps the row at 0",
+    "shows the row at 0 with every square empty",
+]

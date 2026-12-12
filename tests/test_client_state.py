@@ -35,7 +35,7 @@ from commands.character_commands import _whole
 from server.conf import inputfuncs
 from tests.names_fixture import describe, shown
 from tests.wounds_fixture import made_before_wn
-from world import client_state, encumbrance, gametime_utils, weather, wounds
+from world import client_state, encumbrance, gametime_utils, hero_points, weather, wounds
 
 
 def _json_roundtrip(snapshot):
@@ -65,13 +65,18 @@ class TestCharSnapshot(EvenniaTest):
     as it is -- seven entries, or [] for a body that cannot be read (STOPP 0,
     A) -- read once, in the body's order, and `health` is not built from it
     (CLD8).
+
+    Character Panel CL-T7 (CLD4): `hero_points` is `{"current", "max"}`, read
+    through `hero_points.points` and `CAP`: `max` is never START (CLM34), and a
+    stored 0 reads 0, never START (CLM35).
     """
 
     LOCATION_KEYS = {"key", "name", "hp", "max", "level", "state", "bleeding", "tended"}
 
     def test_keys_and_types(self):
         snap = client_state.char_snapshot(self.char1)
-        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations"})
+        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations",
+                                     "hero_points"})
         self.assertEqual(set(snap["health"]), {"current", "max", "desc"})
         for key in ("current", "max"):
             self.assertIs(type(snap["health"][key]), int)
@@ -143,7 +148,34 @@ class TestCharSnapshot(EvenniaTest):
         snap = client_state.char_snapshot(self.char1)
         self.assertIsNone(snap["health"])
         self.assertEqual(snap["locations"], [])     # the reader's value (CL-T3, A)
-        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations"})
+        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations",
+                                     "hero_points"})
+
+    def test_hero_points_with_nothing_stored_read_start_out_of_cap(self):
+        snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"],
+                         {"current": hero_points.START, "max": hero_points.CAP})
+        self.assertFalse(self.char1.attributes.has("hero_points"))   # read, not written
+
+    def test_hero_points_a_stored_zero_reads_zero(self):
+        self.char1.db.hero_points = 0
+        snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"], {"current": 0, "max": hero_points.CAP})
+
+    def test_hero_points_at_two_and_at_four(self):
+        self.char1.db.hero_points = 2
+        self.assertEqual(client_state.char_snapshot(self.char1)["hero_points"]["current"], 2)
+        self.char1.db.hero_points = 4
+        snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"], {"current": 4, "max": 4})
+        for key in ("current", "max"):
+            self.assertIs(type(snap["hero_points"][key]), int)
+
+    def test_hero_points_max_is_read_from_cap(self):
+        # A typed 4 would pass at CAP 4; patched to 7, only a read of CAP says 7.
+        with mock.patch.object(hero_points, "CAP", 7):
+            snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"]["max"], 7)
 
 
 CLOTHING = "typeclasses.clothing.ClothingWithBuffs"
@@ -1053,7 +1085,9 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/rooms.py", "Room.at_object_receive", "push_room_soon"): 1,
         ("typeclasses/rooms.py", "Room.at_object_leave", "push_room_soon"): 1,
         ("world/chargen_menu.py", "node_done", "push"): 1,
-        ("world/survival_ticker.py", "_deplete_character", "push"): 1,
+        # Character Panel CL-T7 (CLD4 (4)): the second pushes `char` when a
+        # Hero Point lands.
+        ("world/survival_ticker.py", "_deplete_character", "push"): 2,
         ("world/weather.py", "broadcast_weather_change", "push_online"): 1,
         # W4.2b: after placements by assignment (no hook runs)
         ("commands/crafting_commands.py", "_complete_craft", "push_soon"): 1,

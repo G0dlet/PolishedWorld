@@ -182,6 +182,9 @@ CHAR_IDS += ("pw-char-key",)
 # The Active states list under the key (Character Panel CL-T6): the script
 # hides and shows its row and writes the chips into its list.
 CHAR_IDS += ("pw-char-states", "pw-char-states-list")
+# Hero Points (Character Panel CL-T7): the script hides and shows the block,
+# writes the numbers and marks the squares.
+CHAR_IDS += ("pw-char-combat", "pw-char-hero-numbers", "pw-char-hero-squares")
 # The key's words, the Art Style Guide's (§6), in the levels' order. A
 # literal (W-z): the page must say them, and the figure's alt says the same,
 # lower-cased (TestCharPanel.test_alt_says_the_keys_words).
@@ -723,6 +726,45 @@ class TestCharPanel(_PageTest):
             r'<ul id="pw-char-states-list" class="pw-states-list" '
             r'aria-labelledby="pw-char-states-label"></ul>\s*</div>',
         )
+
+    def test_hero_points_last_in_the_panel(self):
+        # CL-T7, STOPP 0 choice 2: after the encumbrance line, the panel's
+        # last block, as the reference's combat resources stand last before
+        # Survival.
+        combat = self._index("pw-char-combat")
+        self.assertLess(self._index("pw-char-enc"), combat)
+        self.assertRegex(self.html, re.compile(
+            r'<div id="pw-char-combat"[^>]*>.*?</div>\s*</section>\s*'
+            r'<section id="pw-survival"', re.S))
+
+    def test_hero_points_start_hidden(self):
+        # Until a snapshot with the field: an older server sends none.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-combat")][1])
+
+    def test_hero_points_row_says_its_words_and_hides_its_squares(self):
+        # The label is the book's term and Art Style Guide §6's; the number
+        # is the script's; the squares repeat it and are hidden from a
+        # screen reader (§7).
+        self.assertRegex(
+            self.html,
+            r'<div id="pw-char-combat" class="pw-combat" hidden>\s*'
+            r'<p class="pw-resource">\s*'
+            r'<span class="pw-resource-label">Hero Points</span>\s*'
+            r'<span id="pw-char-hero-numbers" class="pw-resource-numbers"></span>\s*'
+            r'<span id="pw-char-hero-squares" class="pw-squares" aria-hidden="true">'
+            r'(?:<span class="pw-square"></span>)+</span>\s*</p>\s*</div>',
+        )
+
+    def test_hero_points_a_square_for_each_point_the_cap_allows(self):
+        # The squares are the page's (CLD4 (2)); a cap the server changes
+        # would leave a point without a square, or a square no point fills.
+        from world.hero_points import CAP
+
+        found = re.findall(r'<span id="pw-char-hero-squares"[^>]*>(.*?)</span>\s*</p>',
+                           self.html, re.S)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].count('<span class="pw-square"></span>'), CAP)
+        self.assertEqual(found[0].count("<span"), CAP)
 
     def test_key_names_the_levels_in_their_order(self):
         # Intact to Major, as the wounds grow (CLM26).

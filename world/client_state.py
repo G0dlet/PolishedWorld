@@ -56,7 +56,7 @@ from evennia.utils import logger
 from evennia.utils.ansi import strip_ansi, strip_mxp
 from evennia.utils.utils import delay, inherits_from
 
-from world import encumbrance, gametime_utils, room_text, weather, wounds
+from world import encumbrance, gametime_utils, hero_points, room_text, weather, wounds
 
 DOMAINS = ("char", "survival", "world", "room")
 
@@ -132,6 +132,12 @@ def char_snapshot(char):
     `health` is None (CLD3; Character Panel CL-T3, STOPP 0 A). `health` is
     not built from it (CLD8). Every write that changes an entry is a door
     whose caller pushes `char` (CLD9; CL-T1).
+
+    `hero_points` is `{"current", "max"}` from `hero_points.points` and
+    `hero_points.CAP` (CLD4; CL-T7): `points` reads START when nothing is
+    stored and a stored 0 as 0. A point lands in the survival tick, which
+    pushes `char` then; a point is spent in `wounds.damage`, whose caller
+    `apply_health_damage` pushes `char` for the blow.
     """
     health = wounds.health_shown(char)
     locations = wounds.locations_of(char)
@@ -149,6 +155,7 @@ def char_snapshot(char):
         },
         "inventory": inventory_lists(char),
         "locations": locations,
+        "hero_points": {"current": hero_points.points(char), "max": hero_points.CAP},
     }
 
 

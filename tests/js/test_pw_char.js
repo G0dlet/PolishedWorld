@@ -54,6 +54,11 @@
  *              tended a chip, a bleeding chip without its location, a chip
  *              out of the snapshot's order, shows the list empty, or keeps
  *              the last snapshot's chips.
+ *   hero       Hero Points (Character Panel CL-T7, CLD4) lose `status`'
+ *              "n/max", the max is typed rather than read, the squares are
+ *              counted from the max, a square outlives its point, the row is
+ *              hidden at 0, or a snapshot without the field -- an older
+ *              server -- shows a row or throws.
  */
 "use strict";
 
@@ -84,7 +89,13 @@ const IDS = [
     "pw-char-key",
     "pw-char-states",
     "pw-char-states-list",
+    "pw-char-combat",
+    "pw-char-hero-numbers",
+    "pw-char-hero-squares",
 ];
+// The Hero Points squares, the page's (CLD4 (2)); a literal (W-z), held to
+// world/hero_points.CAP on the page's side by tests/test_webclient_template.py.
+const SQUARES = 4;
 // The figure's seven zones, one per location key, in body.LOCATIONS' order.
 // A literal (W-z); tests/test_webclient_template.py ZONES holds the same and
 // holds it to the server's.
@@ -240,6 +251,11 @@ function load(ids) {
             .filter((key) => elements["pw-char-zone-" + key])
             .map((key) => elements["pw-char-zone-" + key]);
     }
+    // The squares' box holds its squares, as the page's markup does.
+    if (elements["pw-char-hero-squares"]) {
+        elements["pw-char-hero-squares"].children =
+            Array.from({ length: SQUARES }, () => fakeElement(null));
+    }
     for (const file of [GAUGE_FILE, FILE]) {
         vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
     }
@@ -357,6 +373,7 @@ describe("locations", () => {
             delete view.zones;
             delete view.alt;
             delete view.states;
+            delete view.hero;   // describe("hero") tests it (CL-T7)
         }
         assert.deepEqual(tomorrow, today);
     });
@@ -742,5 +759,71 @@ describe("chips writer", () => {
         entries[0].name = "<b>head</b>";
         registrations[0][1](snapshot({ locations: entries }), null);
         assert.deepEqual(chips(elements), [["li", "maimed <b>head</b>"]]);
+    });
+});
+
+// --------------------------------------------------------------- hero
+
+function full(elements) {
+    return elements["pw-char-hero-squares"].children.map((sq) => "data-full" in sq.attrs);
+}
+
+describe("hero", () => {
+    it("says n/max as hero and sheet do", () => {
+        const view = charView(snapshot({ hero_points: { current: 2, max: 4 } }));
+        assert.deepEqual(view.hero, { numbers: "2/4", full: 2 });
+    });
+
+    it("keeps the row at 0", () => {
+        const view = charView(snapshot({ hero_points: { current: 0, max: 4 } }));
+        assert.deepEqual(view.hero, { numbers: "0/4", full: 0 });
+    });
+
+    it("reads the max from the snapshot", () => {
+        const view = charView(snapshot({ hero_points: { current: 4, max: 7 } }));
+        assert.equal(view.hero.numbers, "4/7");
+        assert.equal(view.hero.full, 4);
+    });
+
+    it("has no row without the field, from an older server", () => {
+        assert.equal(charView(snapshot()).hero, null);
+        assert.equal(charView(snapshot({ hero_points: null })).hero, null);
+    });
+});
+
+describe("hero writer", () => {
+    it("writes the numbers and fills a square for each point held", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ hero_points: { current: 2, max: 4 } }), null);
+        assert.equal(elements["pw-char-combat"].hidden, false);
+        assert.equal(elements["pw-char-hero-numbers"].textContent, "2/4");
+        assert.deepEqual(full(elements), [true, true, false, false]);
+    });
+
+    it("shows the row at 0 with every square empty", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ hero_points: { current: 0, max: 4 } }), null);
+        assert.equal(elements["pw-char-combat"].hidden, false);
+        assert.equal(elements["pw-char-hero-numbers"].textContent, "0/4");
+        assert.deepEqual(full(elements), [false, false, false, false]);
+    });
+
+    it("empties a square when its point is spent", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ hero_points: { current: 3, max: 4 } }), null);
+        render(snapshot({ hero_points: { current: 1, max: 4 } }), null);
+        assert.deepEqual(full(elements), [true, false, false, false]);
+        render(snapshot({ hero_points: { current: 4, max: 4 } }), null);
+        assert.deepEqual(full(elements), [true, true, true, true]);
+    });
+
+    it("hides the block without the field, and shows it again", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot(), null);
+        assert.equal(elements["pw-char-combat"].hidden, true);
+        render(snapshot({ hero_points: { current: 2, max: 4 } }), null);
+        assert.equal(elements["pw-char-combat"].hidden, false);
     });
 });

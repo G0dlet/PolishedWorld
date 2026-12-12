@@ -380,6 +380,40 @@ body {
   border: 1px solid var(--pw-border_wood);
 }
 
+/* Hero Points (Character Panel CL-T7, STOPP 0 choices 2 and 3): the
+   panel's last block, where the reference's combat resources stand before
+   Survival. The text carries the number (Art Style Guide §7); the squares
+   repeat it for the eye. A full square is Gold, an empty one an outline in
+   Stone: neither is a wound level's colour, so the row is not read against
+   the key above it. The block is hidden by #pw-char [hidden] while a
+   snapshot has no field. */
+.pw-combat { margin: .5rem 0; }
+
+.pw-resource {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  margin: 0;
+}
+
+.pw-squares {
+  display: inline-flex;
+  gap: .25rem;
+  margin-left: auto;
+}
+
+.pw-square {
+  box-sizing: border-box;
+  width: .75rem;
+  height: .75rem;
+  border: 1px solid var(--pw-stone);
+}
+
+.pw-square[data-full] {
+  border-color: var(--pw-gold_link);
+  background-color: var(--pw-gold_link);
+}
+
 /* The hit locations' table (Character Panel CL-T4), under the figure at
    every width (OQ-CL5): a row's words need more than the 96 px beside the
    figure in the 17rem column. The level is a word, so the table says it

@@ -8,8 +8,8 @@
  * (Character Panel CL-T5a), the table of the seven hit locations (CL-T4),
  * and under it the key, with the wounds said in the figure's alt (CL-T5b),
  * and a location's state in words of its own, on its row and as a chip
- * (CL-T6). The rest of Legend's combat state is the slice's later tasks
- * (CL-T7 on).
+ * (CL-T6), and Hero Points as a row of their own (CL-T7). The rest of
+ * Legend's combat state is the slice's later tasks (CL-T8 on).
  *
  * Not an Evennia plugin: it registers a renderer with pw_state.on("char")
  * and never with Evennia's plugin handler (tests/test_webclient_template.py
@@ -97,6 +97,18 @@
  *       document.createElement with its words as text, the list rebuilt
  *       from the snapshot each time, as pw_inventory.js does (1A's rule
  *       against markup stands).
+ *
+ * Locked at CL-T7's STOPP 0 (Adam took every recommendation):
+ *   2   Hero Points are a block of their own, the panel's last, where the
+ *       reference's combat resources stand before Survival; CL-T9 puts
+ *       Combat Actions in the same block.
+ *   3   The text says "n/max", the snapshot's two numbers (Art Style Guide
+ *       §6, §7); the page's squares, one for each point the cap allows,
+ *       repeat it for the eye and are hidden from a screen reader. The
+ *       first `full` are marked and the rest cleared, so no square outlives
+ *       its point. The way to the next point is never shown.
+ *   4   A snapshot without `hero_points` -- an older server -- hides the
+ *       block; one with the field shows the row always, at 0 as well.
  */
 (function () {
     "use strict";
@@ -180,6 +192,19 @@
         ? require("./pw_gauge.js")
         : pw_gauge;
 
+    // Hero Points (CL-T7, CLD4): the text and how many squares are full,
+    // both from `current`; null when the snapshot has no field.
+    function heroRow(points) {
+        if (points === undefined || points === null) {
+            return null;
+        }
+        var current = Number(points.current);
+        return {
+            numbers: current + "/" + Number(points.max),
+            full: current,
+        };
+    }
+
     function charView(snapshot) {
         var name = String(snapshot.name);
         var health = snapshot.health;
@@ -191,6 +216,7 @@
             locations: null,
             zones: null,
             states: null,
+            hero: heroRow(snapshot.hero_points),
             encumbrance: "Carrying " + enc.carried + "/" + enc.limit + " ENC"
                 + (enc.band !== FREE ? " (overloaded)" : ""),
         };
@@ -230,6 +256,23 @@
         writeLocations(byId, view.locations);
         writeZones(byId, view.zones);
         writeStates(byId, view.states);
+        writeHero(byId, view.hero);
+    }
+
+    function writeHero(byId, hero) {
+        byId("pw-char-combat").hidden = hero === null;
+        if (hero === null) {
+            return;
+        }
+        byId("pw-char-hero-numbers").textContent = hero.numbers;
+        var squares = byId("pw-char-hero-squares").children;
+        for (var i = 0; i < squares.length; i++) {
+            if (i < hero.full) {
+                squares[i].setAttribute("data-full", "");
+            } else {
+                squares[i].removeAttribute("data-full");
+            }
+        }
     }
 
     // Rebuilt from the snapshot each time, so no chip outlives its state.

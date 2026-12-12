@@ -39,9 +39,12 @@ HE-T2, the earning (HE4):
 - `TestHeroCensus`: HE6 as code. The module's Attributes are named and are
   exactly what `world/hero_points.py` writes; no other production file
   writes an Attribute named `hero_*` (P-2); each door has its one named
-  caller. The doors push nothing on purpose: no snapshot shows Hero Points
-  (HE7), and `TestCharSnapshot.test_keys_and_types` pins the snapshot's
-  keys, so CL's change is seen there.
+  caller. The doors push nothing themselves; their callers do (Character
+  Panel CLD4): the tick when a point lands, `apply_health_damage` for a
+  blow. `hero` pushes nothing, since the switch is not in the panel.
+- `TestTheTickPushesThePanel` (Character Panel CL-T7): a tick that lands a
+  point pushes `char` once, after the write, with the new number; a tick
+  that lands none, or one at the cap, pushes no `char` (CLM32, CLM33).
 
 HE-T3, the command `hero` and the switch (HE3):
 
@@ -99,7 +102,7 @@ from commands.default_cmdsets import CharacterCmdSet
 
 # Functions only: a TestCase imported by name would run here a second time.
 from tests.test_client_state import _functions, _production_trees
-from world import hero_points, survival_ticker, wounds
+from world import client_state, hero_points, survival_ticker, wounds
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME_PACKAGES = ("commands", "server", "typeclasses", "web", "world")
@@ -286,6 +289,53 @@ class TestTheTickEarns(EvenniaTest):
         self.assertNotIn(hero_points.EARNED, lines)
 
 
+class TestTheTickPushesThePanel(EvenniaTest):
+    """
+    Character Panel CL-T7 (CLD4 (4)): the survival tick pushes `char` when
+    `accrue` says a point landed, and only then, after the write -- so the
+    snapshot carries the new number. Each push is recorded with the number
+    `char_snapshot` reads at that moment (CLM32, CLM33).
+    """
+
+    CLOCK = "world.survival_ticker.gametime_utils.get_absolute_gametime"
+
+    def tick(self, span):
+        """One tick of `span` game seconds; [(domains, points read then)]."""
+        pushed = []
+
+        def record(obj, *domains, **kwargs):
+            held = None
+            if "char" in domains:
+                held = client_state.char_snapshot(obj)["hero_points"]["current"]
+            pushed.append((domains, held))
+
+        self.char1.ndb.survival_tick_at = 100_000
+        with mock.patch(self.CLOCK, return_value=100_000 + span), \
+                mock.patch.object(self.char1, "msg"), \
+                mock.patch.object(client_state, "push", side_effect=record):
+            survival_ticker._deplete_character(self.char1)
+        return pushed
+
+    def char_pushes(self, pushed):
+        return [held for domains, held in pushed if "char" in domains]
+
+    def test_a_tick_that_lands_a_point_pushes_char_once_with_it(self):
+        self.char1.db.hero_progress = DAY - 3000
+        pushed = self.tick(3000)
+        self.assertEqual(self.char_pushes(pushed), [3])
+        self.assertIn((("survival", "world"), None), pushed)
+
+    def test_a_tick_that_lands_none_pushes_no_char(self):
+        pushed = self.tick(3000)
+        self.assertEqual(self.char_pushes(pushed), [])
+        self.assertEqual(pushed[-1], (("survival", "world"), None))   # receipt: it ran
+
+    def test_a_tick_at_the_cap_pushes_no_char(self):
+        self.char1.db.hero_points = hero_points.CAP
+        pushed = self.tick(DAY)
+        self.assertEqual(self.char_pushes(pushed), [])
+
+
 def written_attributes(tree):
     """
     The Attribute names a module stores, read by AST in the wound census's
@@ -312,9 +362,9 @@ def written_attributes(tree):
 class TestHeroCensus(SimpleTestCase):
     """
     The module is the one writer of its Attributes, and each door has one
-    caller in production (HE6, P-2). The doors push nothing: no snapshot
-    shows Hero Points (HE7). When CL puts them in the panel, the callers
-    push `char` (decomposition §11, 8) -- `TestCharSnapshot` will fail first.
+    caller in production (HE6, P-2). The doors push nothing; since the panel
+    shows the points (Character Panel CLD4), their callers push `char` --
+    `TestTheTickPushesThePanel` and the Glancing Blow's writer test hold it.
     """
 
     # What world/hero_points.py stores.
@@ -462,6 +512,13 @@ class TestHeroCommand(EvenniaCommandTest):
         self.assertIn(GLANCING_ON, self.hero("glancing on"))
         self.assertFalse(self.char1.attributes.has("hero_glancing_off"))
         self.assertIn(GLANCING_ALREADY.format("on"), self.hero("glancing on"))
+
+    def test_the_switch_pushes_nothing(self):
+        # CLD4 (3): the switch is not in the panel, so `hero` owes no push.
+        with mock.patch.object(client_state, "push") as push:
+            self.hero("glancing off")
+            self.hero("glancing on")
+        push.assert_not_called()
 
     def test_the_words_are_read_in_any_case(self):
         self.assertIn(GLANCING_OFF, self.hero("Glancing OFF"))

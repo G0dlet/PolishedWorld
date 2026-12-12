@@ -745,6 +745,24 @@ class TestCharacterZones(_ThemeTest):
         self.assertEqual(decls.get("flex-wrap"), "wrap")
         self.assertEqual(self.merged(".pw-states-list li").get("white-space"), "nowrap")
 
+    def test_hero_points_squares_are_no_wound_levels_colour(self):
+        # Character Panel CL-T7, STOPP 0 choice 3: a full square is Gold, an
+        # empty one an outline in Stone, both status colours (Art Style
+        # Guide §3), and neither a colour the zones give a level, so the
+        # row is not read against the key above it.
+        self.assertEqual(self.merged(".pw-square[data-full]").get("background-color"),
+                         "var(--pw-gold_link)")
+        self.assertEqual(self.merged(".pw-square").get("border"), "1px solid var(--pw-stone)")
+        levels = set()
+        for rule in self.rules:
+            if any(s.startswith(".pw-zone[data-level=") for s in rule.selectors):
+                for _prop, value in rule.decls:
+                    levels.update(VAR.findall(value))
+        self.assertEqual(len(levels), 4, levels)
+        for name in ("gold_link", "stone"):
+            self.assertTrue(self.palette[name]["status"], name)
+            self.assertNotIn(name, levels)
+
     def test_shown_after_it_is_hidden(self):
         # The rule that hides the zones and the key and the one in @supports
         # that shows them have one class each: the later wins, so the
