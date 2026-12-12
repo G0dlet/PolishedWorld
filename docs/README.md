@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 140 · 2026-12-12** — one row changed, docs only, with Lessons Rev 31 (lessons 726–734, slice PJ's candidates 20–23 and the observations PC4 met twice or more, appended between close-outs at Adam's request, when PJ's component PC4 was done): the Lessons register's row reads *1–734* (it read *1–725* since Rev 139). No document added or removed; catalogue loop 75/0.
 > **Rev 139 · 2026-12-11** — one row changed, docs only, with Lessons Rev 30 (lessons 720–725, observations slice PJ's handoffs carried through PC3, appended between close-outs at Adam's request, when PJ's component PC3 was done): the Lessons register's row reads *1–725* (it read *1–719* since Rev 138). No document added or removed; catalogue loop 75/0.
 > **Rev 138 · 2026-12-10** — one row changed, docs only, with Lessons Rev 29 (lessons 714–719, slice PJ's candidates 16–19 and two observations, appended between close-outs at Adam's request, when PJ's component PC2 was done): the Lessons register's row reads *1–719* (it read *1–713* since Rev 137). No document added or removed; catalogue loop 75/0.
 > **Rev 137 · 2026-12-10** — one row changed, docs only, with Lessons Rev 28 (lessons 701–713, slice PJ's candidates 1–15, appended between close-outs at Adam's request, when PJ's component PC1 was done): the Lessons register's row reads *1–713* (it read *1–700* since Rev 134). No document added or removed; catalogue loop 75/0.
@@ -191,7 +192,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Testing reference | reference (`@py` idioms & gotchas) | `docs/PolishedWorld_Testing_Reference.md` |
 | Art style guide | reference (pixel art palette & production rules) | `docs/PolishedWorld_Art_Style_Guide.md` |
 | Tone guide (hard roads, warm hearths — writing and review rules) | reference (tone and writing) | `docs/PolishedWorld_Tone_Guide.md` |
-| Lessons register | reference (numbered working lessons, 1–725) | `docs/PolishedWorld_Lessons.md` |
+| Lessons register | reference (numbered working lessons, 1–734) | `docs/PolishedWorld_Lessons.md` |
 | Consolidated backlog | tactical (deferrals — canonical home) | `docs/BACKLOG.md` |
 | Recipe knowledge decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Knowledge_Decomposition.md` |
 | Hunting decomposition | tactical (feature tasks) | `docs/PolishedWorld_Hunting_Decomposition.md` |
