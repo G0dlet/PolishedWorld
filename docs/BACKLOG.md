@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 157 · 2026-12-12** — **three entries added, one annotated**, docs only, with Projectiles Decomposition Rev 29 (PJ-T26a: the suite, the den's line run on the work database, and the protocol; no code changed). BACKLOG was searched before PJ-T26's STOPP 0 for every entry naming `merge`, `tag`, `alpha`, `runbook`, `start_distance`, `den`, `suite`, `PJ-T26`, `Den` or `L6.1`, on word boundaries (195 entries): ninety-eight matched, four were read whole, and one Trigger fired. ***The work database's bodies tire to a collapse within about an hour*** → annotated: its Trigger, *before a protocol*, fired, and the meters were filled by `py`; data, not a cause. ***A pursuer arrives with no line for whoever is there*** → added (Ecology & Supply), ***A shield held alone is fought as* Knife *on a tie*** → added (Crafting & Tools), ***A body knocked out still reads the room*** → added (Health & Injury): each found in PJ-T26a's protocol. *When the closed alpha opens* waits for PJ's merge (PJ-T26b). Nothing closed.
 > **Rev 156 · 2026-12-12** — **one entry annotated**, docs only, with Projectiles Decomposition Rev 28 (PJ-T25 shipped on `feature/projectiles`). BACKLOG was searched before PJ-T25's STOPP 0 for every entry naming `help`, `docstring`, `topic`, `shooting`, `help_entries`, `Tone`, `PJD14`, `PJ11`, `hunt`, `guarded`, `tactics` or `useless`, on word boundaries (195 entries): forty-six matched, five were read whole, and one Trigger fired. ***A useless arm lets go without a word*** → annotated: read at PJ-T25 and not mended there, at Adam's word; its Trigger is re-armed. Nothing added, nothing closed.
 > **Rev 155 · 2026-12-12** — **one entry added**, docs only, with Projectiles Decomposition Rev 27 (PJ-T24 shipped on `feature/projectiles`). BACKLOG was searched before PJ-T24's STOPP 0 for every entry naming `probe`, `sim`, `shield`, `guarded`, `aggressive`, `tactics`, `PJD11`, `OQ-PJ6`, `PJ8` or `parries_ranged`, on word boundaries, and the matches read by their titles (194 entries): ten matched, three were read whole, and none fired. ***A useless arm lets go without a word*** → added (Health & Injury): found by the probe, seen at the check.
 > **Rev 154 · 2026-12-11** — **two entries annotated**, docs only, with Projectiles Decomposition Rev 25 (PJ-T22 shipped on `feature/projectiles`). BACKLOG was searched before PJ-T22's STOPP 0 for every entry naming `fumble`, `fumbled`, `misfire`, `sling`, `repair`, `condition`, `ranged`, `PJ10`, `PJD18`, `Hit Ally` or `PV1`, on word boundaries, and the matches read by their titles; two are the task's. ***Hit Ally* has no ally until player against player opens** → annotated: the ranged table's row has no *hit self* and is rolled again now. ***A death by one's own blow, or a healer's, reads `character`*** → annotated: a *Misfire* kills only through the clock, and the line reads `blood` after `character`. Nothing added.
@@ -1280,6 +1281,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** **built** at DR-T7 (`21257c2`, *a shield is the knife's second hand*): a knife's `second` is `shield` (`world/combat_styles.py`, the comment at `:76`), so a stone knife and a target shield are one skill, *Knife*, with the shield's Combat Action and its parry.
 - **Status:** DONE (Dangerous Rooms DR-T7, `21257c2`; merged as `aad164a`)
 
+### A shield held alone is fought as *Knife* on a tie
+- **What:** A body that holds a shield and nothing else it fights with strikes with the shield, in the best style whose second hand is a shield (`world/melee.py`, `_best_shield_style`; Close Combat MLD6). Where two such styles stand equal it keeps the first in `combat_styles.STYLES`, which is *Knife*: at PJ-T26a's check `Tester2`, with a sling and a target shield, turned his shots to blows, struck with the shield, and read the lesson's line *Knife* (`improve` `style_knife`, Knife and Mace and Shield both at 30). A shield blow under *Knife* is a rule nobody chose.
+- **Why deferred:** MLD6's rule, and no lock of PJ's; found in the protocol, after the suite, with the merge next.
+- **Smallest fix:** on a tie, prefer the style whose main type the shield's own blow is nearest — *Mace and Shield*, a bludgeon — or the one the body has used most (`skill_xp`); and a test with two equal styles.
+- **Trigger:** the next task that touches `from_hands`, `_best_shield_style` or `combat_styles.STYLES`; or a player's report.
+- **Origin:** Projectiles Decomposition PJ-T26a's protocol, P3, 2026-12-12; for BACKLOG at Adam's word, at the protocol's STOPP, val 2 (Rev 157).
+- **Status:** OPEN
+
 ### A practice target players make and strike
 - **What:** A post or a straw figure, crafted, that `attack` can be aimed at: a sink for wood, and a use for a Combat Style that has almost nothing to be used on between ML and DR.
 - **Why deferred:** It is an item with rules of its own — what it defends with, whether a blow at it teaches (ML20: a blow that rolls no die teaches nothing), what wears — and none of them is combat's. Not designed.
@@ -2515,6 +2524,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-12, Projectiles Decomposition Rev 28):** PJ-T25 read the entry at its STOPP 0 and left it (val 4): the rule is GR22's and a blow's as much as a shot's, and a line where a wound is written is no help text. `help shooting` says nothing of it. The smallest fix stands as written.
 - **Status:** OPEN
 
+### A body knocked out still reads the room
+- **What:** A body whose wound lays it out reads *The pain closes over you, and the world goes dark.* (`KNOCKED_OUT`, `world/wounds.py`) and then goes on reading the room's lines: at PJ-T26a's check `tester` read *The wolf sags onto its side, breathing fast and shallow.* and *A lean, red-bearded figure fells the wolf.* after his dark. Nothing decides whether a body out of its senses hears; the line says it does not.
+- **Why deferred:** WN's state, and no part of PJ; found in the protocol, after the suite, with the merge next.
+- **Smallest fix:** decide first; then, if it hears nothing, a filter in the character's `msg` for lines from others while the wound's unconsciousness stands, its own waking line let through.
+- **Trigger:** the next task that touches the wound's unconsciousness, or a player's report.
+- **Origin:** Projectiles Decomposition PJ-T26a's protocol, P3, 2026-12-12; for BACKLOG at Adam's word, at the protocol's STOPP, val 2 (Rev 157).
+- **Status:** OPEN
+
 ## Survival
 
 ### Fatigue-exhaustion consequence
@@ -2625,6 +2642,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T26.
 - **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** data, not a cause: in the night of 2026-12-07/08 `G0dlet` (04.43) and `Tester` (06.43) died of thirst in `#122`, left logged in, and DR-T26 filled the meters with `py` before each step. `Tester`'s respawn lands in Limbo on this database — his `home` is Limbo and the work settings have no `DEFAULT_RESPAWN_DBREF` (Alpha Runbook §7, *Respawn without a setting*): the database's state, made before Arrival, not the code's. The cause of the tiring is still not read.
 - **Annotation (2026-12-10, Projectiles Decomposition Rev 9, PJ-T8):** data, not a cause: in the night of 2026-12-09/10 `Tester2` died of thirst at 00.36 UTC in `#120`, and `G0dlet` (`#120`) and `Tester` (`#2`) at 03.56 UTC (`server/logs/activity.jsonl`, `kind` `death`); their belongings lie in the corpses `#542`, `#543` and `#544`. `G0dlet`'s seven locations are all *maimed*, which a respawn keeps (WN9), so he can hold nothing; PJ-T8's check ran on `Tester2`. Whether the three were left logged in was not read. The cause of the tiring is still not read.
+- **Annotation (2026-12-12, Projectiles Decomposition Rev 29, PJ-T26a):** data, not a cause: the Trigger fired before the protocol. At about 11.28 `Tester2` read Hunger 78, Thirst 56 and Fatigue 25 in the Old Temple, where PJ-T24's line A had filled them to 100 on the evening of 2026-12-11; `G0dlet`'s panel read 67, 34 and 40 in Limbo. The protocol filled both bodies' meters by `py` before each fight. The cause of the tiring is still not read.
 - **Status:** OPEN
 
 ---
@@ -3570,6 +3588,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-09, Projectiles Decomposition Rev 1, PJD12):** the Trigger fired — PJ's decomposition read SR1 and PJ6 once more against `creature_turn.left`, `_pursue` and `melee.disengage` at `6cccdcf` — and nothing is opened. One thing was found: a shot during a creature's round of warning does not end the warning, so the edge is some seconds kinder to a shooter than PJ6 reckoned; PJ6's rules do not lean on the time. What the entry feared is tried on the game's own code at PJ-T18 (OQ-PJ4). **Trigger, narrowed:** Stage 6's design, or a gap PJ-T18 finds.
 - **Annotation (2026-12-10, Projectiles Decomposition Rev 19, PJ-T18):** the Trigger's second half fired — the probe (`tools/sim/probe_pj_edge.py`) found two gaps inside the range: a body that steps back into the room before its pursuer's call falls due meets the wolf anew from the room's start, and a shot in the round of warning followed by a step inside is not followed. Neither asks a shot between rooms; both are the creature's turn, and PJ-T18b mends them. Nothing is opened. **Trigger, narrowed:** Stage 6's design, or a gap PJ-T18b's run of the probe finds.
 - **Annotation (2026-12-11, Projectiles Decomposition Rev 20, PJ-T18b):** both gaps are mended in the creature's turn, and the probe, run again, finds none: a body that steps back into its pursuer's room is met close as an arrival is, and one that shot in the round of warning and walks on inside the range is followed. OQ-PJ4 is closed. Nothing is opened. **Trigger, narrowed:** Stage 6's design.
+- **Status:** OPEN
+
+### A pursuer arrives with no line for whoever is there
+- **What:** A creature that follows its prey walks with `move_to(..., quiet=True)` and says `FOLLOWED` — *The wolf goes south after …* — only to the room it leaves (`world/creature_turn.py`, `_pursue`; Dangerous Rooms DR-T18). The room it comes to reads nothing until the creature goes for someone: at PJ-T26a's check `tester` came out of the den into The Hollow at 205.7 s, and `Tester2`, waiting there as PJD5 means an archer to, first read the wolf at 208.3 as *The wolf goes for a lean, grey-eyed woman.*; `tester` himself read nothing of it before *The wolf goes for you.* The location panel shows the wolf; the text does not. Before PJ the pursuit mattered to its prey alone; PJ made waiting in the room beyond a tactic.
+- **Why deferred:** the rule is DR's, and no lock of PJ's; found in the protocol, after the suite, with the merge next.
+- **Smallest fix:** after `move_to`, one line to the room it comes to — *The wolf comes in after …*, by the exit's return direction where one exists — beside `FOLLOWED`, to every body there.
+- **Trigger:** the next task that touches `_pursue`, or before the closed alpha opens.
+- **Origin:** Projectiles Decomposition PJ-T26a's protocol, P3, 2026-12-12; for BACKLOG at Adam's word, at the protocol's STOPP, val 2 (Rev 157).
 - **Status:** OPEN
 
 ---
