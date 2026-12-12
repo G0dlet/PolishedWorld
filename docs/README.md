@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 145 · 2026-12-12** — one row changed, docs only, with Lessons Rev 33 (lessons 748–750, slice CL's candidates 1–3, appended between close-outs at Adam's request, when CL's component LC1 was done): the Lessons register's row reads *1–750* (it read *1–747* since Rev 143). No document added or removed; catalogue loop 76/0.
 > **Rev 144 · 2026-12-12** — one row added, docs only, in the commit that decomposes Stage 5's slice CL (`PolishedWorld_Character_Panel_Decomposition.md` Rev 1: ten choices, CLD1–CLD10, and CL-T1–CL-T12 on `feature/character-panel`, not started), with Combat Design Rev 35 (dated notes), Combat Decomposition Rev 41, BACKLOG Rev 159, roadmap Rev 107 and `docs/system_designs/HANDOFF.md` Rev 31. One document added, the seventy-sixth; the directory-vs-list loop was run (76/0).
 > **Rev 143 · 2026-12-12** — two rows changed, docs only, in the commit that closes Stage 5's slice PJ (PJ-T27b), with Projectiles Decomposition Rev 32, the System Map Rev 15, Testing Reference Rev 38, Evennia Reference Rev 46, the Source/Sink Ledger Rev 8, `AGENTS.md` Rev 15, BACKLOG Rev 158, roadmap Rev 106, Lessons Rev 32 and `docs/system_designs/HANDOFF.md` Rev 30. The Lessons register's row reads *1–747* (it read *1–734* since Rev 140); `PolishedWorld_Projectiles_Decomposition.md` is **DONE** — merged as `909de70` (PR #43), tagged `alpha-20261212`, and closed in the docs by Rev 30, PJ-T27a and PJ-T27b. No document added or removed; catalogue loop 75/0.
 > **Rev 142 · 2026-12-12** — one row changed, docs only, with Projectiles Decomposition Rev 31 (PJ-T27a), Combat Design Rev 34, Combat Decomposition Rev 40 and dated notes in the Body (Rev 7), Gear (Rev 10) and Alpha Content (Rev 5) decompositions and the Projectile (Rev 4) and Pottery (Rev 3) notes: `PolishedWorld_Projectiles_Decomposition.md` is in progress (PJ-T1–PJ-T26 merged as `909de70` and tagged `alpha-20261212`; PJ-T27a shipped, PJ-T27b next). Catalogue loop 75/0.
@@ -196,7 +197,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Testing reference | reference (`@py` idioms & gotchas) | `docs/PolishedWorld_Testing_Reference.md` |
 | Art style guide | reference (pixel art palette & production rules) | `docs/PolishedWorld_Art_Style_Guide.md` |
 | Tone guide (hard roads, warm hearths — writing and review rules) | reference (tone and writing) | `docs/PolishedWorld_Tone_Guide.md` |
-| Lessons register | reference (numbered working lessons, 1–747) | `docs/PolishedWorld_Lessons.md` |
+| Lessons register | reference (numbered working lessons, 1–750) | `docs/PolishedWorld_Lessons.md` |
 | Consolidated backlog | tactical (deferrals — canonical home) | `docs/BACKLOG.md` |
 | Recipe knowledge decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Knowledge_Decomposition.md` |
 | Hunting decomposition | tactical (feature tasks) | `docs/PolishedWorld_Hunting_Decomposition.md` |
