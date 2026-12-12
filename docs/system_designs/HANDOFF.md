@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 30 · 2026-12-12** — two anchors dated, docs only, in the commit that closes Stage 5's slice PJ (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 32, PJ-T27b; merged as `909de70`, PR #43, tagged `alpha-20261212`). The note Rev 29 named got its dated notes in the close-out's first half: the Projectile note, Rev 4, at each proposal the build read otherwise. Searched this file for `Projectile`, `RWP`, `sling`, `bullet`, `bundle`, `stacked`, `bow`, `arrow` and `throw` (lesson 633): the tie-ins' paragraph, whose Rev 28 note says what PJ locked, gains what it built — RWP7's two steps and RWP17 built, a clay bullet spent by every shot, and RWP3 and RWP15, throwing, left outside the slice (PJ1) and now BACKLOG's *Throwing: a knife, a hatchet, a spear*; and the queue's *bowyery & fletching\**, whose `world/prototypes.py:463` was untrue before PJ began (`SLING_BULLET` stood at `:466` at `d61717c` and stands there on `main`, `:467` its key) and whose *the batch a recipe gives* is built (PJ-T4). Each keeps its words with a dated note. The twentieth note's own line keeps its words, as Rev 28 has it. The catalogue loop is 75/0, unchanged: PJ added no document after its decomposition. No queue entry or prefix changes.
 > **Rev 29 · 2026-12-09** — the catalogue loop, docs only, in the commit that decomposes Stage 5's slice PJ (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 1): the loop is 75/0, the seventy-fifth document being the Projectiles decomposition (README Rev 136). One note of the one-system series was read against the code once more, the Projectile note's §17 at `6cccdcf`: every row has moved, as its Rev 3 note says, and its *Seeded rooms: six* is nine since DR; the note is not changed here and gains its dated notes at the slice's close-out. One finding is the series': the note's RWP4 counted on a bundle because twenty objects are unwieldy, and the game's `get` proved unable to take up even five identical things (the containers contrib's search has no `stacked`); the slice mends the commands and keeps the object (PJD10). The slice's labels — PJ, PJ-T, PJD, PJM, OQ-PJ, and the components' PC — are a slice's and stand in its own document, as the earlier slices' do.
 > **Rev 28 · 2026-12-08** — one note dated and one queue entry added to, docs only, in the commit that designs Stage 5's slice PJ (Combat Design Rev 30, §4.19, PJ1–PJ12). The Projectile note is at Rev 3: a dated note at each proposal and question the session locked, answered or handed on, and two of its statements corrected — RWP-L4 said the book has no penalty beyond a weapon's Range (core p. 143 has one), and RWP4's bundle is locked otherwise, as an object. The queue's *bowyery & fletching\** gains what PJ left it: the arrow and its bird, the quiver, recovery and the projectile in a body (BACKLOG *Arrows: a feather, a bird, a fletcher*). Searched this file for `Projectile`, `RWP`, `RWQ`, `bundle`, `arrow` and `sling` (lesson 633); the twentieth note's own line keeps its words, *ammunition in counted bundles* being what the note proposes, and the tie-ins' paragraph on it gains a dated note. The catalogue loop is 74/0, unchanged. No prefix changes.
 > **Rev 27 · 2026-12-08** — three anchors dated, docs only, in the commit that closes Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 31, DR-T27b; merged as `aad164a`, PR #42, tagged `alpha-20261208`). The note Rev 26 named got its dated note in the close-out's first half: the Creature Harvesting note, Rev 2, at *Yields under today's divisors* (the wolf's row; DRD9). Searched this file for `creature`, `wolf`, `harvest`, `statue` and `flee` (lesson 633): the leaning's *whether a creature may attack a statue in the wild* has its answer for today — a creature takes no statue as prey (Combat Design DR4) — and the question of whether that changes stays the note's; the gotcha that says a `Creature` has only `siz` and `get:false()` has been untrue since CE, and DR gives the actor it asked for, `world/creature_turn.py`; and the anchor *`HARVEST_TEMPLATES` rabbit only* is untrue since DR-T12. Each keeps its words with a dated note. The catalogue loop is 74/0, unchanged: DR added no document. No queue entry or prefix changes.
@@ -281,7 +282,10 @@ Claude's additions*:
   and from Stage 5's slice PJ, Combat Design §4.19: the arrow and its bird, the
   quiver, recovery and the projectile in a body, the batch a recipe gives —
   BACKLOG *Arrows: a feather, a bird, a fletcher*; PJ7–PJ10; the bullet
-  stands at `world/prototypes.py:467` at `d61717c`)
+  stands at `world/prototypes.py:467` at `d61717c`) *(Rev 30: `:463` was untrue
+  before PJ — `SLING_BULLET` is at `:466–478`, at `d61717c` and on `main`, `:467`
+  its key; its comment now says *SINK: every shot spends it*; the batch is built, ten at a success
+  and the count following the craft (PJ-T4, `SlingBulletRecipe._products_for`))*
 - rope & cordage* (twine exists — now also the bow drill and wick, Light LP5/LP7;
   bins and traps, Storage DP8/DP13; rope for Water VP6's well bucket, climbing,
   nets, rigging, tethering)
@@ -918,7 +922,11 @@ and the note is dated at each, its Rev 3. Kept: RWP7 with two steps, RWP10,
 RWP17. Locked otherwise: RWP4, a projectile being an object; RWP14, rows in
 the fight's own modifiers function. Not built: RWP19 and RWP20, a clay bullet
 being spent by every shot. Handed to the hunting decomposition: RWP8, RWP23
-and Y1. RWQ15 still holds and waits with the arrow.)*
+and Y1. RWQ15 still holds and waits with the arrow.)* *(Rev 30: built and merged as
+`909de70`, tagged `alpha-20261212`; the note is at Rev 4. RWP7's two steps and
+RWP17 stand as locked, a clay bullet spent by every shot, hit or miss. RWP3 and
+RWP15, throwing, were left outside the slice (PJ1) and are BACKLOG *Throwing: a
+knife, a hatchet, a spear*.)*
 
 Tie-ins already written. Atlas (QP…): lesson slot = Daggerfall (no MUD lesson
 found) — coarse 1000 × 500 maps of height, climate and politics drive all

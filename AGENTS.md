@@ -1,5 +1,6 @@
 # AGENTS.md — PolishedWorld
 
+> **Rev 15 · 2026-12-12** — projectiles, after Stage 5's slice PJ (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 32, PJ-T27b; Combat Design PJ7, PJ8, PJ9). §3 gains two paragraphs: **ammunition** reads a row of its own in `world/gear.py`'s `AMMUNITION` (`kind`, `spent`), as a launcher's `WEAPONS` row names the kind it takes in `ammunition` — both Claude's/Adam's, so an ammunition prototype without its row is a **FLAG**; and goods made or carried in numbers carry their **plural as aliases**, since the counted `get`, `put`, `drop` and `give` find identical things by key or alias. §4 gains a rule: a recipe whose count follows the craft's outcome overrides **`_products_for`** and sets **`card_output`**, which is code and not yours — a brief that asks for one is a **FLAG**; a fixed count still repeats the key in `output_prototypes`. No field of a room's seed is yours, so `start_distance` gets no rule.
 > **Rev 14 · 2026-12-08** — dangerous rooms, after Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 30, DR-T27a; Combat Design DR4, DR6, DR8, DR11). §3.4's example gains the rabbit's **`strike_rank`**, and a rule for the five fields a creature that fights carries — **`temper`**, **`natural_weapons`**, **`athletics`**, **`leaps`** and **`tactics`** — each the book's or Adam's, never yours: a temper is a design choice and a **FLAG**. §3's table and §6's checklist say the same, and §5 gains HTP1's sentence: a part named in a template always yields, so absence is the way to say no.
 > **Rev 13 · 2026-12-04** — close combat, after Stage 5's slice ML (`docs/PolishedWorld_Close_Combat_Decomposition.md` Rev 31, ML-T27b; Combat Design ML21). §3.4's example gains **`evade`** and **`combat_actions`**, the rabbit's as it stands (`world/prototypes.py`): the book's printed row, with its page, never worked out from DEX and INT. A rule under it says **both or neither** — `Creature.combat_actions_max()` answers 0 when either is missing, so a creature with one of them does not defend and no test says so — and a creature the book gives no such row is a **FLAG**, as for `con`. §3's table and a line in §6's checklist. Nothing else changes.
 > **Rev 12 · 2026-11-26** — creatures, after Stage 5's slice CE (`docs/PolishedWorld_Creatures_Decomposition.md` Rev 9, CE-T8b). §3.4's example is the rabbit as it stands, with **`con`**, which a creature now needs: without it the creature cannot be hurt (CE13) and `TestCreatureCensus` fails. `resilience` is written only where the book's printed value leaves CON × 3 + 10 (CE7), and `natural_ap` is the book's value, since it is read as the creature's armour. An animal the books lack, and a species whose armour differs by Hit Location, are a FLAG. §3's table and §6's checklist say the same.
@@ -301,6 +302,21 @@ whose row does not exist is a FLAG. Claude/Adam add the row; then you add the
 data. (The stone knife and the stone axe are weapons with a row and stay
 `Tool`s.)
 
+**Ammunition reads a row of its own** *(Rev 15)*. A launcher's `WEAPONS` row names
+the kind it takes (`ammunition`: `"bullet"`, `"arrow"`), and each piece of
+ammunition is found by its `prototype_key` in `world/gear.py`'s `AMMUNITION`, which
+gives its kind and whether a shot spends it (`"sling_bullet"`: `bullet`, spent).
+Ammunition is not a weapon, so the rule above does not catch it: an ammunition
+prototype whose `AMMUNITION` row does not exist is a FLAG, and so is a launcher
+whose kind has none. Claude/Adam add the rows; then you add the data. A variant
+of a kind (a fired or a stone bullet) is a row and a prototype of its own.
+
+**Goods made or carried in numbers carry their plural as aliases** *(Rev 15)*:
+`"aliases": ["bullet", "bullets", "sling bullets"]`, so that `get 5 bullets`
+finds them. The counted `get`, `put`, `drop` and `give` take one of many only when
+every match answers to the first match's key, as its key or an alias (Evennia
+Ref §32); two items that must not be counted together need different keys.
+
 Every **item** prototype — everything except a `Creature` and a `ResourceNode` —
 also carries `enc`: its Legend Encumbrance as a non-negative `int` (`0`, `1`,
 `2`; never `True`, `"1"` or a float), with a comment naming where the number
@@ -487,6 +503,12 @@ class LinenShirtRecipe(MongooseCraftRecipe):
 Rules:
 - `consumable_tags` lists **tag-keys** (the first element of a
   `crafting_material` tag). Repeat the same key N times to require N units.
+- `output_prototypes` gives a fixed count the same way: repeat the key
+  (`["bandage", "bandage"]`, two at every attempt). A count that follows the
+  craft's outcome is not data *(Rev 15)*: `SlingBulletRecipe` overrides
+  `_products_for` and sets `card_output`, and
+  `tests/test_craft_batch.py` fails any other recipe whose products differ from
+  its list. A brief that asks for one: STOP and FLAG.
 - `tool_tag` is a `crafting_tool` tag-key or `None`. Tools are always
   **optional**: present gives +20, improvised (absent) gives −20. Never required.
 - `craft_duration` (how long the `craft` command waits before the craft
