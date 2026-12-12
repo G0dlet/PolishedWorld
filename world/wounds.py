@@ -266,6 +266,54 @@ def _left(deadline):
     return f"{minutes} min" if minutes >= 1 else "under a minute"
 
 
+def locations_of(char):
+    """
+    What each of a body's seven locations is, for a panel (CLD3; Character
+    Panel CL-T2).
+
+    Always seven entries, in `body.LOCATIONS`' order, never the stored
+    damage's: an unhurt location reads `level` *intact*, so a client never
+    needs to know what locations a body has. Each entry is
+
+        {"key": "left_arm", "name": "left arm", "hp": -1, "max": 4,
+         "level": "serious", "state": "useless", "bleeding": False,
+         "tended": False}
+
+    `hp` is the book's figure, below 0 if so (`hit_points`); `level` is
+    `level`'s answer, so the boundary rule stands in one place; `state` is
+    `STATE_WORDS`' word, the one `status` prints, or None; `bleeding` is
+    whether a clock runs, and its minutes are not given -- they move with
+    no write, so a panel would need a push a minute to show them (CLD3 (4)).
+    `report` is built on this, so the two cannot differ.
+
+    Only reads, as `report`.
+
+    Returns:
+        list of dict: empty for an object with no body.
+    """
+    maxima = maxima_of(char)
+    if maxima is None:
+        return []
+    damages, states, clocks = damage_of(char), states_of(char), clocks_of(char)
+    tended = tended_of(char)
+    entries = []
+    for key in LOCATIONS:
+        hurt = damages.get(key, 0)
+        lvl = level(maxima[key], hurt)
+        state = states.get(key)
+        entries.append({
+            "key": key,
+            "name": key.replace("_", " "),
+            "hp": hit_points(maxima[key], hurt),
+            "max": maxima[key],
+            "level": lvl,
+            "state": STATE_WORDS[state] if state else None,
+            "bleeding": key in clocks,
+            "tended": key in tended,
+        })
+    return entries
+
+
 def report(char):
     """
     Where a body is badly hurt, one line per location (WN11, Wounds WN-T11).
@@ -283,31 +331,30 @@ def report(char):
         left arm    -1/4  serious wound, useless
         right leg    3/5  tended
 
+    Since CL-T2 the lines are made from `locations_of`' entries, so what
+    `status` prints and what a panel is sent cannot differ; only a clock's
+    minutes are read here, which the entries do not carry.
+
     Only reads: `status` and `sheet` call it while the body may be out.
 
     Returns:
         list of str: empty for an unhurt body or an object with no body.
     """
-    maxima = maxima_of(char)
-    if maxima is None:
-        return []
-    damages, states, clocks = damage_of(char), states_of(char), clocks_of(char)
-    tended = tended_of(char)
+    entries = locations_of(char)
+    clocks = clocks_of(char)
     lines = []
-    for key in LOCATIONS:
-        hurt = damages.get(key, 0)
-        word = LEVEL_WORDS.get(level(maxima[key], hurt))
+    for entry in entries:
+        word = LEVEL_WORDS.get(entry["level"])
         parts = [word] if word else []
-        if key in states:
-            parts.append(STATE_WORDS[states[key]])
-        if key in clocks:
-            parts.append(f"{BLEEDING} ({_left(clocks[key])})")
-        if key in tended:
+        if entry["state"]:
+            parts.append(entry["state"])
+        if entry["bleeding"]:
+            parts.append(f"{BLEEDING} ({_left(clocks[entry['key']])})")
+        if entry["tended"]:
             parts.append(TENDED)
         if not parts:
             continue
-        name = key.replace("_", " ")
-        lines.append(f"{name:<11}{hit_points(maxima[key], hurt):>3}/{maxima[key]:<3}"
+        lines.append(f"{entry['name']:<11}{entry['hp']:>3}/{entry['max']:<3}"
                      + ", ".join(parts))
     return lines
 

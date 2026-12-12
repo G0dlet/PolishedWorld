@@ -1,0 +1,159 @@
+# CL-T2 -- seven locations, as data (Character Panel decomposition §6; CLD3).
+# Run: python3 tools/mutate.py tools/mutants/cl_t2.toml --parallel 2
+#
+# `report` is built on `locations_of` (STOPP 0, A), so a mutant in the reader
+# reaches `status` and `sheet` too, and test_wound_report.py is a second guard.
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   CLM5 4 -- an intact location left out: the unhurt body and the order
+#          test (the reader's), and the maimed leg after a respawn, which is
+#          intact and has a line, in report and in status.
+#   CLM6 3 -- the stored damage's order: the reader's order test, the
+#          cross test (its locations are stored arm, arm, chest) and
+#          report's order test. Starvation stores in the body's order.
+#   CLM7 9 -- the boundary the milder level: the reader's boundary test,
+#          the maimed leg (-5/5) and the clock (-4/4) read Serious; in
+#          report the five starved lines, the order test, both clocks and
+#          `status`' lines go, and the mark follows a Minor chest. The cross
+#          test agrees with itself; the blows are unchanged.
+#   CLM8 3 -- the stored key *disabled*: the reader's useless test, report's
+#          and sheet's. *maimed* is its own word.
+#   CLM9 2 -- bleeding read from a Major Wound: the stopped clock, and
+#          report's tended Major arm with its clock stopped, which looks up a
+#          clock that is not there (an error).
+#   CLM10 11 -- tended read from the states: the reader's useless/maimed,
+#          clock, mark and cross tests; report's maimed leg, useless arm and
+#          two clocks gain *tended*; the three TestTended tests lose it.
+#          status' and sheet's assertIn still find their text.
+#   CLM11 9 -- hp floored at 0: the reader's boundary, negative, useless and
+#          clock tests; report's useless arm and two clocks, sheet's arm, and
+#          the tended Major arm.
+# Run (2026-12-12): CLM5 4, CLM6 3, CLM7 9, CLM8 3, CLM9 2, CLM10 11,
+# CLM11 9, as predicted; baseline 28 OK.
+
+modules = [
+    "tests.test_wound_locations",
+    "tests.test_wound_report",
+]
+
+[[mutant]]
+id = "CLM5"
+file = "world/wounds.py"
+old = '''        lvl = level(maxima[key], hurt)
+        state = states.get(key)
+'''
+new = '''        lvl = level(maxima[key], hurt)
+        if lvl == INTACT:
+            continue
+        state = states.get(key)
+'''
+expect = [
+    "test_an_unhurt_body_has_seven_intact_entries_in_order",
+    "test_the_entries_keep_the_bodys_order_not_the_stored_damages",
+    "test_a_maimed_leg_after_a_respawn_is_listed_though_unhurt",
+    "test_a_maimed_leg_after_a_respawn_shows_in_status_at_100",
+]
+
+[[mutant]]
+id = "CLM6"
+file = "world/wounds.py"
+old = '''    entries = []
+    for key in LOCATIONS:
+'''
+new = '''    entries = []
+    for key in [*damages, *(k for k in LOCATIONS if k not in damages)]:
+'''
+expect = [
+    "test_the_entries_keep_the_bodys_order_not_the_stored_damages",
+    "test_every_line_report_gives_has_its_entry_with_the_same_words",
+    "test_the_order_is_the_bodys_not_the_stored_damages",
+]
+
+[[mutant]]
+id = "CLM7"
+file = "world/wounds.py"
+old = '''        lvl = level(maxima[key], hurt)
+        state = states.get(key)
+'''
+new = '''        left = hit_points(maxima[key], hurt)
+        lvl = (INTACT if hurt <= 0 else MINOR if left >= 0
+               else MAJOR if left < -maxima[key] else SERIOUS)
+        state = states.get(key)
+'''
+expect = [
+    "test_each_level_at_its_boundary_is_the_more_severe",
+    "test_a_lost_test_reads_useless_and_a_won_major_wound_maimed",
+    "test_a_running_clock_bleeds_and_a_stopped_one_does_not",
+    "test_five_points_of_starvation_list_head_arms_and_legs_in_order",
+    "test_the_order_is_the_bodys_not_the_stored_damages",
+    "test_a_limbs_clock_reads_whole_minutes_left",
+    "test_a_vital_clock_reads_under_a_minute",
+    "test_status_lists_the_wounds_under_the_health_line",
+    "test_the_mark_follows_the_level_and_the_state",
+]
+
+[[mutant]]
+id = "CLM8"
+file = "world/wounds.py"
+old = '''            "state": STATE_WORDS[state] if state else None,
+'''
+new = '''            "state": state,
+'''
+expect = [
+    "test_a_lost_test_reads_useless_and_a_won_major_wound_maimed",
+    "test_a_lost_test_on_a_limb_reads_useless",
+    "test_sheet_lists_them_too",
+]
+
+[[mutant]]
+id = "CLM9"
+file = "world/wounds.py"
+old = '''            "bleeding": key in clocks,
+'''
+new = '''            "bleeding": lvl == MAJOR,
+'''
+expect = [
+    "test_a_running_clock_bleeds_and_a_stopped_one_does_not",
+    "test_the_mark_follows_the_level_and_the_state",
+]
+
+[[mutant]]
+id = "CLM10"
+file = "world/wounds.py"
+old = '''            "tended": key in tended,
+'''
+new = '''            "tended": key in states,
+'''
+expect = [
+    "test_a_lost_test_reads_useless_and_a_won_major_wound_maimed",
+    "test_a_running_clock_bleeds_and_a_stopped_one_does_not",
+    "test_a_mark_reads_tended",
+    "test_every_line_report_gives_has_its_entry_with_the_same_words",
+    "test_a_maimed_leg_after_a_respawn_is_listed_though_unhurt",
+    "test_a_lost_test_on_a_limb_reads_useless",
+    "test_a_limbs_clock_reads_whole_minutes_left",
+    "test_a_vital_clock_reads_under_a_minute",
+    "test_a_marked_minor_wound_has_a_line",
+    "test_the_mark_follows_the_level_and_the_state",
+    "test_status_shows_it_and_not_once_the_location_is_whole",
+]
+
+[[mutant]]
+id = "CLM11"
+file = "world/wounds.py"
+old = '''            "hp": hit_points(maxima[key], hurt),
+'''
+new = '''            "hp": max(0, hit_points(maxima[key], hurt)),
+'''
+expect = [
+    "test_each_level_at_its_boundary_is_the_more_severe",
+    "test_hp_is_the_books_figure_below_0",
+    "test_a_lost_test_reads_useless_and_a_won_major_wound_maimed",
+    "test_a_running_clock_bleeds_and_a_stopped_one_does_not",
+    "test_a_lost_test_on_a_limb_reads_useless",
+    "test_a_limbs_clock_reads_whole_minutes_left",
+    "test_a_vital_clock_reads_under_a_minute",
+    "test_sheet_lists_them_too",
+    "test_the_mark_follows_the_level_and_the_state",
+]
