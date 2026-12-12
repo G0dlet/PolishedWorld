@@ -42,6 +42,18 @@
  *              (tests/test_webclient_template.py holds the two together).
  *   key        the key under the table (CL-T5b, choice 2) shows when the
  *              zones do not, so it would explain colours no limb carries.
+ *   states     a location's state, its bleeding and its First Aid mark
+ *              (Character Panel CL-T6, CLD3) are not said in words of their
+ *              own on its row: a useless arm reads as its level alone, a
+ *              maimed limb reads as useless, the words leave `status`' order
+ *              or `status`' own words (tests/test_webclient_template.py
+ *              holds bleeding out and tended to the server's), a state the
+ *              client does not know is dropped, or the figure's alt leaves
+ *              the state out, or leaves out an unhurt location that has one.
+ *   chips      the Active states list (CL-T6, STOPP 0 choice 3) gives
+ *              tended a chip, a bleeding chip without its location, a chip
+ *              out of the snapshot's order, shows the list empty, or keeps
+ *              the last snapshot's chips.
  */
 "use strict";
 
@@ -70,6 +82,8 @@ const IDS = [
     "pw-char-locations",
     "pw-char-zones",
     "pw-char-key",
+    "pw-char-states",
+    "pw-char-states-list",
 ];
 // The figure's seven zones, one per location key, in body.LOCATIONS' order.
 // A literal (W-z); tests/test_webclient_template.py ZONES holds the same and
@@ -171,6 +185,9 @@ function fakeElement(id) {
         removeAttribute(name) {
             delete this.attrs[name];
         },
+        replaceChildren(...kids) {
+            this.children = kids;
+        },
     };
     for (const sink of ["innerHTML", "outerHTML"]) {
         Object.defineProperty(el, sink, {
@@ -208,6 +225,11 @@ function load(ids) {
             },
             addEventListener() {
                 throw new Error("readyState is complete; nothing to wait for");
+            },
+            createElement(tag) {
+                const el = fakeElement(null);
+                el.tagName = tag;
+                return el;
             },
         },
         console: console,
@@ -334,6 +356,7 @@ describe("locations", () => {
             delete view.locations;
             delete view.zones;
             delete view.alt;
+            delete view.states;
         }
         assert.deepEqual(tomorrow, today);
     });
@@ -520,6 +543,40 @@ describe("alt", () => {
         assert.equal(view.alt, "Tester, wounded: head grave");
     });
 
+    it("says a location's state after its level", () => {
+        const entries = body([["left_arm", "serious"]]);
+        entries[4].state = "useless";
+        const view = charView(snapshot({ health: health("badly hurt"), locations: entries }));
+        assert.equal(view.alt, "Tester, badly hurt: left arm serious wound, useless");
+    });
+
+    it("keeps the semicolon between locations that have states", () => {
+        const entries = body([["chest", "major"], ["left_arm", "serious"]]);
+        entries[1].state = "maimed";
+        entries[4].state = "useless";
+        const view = charView(snapshot({ health: health("badly hurt"), locations: entries }));
+        assert.equal(view.alt, "Tester, badly hurt: chest major wound, maimed; "
+            + "left arm serious wound, useless");
+    });
+
+    it("names an unhurt location that has a state, by its state alone", () => {
+        // Healing mends a maimed location to whole and leaves it maimed
+        // until surgery (wounds.heal), as `status` prints it: head 4/4 maimed.
+        const entries = body([]);
+        entries[0].state = "maimed";
+        const view = charView(snapshot({ health: health("healthy"), locations: entries }));
+        assert.equal(view.alt, "Tester, healthy: head maimed");
+    });
+
+    it("says neither bleeding nor the First Aid mark", () => {
+        // The alt says what the colours say, and the state (Rev 7's note);
+        // the row and the chips say the rest.
+        const entries = body([["chest", "major"]]);
+        Object.assign(entries[1], { state: "maimed", bleeding: true, tended: true });
+        const view = charView(snapshot({ locations: entries }));
+        assert.equal(view.alt, "Tester, wounded: chest major wound, maimed");
+    });
+
     it("writes the alt with the wounds on the figure", () => {
         const { registrations, elements } = load(IDS);
         registrations[0][1](snapshot({ locations: body([["right_leg", "serious"]]) }), null);
@@ -541,5 +598,149 @@ describe("key writer", () => {
         assert.equal(elements["pw-char-key"].hidden, true);
         render(snapshot({ locations: locations() }), null);
         assert.equal(elements["pw-char-key"].hidden, false);
+    });
+});
+
+// ------------------------------------------------------------------ states
+
+// locations() with what is true of some of them: [[key, fields], ...].
+function marked(marks) {
+    const fields = Object.fromEntries(marks);
+    return locations().map((entry) => Object.assign(entry, fields[entry.key] || {}));
+}
+
+function word(view, key) {
+    return view.locations[ZONES.indexOf(key)].word;
+}
+
+describe("states", () => {
+    it("says a useless arm's state after its level", () => {
+        const view = charView(snapshot({ locations: marked([["right_arm", { state: "useless" }]]) }));
+        assert.equal(word(view, "right_arm"), "serious wound, useless");
+    });
+
+    it("says maimed as maimed", () => {
+        const view = charView(snapshot({ locations: marked([["left_arm", { state: "maimed" }]]) }));
+        assert.equal(word(view, "left_arm"), "major wound, maimed");
+    });
+
+    it("says a bleeding location as status does, without its minutes", () => {
+        const view = charView(snapshot({ locations: marked([["left_arm", { bleeding: true }]]) }));
+        assert.equal(word(view, "left_arm"), "major wound, bleeding out");
+    });
+
+    it("says tended, after no word for a Minor Wound", () => {
+        const view = charView(snapshot({ locations: marked([["chest", { tended: true }]]) }));
+        assert.equal(word(view, "chest"), "tended");
+    });
+
+    it("says all four in status' order", () => {
+        const view = charView(snapshot({ locations: marked([
+            ["left_arm", { state: "maimed", bleeding: true, tended: true }],
+        ]) }));
+        assert.equal(word(view, "left_arm"), "major wound, maimed, bleeding out, tended");
+    });
+
+    it("says a state the client does not know as its own word", () => {
+        const view = charView(snapshot({ locations: marked([["left_arm", { state: "severed" }]]) }));
+        assert.equal(word(view, "left_arm"), "major wound, severed");
+    });
+
+    it("says an unhurt location's state alone", () => {
+        const view = charView(snapshot({ locations: marked([["head", { state: "maimed" }]]) }));
+        assert.equal(word(view, "head"), "maimed");
+    });
+
+    it("leaves a row with nothing true of it as before", () => {
+        const view = charView(snapshot({ locations: marked([["right_arm", { state: "useless" }]]) }));
+        assert.deepEqual(view.locations.map((row) => row.word), [
+            "", "", "serious wound", "serious wound, useless", "major wound", "", "",
+        ]);
+    });
+});
+
+describe("chips", () => {
+    it("gives a chip for each state and each bleeding location, in the snapshot's order", () => {
+        const view = charView(snapshot({ locations: marked([
+            ["head", { state: "maimed" }],
+            ["chest", { bleeding: true }],
+            ["right_arm", { state: "useless" }],
+            ["left_arm", { state: "maimed", bleeding: true }],
+        ]) }));
+        assert.deepEqual(view.states, [
+            "maimed head", "bleeding chest", "useless right arm", "maimed left arm", "bleeding left arm",
+        ]);
+    });
+
+    it("gives tended no chip", () => {
+        const view = charView(snapshot({ locations: marked([["chest", { tended: true }]]) }));
+        assert.deepEqual(view.states, []);
+    });
+
+    it("names the bleeding location", () => {
+        const view = charView(snapshot({ locations: marked([["abdomen", { bleeding: true }]]) }));
+        assert.deepEqual(view.states, ["bleeding abdomen"]);
+    });
+
+    it("has none for a body with no state", () => {
+        assert.deepEqual(charView(snapshot({ locations: locations() })).states, []);
+    });
+
+    it("has no list without locations, or for a body that cannot be read", () => {
+        assert.equal(charView(snapshot()).states, null);
+        assert.equal(charView(snapshot({ locations: [] })).states, null);
+    });
+});
+
+function chips(elements) {
+    return elements["pw-char-states-list"].children.map((li) => [li.tagName, li.textContent]);
+}
+
+describe("chips writer", () => {
+    it("writes each chip as an item, and shows the list", () => {
+        const { registrations, elements } = load(IDS);
+        registrations[0][1](snapshot({ locations: marked([
+            ["chest", { bleeding: true }], ["right_arm", { state: "useless" }],
+        ]) }), null);
+        assert.equal(elements["pw-char-states"].hidden, false);
+        assert.deepEqual(chips(elements), [["li", "bleeding chest"], ["li", "useless right arm"]]);
+    });
+
+    it("hides the list when no state is left", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: marked([["right_arm", { state: "useless" }]]) }), null);
+        render(snapshot({ locations: locations() }), null);
+        assert.equal(elements["pw-char-states"].hidden, true);
+        assert.deepEqual(chips(elements), []);
+    });
+
+    it("keeps no chip from the last snapshot", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: marked([
+            ["chest", { bleeding: true }], ["right_arm", { state: "useless" }],
+        ]) }), null);
+        render(snapshot({ locations: marked([["left_leg", { state: "maimed" }]]) }), null);
+        assert.deepEqual(chips(elements), [["li", "maimed left leg"]]);
+    });
+
+    it("hides the list without locations, and shows it again", () => {
+        const { registrations, elements } = load(IDS);
+        const render = registrations[0][1];
+        render(snapshot({ locations: marked([["right_arm", { state: "useless" }]]) }), null);
+        render(snapshot(), null);
+        assert.equal(elements["pw-char-states"].hidden, true);
+        assert.deepEqual(chips(elements), []);
+        render(snapshot({ locations: marked([["right_arm", { state: "useless" }]]) }), null);
+        assert.equal(elements["pw-char-states"].hidden, false);
+    });
+
+    it("writes a chip's location as text", () => {
+        const { registrations, elements } = load(IDS);
+        const entries = marked([["head", { state: "maimed" }]]);
+        entries[0].name = "<b>head</b>";
+        registrations[0][1](snapshot({ locations: entries }), null);
+        assert.deepEqual(chips(elements), [["li", "maimed <b>head</b>"]]);
     });
 });

@@ -736,6 +736,15 @@ class TestCharacterZones(_ThemeTest):
         self.assertEqual(len(key), 1, key)
         self.assertEqual(key, shown(".pw-zones", "block"))
 
+    def test_states_wrap_and_a_chip_never_breaks(self):
+        # The Active states list (CL-T6): chips in order, as many to a line
+        # as fit in the 17rem column; one chip never breaks, so a location
+        # is never parted from its state (STOPP 0 choice 3).
+        decls = self.merged(".pw-states-list")
+        self.assertEqual(decls.get("display"), "flex")
+        self.assertEqual(decls.get("flex-wrap"), "wrap")
+        self.assertEqual(self.merged(".pw-states-list li").get("white-space"), "nowrap")
+
     def test_shown_after_it_is_hidden(self):
         # The rule that hides the zones and the key and the one in @supports
         # that shows them have one class each: the later wins, so the

@@ -351,6 +351,35 @@ body {
 
 .pw-enc { margin: .5rem 0; }
 
+/* The Active states (Character Panel CL-T6, STOPP 0 choice 3): a chip for
+   each state and each bleeding location, under the key. The words carry the
+   state (Art Style Guide §7); the border is decoration in Border/Wood, as
+   the panels' rules are. The chips wrap in order, as many to a line as fit;
+   one chip never breaks, so a location is never parted from its state. The
+   row is hidden by #pw-char [hidden] when it has no chip. */
+.pw-states { margin: .5rem 0; }
+
+.pw-states-label {
+  font-size: .875rem;
+  color: var(--pw-muted);
+}
+
+.pw-states-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .375rem;
+  margin: .25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+}
+
+.pw-states-list li {
+  white-space: nowrap;
+  padding: 0 .25rem;
+  border: 1px solid var(--pw-border_wood);
+}
+
 /* The hit locations' table (Character Panel CL-T4), under the figure at
    every width (OQ-CL5): a row's words need more than the 96 px beside the
    figure in the 17rem column. The level is a word, so the table says it

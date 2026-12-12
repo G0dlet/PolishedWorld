@@ -179,6 +179,9 @@ CHAR_IDS += ZONE_IDS
 # The key under the table (Character Panel CL-T5b): the script hides and
 # shows it with the zones, and writes nothing else into it.
 CHAR_IDS += ("pw-char-key",)
+# The Active states list under the key (Character Panel CL-T6): the script
+# hides and shows its row and writes the chips into its list.
+CHAR_IDS += ("pw-char-states", "pw-char-states-list")
 # The key's words, the Art Style Guide's (§6), in the levels' order. A
 # literal (W-z): the page must say them, and the figure's alt says the same,
 # lower-cased (TestCharPanel.test_alt_says_the_keys_words).
@@ -557,6 +560,18 @@ class TestCharScript(EvenniaTest):
         words = dict(re.findall(r'([a-z_]+): "([^"]*)"', found[0]))
         self.assertEqual(words, LEVEL_WORDS)
 
+    def test_bleeding_and_tended_are_the_servers_words(self):
+        # The row says a clock and a First Aid mark as `status` does
+        # (Character Panel CL-T6, STOPP 0 choice 2); the snapshot sends them
+        # as true or false, so the script keeps the words, held here to
+        # wounds.BLEEDING and wounds.TENDED.
+        from world.wounds import BLEEDING, TENDED
+
+        for name, word in (("BLEEDING", BLEEDING), ("TENDED", TENDED)):
+            with self.subTest(name=name):
+                found = re.findall(r'^\s*var %s = "([^"]*)";' % name, self.source, re.M)
+                self.assertEqual(found, [word])
+
     def test_never_writes_markup(self):
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
             self.assertNotIn(sink, self.source, sink)
@@ -687,6 +702,27 @@ class TestCharPanel(_PageTest):
     def test_key_starts_hidden(self):
         # With the zones: a key for colours no limb carries says nothing.
         self.assertIn("hidden", self.page.tags[self._index("pw-char-key")][1])
+
+    def test_states_under_the_key_before_health(self):
+        # Under the key, as the decomposition has it (CL-T6).
+        states = self._index("pw-char-states")
+        self.assertLess(self._index("pw-char-key"), states)
+        self.assertLess(states, self._index("pw-char-health"))
+
+    def test_states_start_hidden(self):
+        # Until a snapshot gives a chip: the list is never shown empty.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-states")][1])
+
+    def test_states_named_by_their_label_and_empty(self):
+        # The label names the list for a screen reader; the chips are the
+        # script's, so the page's list is empty.
+        self.assertRegex(
+            self.html,
+            r'<div id="pw-char-states" class="pw-states" hidden>\s*'
+            r'<span id="pw-char-states-label" class="pw-states-label">Active states</span>\s*'
+            r'<ul id="pw-char-states-list" class="pw-states-list" '
+            r'aria-labelledby="pw-char-states-label"></ul>\s*</div>',
+        )
 
     def test_key_names_the_levels_in_their_order(self):
         # Intact to Major, as the wounds grow (CLM26).
