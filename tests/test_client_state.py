@@ -1042,8 +1042,10 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/clothing.py", "ClothingWithBuffs.remove", "push_room_soon"): 1,
         # Healing HL-T9: First Aid's rule, `mend`'s one caller, after a won row;
         # from HL-T12a `_mend`, which First Aid and surgery share, once per
-        # won row or won operation.
-        ("world/treatment.py", "_mend", "push"): 1,
+        # won row or won operation. Character Panel CL-T1 (CLD9 (2)): each
+        # rule, after its last write; `_mend` pushes nothing (RELAYS).
+        ("world/treatment.py", "first_aid", "push"): 1,
+        ("world/treatment.py", "surgery", "push"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the
@@ -1117,6 +1119,15 @@ class TestPushCensus(EvenniaTest):
     # (DRD10 (2)). `note_source` is no door -- the panel shows no source -- so
     # its write is NOT_PANEL; the three removals stand in doors and go under
     # those doors' callers, as `wound_tended`'s do.
+    # Character Panel CL-T1 (CLD9 (1)): what HL-T7 and HL-T12a say above of
+    # `stop_clock`, `restore_use`, `mark_tended` and `cure_maimed` is untrue
+    # from CL: `char` gains `locations`, whose `bleeding`, `state` and
+    # `tended` show the clocks, the states and the mark. The four are doors
+    # from CL-T1, their seven writes in DOOR_WRITES under the rule that calls
+    # them, and no door's write may stand in NOT_PANEL. `_mend`, `mend`'s one
+    # caller, pushes nothing, because First Aid writes the mark after it
+    # (OQ-CL2): it stands in RELAYS, which hands the push to its callers.
+    # `_come_to` and `note_source` stay NOT_PANEL: the snapshot shows neither.
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                         "wound_tended", "wound_source")
     DOOR_WRITES = {
@@ -1174,6 +1185,31 @@ class TestPushCensus(EvenniaTest):
             ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_source')"):
             ("typeclasses/characters.py", "Character.at_character_death", "char"),
+        # Character Panel CL-T1 (CLD9 (1)): out of NOT_PANEL, under the rules.
+        ("world/wounds.py", "stop_clock", "char.db.wound_clocks"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "stop_clock", "char.attributes.remove('wound_clocks')"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "restore_use", "char.db.wound_states"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "restore_use", "char.attributes.remove('wound_states')"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mark_tended", "char.db.wound_tended"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "cure_maimed", "char.db.wound_states"):
+            ("world/treatment.py", "surgery", "char"),
+        ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"):
+            ("world/treatment.py", "surgery", "char"),
+    }
+
+    # Character Panel CL-T1 (OQ-CL2): a door's caller that pushes nothing and
+    # leaves the push to the callers named here, each of which must push the
+    # domain its door's writes name. The census reads no order; that the push
+    # follows the last write is held by the rules' own tests
+    # (tests/test_treatment.py, tests/test_surgery.py, TestThePushFollowsTheLastWrite).
+    RELAYS = {
+        ("world/treatment.py", "_mend"): {("world/treatment.py", "first_aid"),
+                                          ("world/treatment.py", "surgery")},
     }
 
     # Healing HL-T8: the one thing the wound module keeps in `ndb`, the
@@ -1192,16 +1228,6 @@ class TestPushCensus(EvenniaTest):
         ("world/chargen.py", "apply_allocation", "skill.current"),
         ("world/professions.py", "grant_profession", "skill.current"),
         ("world/wounds.py", "_come_to", "char.attributes.remove('wound_unconscious')"),
-        ("world/wounds.py", "stop_clock", "char.db.wound_clocks"),
-        ("world/wounds.py", "stop_clock", "char.attributes.remove('wound_clocks')"),
-        # Healing HL-T7: a limb's use and the mark show nothing in the snapshot.
-        ("world/wounds.py", "restore_use", "char.db.wound_states"),
-        ("world/wounds.py", "restore_use", "char.attributes.remove('wound_states')"),
-        ("world/wounds.py", "mark_tended", "char.db.wound_tended"),
-        # Healing HL-T12a: surgery's door takes a state, as `restore_use`
-        # does; the snapshot shows the damage and not the state.
-        ("world/wounds.py", "cure_maimed", "char.db.wound_states"),
-        ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"),
         # Dangerous Rooms DR-T4: the source, written by the door's caller.
         ("world/wounds.py", "note_source", "char.db.wound_source"),
     }
@@ -1213,6 +1239,7 @@ class TestPushCensus(EvenniaTest):
         self.locations = set()
         self.pushes = {}
         self.door_calls = {}
+        self.relay_calls = {}
         self.ndb_notes = set()
         for rel, tree in _production_trees():
             imported = {
@@ -1237,6 +1264,10 @@ class TestPushCensus(EvenniaTest):
                         if door:
                             key = (door, rel, qual)
                             self.door_calls[key] = self.door_calls.get(key, 0) + 1
+                        if (isinstance(node.func, ast.Name)
+                                and (rel, node.func.id) in self.RELAYS):
+                            key = (rel, node.func.id, rel, qual)
+                            self.relay_calls[key] = self.relay_calls.get(key, 0) + 1
                         if self._removes_wound_attribute(node):
                             self.writes.add((rel, qual, ast.unparse(node)))
                     targets = []
@@ -1257,7 +1288,9 @@ class TestPushCensus(EvenniaTest):
                                 "location", "db_location"):
                             self.locations.add((rel, qual, ast.unparse(target)))
 
-    DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend")
+    DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend",
+             # Character Panel CL-T1 (CLD9 (1))
+             "stop_clock", "restore_use", "mark_tended", "cure_maimed")
 
     @classmethod
     def _door_called(cls, call, imported):
@@ -1326,11 +1359,39 @@ class TestPushCensus(EvenniaTest):
             "A new caller of a wound door: it must push, or go through the one that does (WN-T4).",
         )
         for (_rel, _door, _t), (caller_rel, caller_qual, domain) in self.DOOR_WRITES.items():
-            with self.subTest(site=f"{caller_rel}::{caller_qual}"):
-                named = set()
-                for call in self.pushes.get((caller_rel, caller_qual), []):
-                    named |= _domains(call)
-                self.assertIn(domain, named)
+            # A relay pushes nothing; its callers push for it (CL-T1).
+            pushers = self.RELAYS.get((caller_rel, caller_qual), {(caller_rel, caller_qual)})
+            for rel, qual in sorted(pushers):
+                with self.subTest(site=f"{rel}::{qual}"):
+                    named = set()
+                    for call in self.pushes.get((rel, qual), []):
+                        named |= _domains(call)
+                    self.assertIn(domain, named)
+
+    def test_every_relay_has_its_named_callers_and_pushes_nothing(self):
+        # Character Panel CL-T1 (OQ-CL2): a new caller of `_mend` would mend
+        # with no push of its own unless it is named here and pushes; a push
+        # put back in `_mend` would send `char` before First Aid's mark.
+        self.assertEqual(
+            self.relay_calls,
+            {(rel, qual, caller_rel, caller_qual): 1
+             for (rel, qual), callers in self.RELAYS.items()
+             for caller_rel, caller_qual in callers},
+            "A relay is called once by each caller RELAYS names, and by no other.")
+        callers_of_doors = {(rel, qual) for rel, qual, _d in self.DOOR_WRITES.values()}
+        for relay in self.RELAYS:
+            with self.subTest(relay="::".join(relay)):
+                self.assertIn(relay, callers_of_doors)
+                self.assertEqual(self.pushes.get(relay), [])
+
+    def test_no_door_write_stands_in_not_panel(self):
+        # Character Panel CL-T1 (CLD9 (1)): a door's write is under the
+        # caller that pushes; one left in NOT_PANEL as well would be counted
+        # twice, and one left there alone would be a write the panel shows
+        # with no push owed.
+        self.assertEqual(
+            {w for w in self.NOT_PANEL if w[0] == "world/wounds.py" and w[1] in self.DOORS},
+            set())
 
     def _named(self, rel, qual):
         named = set()

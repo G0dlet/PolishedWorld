@@ -1,6 +1,7 @@
 """
 Surgery's rule. Healing, Task HL-T12a (docs/PolishedWorld_Healing_Decomposition.md
-§11; Combat Design §4.4, HL3, HL6, HL9; *Legend* core p. 60).
+§11; Combat Design §4.4, HL3, HL6, HL9; *Legend* core p. 60), and Character
+Panel, Task CL-T1 (docs/PolishedWorld_Character_Panel_Decomposition.md, CLD9).
 
 The fixture is tests/test_wound_clocks.py's `_Clock`: char1 (the patient)
 and char2 (the surgeon) are CON 10, SIZ 10, POW 11 -- an arm of 3, a chest of
@@ -35,6 +36,9 @@ WHAT EACH CLASS PUTS PRESSURE ON
   its own check; a lost, a fumbled and a refused one teach nothing; a won
   one pushes `char` once, a lost one nothing.
 - `TestTheHand` (GR22): after a won operation the hand holds again.
+- `TestThePushFollowsTheLastWrite` (Character Panel CL-T1, CLD9): the one
+  push, to the patient, reads *maimed* taken and the critical's point
+  landed (CLM2, CLM4).
 
 No `subTest` (Testing Reference §28.1): a loop carries its case in the
 message.
@@ -339,3 +343,25 @@ class TestTheHand(_Surgery):
         self.assertEqual(gear.hand_state(self.char1, gear.RIGHT), gear.USELESS)
         self.operate(WIN)
         self.assertEqual(gear.held(self.char1)[gear.RIGHT], stick)
+
+
+class TestThePushFollowsTheLastWrite(_Surgery):
+    """
+    Character Panel CL-T1 (CLD9 (2)): `char` is pushed once, to the patient,
+    after *maimed* is taken and the critical's point has landed.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.seen = []
+        self.push.side_effect = lambda char, *domains: self.seen.append(
+            (char, domains, wounds.states_of(char), wounds.damage_of(char)))
+
+    def test_a_won_operation_pushes_after_maimed_is_taken(self):
+        self.operate(WIN)
+        self.assertEqual(self.seen, [(self.char1, ("char",), {}, {"right_arm": MAJOR_ARM})])
+
+    def test_a_critical_pushes_after_its_point(self):
+        self.operate(CRIT)
+        self.assertEqual(self.seen,
+                         [(self.char1, ("char",), {}, {"right_arm": MAJOR_ARM - 1})])

@@ -1,0 +1,85 @@
+# CL-T1 -- the push after the last write (Character Panel decomposition §6;
+# CLD9, OQ-CL2 B1).
+# Run: python3 tools/mutate.py tools/mutants/cl_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   CLM1 3 -- the push before the mark: the three won rows that leave a
+#          mark read it empty at the push. The unconsciousness row marks
+#          nothing; the census reads no order.
+#   CLM2 5 -- no push after a won operation: surgery's push-once test, its
+#          two order tests, and two census tests (the pinned sites; the
+#          door test, since `_mend` relays to `surgery`, which pushes
+#          nothing).
+#   CLM3 1 -- a row left in NOT_PANEL as well: only the new census test.
+#          The union in test_every_current_write_is_known cannot see it.
+#   CLM4 5 -- the push to the healer: the four won-row order tests and the
+#          old push-once test. The census reads the domain, not the body.
+# Run (2026-12-12): CLM1 3, CLM2 5, CLM3 1, CLM4 5, as predicted; baseline
+# 85 OK.
+
+modules = [
+    "tests.test_treatment",
+    "tests.test_surgery",
+    "tests.test_client_state.TestPushCensus",
+]
+
+[[mutant]]
+id = "CLM1"
+file = "world/treatment.py"
+old = '''    if location is not None:
+        wounds.mark_tended(patient, location)
+    client_state.push(patient, "char")
+'''
+new = '''    client_state.push(patient, "char")
+    if location is not None:
+        wounds.mark_tended(patient, location)
+'''
+expect = [
+    "test_a_won_injured_row_pushes_after_the_mark",
+    "test_a_won_major_row_pushes_after_the_clock_and_the_mark",
+    "test_a_won_serious_row_pushes_after_the_use_and_the_mark",
+]
+
+[[mutant]]
+id = "CLM2"
+file = "world/treatment.py"
+old = '''    client_state.push(patient, "char")   # after the last write (CL-T1)
+'''
+new = ""
+expect = [
+    "test_a_won_operation_pushes_char_once_and_a_lost_one_nothing",
+    "test_a_won_operation_pushes_after_maimed_is_taken",
+    "test_a_critical_pushes_after_its_point",
+    "test_push_sites_are_pinned",
+    "test_every_door_has_one_caller_and_it_pushes",
+]
+
+[[mutant]]
+id = "CLM3"
+file = "tests/test_client_state.py"
+old = '''        # Dangerous Rooms DR-T4: the source, written by the door's caller.
+'''
+new = '''        ("world/wounds.py", "mark_tended", "char.db.wound_tended"),
+        # Dangerous Rooms DR-T4: the source, written by the door's caller.
+'''
+expect = [
+    "test_no_door_write_stands_in_not_panel",
+]
+
+[[mutant]]
+id = "CLM4"
+file = "world/treatment.py"
+old = '''        wounds.mark_tended(patient, location)
+    client_state.push(patient, "char")
+'''
+new = '''        wounds.mark_tended(patient, location)
+    client_state.push(healer, "char")
+'''
+expect = [
+    "test_a_won_injured_row_pushes_after_the_mark",
+    "test_a_won_major_row_pushes_after_the_clock_and_the_mark",
+    "test_a_won_serious_row_pushes_after_the_use_and_the_mark",
+    "test_a_won_unconsciousness_row_pushes_after_the_waking",
+    "test_a_won_row_pushes_char_once_and_a_lost_one_nothing",
+]

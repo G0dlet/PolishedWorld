@@ -84,8 +84,8 @@ mutant's `old` is repeated (tools/mutants/hl_t10.toml, hl_t11.toml):
   `healers_kit` -- its own `record(`, one call per command (HL13).
 - The lines: the healer's names the location and its state in words, the
   room's names none; a fumble is a lost test (HL-T12a, D) and has the lost
-  lines. No push here: the rule's `_mend` pushes after a won operation, and
-  a kit's condition is not in the snapshot.
+  lines. No push here: the rule pushes after a won operation's last write
+  (Character Panel CL-T1), and a kit's condition is not in the snapshot.
 """
 
 from random import randint

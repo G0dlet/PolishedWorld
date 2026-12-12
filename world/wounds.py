@@ -21,7 +21,11 @@ treatments under way, which the clock's alarm asks before it kills and
 which dies with the timed-action slot at a reload (Healing HL-T8; HL4).
 Slice HL adds three doors for one location: `mend`, `restore_use` for
 First Aid's Serious row (HL7, 4), and `cure_maimed` for surgery (HL9, 1;
-Healing HL-T12a). A missing Attribute is an unhurt,
+Healing HL-T12a). From Character Panel CL-T1 (CLD9), `stop_clock`,
+`restore_use`, `mark_tended` and `cure_maimed` are doors in the push
+census too, since `char` shows the clocks, the states and the mark: they
+push nothing, and the rule that calls them pushes after its last write.
+A missing Attribute is an unhurt,
 unmarked, waking body with no clock and no mark. Readers test for a
 `Mapping`, never a `dict` (a stored dict comes back as a `_SaverDict`), and
 for a `Set`, never a `set` (a stored set comes back as a `_SaverSet`);
@@ -677,8 +681,9 @@ def mark_tended(char, location):
     An unhurt location is refused, so the mark never stands on a whole
     location -- the rule `heal`, `mend` and `restore_at_respawn` keep by
     emptying it. A new blow leaves the mark as it is: the location has not
-    fully healed. Nothing in the snapshot shows the mark, so the census
-    keeps the write in NOT_PANEL.
+    fully healed. The snapshot shows the mark from slice CL (`tended`), so
+    the census keeps the write under First Aid's rule, which pushes after
+    it (Character Panel CL-T1, CLD9).
 
     Raises:
         ValueError: for anything but a key of `body.LOCATIONS`.
@@ -763,9 +768,10 @@ def restore_use(char, location):
     else, so its caller is the one place the second rule is applied.
 
     *Maimed* and *severed* are never taken: a Major Wound is surgery's
-    (HL9). The damage is not touched. Nothing in the snapshot moves (the
-    panel shows health, which is the damage), so the census keeps the
-    writes in NOT_PANEL. `gear.held` reads an arm lazily (GR22): what the
+    (HL9). The damage is not touched. The snapshot shows a location's state
+    from slice CL (`state`), so the census keeps the writes under First
+    Aid's rule, which pushes after them (Character Panel CL-T1, CLD9).
+    `gear.held` reads an arm lazily (GR22): what the
     hand held when the arm was disabled is held again, if still carried.
 
     Raises:
@@ -802,9 +808,10 @@ def cure_maimed(char, location):
     The damage is not touched, and no *disabled* is set at 0 Hit Points or
     below: a location keeps one state, and the use of a limb at 0 is the
     project's reading already (HL7, 4). `gear.held` reads an arm lazily
-    (GR22), so what the hand held is held again, if still carried. Nothing
-    in the snapshot moves (the panel's health is the damage), so the census
-    keeps the writes in NOT_PANEL.
+    (GR22), so what the hand held is held again, if still carried. The
+    snapshot shows a location's state from slice CL (`state`), so the
+    census keeps the writes under surgery's rule, which pushes after them
+    (Character Panel CL-T1, CLD9).
 
     Raises:
         ValueError: for anything but a key of `body.LOCATIONS`.

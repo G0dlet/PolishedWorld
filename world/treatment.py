@@ -49,12 +49,14 @@ nothing and may be made again. A fumble is `FUMBLE_DAMAGE` to the treated
 location through `Character.apply_health_damage` with no `made` (HL7, 3;
 OQ-WN1; Wounds WN-T8, choice B), which pushes.
 
-THE PUSH: `wounds.mend` is a door and pushes nothing (WN-T4); `_mend` is
-its one caller, shared by both rules, and pushes `char` for the patient
-once after every won row and every won operation
-(tests/test_client_state.py, `DOOR_WRITES`). `stop_clock`, `revive`,
-`restore_use`, `mark_tended` and `cure_maimed` move nothing in the `char`
-snapshot, which shows only what the damage gives (`NOT_PANEL`).
+THE PUSH (Character Panel CL-T1, CLD9): each rule pushes `char` for the
+patient once, after its last write, on every won row and every won
+operation, so the snapshot shows the mark, the stopped clock, the limb's
+use and *maimed* taken with the points. `stop_clock`, `restore_use`,
+`mark_tended`, `cure_maimed` and `mend` are doors and push nothing (WN-T4);
+the rules call the first four, and `_mend` is `mend`'s one caller, shared
+by both rules, which leaves the push to them (tests/test_client_state.py,
+`DOOR_WRITES` and `RELAYS`). `revive` moves nothing in the snapshot.
 
 SURGERY (HL9; Healing HL-T12a): `surgery_refusal` says why an operation is
 refused -- oneself, the recipe not known, *severed*, a clock running, not
@@ -214,14 +216,15 @@ def modifier_for(healer, patient, *, cloth):
 
 def _mend(patient, location, points):
     """
-    `wounds.mend`'s one caller, and the push after a won test (HL-T12a, the
-    third choice). First Aid's Injured and Serious rows and surgery's
-    critical give their points here; every won First Aid row and every won
-    operation pushes `char` for the patient here, once, points or none.
+    `wounds.mend`'s one caller (HL-T12a, the third choice). First Aid's
+    Injured and Serious rows and surgery's critical give their points here.
 
     `mend` is a door and pushes nothing (WN-T4), and the push census keeps
     one caller per door (tests/test_client_state.py, `DOOR_WRITES`): two
-    rules that each called it would be two callers.
+    rules that each called it would be two callers. It pushes nothing
+    either: the rule that calls it writes after it (First Aid's mark), so
+    the rule pushes, once, at its end (Character Panel CL-T1, CLD9; the
+    census's `RELAYS`).
 
     Returns:
         int: points that landed (0 with no points, no location, or refused).
@@ -229,7 +232,6 @@ def _mend(patient, location, points):
     landed = 0
     if points and location is not None:
         landed = wounds.mend(patient, location, points)
-    client_state.push(patient, "char")
     return landed
 
 
@@ -294,10 +296,12 @@ def first_aid(healer, patient, location, *, cloth):
     elif row == SERIOUS and not healing.is_blocked(patient):
         points = SERIOUS_POINTS
     # `_mend` before the mark: a location made whole is not marked
-    # (`mark_tended` refuses it). It pushes `char` once, for every won row.
+    # (`mark_tended` refuses it). The push comes after the mark, the row's
+    # last write, once for every won row (CL-T1, CLD9).
     outcome["points"] = _mend(patient, location, points)
     if location is not None:
         wounds.mark_tended(patient, location)
+    client_state.push(patient, "char")
     # HL6: a won test teaches; the use is never routine (+0, a bandage and
     # minutes, one won test per location until it is whole), so
     # `meaningful` stays True (TestImprovementCallSiteCensus).
@@ -430,5 +434,6 @@ def surgery(healer, patient, location, kit):
     critical = check["result"] == skillcheck.CRITICAL
     outcome["points"] = _mend(patient, location,
                               SURGERY_CRITICAL_POINTS if critical else 0)
+    client_state.push(patient, "char")   # after the last write (CL-T1)
     outcome["improved"] = healer.attempt_skill_improvement("healing", check)
     return outcome
