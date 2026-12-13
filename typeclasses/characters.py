@@ -620,6 +620,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # Bail if any sessions are still puppeting (multisession scenarios)
         if self.sessions.count():
             return
+        # Character Panel CL-T8 (CLD5 (3); STOPP 0, val 3): a fight this body
+        # ran stops counting at once (`attackers_of` asks `may_hold_slot`),
+        # so its target is told. At the call: `world.melee` imports
+        # `world.names`, which imports this module.
+        from world import melee
+
+        melee.fight_left(self)
         if wounds.holds_body(self):
             return
         self.turn_to_stone()
@@ -1404,6 +1411,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         about by it (DR3).
         """
         return None
+
+    def at_fight_changed(self):
+        """
+        Push this body's panel: whether a fight holds it may answer otherwise
+        now (Character Panel CLD5 (3), CL-T8). `melee` says so at each door
+        where the answer changes, never at a beat that changes nothing;
+        `Creature` carries the same hook and answers nothing. `push_soon`: a
+        door can run inside a move (`interrupt` from `at_pre_move`), and a
+        beginning's two calls are one send.
+        """
+        client_state.push_soon(self, "char")
 
     def may_be_surprised(self):
         """

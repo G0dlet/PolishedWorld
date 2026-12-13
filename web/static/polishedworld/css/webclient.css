@@ -236,13 +236,227 @@ body {
   color: var(--pw-highlight);
 }
 
+/* The figure and its zones share a box as wide as the image, so the zones
+   lie exactly over it at the template's size (Character Panel CL-T5a). */
+.pw-figure-box {
+  position: relative;
+  width: fit-content;
+  margin: .5rem auto;
+}
+
 .pw-figure {
   display: block;
-  margin: .5rem auto;
   image-rendering: pixelated;
 }
 
+/* The zones: a block of the level's colour seen through the location's
+   mask, which split-body writes for each key (Art Style Guide §5). The
+   colour is flat, as in the reference (STOPP 0, choice 5); the outline and
+   the eyes belong to no mask and stay as drawn. Masks are 32x64 like the
+   figure and drawn over its whole box, pixelated: Chromium smooths a mask's
+   edges without it, as it does an image's (measured at CL-T5a). Each
+   location's file is its own key's: the figure faces the viewer, so
+   body_right_arm.png lies on the image's left. The level is the script's
+   data-level, from the server's entry (CLD3 (2)); a zone without one shows
+   nothing. The table beside says every level in words (§7). */
+.pw-zones {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+.pw-zone {
+  position: absolute;
+  inset: 0;
+  image-rendering: pixelated;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+#pw-char-zone-head {
+  -webkit-mask-image: url("../characters/body/body_head.png");
+  mask-image: url("../characters/body/body_head.png");
+}
+#pw-char-zone-chest {
+  -webkit-mask-image: url("../characters/body/body_chest.png");
+  mask-image: url("../characters/body/body_chest.png");
+}
+#pw-char-zone-abdomen {
+  -webkit-mask-image: url("../characters/body/body_abdomen.png");
+  mask-image: url("../characters/body/body_abdomen.png");
+}
+#pw-char-zone-right_arm {
+  -webkit-mask-image: url("../characters/body/body_right_arm.png");
+  mask-image: url("../characters/body/body_right_arm.png");
+}
+#pw-char-zone-left_arm {
+  -webkit-mask-image: url("../characters/body/body_left_arm.png");
+  mask-image: url("../characters/body/body_left_arm.png");
+}
+#pw-char-zone-right_leg {
+  -webkit-mask-image: url("../characters/body/body_right_leg.png");
+  mask-image: url("../characters/body/body_right_leg.png");
+}
+#pw-char-zone-left_leg {
+  -webkit-mask-image: url("../characters/body/body_left_leg.png");
+  mask-image: url("../characters/body/body_left_leg.png");
+}
+
+/* The key (CL-T5b): the four levels in their order, each a swatch and the
+   Art Style Guide's word (§6). The word carries the level; the swatch is
+   hidden from a screen reader and only reinforces it (§7). The items wrap
+   in order, as many to a line as fit; one item never breaks. Before the
+   @supports below, which shows it: the later of two equal rules wins. */
+.pw-key {
+  display: none;
+  flex-wrap: wrap;
+  gap: .125rem .75rem;
+  margin: .5rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+}
+
+.pw-key li { white-space: nowrap; }
+
+.pw-key-swatch {
+  display: inline-block;
+  width: .75rem;
+  height: .75rem;
+  margin-right: .25rem;
+  vertical-align: -.0625rem;
+}
+
+/* Each level's colour in one rule, for the zone and the key's swatch
+   (Character Panel CL-T5b, choice 2), so the two cannot drift apart. */
+.pw-zone[data-level="intact"],
+.pw-key-swatch[data-level="intact"] { background-color: var(--pw-health); }
+.pw-zone[data-level="minor"],
+.pw-key-swatch[data-level="minor"] { background-color: var(--pw-warning); }
+.pw-zone[data-level="serious"],
+.pw-key-swatch[data-level="serious"] { background-color: var(--pw-serious); }
+.pw-zone[data-level="major"],
+.pw-key-swatch[data-level="major"] { background-color: var(--pw-critical); }
+
+/* Without mask-image each zone would be a solid box over the whole figure:
+   such a browser keeps the untinted figure and the table, and no key for
+   colours no limb carries. #pw-char [hidden] outranks these classes, so a
+   snapshot without locations still hides them. */
+@supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+  .pw-zones { display: block; }
+  .pw-key { display: flex; }
+}
+
 .pw-enc { margin: .5rem 0; }
+
+/* The Active states (Character Panel CL-T6, STOPP 0 choice 3): a chip for
+   each state and each bleeding location, under the key. The words carry the
+   state (Art Style Guide §7); the border is decoration in Border/Wood, as
+   the panels' rules are. The chips wrap in order, as many to a line as fit;
+   one chip never breaks, so a location is never parted from its state. The
+   row is hidden by #pw-char [hidden] when it has no chip. */
+.pw-states { margin: .5rem 0; }
+
+.pw-states-label {
+  font-size: .875rem;
+  color: var(--pw-muted);
+}
+
+.pw-states-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .375rem;
+  margin: .25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+}
+
+.pw-states-list li {
+  white-space: nowrap;
+  padding: 0 .25rem;
+  border: 1px solid var(--pw-border_wood);
+}
+
+/* Hero Points (Character Panel CL-T7, STOPP 0 choices 2 and 3): the
+   panel's last block, where the reference's combat resources stand before
+   Survival. The text carries the number (Art Style Guide §7); the squares
+   repeat it for the eye. A full square is Gold, an empty one an outline in
+   Stone: neither is a wound level's colour, so the row is not read against
+   the key above it. The block is hidden by #pw-char [hidden] while a
+   snapshot has no field.
+   Combat Actions (CL-T9) stand above, in the same block: shown only in a
+   fight (CLD5), each row hidden on its own and the block while neither has
+   its field (STOPP 0 choice 3). Their squares are the script's, one for
+   each action, and all full -- a size, not a count left -- in Info
+   (choice 4): not a wound level's colour (the reference's green is the
+   key's Intact) and not the Hero Points' Gold. .pw-ca-square stands after
+   .pw-square, one class each, so its colour wins. */
+.pw-combat { margin: .5rem 0; }
+
+.pw-resource {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  margin: 0;
+}
+
+.pw-squares {
+  display: inline-flex;
+  gap: .25rem;
+  margin-left: auto;
+}
+
+.pw-square {
+  box-sizing: border-box;
+  width: .75rem;
+  height: .75rem;
+  border: 1px solid var(--pw-stone);
+}
+
+.pw-square[data-full] {
+  border-color: var(--pw-gold_link);
+  background-color: var(--pw-gold_link);
+}
+
+.pw-ca-square {
+  border-color: var(--pw-info);
+  background-color: var(--pw-info);
+}
+
+/* The hit locations' table (Character Panel CL-T4), under the figure at
+   every width (OQ-CL5): a row's words need more than the 96 px beside the
+   figure in the 17rem column. The level is a word, so the table says it
+   all without colour (Art Style Guide §7); the zones' colour is CL-T5's.
+   Figures stand right-aligned in tabular digits, so -1/4 and 4/4 line up.
+   Single digits fit one line in 224 px with room to spare (208 px in the
+   sandbox's render); a two-digit figure below 0 widens its column and may
+   wrap a word to a second line, cutting nothing (CL-T4, measured). */
+.pw-locations {
+  width: 100%;
+  margin: .5rem 0;
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+
+.pw-locations caption {
+  text-align: left;
+  color: var(--pw-muted);
+}
+
+.pw-locations th {
+  text-align: left;
+  font-weight: normal;
+}
+
+.pw-loc-numbers {
+  padding: 0 .375rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* Survival panel (W5.2). Its rows hide as the character panel's do. */
 #pw-survival [hidden] { display: none; }

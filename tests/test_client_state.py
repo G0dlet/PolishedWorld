@@ -35,7 +35,7 @@ from commands.character_commands import _whole
 from server.conf import inputfuncs
 from tests.names_fixture import describe, shown
 from tests.wounds_fixture import made_before_wn
-from world import client_state, encumbrance, gametime_utils, weather, wounds
+from world import client_state, encumbrance, gametime_utils, hero_points, weather, wounds
 
 
 def _json_roundtrip(snapshot):
@@ -60,17 +60,62 @@ class TestCharSnapshot(EvenniaTest):
     value against the bounds), floats on the wire, a band computed from a
     second read, markup in the name, a missing trait crashing the build, and
     the inventory lists left out of the snapshot (W7.1 lock 1).
+
+    Character Panel CL-T2/CL-T3 (CLD3): `locations` is `wounds.locations_of`
+    as it is -- seven entries, or [] for a body that cannot be read (STOPP 0,
+    A) -- read once, in the body's order, and `health` is not built from it
+    (CLD8).
+
+    Character Panel CL-T7 (CLD4): `hero_points` is `{"current", "max"}`, read
+    through `hero_points.points` and `CAP`: `max` is never START (CLM34), and a
+    stored 0 reads 0, never START (CLM35).
     """
+
+    LOCATION_KEYS = {"key", "name", "hp", "max", "level", "state", "bleeding", "tended"}
 
     def test_keys_and_types(self):
         snap = client_state.char_snapshot(self.char1)
-        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory"})
+        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations",
+                                     "hero_points", "combat_actions"})
+        self.assertIsNone(snap["combat_actions"])     # no fight (CL-T8)
         self.assertEqual(set(snap["health"]), {"current", "max", "desc"})
         for key in ("current", "max"):
             self.assertIs(type(snap["health"][key]), int)
         self.assertEqual(set(snap["encumbrance"]), {"carried", "limit", "band"})
         self.assertEqual(set(snap["inventory"]), {"carried", "worn"})
+        self.assertIs(type(snap["locations"]), list)
+        self.assertEqual(len(snap["locations"]), 7)
+        for entry in snap["locations"]:
+            self.assertEqual(set(entry), self.LOCATION_KEYS)
+            for key in ("key", "name", "level"):
+                self.assertIs(type(entry[key]), str)
+            for key in ("hp", "max"):
+                self.assertIs(type(entry[key]), int)
+            for key in ("bleeding", "tended"):
+                self.assertIs(type(entry[key]), bool)
+            self.assertIsNone(entry["state"])
         self.assertEqual(_json_roundtrip(snap), snap)
+
+    def test_locations_are_the_readers(self):
+        # Two points on the left arm (the fixture's arm is 3): the struck
+        # entry is Minor, the list the reader's, in the body's order.
+        with mock.patch.object(self.char1, "msg"):
+            self.char1.apply_health_damage(2, location="left_arm")
+        snap = client_state.char_snapshot(self.char1)
+        left_arm = next(e for e in snap["locations"] if e["key"] == "left_arm")
+        self.assertEqual((left_arm["hp"], left_arm["level"]), (1, wounds.MINOR))
+        self.assertEqual(snap["locations"], wounds.locations_of(self.char1))
+        self.assertEqual([e["key"] for e in snap["locations"]], list(wounds.LOCATIONS))
+        self.assertEqual(_json_roundtrip(snap["locations"]), snap["locations"])
+
+    def test_locations_are_one_read(self):
+        # A write between two reads would give the second list: the
+        # snapshot carries what one call returned, and calls once.
+        first, second = [{"key": "first"}], [{"key": "second"}]
+        with mock.patch.object(wounds, "locations_of", side_effect=[first, second]) as reader:
+            snap = client_state.char_snapshot(self.char1)
+        self.assertIs(snap["locations"], first)
+        reader.assert_called_once_with(self.char1)
 
     def test_health_reads_like_status(self):
         # Five points on every location of the fixture's body (head 4, arms
@@ -103,7 +148,35 @@ class TestCharSnapshot(EvenniaTest):
         self.char1.stats.remove("con")
         snap = client_state.char_snapshot(self.char1)
         self.assertIsNone(snap["health"])
-        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory"})
+        self.assertEqual(snap["locations"], [])     # the reader's value (CL-T3, A)
+        self.assertEqual(set(snap), {"name", "health", "encumbrance", "inventory", "locations",
+                                     "hero_points", "combat_actions"})
+
+    def test_hero_points_with_nothing_stored_read_start_out_of_cap(self):
+        snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"],
+                         {"current": hero_points.START, "max": hero_points.CAP})
+        self.assertFalse(self.char1.attributes.has("hero_points"))   # read, not written
+
+    def test_hero_points_a_stored_zero_reads_zero(self):
+        self.char1.db.hero_points = 0
+        snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"], {"current": 0, "max": hero_points.CAP})
+
+    def test_hero_points_at_two_and_at_four(self):
+        self.char1.db.hero_points = 2
+        self.assertEqual(client_state.char_snapshot(self.char1)["hero_points"]["current"], 2)
+        self.char1.db.hero_points = 4
+        snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"], {"current": 4, "max": 4})
+        for key in ("current", "max"):
+            self.assertIs(type(snap["hero_points"][key]), int)
+
+    def test_hero_points_max_is_read_from_cap(self):
+        # A typed 4 would pass at CAP 4; patched to 7, only a read of CAP says 7.
+        with mock.patch.object(hero_points, "CAP", 7):
+            snap = client_state.char_snapshot(self.char1)
+        self.assertEqual(snap["hero_points"]["max"], 7)
 
 
 CLOTHING = "typeclasses.clothing.ClothingWithBuffs"
@@ -1013,7 +1086,12 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/rooms.py", "Room.at_object_receive", "push_room_soon"): 1,
         ("typeclasses/rooms.py", "Room.at_object_leave", "push_room_soon"): 1,
         ("world/chargen_menu.py", "node_done", "push"): 1,
-        ("world/survival_ticker.py", "_deplete_character", "push"): 1,
+        # Character Panel CL-T7 (CLD4 (4)): the second pushes `char` when a
+        # Hero Point lands.
+        ("world/survival_ticker.py", "_deplete_character", "push"): 2,
+        # Character Panel CL-T8 (CLD5 (3)): the fight's doors tell the body,
+        # and a character pushes its own panel.
+        ("typeclasses/characters.py", "Character.at_fight_changed", "push_soon"): 1,
         ("world/weather.py", "broadcast_weather_change", "push_online"): 1,
         # W4.2b: after placements by assignment (no hook runs)
         ("commands/crafting_commands.py", "_complete_craft", "push_soon"): 1,
@@ -1042,8 +1120,10 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/clothing.py", "ClothingWithBuffs.remove", "push_room_soon"): 1,
         # Healing HL-T9: First Aid's rule, `mend`'s one caller, after a won row;
         # from HL-T12a `_mend`, which First Aid and surgery share, once per
-        # won row or won operation.
-        ("world/treatment.py", "_mend", "push"): 1,
+        # won row or won operation. Character Panel CL-T1 (CLD9 (2)): each
+        # rule, after its last write; `_mend` pushes nothing (RELAYS).
+        ("world/treatment.py", "first_aid", "push"): 1,
+        ("world/treatment.py", "surgery", "push"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the
@@ -1117,6 +1197,15 @@ class TestPushCensus(EvenniaTest):
     # (DRD10 (2)). `note_source` is no door -- the panel shows no source -- so
     # its write is NOT_PANEL; the three removals stand in doors and go under
     # those doors' callers, as `wound_tended`'s do.
+    # Character Panel CL-T1 (CLD9 (1)): what HL-T7 and HL-T12a say above of
+    # `stop_clock`, `restore_use`, `mark_tended` and `cure_maimed` is untrue
+    # from CL: `char` gains `locations`, whose `bleeding`, `state` and
+    # `tended` show the clocks, the states and the mark. The four are doors
+    # from CL-T1, their seven writes in DOOR_WRITES under the rule that calls
+    # them, and no door's write may stand in NOT_PANEL. `_mend`, `mend`'s one
+    # caller, pushes nothing, because First Aid writes the mark after it
+    # (OQ-CL2): it stands in RELAYS, which hands the push to its callers.
+    # `_come_to` and `note_source` stay NOT_PANEL: the snapshot shows neither.
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                         "wound_tended", "wound_source")
     DOOR_WRITES = {
@@ -1174,6 +1263,31 @@ class TestPushCensus(EvenniaTest):
             ("world/treatment.py", "_mend", "char"),
         ("world/wounds.py", "restore_at_respawn", "char.attributes.remove('wound_source')"):
             ("typeclasses/characters.py", "Character.at_character_death", "char"),
+        # Character Panel CL-T1 (CLD9 (1)): out of NOT_PANEL, under the rules.
+        ("world/wounds.py", "stop_clock", "char.db.wound_clocks"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "stop_clock", "char.attributes.remove('wound_clocks')"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "restore_use", "char.db.wound_states"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "restore_use", "char.attributes.remove('wound_states')"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "mark_tended", "char.db.wound_tended"):
+            ("world/treatment.py", "first_aid", "char"),
+        ("world/wounds.py", "cure_maimed", "char.db.wound_states"):
+            ("world/treatment.py", "surgery", "char"),
+        ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"):
+            ("world/treatment.py", "surgery", "char"),
+    }
+
+    # Character Panel CL-T1 (OQ-CL2): a door's caller that pushes nothing and
+    # leaves the push to the callers named here, each of which must push the
+    # domain its door's writes name. The census reads no order; that the push
+    # follows the last write is held by the rules' own tests
+    # (tests/test_treatment.py, tests/test_surgery.py, TestThePushFollowsTheLastWrite).
+    RELAYS = {
+        ("world/treatment.py", "_mend"): {("world/treatment.py", "first_aid"),
+                                          ("world/treatment.py", "surgery")},
     }
 
     # Healing HL-T8: the one thing the wound module keeps in `ndb`, the
@@ -1192,16 +1306,6 @@ class TestPushCensus(EvenniaTest):
         ("world/chargen.py", "apply_allocation", "skill.current"),
         ("world/professions.py", "grant_profession", "skill.current"),
         ("world/wounds.py", "_come_to", "char.attributes.remove('wound_unconscious')"),
-        ("world/wounds.py", "stop_clock", "char.db.wound_clocks"),
-        ("world/wounds.py", "stop_clock", "char.attributes.remove('wound_clocks')"),
-        # Healing HL-T7: a limb's use and the mark show nothing in the snapshot.
-        ("world/wounds.py", "restore_use", "char.db.wound_states"),
-        ("world/wounds.py", "restore_use", "char.attributes.remove('wound_states')"),
-        ("world/wounds.py", "mark_tended", "char.db.wound_tended"),
-        # Healing HL-T12a: surgery's door takes a state, as `restore_use`
-        # does; the snapshot shows the damage and not the state.
-        ("world/wounds.py", "cure_maimed", "char.db.wound_states"),
-        ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"),
         # Dangerous Rooms DR-T4: the source, written by the door's caller.
         ("world/wounds.py", "note_source", "char.db.wound_source"),
     }
@@ -1213,6 +1317,7 @@ class TestPushCensus(EvenniaTest):
         self.locations = set()
         self.pushes = {}
         self.door_calls = {}
+        self.relay_calls = {}
         self.ndb_notes = set()
         for rel, tree in _production_trees():
             imported = {
@@ -1237,6 +1342,10 @@ class TestPushCensus(EvenniaTest):
                         if door:
                             key = (door, rel, qual)
                             self.door_calls[key] = self.door_calls.get(key, 0) + 1
+                        if (isinstance(node.func, ast.Name)
+                                and (rel, node.func.id) in self.RELAYS):
+                            key = (rel, node.func.id, rel, qual)
+                            self.relay_calls[key] = self.relay_calls.get(key, 0) + 1
                         if self._removes_wound_attribute(node):
                             self.writes.add((rel, qual, ast.unparse(node)))
                     targets = []
@@ -1257,7 +1366,9 @@ class TestPushCensus(EvenniaTest):
                                 "location", "db_location"):
                             self.locations.add((rel, qual, ast.unparse(target)))
 
-    DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend")
+    DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend",
+             # Character Panel CL-T1 (CLD9 (1))
+             "stop_clock", "restore_use", "mark_tended", "cure_maimed")
 
     @classmethod
     def _door_called(cls, call, imported):
@@ -1326,11 +1437,39 @@ class TestPushCensus(EvenniaTest):
             "A new caller of a wound door: it must push, or go through the one that does (WN-T4).",
         )
         for (_rel, _door, _t), (caller_rel, caller_qual, domain) in self.DOOR_WRITES.items():
-            with self.subTest(site=f"{caller_rel}::{caller_qual}"):
-                named = set()
-                for call in self.pushes.get((caller_rel, caller_qual), []):
-                    named |= _domains(call)
-                self.assertIn(domain, named)
+            # A relay pushes nothing; its callers push for it (CL-T1).
+            pushers = self.RELAYS.get((caller_rel, caller_qual), {(caller_rel, caller_qual)})
+            for rel, qual in sorted(pushers):
+                with self.subTest(site=f"{rel}::{qual}"):
+                    named = set()
+                    for call in self.pushes.get((rel, qual), []):
+                        named |= _domains(call)
+                    self.assertIn(domain, named)
+
+    def test_every_relay_has_its_named_callers_and_pushes_nothing(self):
+        # Character Panel CL-T1 (OQ-CL2): a new caller of `_mend` would mend
+        # with no push of its own unless it is named here and pushes; a push
+        # put back in `_mend` would send `char` before First Aid's mark.
+        self.assertEqual(
+            self.relay_calls,
+            {(rel, qual, caller_rel, caller_qual): 1
+             for (rel, qual), callers in self.RELAYS.items()
+             for caller_rel, caller_qual in callers},
+            "A relay is called once by each caller RELAYS names, and by no other.")
+        callers_of_doors = {(rel, qual) for rel, qual, _d in self.DOOR_WRITES.values()}
+        for relay in self.RELAYS:
+            with self.subTest(relay="::".join(relay)):
+                self.assertIn(relay, callers_of_doors)
+                self.assertEqual(self.pushes.get(relay), [])
+
+    def test_no_door_write_stands_in_not_panel(self):
+        # Character Panel CL-T1 (CLD9 (1)): a door's write is under the
+        # caller that pushes; one left in NOT_PANEL as well would be counted
+        # twice, and one left there alone would be a write the panel shows
+        # with no push owed.
+        self.assertEqual(
+            {w for w in self.NOT_PANEL if w[0] == "world/wounds.py" and w[1] in self.DOORS},
+            set())
 
     def _named(self, rel, qual):
         named = set()

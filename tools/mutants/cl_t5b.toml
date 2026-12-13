@@ -1,0 +1,30 @@
+# CL-T5b -- the key and the figure's alt (Character Panel decomposition §7;
+# CLD2). The second half of CL-T5, split at its STOPP 0 (Adam, 2026-12-12);
+# CL-T5a's mutants stand in tools/mutants/cl_t5.toml.
+#
+# A spec for tools/mutate.py. CLM23 (the alt without the wounds) is in
+# web/static/polishedworld/js/pw_char.js and is killed in Node; it stands in
+# tools/mutants/cl_t5b_node.toml and is run by hand.
+#
+# Predicted fail count, in Python tests, worked through before the run
+# (lesson 497):
+#   CLM26 1 -- the key's Serious and Major items exchanged, each keeping
+#          its swatch and its word: test_key_names_the_levels_in_their_order.
+#          test_key_says_the_guides_words and test_alt_says_the_keys_words
+#          read the items by level, not by place, and stay green.
+# Baseline: tests.test_webclient_template, green.
+# Run (2026-12-12, sandbox, --parallel 2): baseline 102 OK; CLM26 killed,
+# 1 fail, its `expect` alone.
+
+modules = ["tests.test_webclient_template"]
+
+[[mutant]]
+id = "CLM26"
+file = "web/templates/webclient/webclient.html"
+old = '''      <li><span class="pw-key-swatch" data-level="serious" aria-hidden="true"></span> Serious Wound</li>
+      <li><span class="pw-key-swatch" data-level="major" aria-hidden="true"></span> Major Wound</li>
+'''
+new = '''      <li><span class="pw-key-swatch" data-level="major" aria-hidden="true"></span> Major Wound</li>
+      <li><span class="pw-key-swatch" data-level="serious" aria-hidden="true"></span> Serious Wound</li>
+'''
+expect = "test_key_names_the_levels_in_their_order"

@@ -56,7 +56,7 @@ from evennia.utils import logger
 from evennia.utils.ansi import strip_ansi, strip_mxp
 from evennia.utils.utils import delay, inherits_from
 
-from world import encumbrance, gametime_utils, room_text, weather, wounds
+from world import encumbrance, gametime_utils, hero_points, room_text, weather, wounds
 
 DOMAINS = ("char", "survival", "world", "room")
 
@@ -126,8 +126,27 @@ def char_snapshot(char):
     as its word. The encumbrance numbers
     are read once each and the band is computed from those reads, as the
     `inventory` command does, so the three can never disagree.
+
+    `locations` is `wounds.locations_of` as it is, read once: seven entries
+    in the body's order, or [] for a body that cannot be read, where
+    `health` is None (CLD3; Character Panel CL-T3, STOPP 0 A). `health` is
+    not built from it (CLD8). Every write that changes an entry is a door
+    whose caller pushes `char` (CLD9; CL-T1).
+
+    `hero_points` is `{"current", "max"}` from `hero_points.points` and
+    `hero_points.CAP` (CLD4; CL-T7): `points` reads START when nothing is
+    stored and a stored 0 as 0. A point lands in the survival tick, which
+    pushes `char` then; a point is spent in `wounds.damage`, whose caller
+    `apply_health_damage` pushes `char` for the blow.
+
+    `combat_actions` is None outside a fight and `{"max": n}` in one, `n`
+    the pool's size with a second hand's one more (CLD5; CL-T8): the number
+    left at this moment is not sent (OQ-CL1). The fight pushes `char` at
+    each door where its answer changes, through the body's
+    `at_fight_changed`.
     """
     health = wounds.health_shown(char)
+    locations = wounds.locations_of(char)
     carried = encumbrance.carried_enc(char)
     limit = encumbrance.enc_limit(char)
     return {
@@ -141,7 +160,23 @@ def char_snapshot(char):
             "band": encumbrance.band(carried, limit),
         },
         "inventory": inventory_lists(char),
+        "locations": locations,
+        "hero_points": {"current": hero_points.points(char), "max": hero_points.CAP},
+        "combat_actions": combat_actions(char),
     }
+
+
+def combat_actions(char):
+    """
+    The pool's size while a fight holds `char` (`melee.fight_holds`), else
+    None (CLD5 (1), (2); CL-T8): `melee.pool_size`, a shield's one more
+    within it, and never `actions_left`.
+    """
+    # At the call, as `weather` imports this module: `world.melee` reaches
+    # this one as it loads (`creature_wounds` -> `healing` -> `client_state`).
+    from world import melee
+
+    return {"max": melee.pool_size(char)} if melee.fight_holds(char) else None
 
 
 def survival_snapshot(char):

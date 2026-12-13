@@ -57,13 +57,84 @@ leaves one tab in the Tab sequence. Each tab's unread mark starts hidden
 <aside id="pw-panel-left" aria-label="Character and survival" tabindex="-1">
   <section id="pw-char" aria-labelledby="pw-char-name">
     <h2 id="pw-char-name" class="pw-char-name">Character</h2>
-    <img id="pw-char-figure" class="pw-figure" src="{% static 'polishedworld/characters/body/body_base.png' %}" width="128" height="256" alt="Character">
+    <div class="pw-figure-box">
+      <img id="pw-char-figure" class="pw-figure" src="{% static 'polishedworld/characters/body/body_base.png' %}" width="128" height="256" alt="Character">
+      <div id="pw-char-zones" class="pw-zones" aria-hidden="true" hidden>
+        <span id="pw-char-zone-head" class="pw-zone"></span>
+        <span id="pw-char-zone-chest" class="pw-zone"></span>
+        <span id="pw-char-zone-abdomen" class="pw-zone"></span>
+        <span id="pw-char-zone-right_arm" class="pw-zone"></span>
+        <span id="pw-char-zone-left_arm" class="pw-zone"></span>
+        <span id="pw-char-zone-right_leg" class="pw-zone"></span>
+        <span id="pw-char-zone-left_leg" class="pw-zone"></span>
+      </div>
+    </div>
+    <table id="pw-char-locations" class="pw-locations" hidden>
+      <caption>Hit locations</caption>
+      <tr id="pw-char-loc-0">
+        <th id="pw-char-loc-0-name" scope="row"></th>
+        <td id="pw-char-loc-0-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-0-word" class="pw-loc-word"></td>
+      </tr>
+      <tr id="pw-char-loc-1">
+        <th id="pw-char-loc-1-name" scope="row"></th>
+        <td id="pw-char-loc-1-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-1-word" class="pw-loc-word"></td>
+      </tr>
+      <tr id="pw-char-loc-2">
+        <th id="pw-char-loc-2-name" scope="row"></th>
+        <td id="pw-char-loc-2-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-2-word" class="pw-loc-word"></td>
+      </tr>
+      <tr id="pw-char-loc-3">
+        <th id="pw-char-loc-3-name" scope="row"></th>
+        <td id="pw-char-loc-3-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-3-word" class="pw-loc-word"></td>
+      </tr>
+      <tr id="pw-char-loc-4">
+        <th id="pw-char-loc-4-name" scope="row"></th>
+        <td id="pw-char-loc-4-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-4-word" class="pw-loc-word"></td>
+      </tr>
+      <tr id="pw-char-loc-5">
+        <th id="pw-char-loc-5-name" scope="row"></th>
+        <td id="pw-char-loc-5-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-5-word" class="pw-loc-word"></td>
+      </tr>
+      <tr id="pw-char-loc-6">
+        <th id="pw-char-loc-6-name" scope="row"></th>
+        <td id="pw-char-loc-6-numbers" class="pw-loc-numbers"></td>
+        <td id="pw-char-loc-6-word" class="pw-loc-word"></td>
+      </tr>
+    </table>
+    <ul id="pw-char-key" class="pw-key" hidden>
+      <li><span class="pw-key-swatch" data-level="intact" aria-hidden="true"></span> Intact</li>
+      <li><span class="pw-key-swatch" data-level="minor" aria-hidden="true"></span> Minor Wound</li>
+      <li><span class="pw-key-swatch" data-level="serious" aria-hidden="true"></span> Serious Wound</li>
+      <li><span class="pw-key-swatch" data-level="major" aria-hidden="true"></span> Major Wound</li>
+    </ul>
+    <div id="pw-char-states" class="pw-states" hidden>
+      <span id="pw-char-states-label" class="pw-states-label">Active states</span>
+      <ul id="pw-char-states-list" class="pw-states-list" aria-labelledby="pw-char-states-label"></ul>
+    </div>
     <p id="pw-char-health" class="pw-gauge" hidden>
       <span class="pw-gauge-label">Health</span>
       <span class="pw-gauge-value"><span id="pw-char-health-numbers" class="pw-gauge-numbers"></span> <span id="pw-char-health-desc" class="pw-gauge-desc"></span></span>
       <span class="pw-bar" aria-hidden="true"><span id="pw-char-health-bar" class="pw-bar-fill"></span></span>
     </p>
     <p id="pw-char-enc" class="pw-enc"></p>
+    <div id="pw-char-combat" class="pw-combat" hidden>
+      <p id="pw-char-ca" class="pw-resource" hidden>
+        <span class="pw-resource-label">Combat Actions</span>
+        <span id="pw-char-ca-numbers" class="pw-resource-numbers"></span>
+        <span id="pw-char-ca-squares" class="pw-squares" aria-hidden="true"></span>
+      </p>
+      <p id="pw-char-hero" class="pw-resource" hidden>
+        <span class="pw-resource-label">Hero Points</span>
+        <span id="pw-char-hero-numbers" class="pw-resource-numbers"></span>
+        <span id="pw-char-hero-squares" class="pw-squares" aria-hidden="true"><span class="pw-square"></span><span class="pw-square"></span><span class="pw-square"></span><span class="pw-square"></span></span>
+      </p>
+    </div>
   </section>
   <section id="pw-survival" aria-labelledby="pw-survival-title">
     <h2 id="pw-survival-title" class="pw-survival-title">Survival</h2>

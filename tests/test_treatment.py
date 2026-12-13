@@ -1,7 +1,8 @@
 """
 First Aid's rule. Healing, Task HL-T9 (docs/PolishedWorld_Healing_Decomposition.md
 §10; Combat Design §4.4, HL1, HL5, HL6, HL7, HL8 (1, 5); *Legend* core
-pp. 50-51), and Close Combat, Task ML-T1 (ML7).
+pp. 50-51), Close Combat, Task ML-T1 (ML7), and Character Panel, Task CL-T1
+(docs/PolishedWorld_Character_Panel_Decomposition.md, CLD9).
 
 The fixture is tests/test_wound_clocks.py's `_Clock`: char1 (the patient)
 and char2 are CON 10, SIZ 10, POW 11 -- head 4, chest 6, abdomen 5, arms 3,
@@ -53,6 +54,11 @@ WHAT EACH CLASS PUTS PRESSURE ON
 - `TestWhatTeachesAndPushes` (HL6): a won test teaches with its own check,
   `first_aid` by name; a lost, a fumbled and a refused one teach nothing
   (HLM37); a won row pushes `char` once, a lost one nothing.
+- `TestThePushFollowsTheLastWrite` (Character Panel CL-T1, CLD9 (2)): the
+  one push, to the patient, reads what the row wrote -- the mark with the
+  points, the clock stopped, the limb's use, the waking (red against the
+  push in `_mend`, before the mark: CLM1, CLM4); a lost test pushes nothing
+  and a fumble only the writer's push, after its own writes.
 
 HOW TO RUN
 ----------
@@ -500,3 +506,74 @@ class TestWhatTeachesAndPushes(_Treat):
         self.push.assert_not_called()
         self.aid("left_leg", WIN)
         self.push.assert_called_once_with(self.char1, "char")
+
+
+class TestThePushFollowsTheLastWrite(_Treat):
+    """
+    Character Panel CL-T1 (CLD9 (2), OQ-CL2): `char` is pushed after the
+    rule's last write, so the snapshot built at the push shows the mark, the
+    stopped clock and the limb's use with the points.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.seen = []
+
+        def read(char, *domains):
+            self.seen.append({
+                "char": char,
+                "domains": domains,
+                "marks": set(wounds.tended_of(char)),
+                "damage": wounds.damage_of(char),
+                "states": wounds.states_of(char),
+                "clocks": self.clocks(char),
+                "out": wounds.unconscious(char),
+            })
+
+        self.push.side_effect = read
+
+    def only_push(self):
+        """The one push the rule made: to the patient, of `char` alone."""
+        (seen,) = self.seen
+        self.assertIs(seen["char"], self.char1)
+        self.assertEqual(seen["domains"], ("char",))
+        return seen
+
+    def test_a_won_injured_row_pushes_after_the_mark(self):
+        self.hurt(left_leg=3)
+        self.aid("left_leg", WIN, die=2)
+        seen = self.only_push()
+        self.assertEqual(seen["damage"], {"left_leg": 1})
+        self.assertEqual(seen["marks"], {"left_leg"})
+
+    def test_a_won_major_row_pushes_after_the_clock_and_the_mark(self):
+        self.blow(6, "left_arm")
+        self.seen.clear()            # the writer's push
+        self.aid("left_arm", WIN)
+        seen = self.only_push()
+        self.assertIsNone(seen["clocks"])
+        self.assertEqual(seen["marks"], {"left_arm"})
+
+    def test_a_won_serious_row_pushes_after_the_use_and_the_mark(self):
+        self.hurt(left_arm=4)
+        self.char1.db.wound_states = {"left_arm": wounds.DISABLED}
+        self.aid("left_arm", WIN)
+        seen = self.only_push()
+        self.assertEqual(seen["states"], {})
+        self.assertEqual(seen["damage"], {"left_arm": 3})
+        self.assertEqual(seen["marks"], {"left_arm"})
+
+    def test_a_won_unconsciousness_row_pushes_after_the_waking(self):
+        self.hurt(head=4)
+        wounds.knock_out(self.char1, "head", 4)
+        self.aid(None, WIN)
+        self.assertFalse(self.only_push()["out"])
+
+    def test_a_lost_test_pushes_nothing_and_a_fumble_only_the_writers(self):
+        self.hurt(left_leg=3)
+        self.aid("left_leg", LOSE)
+        self.assertEqual(self.seen, [])
+        self.aid("left_leg", FUMBLE)
+        seen = self.only_push()      # the writer's, after its own writes
+        self.assertEqual(seen["damage"], {"left_leg": 3 + treatment.FUMBLE_DAMAGE})
+        self.assertEqual(seen["marks"], set())

@@ -92,6 +92,8 @@ def _deplete_character(char):
     Hero Points are earned beside it from the same span (Hero Points HE4):
     after the conditions, so a tick that ended in a death and a respawn is
     still counted -- death touches neither the points nor the counter (HE5).
+    A tick that lands a point pushes `char` as well, and only such a tick
+    (Character Panel CLD4 (4)).
     """
     elapsed = _tick_game_seconds(char)
     apply_thermal_stress(char)
@@ -120,14 +122,18 @@ def _deplete_character(char):
     if healing.accrue(char, elapsed):
         char.msg(healing.HEALED)
     # Hero Points (HE4): the same span through their own door, and one line
-    # when a point lands. Nothing to push yet -- no snapshot shows them
-    # (HE7); CL, which puts them in the panel, adds `char` to the push below.
-    if hero_points.accrue(char, elapsed):
+    # when a point lands.
+    landed = hero_points.accrue(char, elapsed)
+    if landed:
         char.msg(hero_points.EARNED)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).
     client_state.push(char, "survival", "world")
+    # Character Panel CLD4 (4): the panel shows the points, so a tick that
+    # lands one pushes `char`, after the write; every other tick does not.
+    if landed:
+        client_state.push(char, "char")
 
 
 def _resting(char):

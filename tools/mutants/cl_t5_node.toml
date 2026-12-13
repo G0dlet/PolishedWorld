@@ -1,0 +1,59 @@
+# CL-T5a -- the figure's zones by wound level: the script's mutant
+# (Character Panel decomposition §7; CLD2). The stylesheet's mutants stand
+# in tools/mutants/cl_t5.toml and are run by tools/mutate.py.
+#
+# Not a spec for tools/mutate.py: CLM24 is in
+# web/static/polishedworld/js/pw_char.js and is killed in Node, which
+# `evennia test` never runs (Testing Reference §22.1). Run by hand, as at
+# CL-T4 (tools/mutants/cl_t4.toml): the file's `old` must occur exactly
+# once; replace it with `new`; run
+#     node --test tests/js/test_pw_char.js
+# from the repository root; read the failing `it` names; restore the file
+# from a copy and check its sha256. `modules` names the Node file, so
+# mutate.py, if pointed here, stops at its baseline.
+#
+# Predicted fail count, in Node tests (`it`s), worked through before the run
+# (lesson 497):
+#   CLM24 6 -- a zone keeps its last level when the next snapshot has it
+#          intact: the writer clears nothing and skips an intact entry.
+#          Every zones-writer test that expects an intact zone or an
+#          untinted one fails: each zone's level (head), by key (head),
+#          wounded then intact, hidden and untinted (the old levels stay),
+#          no entry (the right leg), the unknown key (head). charView's two
+#          zones tests stay green: the view still carries intact.
+# Baseline: node --test tests/js/test_pw_char.js, 33 of 33.
+# Run (2026-12-12, sandbox, Node 22): CLM24 6, as predicted, the failing set
+# the `expect` list; the file's sha256 matched its copy afterwards.
+
+modules = ["tests/js/test_pw_char.js"]
+
+[[mutant]]
+id = "CLM24"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        box.hidden = zones === null;
+        for (var i = 0; i < box.children.length; i++) {
+            box.children[i].removeAttribute("data-level");
+        }
+        if (zones === null) {
+            return;
+        }
+        zones.forEach(function (z) {
+            var el = byId("pw-char-zone-" + z.key);
+            if (el !== null) {
+'''
+new = '''        box.hidden = zones === null;
+        if (zones === null) {
+            return;
+        }
+        zones.forEach(function (z) {
+            var el = byId("pw-char-zone-" + z.key);
+            if (el !== null && z.level !== "intact") {
+'''
+expect = [
+    "writes each zone's level on the zone its key names",
+    "finds a zone by its key, not by its place in the list",
+    "turns a wounded zone intact when the next snapshot has it intact",
+    "hides the zones without locations, untinted, and shows them again",
+    "leaves a zone untinted that the snapshot has no entry for",
+    "skips a key the page has no zone for",
+]

@@ -1,0 +1,154 @@
+# CL-T8 -- Combat Actions on the server (Character Panel decomposition §8;
+# CLD5). Server only: the client's row is CL-T9's.
+# Run: python3 tools/mutate.py tools/mutants/cl_t8.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   CLM38 3 -- the target not counted (`fight_holds` reads the intent alone):
+#          a target with no intent; an aim's target once told; char1 as the
+#          rabbit's target, whose field is read after the push. The pushes
+#          are the doors' and do not change; the fields that read None stay
+#          None.
+#   CLM39 1 -- the size without the shield (`combat_actions_max`): the
+#          shield's test alone; no other fixture holds a second hand, so the
+#          two numbers agree everywhere else, Exhausted included.
+#   CLM40 1 -- `actions_left` sent for the size: the drained pool alone.
+#          `begin` spends nothing, so every other read is a full pool.
+#   CLM41 2 -- no push at the end (`_over` tells nobody): the target gone
+#          and the kill. `stop` ends through `on_interrupt` and still pushes.
+#   CLM42 1 -- a push at every beat: the three beats that change nothing.
+#          The kill ends in `_over` before the line; the gone target ends
+#          before the blow.
+#   CLM43 2 -- the push to the attacker alone, at `begin`: char1 on char2,
+#          and the rabbit on char1, where the attacker's own hook is a
+#          creature's and nothing is sent. char1 on the rabbit sends char1,
+#          as before.
+#   CLM44 2 -- the field kept after the target has left: `_over` tells the
+#          attacker and not its target, so the target that walked out (and
+#          the killed one) hears nothing.
+#   CLM45 3 -- a creature pushed: the rabbit attacking, the rabbit attacked,
+#          and the turn from char2 to the rabbit.
+# Run (2026-12-12): CLM38 3, CLM39 1, CLM40 1, CLM41 2, CLM42 1, CLM43 2,
+# CLM44 2 as predicted; CLM45 4, not 3 -- the turn from the rabbit to char2
+# tells the rabbit too, as the old target, and the prediction read only the
+# new one. Baseline 30 OK.
+
+modules = [
+    "tests.test_melee_panel",
+    "tests.test_client_state.TestCharSnapshot",
+]
+
+[[mutant]]
+id = "CLM38"
+file = "world/melee.py"
+old = '''    if intent_of(body) is not None:
+        return True
+    return any(intent_of(attacker).told for attacker in attackers_of(body))
+'''
+new = '''    return intent_of(body) is not None
+'''
+expect = [
+    "test_a_target_with_no_intent_is_in_a_fight",
+    "test_an_aims_target_is_in_a_fight_once_told",
+    "test_a_creature_attacking_is_not_pushed",
+]
+
+[[mutant]]
+id = "CLM39"
+file = "world/client_state.py"
+old = '''    return {"max": melee.pool_size(char)} if melee.fight_holds(char) else None
+'''
+new = '''    return {"max": char.combat_actions_max()} if melee.fight_holds(char) else None
+'''
+expect = "test_a_shield_gives_one_more"
+
+[[mutant]]
+id = "CLM40"
+file = "world/client_state.py"
+old = '''    return {"max": melee.pool_size(char)} if melee.fight_holds(char) else None
+'''
+new = '''    return {"max": melee.actions_left(char)} if melee.fight_holds(char) else None
+'''
+expect = "test_the_size_and_not_what_is_left"
+
+[[mutant]]
+id = "CLM41"
+file = "world/melee.py"
+old = '''        logger.log_trace(f"melee: the end of a fight was not told to {char.dbref}")
+    _changed(char, intent.target if intent is not None else None)
+'''
+new = '''        logger.log_trace(f"melee: the end of a fight was not told to {char.dbref}")
+'''
+expect = [
+    "test_the_end_when_the_target_has_left_pushes_both",
+    "test_the_end_by_a_kill_pushes_both",
+]
+
+[[mutant]]
+id = "CLM42"
+file = "world/melee.py"
+old = '''    seconds = beat_seconds(char)
+    if seconds is None:
+        _over(char, marker)
+        return
+    delay(seconds, _beat, char, marker)
+'''
+new = '''    seconds = beat_seconds(char)
+    if seconds is None:
+        _over(char, marker)
+        return
+    _changed(char, target)
+    delay(seconds, _beat, char, marker)
+'''
+expect = "test_a_beat_that_changes_nothing_pushes_nothing"
+
+[[mutant]]
+id = "CLM43"
+file = "world/melee.py"
+old = '''        _changed(attacker, target)
+        target.at_attacked(attacker)
+    return marker
+'''
+new = '''        _changed(attacker)
+        target.at_attacked(attacker)
+    return marker
+'''
+expect = [
+    "test_begin_pushes_the_attacker_and_the_target",
+    "test_a_creature_attacking_is_not_pushed",
+]
+
+[[mutant]]
+id = "CLM44"
+file = "world/melee.py"
+old = '''    _changed(char, intent.target if intent is not None else None)
+
+
+def _end('''
+new = '''    _changed(char)
+
+
+def _end('''
+expect = [
+    "test_the_end_when_the_target_has_left_pushes_both",
+    "test_the_end_by_a_kill_pushes_both",
+]
+
+[[mutant]]
+id = "CLM45"
+file = "typeclasses/creatures.py"
+old = '''        `Character` carries the same hook, and pushes by it.
+        """
+        return None
+'''
+new = '''        `Character` carries the same hook, and pushes by it.
+        """
+        from world import client_state
+        client_state.push_soon(self, "char")
+'''
+expect = [
+    "test_a_creature_attacking_is_not_pushed",
+    "test_a_creature_attacked_is_not_pushed",
+    "test_a_turn_pushes_the_old_target_and_the_new",
+    "test_a_turn_to_a_character_pushes_it",
+]

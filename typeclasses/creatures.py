@@ -398,6 +398,13 @@ class Creature(ObjectParent, DefaultObject):
         """
         creature_turn.look_about_soon(self.location)
 
+    def at_fight_changed(self):
+        """
+        Nothing: a creature has no panel (Character Panel CLD5; CL-T8).
+        `Character` carries the same hook, and pushes by it.
+        """
+        return None
+
     def may_be_surprised(self):
         """
         Whether HB3's surprise is read for this body: no (DR9 (3); DR-T13).

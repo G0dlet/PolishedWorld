@@ -24,6 +24,9 @@ CE9 gave them `apply_health_damage`:
     athletics_value()     -> Athletics %, or None: no *Knockback* (DR-T21)
     size_value()          -> SIZ, read for *Knockback* (DR-T21)
     note_fought()         -> the stamp (ML13); nothing on a creature
+    at_fight_changed()    -> `fight_holds` may answer otherwise: a
+                             character pushes its panel, a creature does
+                             nothing (Character Panel CLD5; CL-T8)
     attempt_skill_improvement(skill_key, outcome, meaningful=True)
                           -> the improvement's gate; None on a creature
     rolls_fumble_table()  -> True: a fumble rolls a table (ML9; DR8 (4))
@@ -2771,6 +2774,56 @@ def attackers_of(target):
     return found
 
 
+def fight_holds(body):
+    """
+    Whether a fight holds `body` now, as its panel shows it (Character Panel
+    CLD5 (2); CL-T8): it has an intent, or it is the target of one that has
+    told it -- an aim's target is not told (PJD7 (3); CL-T8's STOPP 0, val 2),
+    so the panel does not say what the text keeps back. Only reads.
+
+    Args:
+        body (Object): a character or a creature.
+
+    Returns:
+        bool
+    """
+    if intent_of(body) is not None:
+        return True
+    return any(intent_of(attacker).told for attacker in attackers_of(body))
+
+
+def _changed(*bodies):
+    """
+    Tell each body that `fight_holds` may answer otherwise now (CLD5 (3);
+    CL-T8's STOPP 0, val 1): `at_fight_changed()`, which a character answers
+    with a push of its panel and a creature with nothing, so this module
+    never asks which it holds. None and a deleted body are skipped; one that
+    raises is logged, and the fight goes on.
+    """
+    for body in bodies:
+        if body is None or not body.pk:
+            continue
+        try:
+            body.at_fight_changed()
+        except Exception:
+            logger.log_trace(f"melee: a change of the fight was not told to {body.dbref}")
+
+
+def fight_left(body):
+    """
+    A body that may no longer hold the slot -- a character logged out --
+    has left its fight without a word (CL-T8's STOPP 0, val 3): `attackers_of`
+    stops counting it at once, while the slot is cleared only at the next
+    beat, in silence. Its target is told. Writes nothing.
+
+    Args:
+        body (Object): the body that has gone.
+    """
+    intent = intent_of(body)
+    if intent is not None:
+        _changed(intent.target)
+
+
 def _may_strike_free(attacker, target):
     """
     What the beat asks before a blow, asked of one attacker before a free
@@ -3108,10 +3161,22 @@ def _may_attack(body):
 
 
 def _announce_stopping(char):
-    """The room's half of a fight's end: `on_interrupt` for "attack"."""
+    """The room's half of a fight's end, at `_end` and when interrupted."""
     if char.location:
         char.location.msg_contents(STOPPED, from_obj=char, exclude=char,
                                    mapping={"attacker": names.InSentence(char)})
+
+
+def _interrupted(char):
+    """
+    `on_interrupt` for "attack": the room's line, then the two bodies told
+    (CLD5 (3); CL-T8). The slot is already empty, so `intent_of` answers
+    None; the intent is read as it lies, and it is this fight's, written by
+    `begin` right after `start`.
+    """
+    _announce_stopping(char)
+    intent = getattr(char.ndb, _INTENT, None)
+    _changed(char, intent.target if intent is not None else None)
 
 
 def begin(attacker, target, leap=False, how=HOW_BLOW, aim=False):
@@ -3146,7 +3211,9 @@ def begin(attacker, target, leap=False, how=HOW_BLOW, aim=False):
     Last, the target's body is told that an attack on it has begun,
     `at_attacked` (DR9; Dangerous Rooms DRD3, DR-T13): a character does
     nothing, a creature with no temper flees. This module never imports
-    the creature's turn; the body does.
+    the creature's turn; the body does. Before it, the attacker and a target
+    that is told hear that `fight_holds` may answer otherwise (CLD5 (3);
+    CL-T8); an aim's target is not told.
     """
     if how not in DOOR_HOWS:
         raise ValueError(f"begin: not an act: {how!r}")
@@ -3157,7 +3224,7 @@ def begin(attacker, target, leap=False, how=HOW_BLOW, aim=False):
         return None
     marker = timed_actions.start(
         attacker, _KEY, wait, _beat,
-        label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_announce_stopping)
+        label=_LABEL, interrupt_msg=BROKEN_OFF, on_interrupt=_interrupted)
     if marker is None:
         return None
     setattr(attacker.ndb, _INTENT,
@@ -3168,7 +3235,10 @@ def begin(attacker, target, leap=False, how=HOW_BLOW, aim=False):
             AIM_BEGUN if aim else BEGUN, from_obj=attacker,
             mapping={"attacker": names.InSentence(attacker),
                      "target": names.InSentence(target)})
-    if not aim:
+    if aim:
+        _changed(attacker)
+    else:
+        _changed(attacker, target)
         target.at_attacked(attacker)
     return marker
 
@@ -3181,7 +3251,8 @@ def turn_to(attacker, target):
     next blow falls at its time, on `target`, with no new Initiative. The new
     target is told, as `begin` tells it (`at_attacked`; DR9, DR-T13): an
     attack on it has begun. An aim is at its target, so a turn ends it and
-    empties its count (`_drop_aim`; PJ-T20a).
+    empties its count (`_drop_aim`; PJ-T20a). The old target and the new
+    hear that `fight_holds` may answer otherwise (CLD5 (3); CL-T8).
 
     Args:
         attacker (Object): a character whose fight runs (`intent_of`).
@@ -3209,6 +3280,7 @@ def turn_to(attacker, target):
             room.msg_contents(
                 BEGUN, from_obj=attacker, mapping={"attacker": names.InSentence(attacker),
                                                    "target": names.InSentence(target)})
+    _changed(old, target)
     target.at_attacked(attacker)
     return True
 
@@ -3332,6 +3404,7 @@ def _tell(char, intent, target, room, result=None):
         return
     intent.told = True
     if not _killed(result) and target.pk and target.location == room:
+        _changed(target)          # now `fight_holds` counts it (CL-T8)
         target.at_attacked(char)
 
 
@@ -3553,13 +3626,17 @@ def _over(char, marker):
     """
     The fight is over (DRD3, MLD8): the slot cleared first, then the body
     told -- a character answers nothing, a creature looks about (DR3's
-    fourth event). Every end of `_beat` comes through here.
+    fourth event). Every end of `_beat` comes through here. Then the body
+    and its target hear that `fight_holds` may answer otherwise (CLD5 (3);
+    CL-T8): the intent is read before the slot is cleared.
     """
+    intent = intent_of(char)
     timed_actions.claim(char, marker)
     try:
         char.at_fight_ended()
     except Exception:
         logger.log_trace(f"melee: the end of a fight was not told to {char.dbref}")
+    _changed(char, intent.target if intent is not None else None)
 
 
 def _end(char, marker, line=None):

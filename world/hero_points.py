@@ -42,9 +42,9 @@ GAME_SECONDS_PER_POINT = 24 * 3600
 
 # Sent by the survival tick when at least one point lands (HE7 b; OQ-HE2,
 # chosen at HE-T2's STOPP 0). No number in it (Tone Guide §7) and no count,
-# since a span can land two: `hero` shows the number. The second sentence
-# names the book's term, so a player can find the command that shows it --
-# nothing else shows Hero Points unasked (no meter, no `status` row, HE7).
+# since a span can land two: `hero` and the panel's row show the number
+# (Character Panel CLD4). The second sentence names the book's term, so a
+# player can find the command that shows it.
 EARNED = "The hard days behind you have left you steadier. Your Hero Points have grown."
 
 
@@ -90,8 +90,8 @@ def accrue(char, game_seconds):
     The module's first door; its one caller in production is the survival
     tick (`survival_ticker._deplete_character`), with the same `elapsed` it
     gives natural healing (HE4 b). Every tick counts, whatever the body is
-    doing (HE4 a). Nothing is pushed: no snapshot shows Hero Points (HE7;
-    CL will have to push `char` here when the panel does).
+    doing (HE4 a). Nothing is pushed here: the caller pushes `char` when
+    this returns above 0 (Character Panel CLD4 (4)).
 
     Order matters and each step is a lock:
       1. At CAP the counter does not run: its Attribute is removed if it is
@@ -141,7 +141,8 @@ def set_glancing(char, on):
     (HE3, HE6 b). The decision is made on what `glancing_on` reads, in the
     same call as the write, and a switch already where it is asked to be
     writes nothing. It is a choice and not an act: nothing here asks whether
-    the body can act (HE3). Nothing is pushed (HE7).
+    the body can act (HE3). Nothing is pushed: the switch is not in the
+    panel (HE7; Character Panel CLD4 (3)).
 
     Args:
         char (Character): the character.
@@ -170,8 +171,9 @@ def take_for_glancing(char):
     from below a Major Wound to one, after every refusal, and trims the blow
     when the answer is True. The point is taken here, in the same call that
     answers, so a point taken and a blow trimmed cannot come apart. The last
-    point leaves a stored 0 (HE6 b). Nothing is pushed (HE7); the writer
-    behind `wounds.damage` pushes `char` for the blow.
+    point leaves a stored 0 (HE6 b). Nothing is pushed here; the writer
+    behind `wounds.damage` pushes `char` for the blow, the point's loss with
+    it (Character Panel CLD4).
 
     Args:
         char (Character): the character the blow lands on.

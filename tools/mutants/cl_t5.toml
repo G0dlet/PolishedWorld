@@ -1,0 +1,73 @@
+# CL-T5a -- the figure's zones by wound level (Character Panel
+# decomposition §7; CLD2). CL-T5 was split at its STOPP 0 (Adam,
+# 2026-12-12): CL-T5a is the zones and their colour, CL-T5b the key and the
+# figure's alt. CLM23 and CLM26 belong to CL-T5b.
+#
+# A spec for tools/mutate.py. CLM21 (right and left exchanged) moved from
+# the script to the stylesheet with STOPP 0's choice 4: a zone is found by
+# its key, and the key's mask is the stylesheet's. CLM24 is in
+# web/static/polishedworld/js/pw_char.js and is killed in Node; it stands
+# in tools/mutants/cl_t5_node.toml and is run by hand.
+#
+# Predicted fail counts, in Python tests, worked through before the run
+# (lesson 497):
+#   CLM21 1 -- the right arm's and left arm's masks exchanged:
+#          TestCharacterZones.test_each_zone_masked_by_its_own_file, in its
+#          right_arm and left_arm subtests. test_every_published_mask_is_used
+#          reads the folder, not the rules, and stays green. A failing
+#          subTest cannot be pickled, so the parallel run is expected to
+#          report none and the harness to rerun it serially.
+#   CLM22 1 -- a Minor Wound given the intact colour:
+#          test_each_level_its_colour, its minor subtest (serial, as CLM21).
+#   CLM25 1 -- the masks stretched, no pixelated on the zones:
+#          test_masks_drawn_pixelated_at_the_figures_size. The figure's own
+#          rule keeps pixelated, so TestCharacterFigure stays green.
+# Baseline: tests.test_webclient_theme, green.
+# Run (2026-12-12, sandbox, --parallel 2): baseline 85 OK; CLM21, CLM22 and
+# CLM25 killed, each by its `expect` alone. The serial rerun predicted for
+# CLM21 and CLM22 did not happen: with tblib installed the parallel run
+# reported the failing subtests itself.
+
+modules = ["tests.test_webclient_theme"]
+
+[[mutant]]
+id = "CLM21"
+file = "web/static/polishedworld/css/webclient.css"
+old = '''#pw-char-zone-right_arm {
+  -webkit-mask-image: url("../characters/body/body_right_arm.png");
+  mask-image: url("../characters/body/body_right_arm.png");
+}
+#pw-char-zone-left_arm {
+  -webkit-mask-image: url("../characters/body/body_left_arm.png");
+  mask-image: url("../characters/body/body_left_arm.png");
+}
+'''
+new = '''#pw-char-zone-right_arm {
+  -webkit-mask-image: url("../characters/body/body_left_arm.png");
+  mask-image: url("../characters/body/body_left_arm.png");
+}
+#pw-char-zone-left_arm {
+  -webkit-mask-image: url("../characters/body/body_right_arm.png");
+  mask-image: url("../characters/body/body_right_arm.png");
+}
+'''
+expect = "test_each_zone_masked_by_its_own_file"
+
+[[mutant]]
+id = "CLM22"
+file = "web/static/polishedworld/css/webclient.css"
+old = '''.pw-zone[data-level="minor"] { background-color: var(--pw-warning); }'''
+new = '''.pw-zone[data-level="minor"] { background-color: var(--pw-health); }'''
+expect = "test_each_level_its_colour"
+
+[[mutant]]
+id = "CLM25"
+file = "web/static/polishedworld/css/webclient.css"
+old = '''  inset: 0;
+  image-rendering: pixelated;
+  -webkit-mask-size: 100% 100%;
+'''
+new = '''  inset: 0;
+  -webkit-mask-size: 100% 100%;
+'''
+expect = "test_masks_drawn_pixelated_at_the_figures_size"

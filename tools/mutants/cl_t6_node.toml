@@ -1,0 +1,102 @@
+# CL-T6 -- a limb's state in words: the script's mutants (Character Panel
+# decomposition §8; CLD3). The page's half of CLM31 stands in
+# tools/mutants/cl_t6.toml and is run by tools/mutate.py.
+#
+# Not a spec for tools/mutate.py: CLM27-CLM31 are in
+# web/static/polishedworld/js/pw_char.js and are killed in Node, which
+# `evennia test` never runs (Testing Reference §22.1). Run by hand, as at
+# CL-T4, CL-T5a and CL-T5b: the file's `old` must occur exactly once;
+# replace it with `new`; run
+#     node --test tests/js/test_pw_char.js
+# from the repository root; read the failing `it` names; restore the file
+# from a copy and check its sha256. `modules` names the Node file, so
+# mutate.py, if pointed here, stops at its baseline.
+#
+# Predicted fail counts, in Node tests (`it`s), worked through before the
+# run (lesson 497):
+#   CLM27 1 -- tended given a chip: only *gives tended no chip* has a
+#          tended location among the chips' tests; the row's tests read the
+#          row, and the alt says no mark.
+#   CLM28 3 -- maimed shown as useless, on the row: *says maimed as maimed*,
+#          *says an unhurt location's state alone* and *says all four in
+#          status' order*, the three rows with a maimed location. The alt
+#          and the chips take the state where they did, and stay green.
+#   CLM29 2 -- the chips kept from the last snapshot, when the list is
+#          rebuilt only for a snapshot that has chips: the two writer tests
+#          whose second render has none -- *hides the list when no state is
+#          left*, *hides the list without locations, and shows it again*.
+#          *keeps no chip from the last snapshot* renders a chip the second
+#          time, so the list is rebuilt, and stays green.
+#   CLM30 3 -- the bleeding chip without its location: *gives a chip for
+#          each state and each bleeding location*, *names the bleeding
+#          location*, and the writer's *writes each chip as an item*.
+#   CLM31 1 -- the list shown empty, hidden only without locations: *hides
+#          the list when no state is left*. Without locations it hides as
+#          before.
+# Baseline: node --test tests/js/test_pw_char.js, 63 of 63.
+# Run (2026-12-12, sandbox, Node 22): each as predicted -- CLM27 1, CLM28 3,
+# CLM29 2, CLM30 3, CLM31 1 -- the failing set its `expect` list; the
+# file's sha256 matched its copy after each.
+
+modules = ["tests/js/test_pw_char.js"]
+
+[[mutant]]
+id = "CLM27"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            if (entry.bleeding) {
+                out.push(BLEEDING_CHIP + " " + name);
+            }
+'''
+new = '''            if (entry.bleeding) {
+                out.push(BLEEDING_CHIP + " " + name);
+            }
+            if (entry.tended) {
+                out.push("tended " + name);
+            }
+'''
+expect = ["gives tended no chip"]
+
+[[mutant]]
+id = "CLM28"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        if (entry.state) {
+            parts.push(String(entry.state));
+        }
+'''
+new = '''        if (entry.state) {
+            parts.push(entry.state === "maimed" ? "useless" : String(entry.state));
+        }
+'''
+expect = [
+    "says maimed as maimed",
+    "says an unhurt location's state alone",
+    "says all four in status' order",
+]
+
+[[mutant]]
+id = "CLM29"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        list.replaceChildren.apply(list, items.map(function (text) {'''
+new = '''        if (items.length > 0) list.replaceChildren.apply(list, items.map(function (text) {'''
+expect = [
+    "hides the list when no state is left",
+    "hides the list without locations, and shows it again",
+]
+
+[[mutant]]
+id = "CLM30"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''                out.push(BLEEDING_CHIP + " " + name);'''
+new = '''                out.push(BLEEDING_CHIP);'''
+expect = [
+    "gives a chip for each state and each bleeding location, in the snapshot's order",
+    "names the bleeding location",
+    "writes each chip as an item, and shows the list",
+]
+
+[[mutant]]
+id = "CLM31"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        byId("pw-char-states").hidden = items.length === 0;'''
+new = '''        byId("pw-char-states").hidden = states === null;'''
+expect = ["hides the list when no state is left"]

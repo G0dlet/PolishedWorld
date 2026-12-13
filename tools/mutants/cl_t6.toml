@@ -1,0 +1,30 @@
+# CL-T6 -- a limb's state in words (Character Panel decomposition §8;
+# CLD3): the page's mutant.
+#
+# A spec for tools/mutate.py. CLM27-CLM31 are in
+# web/static/polishedworld/js/pw_char.js and are killed in Node; they stand
+# in tools/mutants/cl_t6_node.toml and are run by hand. CLM31p is the page's
+# half of CLM31 (the list shown empty): before the first snapshot the
+# script has not run, so the markup alone must keep the list hidden.
+#
+# Predicted fail count, in Python tests, worked through before the run
+# (lesson 497):
+#   CLM31p 2 -- the Active states row without `hidden` in the page:
+#          test_states_start_hidden, and
+#          test_states_named_by_their_label_and_empty, whose pattern reads
+#          the row's opening tag with `hidden`.
+# Baseline: tests.test_webclient_template, green.
+# Run (2026-12-12, sandbox, --parallel 2): baseline 106 OK; CLM31p killed,
+# 2 fail, its `expect` list.
+
+modules = ["tests.test_webclient_template"]
+
+[[mutant]]
+id = "CLM31p"
+file = "web/templates/webclient/webclient.html"
+old = '''    <div id="pw-char-states" class="pw-states" hidden>'''
+new = '''    <div id="pw-char-states" class="pw-states">'''
+expect = [
+    "test_states_start_hidden",
+    "test_states_named_by_their_label_and_empty",
+]

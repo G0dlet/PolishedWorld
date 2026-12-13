@@ -1,0 +1,111 @@
+# CL-T4 -- the hit locations' table (Character Panel decomposition §7;
+# CLD2, CLD3, CLD10).
+#
+# Not a spec for tools/mutate.py: every mutant is in
+# web/static/polishedworld/js/pw_char.js and is killed in Node, which
+# `evennia test` never runs (Testing Reference §22.1). Chosen at CL-T4's
+# STOPP 0 (Adam, 2026-12-12): run by hand, one `node --test` per mutant, as
+# the webclient's W-M62-W-M73 were. For each mutant: the file's `old`
+# must occur exactly once; replace it with `new`; run
+#     node --test tests/js/test_pw_char.js
+# from the repository root; read the failing `it` names; restore the file
+# from a copy and check its sha256 before the next. `modules` names the Node
+# file, so mutate.py, if pointed here, stops at its baseline.
+#
+# Predicted fail counts, in Node tests (`it`s), worked through before the
+# run (lesson 497). The fixture has one location at each level and two below
+# 0 (right arm -1/3 serious, left arm -3/3 major):
+#   CLM16 6 -- the rows reversed: the names, the numbers, a figure below 0
+#          (index 4 becomes the abdomen's 0/5; index 3 is the middle and
+#          stays), the words, the writer's slots and the name-as-text test
+#          (its marked name moves to slot 6). The hidden-row test keeps
+#          slot 6 hidden with six entries reversed, so it stays green.
+#   CLM17 3 -- hp floored at 0: the numbers, a figure below 0, and the
+#          writer's slots (right arm 0/3).
+#   CLM18 2 -- no word for a Major Wound: the words, and the writer's slots
+#          (left arm). Written in the row, not in LEVEL_WORDS, so the table
+#          TestCharScript holds to the server's stays whole.
+#   CLM19 3 -- an empty table for no locations: both null tests (an older
+#          server, a body that cannot be read) and the writer's hide-and-
+#          show test. `keeps the rest of the view` deletes the key on both
+#          sides and stays green.
+#   CLM20 4 -- markup written from the script (a name through innerHTML):
+#          every writer test that renders locations, since the fake element
+#          throws on the sink. TestCharScript.test_never_writes_markup
+#          (Python) kills it too; not run here.
+# Baseline: node --test tests/js/test_pw_char.js, 25 of 25.
+# Run (2026-12-12, sandbox, Node 22): CLM16 6, CLM17 3, CLM18 2, CLM19 3,
+# CLM20 4, as predicted, each failing set the `expect` list; the file's
+# sha256 matched its copy after every mutant.
+
+modules = ["tests/js/test_pw_char.js"]
+
+[[mutant]]
+id = "CLM16"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            view.locations = entries.map(locationRow);
+'''
+new = '''            view.locations = entries.map(locationRow).reverse();
+'''
+expect = [
+    "gives seven rows from seven entries, in the snapshot's order",
+    "gives each row its Hit Points as status prints them",
+    "keeps a figure below 0",
+    "names a Serious and a Major Wound, and Minor and intact not at all",
+    "writes each row into its slot, in order",
+    "writes a location's name as text",
+]
+
+[[mutant]]
+id = "CLM17"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            numbers: entry.hp + "/" + entry.max,
+'''
+new = '''            numbers: Math.max(0, entry.hp) + "/" + entry.max,
+'''
+expect = [
+    "gives each row its Hit Points as status prints them",
+    "keeps a figure below 0",
+    "writes each row into its slot, in order",
+]
+
+[[mutant]]
+id = "CLM18"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''            word: LEVEL_WORDS[entry.level] || "",
+'''
+new = '''            word: entry.level === "major" ? "" : LEVEL_WORDS[entry.level] || "",
+'''
+expect = [
+    "names a Serious and a Major Wound, and Minor and intact not at all",
+    "writes each row into its slot, in order",
+]
+
+[[mutant]]
+id = "CLM19"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''        if (entries && entries.length > 0) {
+            view.locations = entries.map(locationRow);
+        }
+'''
+new = '''        view.locations = (entries || []).map(locationRow);
+'''
+expect = [
+    "has no table without locations, from an older server",
+    "has no table for a body that cannot be read",
+    "hides the table without locations and shows it again",
+]
+
+[[mutant]]
+id = "CLM20"
+file = "web/static/polishedworld/js/pw_char.js"
+old = '''                byId(id + "-name").textContent = row.name;
+'''
+new = '''                byId(id + "-name").innerHTML = row.name;
+'''
+expect = [
+    "writes each row into its slot, in order",
+    "writes a location's name as text",
+    "hides the table without locations and shows it again",
+    "hides a row the snapshot has no entry for",
+]

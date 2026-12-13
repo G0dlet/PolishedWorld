@@ -21,7 +21,11 @@ treatments under way, which the clock's alarm asks before it kills and
 which dies with the timed-action slot at a reload (Healing HL-T8; HL4).
 Slice HL adds three doors for one location: `mend`, `restore_use` for
 First Aid's Serious row (HL7, 4), and `cure_maimed` for surgery (HL9, 1;
-Healing HL-T12a). A missing Attribute is an unhurt,
+Healing HL-T12a). From Character Panel CL-T1 (CLD9), `stop_clock`,
+`restore_use`, `mark_tended` and `cure_maimed` are doors in the push
+census too, since `char` shows the clocks, the states and the mark: they
+push nothing, and the rule that calls them pushes after its last write.
+A missing Attribute is an unhurt,
 unmarked, waking body with no clock and no mark. Readers test for a
 `Mapping`, never a `dict` (a stored dict comes back as a `_SaverDict`), and
 for a `Set`, never a `set` (a stored set comes back as a `_SaverSet`);
@@ -262,6 +266,54 @@ def _left(deadline):
     return f"{minutes} min" if minutes >= 1 else "under a minute"
 
 
+def locations_of(char):
+    """
+    What each of a body's seven locations is, for a panel (CLD3; Character
+    Panel CL-T2).
+
+    Always seven entries, in `body.LOCATIONS`' order, never the stored
+    damage's: an unhurt location reads `level` *intact*, so a client never
+    needs to know what locations a body has. Each entry is
+
+        {"key": "left_arm", "name": "left arm", "hp": -1, "max": 4,
+         "level": "serious", "state": "useless", "bleeding": False,
+         "tended": False}
+
+    `hp` is the book's figure, below 0 if so (`hit_points`); `level` is
+    `level`'s answer, so the boundary rule stands in one place; `state` is
+    `STATE_WORDS`' word, the one `status` prints, or None; `bleeding` is
+    whether a clock runs, and its minutes are not given -- they move with
+    no write, so a panel would need a push a minute to show them (CLD3 (4)).
+    `report` is built on this, so the two cannot differ.
+
+    Only reads, as `report`.
+
+    Returns:
+        list of dict: empty for an object with no body.
+    """
+    maxima = maxima_of(char)
+    if maxima is None:
+        return []
+    damages, states, clocks = damage_of(char), states_of(char), clocks_of(char)
+    tended = tended_of(char)
+    entries = []
+    for key in LOCATIONS:
+        hurt = damages.get(key, 0)
+        lvl = level(maxima[key], hurt)
+        state = states.get(key)
+        entries.append({
+            "key": key,
+            "name": key.replace("_", " "),
+            "hp": hit_points(maxima[key], hurt),
+            "max": maxima[key],
+            "level": lvl,
+            "state": STATE_WORDS[state] if state else None,
+            "bleeding": key in clocks,
+            "tended": key in tended,
+        })
+    return entries
+
+
 def report(char):
     """
     Where a body is badly hurt, one line per location (WN11, Wounds WN-T11).
@@ -279,31 +331,30 @@ def report(char):
         left arm    -1/4  serious wound, useless
         right leg    3/5  tended
 
+    Since CL-T2 the lines are made from `locations_of`' entries, so what
+    `status` prints and what a panel is sent cannot differ; only a clock's
+    minutes are read here, which the entries do not carry.
+
     Only reads: `status` and `sheet` call it while the body may be out.
 
     Returns:
         list of str: empty for an unhurt body or an object with no body.
     """
-    maxima = maxima_of(char)
-    if maxima is None:
-        return []
-    damages, states, clocks = damage_of(char), states_of(char), clocks_of(char)
-    tended = tended_of(char)
+    entries = locations_of(char)
+    clocks = clocks_of(char)
     lines = []
-    for key in LOCATIONS:
-        hurt = damages.get(key, 0)
-        word = LEVEL_WORDS.get(level(maxima[key], hurt))
+    for entry in entries:
+        word = LEVEL_WORDS.get(entry["level"])
         parts = [word] if word else []
-        if key in states:
-            parts.append(STATE_WORDS[states[key]])
-        if key in clocks:
-            parts.append(f"{BLEEDING} ({_left(clocks[key])})")
-        if key in tended:
+        if entry["state"]:
+            parts.append(entry["state"])
+        if entry["bleeding"]:
+            parts.append(f"{BLEEDING} ({_left(clocks[entry['key']])})")
+        if entry["tended"]:
             parts.append(TENDED)
         if not parts:
             continue
-        name = key.replace("_", " ")
-        lines.append(f"{name:<11}{hit_points(maxima[key], hurt):>3}/{maxima[key]:<3}"
+        lines.append(f"{entry['name']:<11}{entry['hp']:>3}/{entry['max']:<3}"
                      + ", ".join(parts))
     return lines
 
@@ -677,8 +728,9 @@ def mark_tended(char, location):
     An unhurt location is refused, so the mark never stands on a whole
     location -- the rule `heal`, `mend` and `restore_at_respawn` keep by
     emptying it. A new blow leaves the mark as it is: the location has not
-    fully healed. Nothing in the snapshot shows the mark, so the census
-    keeps the write in NOT_PANEL.
+    fully healed. The snapshot shows the mark from slice CL (`tended`), so
+    the census keeps the write under First Aid's rule, which pushes after
+    it (Character Panel CL-T1, CLD9).
 
     Raises:
         ValueError: for anything but a key of `body.LOCATIONS`.
@@ -763,9 +815,10 @@ def restore_use(char, location):
     else, so its caller is the one place the second rule is applied.
 
     *Maimed* and *severed* are never taken: a Major Wound is surgery's
-    (HL9). The damage is not touched. Nothing in the snapshot moves (the
-    panel shows health, which is the damage), so the census keeps the
-    writes in NOT_PANEL. `gear.held` reads an arm lazily (GR22): what the
+    (HL9). The damage is not touched. The snapshot shows a location's state
+    from slice CL (`state`), so the census keeps the writes under First
+    Aid's rule, which pushes after them (Character Panel CL-T1, CLD9).
+    `gear.held` reads an arm lazily (GR22): what the
     hand held when the arm was disabled is held again, if still carried.
 
     Raises:
@@ -802,9 +855,10 @@ def cure_maimed(char, location):
     The damage is not touched, and no *disabled* is set at 0 Hit Points or
     below: a location keeps one state, and the use of a limb at 0 is the
     project's reading already (HL7, 4). `gear.held` reads an arm lazily
-    (GR22), so what the hand held is held again, if still carried. Nothing
-    in the snapshot moves (the panel's health is the damage), so the census
-    keeps the writes in NOT_PANEL.
+    (GR22), so what the hand held is held again, if still carried. The
+    snapshot shows a location's state from slice CL (`state`), so the
+    census keeps the writes under surgery's rule, which pushes after them
+    (Character Panel CL-T1, CLD9).
 
     Raises:
         ValueError: for anything but a key of `body.LOCATIONS`.

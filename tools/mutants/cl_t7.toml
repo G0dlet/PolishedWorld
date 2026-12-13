@@ -1,0 +1,98 @@
+# CL-T7 -- Hero Points in the panel, the server's half (Character Panel
+# decomposition §8; CLD4). The client's two, CLM36 and CLM37, are in
+# cl_t7_node.toml and run by hand.
+# Run: python3 tools/mutate.py tools/mutants/cl_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1: the harness counts
+# tests, not subTests), worked through before the run (lesson 497):
+#   CLM32 3 -- `char` pushed at every tick: the tick that lands none and the
+#          tick at the cap each see a `char` push; and the W4.2 order test,
+#          whose last two calls become the survival push and the `char` one,
+#          not the warnings and the survival push. The landing tick still
+#          sees one push, with 3.
+#   CLM33 3 -- pushed before `accrue` (and so at every tick): the landing
+#          tick sees 2, the number before the write; the tick that lands none
+#          and the one at the cap see a push. The W4.2 order test passes:
+#          the survival push is still last after the warnings.
+#   CLM34 4 -- `max` read as START: every test of the field that reads `max`
+#          -- nothing stored, a stored 0, two and four, and the CAP patched
+#          to 7. The tick and blow tests read `current` alone.
+#   CLM35 1 -- a stored 0 read as START (`or`, not `is None`): the stored-0
+#          test alone. Nothing stored is START either way, and the blow's
+#          test leaves 1, not 0.
+# Run (2026-12-12): CLM32 3, CLM33 3, CLM34 4, CLM35 1, as predicted;
+# baseline 21 OK.
+
+modules = [
+    "tests.test_client_state.TestCharSnapshot",
+    "tests.test_client_state.TestImmediateSites",
+    "tests.test_hero_points.TestTheTickPushesThePanel",
+]
+
+[[mutant]]
+id = "CLM32"
+file = "world/survival_ticker.py"
+old = '''    if landed:
+        client_state.push(char, "char")
+'''
+new = '''    client_state.push(char, "char")
+'''
+expect = [
+    "test_a_tick_that_lands_none_pushes_no_char",
+    "test_a_tick_at_the_cap_pushes_no_char",
+    "test_tick_pushes_survival_and_world_after_the_warnings",
+]
+
+[[mutant]]
+id = "CLM33"
+file = "world/survival_ticker.py"
+old = '''    landed = hero_points.accrue(char, elapsed)
+    if landed:
+        char.msg(hero_points.EARNED)
+    _check_survival_warnings(char)
+    # W4.2: after the warnings, so the text and the panel agree. `world`
+    # rides along: Evennia's clock only runs while the server does (WC9).
+    client_state.push(char, "survival", "world")
+    # Character Panel CLD4 (4): the panel shows the points, so a tick that
+    # lands one pushes `char`, after the write; every other tick does not.
+    if landed:
+        client_state.push(char, "char")
+'''
+new = '''    client_state.push(char, "char")
+    landed = hero_points.accrue(char, elapsed)
+    if landed:
+        char.msg(hero_points.EARNED)
+    _check_survival_warnings(char)
+    # W4.2: after the warnings, so the text and the panel agree. `world`
+    # rides along: Evennia's clock only runs while the server does (WC9).
+    client_state.push(char, "survival", "world")
+'''
+expect = [
+    "test_a_tick_that_lands_a_point_pushes_char_once_with_it",
+    "test_a_tick_that_lands_none_pushes_no_char",
+    "test_a_tick_at_the_cap_pushes_no_char",
+]
+
+[[mutant]]
+id = "CLM34"
+file = "world/client_state.py"
+old = '''        "hero_points": {"current": hero_points.points(char), "max": hero_points.CAP},
+'''
+new = '''        "hero_points": {"current": hero_points.points(char), "max": hero_points.START},
+'''
+expect = [
+    "test_hero_points_with_nothing_stored_read_start_out_of_cap",
+    "test_hero_points_a_stored_zero_reads_zero",
+    "test_hero_points_at_two_and_at_four",
+    "test_hero_points_max_is_read_from_cap",
+]
+
+[[mutant]]
+id = "CLM35"
+file = "world/client_state.py"
+old = '''        "hero_points": {"current": hero_points.points(char), "max": hero_points.CAP},
+'''
+new = '''        "hero_points": {"current": char.db.hero_points or hero_points.START,
+                        "max": hero_points.CAP},
+'''
+expect = "test_hero_points_a_stored_zero_reads_zero"

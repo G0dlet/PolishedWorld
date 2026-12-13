@@ -158,7 +158,41 @@ CHAR_IDS = (
     "pw-char-health-desc",
     "pw-char-health-bar",
     "pw-char-enc",
+    "pw-char-locations",
 )
+# The hit locations' table (Character Panel CL-T4): seven rows, always
+# (CLD3 (1)), each a row header and two cells. The count is a literal, as
+# tests/js/test_pw_char.js has it.
+LOCATION_ROWS = 7
+LOCATION_IDS = tuple(
+    "pw-char-loc-%d%s" % (i, part)
+    for i in range(LOCATION_ROWS)
+    for part in ("", "-name", "-numbers", "-word")
+)
+CHAR_IDS += LOCATION_IDS
+# The figure's seven zones (Character Panel CL-T5a), one per location key in
+# body.LOCATIONS' order; TestCharScript holds this literal to the server's,
+# and tests/js/test_pw_char.js holds the same.
+ZONES = ("head", "chest", "abdomen", "right_arm", "left_arm", "right_leg", "left_leg")
+ZONE_IDS = ("pw-char-zones",) + tuple("pw-char-zone-%s" % key for key in ZONES)
+CHAR_IDS += ZONE_IDS
+# The key under the table (Character Panel CL-T5b): the script hides and
+# shows it with the zones, and writes nothing else into it.
+CHAR_IDS += ("pw-char-key",)
+# The Active states list under the key (Character Panel CL-T6): the script
+# hides and shows its row and writes the chips into its list.
+CHAR_IDS += ("pw-char-states", "pw-char-states-list")
+# Hero Points (Character Panel CL-T7): the script hides and shows the block,
+# writes the numbers and marks the squares.
+CHAR_IDS += ("pw-char-combat", "pw-char-hero-numbers", "pw-char-hero-squares")
+# Combat Actions (Character Panel CL-T9): the script hides and shows each row
+# and the block (STOPP 0 choice 3), writes the number and writes the squares,
+# one for each action (choice 1).
+CHAR_IDS += ("pw-char-hero", "pw-char-ca", "pw-char-ca-numbers", "pw-char-ca-squares")
+# The key's words, the Art Style Guide's (§6), in the levels' order. A
+# literal (W-z): the page must say them, and the figure's alt says the same,
+# lower-cased (TestCharPanel.test_alt_says_the_keys_words).
+KEY_WORDS = ("Intact", "Minor Wound", "Serious Wound", "Major Wound")
 # The ids pw_survival.js writes to (W5.2). Literal for the same reason;
 # tests/js/test_pw_survival.js holds the same list.
 SURVIVAL_IDS = (
@@ -522,9 +556,40 @@ class TestCharScript(EvenniaTest):
         # The call, not the bare name: the header comment names it too (W-g).
         self.assertIn('pw_state.on("char", function', self.source)
 
+    def test_level_words_match_the_server(self):
+        # The table's words are `status`' own (Character Panel CL-T4, STOPP 0
+        # choice B): the script's copy is held to wounds.LEVEL_WORDS here, as
+        # TestStateScript holds DOMAINS, so the two cannot drift apart.
+        from world.wounds import LEVEL_WORDS
+
+        found = re.findall(r"^\s*var LEVEL_WORDS = \{([^}]*)\};", self.source, re.M)
+        self.assertEqual(len(found), 1, "one LEVEL_WORDS literal in %s" % CHAR_JS)
+        words = dict(re.findall(r'([a-z_]+): "([^"]*)"', found[0]))
+        self.assertEqual(words, LEVEL_WORDS)
+
+    def test_bleeding_and_tended_are_the_servers_words(self):
+        # The row says a clock and a First Aid mark as `status` does
+        # (Character Panel CL-T6, STOPP 0 choice 2); the snapshot sends them
+        # as true or false, so the script keeps the words, held here to
+        # wounds.BLEEDING and wounds.TENDED.
+        from world.wounds import BLEEDING, TENDED
+
+        for name, word in (("BLEEDING", BLEEDING), ("TENDED", TENDED)):
+            with self.subTest(name=name):
+                found = re.findall(r'^\s*var %s = "([^"]*)";' % name, self.source, re.M)
+                self.assertEqual(found, [word])
+
     def test_never_writes_markup(self):
         for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
             self.assertNotIn(sink, self.source, sink)
+
+    def test_zones_are_the_servers_locations(self):
+        # The page knows the seven keys, since each mask is named by one
+        # (CL-T5a, STOPP 0 choice 4); the script knows none. A key the
+        # server adds or renames would leave a limb without a colour.
+        from world.body import LOCATIONS
+
+        self.assertEqual(ZONES, tuple(LOCATIONS))
 
 
 class TestCharPanel(_PageTest):
@@ -532,7 +597,10 @@ class TestCharPanel(_PageTest):
     The character panel's markup (W5.1, WC10, WC12, WC14): it sits in the
     left panel, holds every id the renderer writes, shows the figure at a
     whole factor with words in its alt, and nothing in a panel is a live
-    region, so a gauge change never interrupts the text being read.
+    region, so a gauge change never interrupts the text being read. The key
+    (Character Panel CL-T5b) names the four levels in their order with the
+    guide's words, its swatches hidden from a screen reader, and the
+    figure's alt says the same words.
     """
 
     def _index(self, element_id):
@@ -577,6 +645,181 @@ class TestCharPanel(_PageTest):
         track_tag, track = self.page.tags[i - 1]
         self.assertEqual((track_tag, track.get("class")), ("span", "pw-bar"))
         self.assertEqual(track.get("aria-hidden"), "true", track)
+
+    def test_table_under_the_figure_before_health(self):
+        # OQ-CL5, closed at CL-T4's STOPP 0: under the figure at every width.
+        # Beside it a row would have 96 px in the 17rem column, 144 in the
+        # drawer.
+        figure = self._index("pw-char-figure")
+        table = self._index("pw-char-locations")
+        self.assertLess(figure, table)
+        self.assertLess(table, self._index("pw-char-health"))
+        self.assertEqual(self.page.tags[table][0], "table")
+
+    def test_table_starts_hidden(self):
+        # Until a snapshot with locations comes: an older server sends none.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-locations")][1])
+
+    def test_table_named_by_its_caption(self):
+        self.assertRegex(
+            self.html, r'<table id="pw-char-locations"[^>]*>\s*<caption>Hit locations</caption>'
+        )
+
+    def test_each_row_a_header_and_two_cells(self):
+        for i in range(LOCATION_ROWS):
+            pattern = (r'<tr id="pw-char-loc-%d">\s*'
+                       r'<th id="pw-char-loc-%d-name" scope="row"></th>\s*'
+                       r'<td id="pw-char-loc-%d-numbers" class="pw-loc-numbers"></td>\s*'
+                       r'<td id="pw-char-loc-%d-word" class="pw-loc-word"></td>\s*'
+                       r'</tr>' % (i, i, i, i))
+            self.assertRegex(self.html, pattern, i)
+
+    def test_zones_lie_over_the_figure(self):
+        # The figure and its zones share a box; the zones come after the
+        # image, so they are painted over it, and before the table. The box
+        # is decoration to a screen reader: the figure's alt says it.
+        zones = "".join(r'<span id="pw-char-zone-%s" class="pw-zone"></span>\s*' % key for key in ZONES)
+        pattern = (r'<div class="pw-figure-box">\s*'
+                   r'<img id="pw-char-figure" [^>]*>\s*'
+                   r'<div id="pw-char-zones" class="pw-zones" aria-hidden="true" hidden>\s*'
+                   + zones + r'</div>\s*</div>\s*<table id="pw-char-locations"')
+        self.assertRegex(self.html, pattern)
+
+    def test_zones_start_hidden(self):
+        # Until a snapshot with locations comes, the figure is untinted.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-zones")][1])
+
+    def _key(self):
+        """The key's items as (level, word), each a swatch and a word."""
+        found = re.findall(r'<ul id="pw-char-key" class="pw-key" hidden>(.*?)</ul>', self.html, re.S)
+        self.assertEqual(len(found), 1, "one key, hidden")
+        items = re.findall(
+            r'<li><span class="pw-key-swatch" data-level="([a-z]+)" aria-hidden="true"></span>'
+            r'\s*([^<]*?)\s*</li>', found[0])
+        self.assertEqual(len(items), found[0].count("<li"), "every item a swatch and a word")
+        return items
+
+    def test_key_under_the_table_before_health(self):
+        # Under the table, as the decomposition and the reference have it.
+        key = self._index("pw-char-key")
+        self.assertLess(self._index("pw-char-locations"), key)
+        self.assertLess(key, self._index("pw-char-health"))
+        self.assertEqual(self.page.tags[key][0], "ul")
+
+    def test_key_starts_hidden(self):
+        # With the zones: a key for colours no limb carries says nothing.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-key")][1])
+
+    def test_states_under_the_key_before_health(self):
+        # Under the key, as the decomposition has it (CL-T6).
+        states = self._index("pw-char-states")
+        self.assertLess(self._index("pw-char-key"), states)
+        self.assertLess(states, self._index("pw-char-health"))
+
+    def test_states_start_hidden(self):
+        # Until a snapshot gives a chip: the list is never shown empty.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-states")][1])
+
+    def test_states_named_by_their_label_and_empty(self):
+        # The label names the list for a screen reader; the chips are the
+        # script's, so the page's list is empty.
+        self.assertRegex(
+            self.html,
+            r'<div id="pw-char-states" class="pw-states" hidden>\s*'
+            r'<span id="pw-char-states-label" class="pw-states-label">Active states</span>\s*'
+            r'<ul id="pw-char-states-list" class="pw-states-list" '
+            r'aria-labelledby="pw-char-states-label"></ul>\s*</div>',
+        )
+
+    def test_hero_points_last_in_the_panel(self):
+        # CL-T7, STOPP 0 choice 2: after the encumbrance line, the panel's
+        # last block, as the reference's combat resources stand last before
+        # Survival.
+        combat = self._index("pw-char-combat")
+        self.assertLess(self._index("pw-char-enc"), combat)
+        self.assertRegex(self.html, re.compile(
+            r'<div id="pw-char-combat"[^>]*>.*?</div>\s*</section>\s*'
+            r'<section id="pw-survival"', re.S))
+
+    def test_hero_points_start_hidden(self):
+        # Until a snapshot with the field: an older server sends none.
+        self.assertIn("hidden", self.page.tags[self._index("pw-char-combat")][1])
+
+    def test_hero_points_row_says_its_words_and_hides_its_squares(self):
+        # The label is the book's term and Art Style Guide §6's; the number
+        # is the script's; the squares repeat it and are hidden from a
+        # screen reader (§7). The row hides on its own since CL-T9 (STOPP 0
+        # choice 3), and stands last in the block.
+        self.assertRegex(
+            self.html,
+            r'<p id="pw-char-hero" class="pw-resource" hidden>\s*'
+            r'<span class="pw-resource-label">Hero Points</span>\s*'
+            r'<span id="pw-char-hero-numbers" class="pw-resource-numbers"></span>\s*'
+            r'<span id="pw-char-hero-squares" class="pw-squares" aria-hidden="true">'
+            r'(?:<span class="pw-square"></span>)+</span>\s*</p>\s*</div>',
+        )
+
+    def test_combat_actions_above_hero_points_in_the_block(self):
+        # CL-T9: the row joins the block above the Hero Points, as the
+        # reference's *Stridsresurser* has it (Rev 9's note at the task).
+        self.assertRegex(self.html, re.compile(
+            r'<div id="pw-char-combat" class="pw-combat" hidden>\s*'
+            r'<p id="pw-char-ca" class="pw-resource" hidden>.*?</p>\s*'
+            r'<p id="pw-char-hero" class="pw-resource" hidden>', re.S))
+
+    def test_combat_actions_row_says_its_words_and_leaves_the_squares_to_the_script(self):
+        # The label is the book's term and Art Style Guide §6's; the number
+        # and the squares are the script's, written by count (STOPP 0 choice
+        # 1: the rule has no ceiling), so the page's box is empty and hidden
+        # from a screen reader (§7).
+        self.assertRegex(
+            self.html,
+            r'<p id="pw-char-ca" class="pw-resource" hidden>\s*'
+            r'<span class="pw-resource-label">Combat Actions</span>\s*'
+            r'<span id="pw-char-ca-numbers" class="pw-resource-numbers"></span>\s*'
+            r'<span id="pw-char-ca-squares" class="pw-squares" aria-hidden="true"></span>\s*'
+            r'</p>',
+        )
+
+    def test_hero_points_a_square_for_each_point_the_cap_allows(self):
+        # The squares are the page's (CLD4 (2)); a cap the server changes
+        # would leave a point without a square, or a square no point fills.
+        from world.hero_points import CAP
+
+        found = re.findall(r'<span id="pw-char-hero-squares"[^>]*>(.*?)</span>\s*</p>',
+                           self.html, re.S)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].count('<span class="pw-square"></span>'), CAP)
+        self.assertEqual(found[0].count("<span"), CAP)
+
+    def test_key_names_the_levels_in_their_order(self):
+        # Intact to Major, as the wounds grow (CLM26).
+        from world.wounds import INTACT, MAJOR, MINOR, SERIOUS
+
+        self.assertEqual([level for level, _word in self._key()], [INTACT, MINOR, SERIOUS, MAJOR])
+
+    def test_key_says_the_guides_words(self):
+        # Art Style Guide §6; the words carry the level, the swatch only
+        # reinforces it (§7), so the swatch is hidden from a screen reader.
+        from world.wounds import INTACT, MAJOR, MINOR, SERIOUS
+
+        self.assertEqual(dict(self._key()), dict(zip((INTACT, MINOR, SERIOUS, MAJOR), KEY_WORDS)))
+
+    def test_alt_says_the_keys_words(self):
+        # The alt says in words what the colours say (CL-T5b, choice 3): the
+        # key's word for each level a wound can have, lower-cased. Serious
+        # and Major are LEVEL_WORDS', held to the server by TestCharScript;
+        # Minor is the script's own.
+        from world.wounds import LEVEL_WORDS
+
+        source = _read_static(CHAR_JS)
+        found = re.findall(
+            r"^\s*var WOUND_WORDS = Object\.assign\(\{([^}]*)\}, LEVEL_WORDS\);", source, re.M)
+        self.assertEqual(len(found), 1, "one WOUND_WORDS literal in %s" % CHAR_JS)
+        words = dict(LEVEL_WORDS)
+        words.update(re.findall(r'([a-z_]+): "([^"]*)"', found[0]))
+        key = {level: word.lower() for level, word in self._key() if level != "intact"}
+        self.assertEqual(words, key)
 
     def test_no_live_region_in_the_panels(self):
         for i, (tag, attrs) in enumerate(self.page.tags):
