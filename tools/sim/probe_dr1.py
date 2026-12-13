@@ -2,9 +2,17 @@
 OQ-DR1 probe (Dangerous Rooms Decomposition DRD4, section 4). The game's own melee code at 0cd13d6 -- exchange,
 _defence, the pool, the hold, _may_attack, the wounds' doors -- driven by a
 loop that mirrors `_beat` on a clock the probe moves. What is NOT the game's:
-the wolf as an attacker (its skill 60, 1D8, size M and Strike Rank +12 are
-patched in, a creature having no weapon rows yet), the loop itself, and the
-four defence variants. No leap, no prone, no pursuit; Hero Points set to 0.
+the loop itself, the reaction before the wolf's opening (REACTION, the
+warning's wait as it stood), and the defence variants B and C. No leap, no
+prone, no pursuit; Hero Points set to 0.
+
+Mended at Combat Close-out CO-T6 (read at 90a4d32): the wolf is the
+prototype's, its bite the game's own row -- at 0cd13d6 a rabbit was patched
+into one, a creature having no weapon rows yet, and since DR8 (2) a creature
+with no natural weapon strikes nothing, so the old patches gave a wolf that
+never bit; `_defence` and `_skill_value` take the arguments the exchange now
+hands them; a body with no pool has no next beat; and a wolf killed by its own
+blow ends the fight before its time is written.
 
 Not a test: the suite's discovery (test*.py) never finds it. Run by label,
 one row set at a time (a whole run is slow):
@@ -16,7 +24,7 @@ PROBE_V picks the wolf's variants by letter (A, G, B, C); default all four
 for TestRows and A, B, C for TestParty (a guarded wolf's fights run long).
 """
 import os
-from random import randint, random
+from random import random
 from unittest import mock
 
 from evennia.prototypes.spawner import spawn
@@ -33,54 +41,25 @@ class Probe(_Exchange):
     def setUp(self):
         super().setUp()
         self.wolf = None
-        self.biting = False
         self.variant = "A"
         p = self.char1
         for key in ("str", "con", "siz", "int", "pow", "dex", "cha"):
             getattr(p.stats, key).base = 11
-        real_fw, real_sv, real_dt, real_size, real_def, real_ow = (
-            melee.fighting_with, melee._skill_value, melee._damage_text,
-            melee._size, melee._defence, melee.opening_wait)
+        real_def = melee._defence
 
-        def fw(body):
-            if body is self.wolf:
-                return melee.FightingWith(None, None, None, ())
-            return real_fw(body)
-
-        def sv(body, style):
-            return 60 if body is self.wolf else real_sv(body, style)
-
-        def dt(weapon):
-            return "1D8" if (self.biting and weapon is None) else real_dt(weapon)
-
-        def size(item):
-            if self.biting and item is None:
-                return melee.SIZES.index("M")
-            return real_size(item)
-
-        def defence(defender, weapon):
+        def defence(defender, weapon, shot=False):
             if defender is self.wolf and not defender.is_helpless():
                 if self.variant == "B":
                     return melee.NONE, None, None
                 if self.variant == "C" and melee.actions_left(defender) < 2:
                     return melee.NONE, None, None
-            return real_def(defender, weapon)
-
-        def ow(body):
-            if body is self.wolf:
-                ini = randint(1, 10) + 12
-                return max(melee.OPENING_FLOOR,
-                           melee.ROUND_SECONDS * (melee.INITIATIVE_TOP - ini) / melee.INITIATIVE_TOP)
-            return real_ow(body)
+            return real_def(defender, weapon, shot)
 
         def died(char, *a, **k):
             char.ndb.probe_dead = True
 
-        for target, new in (("world.melee.fighting_with", fw), ("world.melee._skill_value", sv),
-                            ("world.melee._damage_text", dt), ("world.melee._size", size),
-                            ("world.melee._defence", defence), ("world.melee.opening_wait", ow)):
-            pt = mock.patch(target, side_effect=new)
-            pt.start(); self.addCleanup(pt.stop)
+        pt = mock.patch("world.melee._defence", side_effect=defence)
+        pt.start(); self.addCleanup(pt.stop)
         for target in ("world.creature_wounds.delay",):
             pt = mock.patch(target); pt.start(); self.addCleanup(pt.stop)
         pt = mock.patch("typeclasses.characters.Character.at_character_death", died)
@@ -112,9 +91,8 @@ class Probe(_Exchange):
         self.skill(p, "evade", 22)
         if self.wolf is not None and self.wolf.pk:
             self.wolf.delete()
-        w = spawn("rabbit")[0]
-        w.key = "wolf"; w.location = self.room1
-        w.evade, w.combat_actions, w.con, w.siz, w.natural_ap = 55, 2, 14, 10, 2
+        w = spawn("wolf")[0]
+        w.location = self.room1
         self.wolf = w
         return p, w
 
@@ -128,11 +106,7 @@ class Probe(_Exchange):
         if until is not None and until > self.now:
             return until
         if melee._may_attack(body):
-            self.biting = body is self.wolf
-            try:
-                r = melee.exchange(body, target)
-            finally:
-                self.biting = False
+            r = melee.exchange(body, target)
             if r is not None:
                 if body is self.wolf:
                     self.bites += 1
@@ -141,14 +115,14 @@ class Probe(_Exchange):
                         self.first_bite = self.now - self.t0
                 else:
                     self.blows += 1
-        return self.now + melee.beat_seconds(body)
+        seconds = melee.beat_seconds(body)
+        return None if seconds is None else self.now + seconds
 
     def fight(self, style, shield, wolf_tactics, variant, player_tactics, armed=True):
         self.variant = variant
         p, w = self.fresh(style, shield, armed)
         melee.set_tactics(p, player_tactics)
-        if wolf_tactics == melee.AGGRESSIVE:
-            w.attributes.add("tactics", melee.AGGRESSIVE)
+        w.attributes.add("tactics", wolf_tactics)
         self.t0 = self.now = self.now + 10_000.0
         self.bites = self.hits = self.blows = 0
         self.first_bite = None
@@ -162,9 +136,10 @@ class Probe(_Exchange):
             if t - self.t0 > LIMIT:
                 return "none"
             self.now = t
-            nxt[body] = self.step(body, other[body])
+            after = self.step(body, other[body])
             if not w.pk:
                 return "wolf dies"
+            nxt[body] = after
             if p.ndb.probe_dead or p.is_helpless():
                 return "player falls"
             if wounds.out_of_the_fight(p):
@@ -251,11 +226,9 @@ class TestParty(Probe):
                            self.hold(p, "target_shield", hand="left", value=style)]
             self.skill(p, melee.fighting_with(p).style, style)
             self.skill(p, "evade", 22)
-        w = spawn("rabbit")[0]
-        w.key = "wolf"; w.location = self.room1
-        w.evade, w.combat_actions, w.con, w.siz, w.natural_ap = 55, 2, 14, 10, 2
-        if wolf_tactics == melee.AGGRESSIVE:
-            w.attributes.add("tactics", melee.AGGRESSIVE)
+        w = spawn("wolf")[0]
+        w.location = self.room1
+        w.attributes.add("tactics", wolf_tactics)
         self.wolf = w
         self.t0 = self.now = self.now + 10_000.0
         self.bites = self.hits = self.blows = 0
@@ -281,7 +254,10 @@ class TestParty(Probe):
                     if not standing:
                         return "all fall", k
                     target = standing[0]
-                nxt[w] = self.step(w, target)
+                after = self.step(w, target)
+                if not w.pk:                 # its own blow killed it (a fumble)
+                    return "wolf dies", sum(down(p) for p in team)
+                nxt[w] = after
             else:
                 if down(body):
                     nxt[body] = None
@@ -305,7 +281,8 @@ class TestParty(Probe):
             if melee._may_attack(body):
                 if melee.exchange(body, target) is not None:
                     self.blows += 1
-            return self.now + melee.beat_seconds(body)
+            seconds = melee.beat_seconds(body)
+            return None if seconds is None else self.now + seconds
         return super().step(body, target)
 
     def rows(self, k, style):

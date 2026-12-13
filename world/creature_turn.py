@@ -78,6 +78,12 @@ fallen body it bit before another, among them -- nor a prey that steps out
 and back is warned a second time (DR7 (3)); a reload loses them with the
 fight (CT7), and the server's look warns again.
 
+Combat Close-out CO-T6 ends that memory at a death (Combat Design DR14):
+`Character.at_character_death` calls `died`, and every creature drops the
+body from those it has met, so whoever goes back for their corpse is
+warned as a stranger is (DR6 (3)). A body that walks out alive and back
+is met as before.
+
 Projectiles PJ-T16 has a pursuer arrive close (PJ6 (2)): `_pursue`, the
 walk made, sets the pair of the creature and the prey it followed `close`
 through `distance.set_close`, before it chooses; to every other body in
@@ -203,7 +209,8 @@ WARNING = "{creature}'s head comes up. It has seen you, and it does not look awa
 
 # The bodies a creature has fought (DR-T17): a list, added to when an attack
 # begins and at each beat, read by the look, lost at a reload (CT7). A body
-# deleted is dropped at each write; nothing else is ever removed.
+# deleted is dropped at each write, and a body that dies is dropped from
+# every creature's list (`died`; DR14, CO-T6); nothing else is removed.
 _MET = "creature_met"
 
 # The room left behind is told, once the creature is through the exit; the
@@ -669,6 +676,34 @@ def _remember(creature, body):
     kept = [met for met in getattr(creature.ndb, _MET, None) or ()
             if met is not body and not _gone(met)]
     setattr(creature.ndb, _MET, kept + [body])
+
+
+def died(body):
+    """
+    `body` has died (DR14; Combat Close-out CO-T6): every creature forgets
+    it, so the body that comes back for its corpse is warned again (DR6
+    (3)) and not gone for at once (`_met`). Called by
+    `Character.at_character_death`. A sweep by the creature tag, as
+    `at_start`'s walks home are, and never over the world; a creature
+    that met nobody, or not this body, is left as it was. It reads and
+    writes `ndb` alone, and never raises.
+
+    Args:
+        body (Object): the body that died.
+
+    Returns:
+        list: the creatures that forgot it.
+    """
+    forgot = []
+    try:
+        for creature in search_tag(category=CREATURE_TAG_CATEGORY):
+            met = getattr(creature.ndb, _MET, None) or ()
+            if any(other is body for other in met):
+                setattr(creature.ndb, _MET, [other for other in met if other is not body])
+                forgot.append(creature)
+    except Exception:
+        logger.log_trace(f"creature_turn: a death could not be forgotten for {body!r}")
+    return forgot
 
 
 def _engage(creature, prey):

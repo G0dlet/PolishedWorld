@@ -1,0 +1,117 @@
+# CO-T6 -- the wolf: a death ends what every creature knows of a body
+# (Combat Close-out Decomposition §8; Combat Design DR14).
+# Run: python3 tools/mutate.py tools/mutants/co_t6.toml --parallel 2
+#
+# Predicted fail counts, written before the first run:
+#   COM9   4 -- `died` forgets nothing: the walk back in, the body alone,
+#               every creature, and the one that never met it (its count)
+#   COM10  3 -- the death does not call it: the walk back in, the spy, and
+#               the fault test's log line, which is never written
+#   COM11  2 -- every body forgotten, not this one: the body alone, and
+#               every creature (the other wolf keeps char2)
+#   COM12  1 -- only the creatures in the body's room: every creature (the
+#               other wolf stands in room2)
+#   COM13  2 -- the list set to None: the body alone, every creature
+#   COM14  1 -- the death's guard gone: the death that must not stall
+#   COM15  1 -- `died`'s own guard gone: the fault that is logged
+#   COM16 >=3 -- the rejected lever, every met body warned: the two of
+#               DR-T17 in TestTheTurn (out and back in; the fallen body) and
+#               at least one return in tests.test_creature_turn_back
+
+modules = ["tests.test_creature_turn_attack", "tests.test_creature_turn_back",
+           "tests.test_creature_turn_pursuit"]
+
+[[mutant]]
+id = "COM9"
+file = "world/creature_turn.py"
+old = '''    forgot = []
+    try:
+        for creature in search_tag(category=CREATURE_TAG_CATEGORY):
+'''
+new = '''    forgot = []
+    try:
+        for creature in ():
+'''
+expect = ["test_the_body_that_died_is_warned_when_it_comes_back",
+          "test_the_body_alone_is_dropped",
+          "test_every_creature_that_met_it_forgets_it",
+          "test_a_creature_that_never_met_it_is_left_as_it_was"]
+
+[[mutant]]
+id = "COM10"
+file = "typeclasses/characters.py"
+old = '''                creature_turn.died(self)
+'''
+new = '''                pass
+'''
+expect = ["test_the_body_that_died_is_warned_when_it_comes_back",
+          "test_the_death_calls_it_once_with_the_body",
+          "test_a_fault_never_stalls_the_death"]
+
+[[mutant]]
+id = "COM11"
+file = "world/creature_turn.py"
+old = '''                setattr(creature.ndb, _MET, [other for other in met if other is not body])
+'''
+new = '''                setattr(creature.ndb, _MET, [])
+'''
+expect = ["test_the_body_alone_is_dropped", "test_every_creature_that_met_it_forgets_it"]
+
+[[mutant]]
+id = "COM12"
+file = "world/creature_turn.py"
+old = '''        for creature in search_tag(category=CREATURE_TAG_CATEGORY):
+            met = getattr(creature.ndb, _MET, None) or ()
+            if any(other is body for other in met):
+'''
+new = '''        for creature in body.location.contents:
+            met = getattr(creature.ndb, _MET, None) or ()
+            if any(other is body for other in met):
+'''
+expect = "test_every_creature_that_met_it_forgets_it"
+
+[[mutant]]
+id = "COM13"
+file = "world/creature_turn.py"
+old = '''                setattr(creature.ndb, _MET, [other for other in met if other is not body])
+'''
+new = '''                setattr(creature.ndb, _MET, None)
+'''
+expect = ["test_the_body_alone_is_dropped", "test_every_creature_that_met_it_forgets_it"]
+
+[[mutant]]
+id = "COM14"
+file = "typeclasses/characters.py"
+old = '''            try:
+                from world import creature_turn
+                creature_turn.died(self)
+            except Exception:
+                logger.log_trace(f"at_character_death: creatures could not forget {self}")
+'''
+new = '''            from world import creature_turn
+            creature_turn.died(self)
+'''
+expect = "test_a_fault_never_stalls_the_death"
+
+[[mutant]]
+id = "COM15"
+file = "world/creature_turn.py"
+old = '''    except Exception:
+        logger.log_trace(f"creature_turn: a death could not be forgotten for {body!r}")
+'''
+new = '''    finally:
+        pass
+'''
+expect = "test_a_fault_is_logged_and_nothing_raises"
+
+[[mutant]]
+id = "COM16"
+file = "world/creature_turn.py"
+old = '''            if _met(creature, prey) or prey in melee.attackers_of(creature):
+                _engage(creature, prey)
+'''
+new = '''            if prey in melee.attackers_of(creature):
+                _engage(creature, prey)
+'''
+expect = ["test_out_and_back_in_and_no_second_warning",
+          "test_a_fallen_body_fought_before_is_not_warned_again"]

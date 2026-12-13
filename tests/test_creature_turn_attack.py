@@ -20,6 +20,12 @@ when a Hero Point is spent on* Glancing Blow):
   is bitten (SR3); out and back in, no second warning; a reload ends the
   fight and the server's look warns again (CT7); a fallen body bitten
   before another is not warned again, and a deleted body leaves those met.
+- **TestADeath** -- a death ends what every creature knows of the body
+  (Combat Design DR14; Combat Close-out CO-T6): the body that dies and
+  walks back in is warned, as a stranger is; the body alone is dropped,
+  from every creature that met it, and one that never met it is left as
+  it was; `at_character_death` calls it once, and a fault is logged and
+  never stalls the death.
 - **TestTheGlancingLine** -- a Hero Point spent on *Glancing Blow* is told
   to the struck body alone, and only when one was spent; standing alone,
   with no *twist*, when the exchange's line was not said.
@@ -36,6 +42,8 @@ the first beat spends it first (`leap_spent`).
 
 Red before green: against `5ef2cbf` the wait falls due and nothing begins
 -- the fight stops at the warning.
+TestADeath's red, against `90a4d32`: the body that died walks back in
+and the wolf goes for it at once, with no line to the prey.
 
     evennia test --settings settings.py tests.test_creature_turn_attack
 """
@@ -45,6 +53,7 @@ import pathlib
 from contextlib import contextmanager
 from unittest import mock
 
+from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
 from world import creature_turn, hero_points, melee, timed_actions, wounds
@@ -340,6 +349,77 @@ class TestTheTurn(_Attack):
             self.fire_look(self.room1)
         self.assertEqual(seen[self.char1], [LINE])
         self.assertEqual(timed_actions.is_busy(self.wolf).label, creature_turn.WATCHING)
+
+
+class TestADeath(_Attack):
+    """DR14 (CO-T6): char1 fights the wolf, dies and comes back for its corpse."""
+
+    def setUp(self):
+        super().setUp()
+        self.marker = self.fighting()
+        self.char1.db.respawn_location = self.room2
+
+    def die(self):
+        """char1's real death; the wolf's next beat finds it gone."""
+        self.char1.at_character_death(killer=self.wolf)
+        self.assertIs(self.char1.location, self.room2)                 # premise
+        self.beat(self.marker, exchange=melee.Exchange(**_quiet()))
+        self.assertIsNone(timed_actions.is_busy(self.wolf))            # GONE
+
+    def other_wolf(self, met):
+        """A second wolf in room2 that has met `met` (or nobody: None)."""
+        wolf = spawn("wolf")[0]
+        self.addCleanup(lambda: wolf.pk and wolf.delete())
+        wolf.location = self.room2
+        wolf.ndb.creature_met = met
+        return wolf
+
+    def test_the_body_that_died_is_warned_when_it_comes_back(self):
+        self.die()
+        with mock.patch(DIE, return_value=5):
+            self.walk_in(self.char1)
+            self.look()
+        self.assertEqual(self.seen[self.char1], [LINE])
+        self.assertIsNone(melee.intent_of(self.wolf))
+        self.assertEqual(timed_actions.is_busy(self.wolf).label, creature_turn.WATCHING)
+
+    def test_the_body_alone_is_dropped(self):
+        creature_turn._remember(self.wolf, self.char2)
+        self.assertEqual(creature_turn.died(self.char1), [self.wolf])
+        self.assertEqual(self.wolf.ndb.creature_met, [self.char2])
+
+    def test_every_creature_that_met_it_forgets_it(self):
+        other = self.other_wolf([self.char2, self.char1])
+        forgot = creature_turn.died(self.char1)
+        self.assertCountEqual(forgot, [self.wolf, other])
+        self.assertEqual(self.wolf.ndb.creature_met, [])
+        self.assertEqual(other.ndb.creature_met, [self.char2])
+
+    def test_a_creature_that_never_met_it_is_left_as_it_was(self):
+        nobody = self.other_wolf(None)
+        another = self.other_wolf([self.char2])
+        self.assertEqual(creature_turn.died(self.char1), [self.wolf])
+        self.assertIsNone(nobody.ndb.creature_met)
+        self.assertEqual(another.ndb.creature_met, [self.char2])
+
+    def test_the_death_calls_it_once_with_the_body(self):
+        with mock.patch("world.creature_turn.died") as spy:
+            self.char1.at_character_death(killer=self.wolf)
+        spy.assert_called_once_with(self.char1)
+
+    def test_a_fault_is_logged_and_nothing_raises(self):
+        with mock.patch("world.creature_turn.search_tag", side_effect=RuntimeError), \
+                mock.patch(TRACE) as trace:
+            self.assertEqual(creature_turn.died(self.char1), [])
+        trace.assert_called_once()
+        self.assertEqual(self.wolf.ndb.creature_met, [self.char1])
+
+    def test_a_fault_never_stalls_the_death(self):
+        with mock.patch("world.creature_turn.died", side_effect=RuntimeError), \
+                mock.patch("typeclasses.characters.logger.log_trace") as trace:
+            self.char1.at_character_death(killer=self.wolf)
+        self.assertIs(self.char1.location, self.room2)
+        self.assertTrue(any("could not forget" in str(c.args[0]) for c in trace.call_args_list))
 
 
 class TestTheGlancingLine(_Attack):

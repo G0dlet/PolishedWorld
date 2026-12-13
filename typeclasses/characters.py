@@ -2294,6 +2294,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 self._record_death(killer)
             except Exception:
                 logger.log_trace(f"at_character_death: death line failed for {self}")
+            # DR14 (Combat Close-out CO-T6): a death ends what every creature
+            # knows of this body, so going back for the corpse meets a warning
+            # (DR6 (3)) and not the wolf at once. `died` never raises; the
+            # guard is the steps' own, a death must never stall here.
+            try:
+                from world import creature_turn
+                creature_turn.died(self)
+            except Exception:
+                logger.log_trace(f"at_character_death: creatures could not forget {self}")
             # D7: end any timed action FIRST. The relocation below moves with
             # move_hooks=False, so at_pre_move -- the hook that normally does
             # this -- never runs, and a rest would otherwise keep ticking at the
