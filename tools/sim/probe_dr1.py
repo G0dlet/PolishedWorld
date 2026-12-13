@@ -29,8 +29,8 @@ from unittest import mock
 
 from evennia.prototypes.spawner import spawn
 
-from world import melee, gear, wounds, skillcheck
-from tests.test_melee_exchange import _Exchange
+from world import fight, gear, wounds, skillcheck
+from tests.test_fight_exchange import _Exchange
 
 N = int(os.environ.get("PROBE_N", "100"))
 LIMIT = 300.0
@@ -45,20 +45,20 @@ class Probe(_Exchange):
         p = self.char1
         for key in ("str", "con", "siz", "int", "pow", "dex", "cha"):
             getattr(p.stats, key).base = 11
-        real_def = melee._defence
+        real_def = fight._defence
 
         def defence(defender, weapon, shot=False):
             if defender is self.wolf and not defender.is_helpless():
                 if self.variant == "B":
-                    return melee.NONE, None, None
-                if self.variant == "C" and melee.actions_left(defender) < 2:
-                    return melee.NONE, None, None
+                    return fight.NONE, None, None
+                if self.variant == "C" and fight.actions_left(defender) < 2:
+                    return fight.NONE, None, None
             return real_def(defender, weapon, shot)
 
         def died(char, *a, **k):
             char.ndb.probe_dead = True
 
-        pt = mock.patch("world.melee._defence", side_effect=defence)
+        pt = mock.patch("world.fight._defence", side_effect=defence)
         pt.start(); self.addCleanup(pt.stop)
         for target in ("world.creature_wounds.delay",):
             pt = mock.patch(target); pt.start(); self.addCleanup(pt.stop)
@@ -85,7 +85,7 @@ class Probe(_Exchange):
             self.items.append(self.hold(p, "club", value=style))
             if shield:
                 self.items.append(self.hold(p, "target_shield", hand="left", value=style))
-            st = melee.fighting_with(p).style
+            st = fight.fighting_with(p).style
             self.skill(p, st, style)
         self.skill(p, "unarmed", style)
         self.skill(p, "evade", 22)
@@ -105,8 +105,8 @@ class Probe(_Exchange):
         until = getattr(body.ndb, "melee_hold_until", None)
         if until is not None and until > self.now:
             return until
-        if melee._may_attack(body):
-            r = melee.exchange(body, target)
+        if fight._may_attack(body):
+            r = fight.exchange(body, target)
             if r is not None:
                 if body is self.wolf:
                     self.bites += 1
@@ -115,18 +115,18 @@ class Probe(_Exchange):
                         self.first_bite = self.now - self.t0
                 else:
                     self.blows += 1
-        seconds = melee.beat_seconds(body)
+        seconds = fight.beat_seconds(body)
         return None if seconds is None else self.now + seconds
 
     def fight(self, style, shield, wolf_tactics, variant, player_tactics, armed=True):
         self.variant = variant
         p, w = self.fresh(style, shield, armed)
-        melee.set_tactics(p, player_tactics)
+        fight.set_tactics(p, player_tactics)
         w.attributes.add("tactics", wolf_tactics)
         self.t0 = self.now = self.now + 10_000.0
         self.bites = self.hits = self.blows = 0
         self.first_bite = None
-        nxt = {p: self.now + melee.opening_wait(p), w: self.now + REACTION + melee.opening_wait(w)}
+        nxt = {p: self.now + fight.opening_wait(p), w: self.now + REACTION + fight.opening_wait(w)}
         other = {p: w, w: p}
         while True:
             live = [(t, random(), b) for b, t in nxt.items() if t is not None]
@@ -166,8 +166,8 @@ class Probe(_Exchange):
               flush=True)
 
 
-VARIANTS = (("A aggr, evades", melee.AGGRESSIVE, "A"), ("G guarded, evades", melee.GUARDED, "A"),
-            ("B aggr, no defence", melee.AGGRESSIVE, "B"), ("C aggr, evades at 2 CA", melee.AGGRESSIVE, "C"))
+VARIANTS = (("A aggr, evades", fight.AGGRESSIVE, "A"), ("G guarded, evades", fight.GUARDED, "A"),
+            ("B aggr, no defence", fight.AGGRESSIVE, "B"), ("C aggr, evades at 2 CA", fight.AGGRESSIVE, "C"))
 
 
 def _make(style, shield, ptac, armed=True):
@@ -182,12 +182,12 @@ def _make(style, shield, ptac, armed=True):
 
 
 class TestRows(Probe):
-    test_22_shield_guarded = _make(22, True, melee.GUARDED)
-    test_22_shield_aggr = _make(22, True, melee.AGGRESSIVE)
-    test_50_shield_guarded = _make(50, True, melee.GUARDED)
-    test_50_shield_aggr = _make(50, True, melee.AGGRESSIVE)
-    test_22_club_guarded = _make(22, False, melee.GUARDED)
-    test_22_unarmed_guarded = _make(22, False, melee.GUARDED, armed=False)
+    test_22_shield_guarded = _make(22, True, fight.GUARDED)
+    test_22_shield_aggr = _make(22, True, fight.AGGRESSIVE)
+    test_50_shield_guarded = _make(50, True, fight.GUARDED)
+    test_50_shield_aggr = _make(50, True, fight.AGGRESSIVE)
+    test_22_club_guarded = _make(22, False, fight.GUARDED)
+    test_22_unarmed_guarded = _make(22, False, fight.GUARDED, armed=False)
 
 
 class TestParty(Probe):
@@ -224,7 +224,7 @@ class TestParty(Probe):
             p.db.hands = {}
             self.kit[p] = [self.hold(p, "club", value=style),
                            self.hold(p, "target_shield", hand="left", value=style)]
-            self.skill(p, melee.fighting_with(p).style, style)
+            self.skill(p, fight.fighting_with(p).style, style)
             self.skill(p, "evade", 22)
         w = spawn("wolf")[0]
         w.location = self.room1
@@ -233,8 +233,8 @@ class TestParty(Probe):
         self.t0 = self.now = self.now + 10_000.0
         self.bites = self.hits = self.blows = 0
         self.first_bite = None
-        nxt = {p: self.now + melee.opening_wait(p) for p in team}
-        nxt[w] = self.now + REACTION + melee.opening_wait(w)
+        nxt = {p: self.now + fight.opening_wait(p) for p in team}
+        nxt[w] = self.now + REACTION + fight.opening_wait(w)
         target = team[0]
 
         def down(p):
@@ -278,10 +278,10 @@ class TestParty(Probe):
             until = getattr(body.ndb, "melee_hold_until", None)
             if until is not None and until > self.now:
                 return until
-            if melee._may_attack(body):
-                if melee.exchange(body, target) is not None:
+            if fight._may_attack(body):
+                if fight.exchange(body, target) is not None:
                     self.blows += 1
-            seconds = melee.beat_seconds(body)
+            seconds = fight.beat_seconds(body)
             return None if seconds is None else self.now + seconds
         return super().step(body, target)
 

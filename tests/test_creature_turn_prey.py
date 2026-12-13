@@ -42,11 +42,11 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from world import creature_turn, haven, melee, timed_actions
+from world import creature_turn, haven, fight, timed_actions
 from tests.test_creature_turn_flight import TRACE
 from tests.test_creature_turn_look import OBJECT, _Look
-from tests.test_melee_beat import DIE, heard
-from tests.test_melee_leave import _accounts
+from tests.test_fight_beat import DIE, heard
+from tests.test_fight_leave import _accounts
 
 LINE = "The wolf's head comes up. It has seen you, and it does not look away."
 
@@ -137,8 +137,8 @@ class TestTheChoice(_Prey):
     def test_whoever_attacks_the_creature_comes_first(self):
         self.walk_in(self.char2, self.char1)
         with mock.patch(DIE, return_value=5):
-            melee.begin(self.char2, self.wolf)
-        self.assertEqual(melee.attackers_of(self.wolf), [self.char2])  # premise
+            fight.begin(self.char2, self.wolf)
+        self.assertEqual(fight.attackers_of(self.wolf), [self.char2])  # premise
         self.assertIs(self.choose(), self.char2)
 
     def test_a_body_that_lies_comes_last(self):
@@ -226,7 +226,7 @@ class TestTheWarning(_Prey):
         self.char2.location = self.room2
         self.walk_in(self.char1)
         with mock.patch(DIE, return_value=5):
-            melee.begin(self.wolf, self.char1)
+            fight.begin(self.wolf, self.char1)
         with heard(self.char1) as seen:
             self.assertIsNone(creature_turn.warn(self.wolf, self.char1))
         self.assertEqual(seen[self.char1], [])
@@ -259,7 +259,7 @@ class TestTheSecondRead(_Prey):
         # prey hears it begin (`BEGUN`).
         with mock.patch(DIE, return_value=5):
             self.assertIs(self.fire_warning(), self.char1)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertEqual(self.look_calls(self.room1)[1:], [])
         self.assertEqual(self.seen[self.char1], ["The wolf goes for you."])
 
@@ -270,7 +270,7 @@ class TestTheSecondRead(_Prey):
     def test_an_attacker_comes_before_the_prey(self):
         self.walk_in(self.char2)
         with mock.patch(DIE, return_value=5):
-            melee.begin(self.char2, self.wolf)
+            fight.begin(self.char2, self.wolf)
         self.assertIs(self.fire_warning(), self.char2)
 
     def test_a_prey_gone_and_the_creature_looks_again(self):

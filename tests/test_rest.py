@@ -505,7 +505,7 @@ class TestOneSlotOneBranch(RestTestBase):
         self.assertTrue(calls, "at_pre_move no longer calls interrupt()")
         self.assertEqual(len(branches), 3)
         self.assertIn("refuse_if_collapsed", ast.unparse(branches[0].test))
-        self.assertIn("melee.lies", ast.unparse(branches[1].test))
+        self.assertIn("fight.lies", ast.unparse(branches[1].test))
         self.assertIn("disengage", ast.unparse(branches[2].test))
         for branch in branches:
             inside = {id(n) for n in ast.walk(branch)}

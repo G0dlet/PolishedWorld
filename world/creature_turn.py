@@ -4,14 +4,14 @@ A creature's turn (Dangerous Rooms Decomposition DRD3; Combat Design DR2-DR9).
 What a creature decides lives here: to look about, to choose prey, to warn
 and wait, to begin an attack, to follow, to flee and to go home. The fight
 itself -- the exchange, the beat, the free blow on leaving -- is
-`world/melee.py`'s, and is the same for both kinds of body; `world/melee.py`
+`world/fight.py`'s, and is the same for both kinds of body; `world/fight.py`
 never imports this module (DRD3). It tells the body instead, in MLD8's form:
-`melee.begin` and `melee.turn_to` call the target's `at_attacked`, which a
+`fight.begin` and `fight.turn_to` call the target's `at_attacked`, which a
 character answers with nothing and a creature with `attacked` here.
 
 DR-T13 builds the flight (DR9). A creature with no temper that is attacked
 takes the slot with a flight whose wait is its own Initiative
-(`melee.opening_wait`, ML3); the delayed call empties the slot, reads the
+(`fight.opening_wait`, ML3); the delayed call empties the slot, reads the
 body and its room again (ML6 (3)), picks at random an exit it may pass and
 walks through it as a traverse, so `Creature.at_pre_move` gives each
 attacker its free blow (SR3). A blow that fells or kills it calls the walk
@@ -34,7 +34,7 @@ creature in one room calls `look_about_soon(room)`, which only sets a
 delayed call, on the next reactor turn and once per room however often it
 is asked before then: a body that walks in (`Room.at_object_receive`), a
 statue that wakes (`Character.at_post_puppet`), a fight's end
-(`at_fight_ended`, which `melee` tells the body at each end of `_beat`),
+(`at_fight_ended`, which `fight` tells the body at each end of `_beat`),
 the server's start (`at_start`) and the four places that move a body with
 no hook (tests/test_creature_turn_census.py holds the list). The delayed
 call, `_look_about`, reads the room once all are in and finds the
@@ -65,8 +65,8 @@ DR-T17's.
 DR-T17 builds the attack (DR2, DR5, DR6, HB1). The body chosen -- by the
 wait's call, by the look when the body attacks the creature or is the one
 it fought last, or by an attack on a creature with a temper and an empty
-slot -- is attacked at once through `melee.begin` (`_engage`), the
-Initiative the species'. The fight then beats in `melee._beat` as a
+slot -- is attacked at once through `fight.begin` (`_engage`), the
+Initiative the species'. The fight then beats in `fight._beat` as a
 character's does, and its lines to the creature fall away with no session.
 At every beat the fight asks the body whom it strikes (`next_target`): the
 creature chooses again with its target kept, so it turns to one that
@@ -133,7 +133,7 @@ from evennia.utils.search import search_tag
 from evennia.utils.utils import delay
 
 from typeclasses.characters import capital
-from world import creature_wounds, distance, haven, melee, names, timed_actions
+from world import creature_wounds, distance, haven, fight, names, timed_actions
 
 # The slot's key and label for a flight (D3: the busy line, *You are already
 # fleeing.*, is dropped by a creature's `msg`).
@@ -150,7 +150,7 @@ GOING_HOME = "going home"
 # (DRD8 (4)'s six hours). A calibration constant, judged at the alpha.
 HOME_WAIT = 300
 
-# Beside the slot, the walk's marker (MLD7's form, as `melee.intent_of`):
+# Beside the slot, the walk's marker (MLD7's form, as `fight.intent_of`):
 # it counts only while the slot holds the same marker, and an old one is
 # never cleaned. The slot's key is never read (TR3; the census).
 _HOMEWARD = "creature_homeward"
@@ -228,7 +228,7 @@ FOLLOWING = "following"
 RANGE_CATEGORY = "creature_range"
 
 # The room left behind is told when a creature follows its prey out; the
-# room entered hears `melee.BEGUN` (DRD7). Both named as a sentence names
+# room entered hears `fight.BEGUN` (DRD7). Both named as a sentence names
 # them (MLD11).
 FOLLOWED = "$You(creature) $conj(go, creature) {exit} after $you(prey)."
 
@@ -239,7 +239,7 @@ def attacked(creature, attacker):
     slot with a flight; one with a temper fights back at once (DR9 (2),
     DR-T17), its prey chosen with the attacker kept, so the guard is asked
     and no warning comes first. Called by `Creature.at_attacked`, from
-    `melee.begin` and `melee.turn_to`.
+    `fight.begin` and `fight.turn_to`.
 
     Nothing starts when the creature's slot already holds anything -- a
     second attacker meets the flight that waits, which gives it its free
@@ -271,7 +271,7 @@ def attacked(creature, attacker):
         if creature.has_temper():
             chosen = choose_prey(creature, kept=attacker)
             return _engage(creature, chosen) if chosen is not None else None
-        wait = melee.opening_wait(creature)
+        wait = fight.opening_wait(creature)
         if wait is None:
             return None
         return timed_actions.start(creature, FLEE, wait, _flee, label=FLEEING)
@@ -443,7 +443,7 @@ def _go_home(creature, marker):
             return
         if creature.is_helpless():
             return
-        if melee.lies(creature) or creature_wounds.is_lame(creature):
+        if fight.lies(creature) or creature_wounds.is_lame(creature):
             arrived(creature)
             return
         home = _away(creature)
@@ -515,7 +515,7 @@ def _look_about(room):
             if prey is None:
                 arrived(creature)
                 continue
-            if _met(creature, prey) or prey in melee.attackers_of(creature):
+            if _met(creature, prey) or prey in fight.attackers_of(creature):
                 _engage(creature, prey)
             else:
                 warn(creature, prey)
@@ -586,7 +586,7 @@ def choose_prey(creature, kept=None):
     The body `creature` goes for (DR4 (2), (3); DR5), read from its room:
     prey (`is_prey`, so never a statue nor a creature) that the guard lets
     through, both rooms (HV7). Among them, whoever attacks the creature
-    (`melee.attackers_of`) and stands; then one that stands, the last in first; then
+    (`fight.attackers_of`) and stands; then one that stands, the last in first; then
     one that lies senseless or collapsed (`is_helpless`), the last in first.
     Reads only.
 
@@ -605,7 +605,7 @@ def choose_prey(creature, kept=None):
     lying = [obj for obj in candidates if obj.is_helpless()]
     # A body that has fallen strikes nobody, though its slot may still hold
     # its fight until its own next beat (DR5; DR-T17).
-    attackers = [obj for obj in melee.attackers_of(creature) if obj in standing]
+    attackers = [obj for obj in fight.attackers_of(creature) if obj in standing]
     for step in (attackers, standing, lying):
         chosen = _latest(step, kept)
         if chosen is not None:
@@ -652,7 +652,7 @@ def _after_warning(creature, prey, marker):
             return None
         chosen = choose_prey(creature, kept=prey)
         if chosen is not None and (chosen is prey
-                                   or chosen in melee.attackers_of(creature)):
+                                   or chosen in fight.attackers_of(creature)):
             _engage(creature, chosen)
             return chosen
         look_about_soon(room)
@@ -708,7 +708,7 @@ def died(body):
 
 def _engage(creature, prey):
     """
-    `creature` attacks `prey` (DR2, DR6 (2); DR-T17): `melee.begin`, the
+    `creature` attacks `prey` (DR2, DR6 (2); DR-T17): `fight.begin`, the
     Initiative the species', the room told by `BEGUN`, and the species'
     `leaps` handed on, so the fight opens with a leap (DR11 (1), DRD5 (3);
     DR-T22) -- none when it is lame (DR11 (3); DR-T23). Asks nothing else
@@ -719,7 +719,7 @@ def _engage(creature, prey):
         object or None: the fight's marker, or None when none began.
     """
     leaps = bool(creature.leaps) and not creature_wounds.is_lame(creature)
-    marker = melee.begin(creature, prey, leap=leaps)
+    marker = fight.begin(creature, prey, leap=leaps)
     if marker is not None:
         _remember(creature, prey)
     return marker
@@ -728,7 +728,7 @@ def _engage(creature, prey):
 def next_target(creature, current):
     """
     Whom `creature` strikes at this beat (DR5; DR-T17), asked by
-    `melee._beat` through `Creature.next_target`: its choice made again
+    `fight._beat` through `Creature.next_target`: its choice made again
     with `current` kept, so an attacker comes first, one that stands
     before one that lies, and `current` holds its place within its step.
     None when nobody is left it may strike -- a statue, a body in a haven
@@ -826,7 +826,7 @@ def left(body, room, exit_obj=None):
         destination = exit_obj.destination
         warned = [obj for obj in room.contents
                   if obj is not body and _warned_by(obj) is body]
-        attackers = list(dict.fromkeys(melee.attackers_of(body) + warned))
+        attackers = list(dict.fromkeys(fight.attackers_of(body) + warned))
         followers = [obj for obj in attackers
                      if obj.has_temper() and _inside(obj, destination)]
         followers = [obj for obj in followers if not creature_wounds.is_lame(obj)]
@@ -836,7 +836,7 @@ def left(body, room, exit_obj=None):
         return started
     for creature in followers:
         try:
-            seconds = melee.beat_seconds(creature)
+            seconds = fight.beat_seconds(creature)
             if seconds is None:
                 continue
             record = timed_actions.is_busy(creature)
@@ -910,7 +910,7 @@ def _pursue(creature, prey, exit_, marker):
         if room is None or creature.is_helpless():
             return None
         destination = None if _gone(exit_) else exit_.destination
-        if (melee.lies(creature) or creature_wounds.is_lame(creature)
+        if (fight.lies(creature) or creature_wounds.is_lame(creature)
                 or destination is None
                 or exit_.location != room or _gone(prey)
                 or prey.location != destination or not _inside(creature, destination)
@@ -929,7 +929,7 @@ def _pursue(creature, prey, exit_, marker):
             return None
         if going_home(creature):
             timed_actions.interrupt(creature)
-        if _met(creature, chosen) or chosen in melee.attackers_of(creature):
+        if _met(creature, chosen) or chosen in fight.attackers_of(creature):
             return _engage(creature, chosen)
         return None
     except Exception:

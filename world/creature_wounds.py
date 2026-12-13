@@ -352,7 +352,7 @@ def hit_points_of(creature):
 def make_lame(creature):
     """
     Leave the creature lame (DR11 (3); Dangerous Rooms DR-T23): row 15 or
-    16, both a leg on a body with General Hit Points. `melee._shaken` calls
+    16, both a leg on a body with General Hit Points. `fight._shaken` calls
     it for an answer that names `leg_disabled` or `arm_disabled`. Writes the
     row and nothing else; a creature deleted, or without CON, is left as it
     is.

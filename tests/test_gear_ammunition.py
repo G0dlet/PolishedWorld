@@ -5,7 +5,7 @@ PJD13 (1)): the kinds, the ammunition's table, its three readers, and the
 two words a launcher's row gives the fight.
 
 PJ-T3's STOPP 0 (Adam, 2026-12-09): `verb` and `noun` are fields of every
-weapon row, None outside the launchers, and `melee._words` reads them with
+weapon row, None outside the launchers, and `fight._words` reads them with
 `or`; `AMMUNITION_KINDS` names every kind with its word, so a launcher's row
 that names an undeclared kind fails here and not as a bow that never takes
 anything; `AMMUNITION` is keyed by prototype, as `WEAPONS` is (GR16);
@@ -27,7 +27,7 @@ from evennia.prototypes.spawner import spawn
 from evennia.utils import create
 from evennia.utils.test_resources import EvenniaTest
 
-from world import gear, melee
+from world import gear, fight
 
 CHARACTER = "typeclasses.characters.Character"
 
@@ -111,7 +111,7 @@ class TestTheTwoWords(TestCase):
     def test_the_launchers_shoot(self):
         for key in ("sling", "bow"):
             with self.subTest(item=key):
-                self.assertEqual(melee._words(gear.WEAPONS[key]), ("shoot", "shot"))
+                self.assertEqual(fight._words(gear.WEAPONS[key]), ("shoot", "shot"))
 
     def test_every_other_row_strikes(self):
         for key, row in gear.WEAPONS.items():
@@ -119,13 +119,13 @@ class TestTheTwoWords(TestCase):
                 continue
             with self.subTest(item=key):
                 self.assertEqual((row["verb"], row["noun"]), (None, None))
-                self.assertEqual(melee._words(row), ("strike", "blow"))
+                self.assertEqual(fight._words(row), ("strike", "blow"))
 
     def test_a_natural_weapon_keeps_its_own(self):
-        self.assertEqual(melee._words(gear.natural_weapon("bite", BITE)), ("bite", "bite"))
+        self.assertEqual(fight._words(gear.natural_weapon("bite", BITE)), ("bite", "bite"))
 
     def test_no_weapon_strikes(self):
-        self.assertEqual(melee._words(None), ("strike", "blow"))
+        self.assertEqual(fight._words(None), ("strike", "blow"))
 
 
 class _Ammunition(EvenniaTest):

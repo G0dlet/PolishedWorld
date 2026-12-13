@@ -14,13 +14,13 @@ Three questions, each with its figures:
 **The game's own code:** the exits' `at_traverse` with every hook it runs
 (`Character.at_pre_move` and the free exchange, `Room.at_object_leave` and
 `creature_turn.left`, `Room.at_object_receive` and the look); `CmdShoot`;
-`melee.begin`, the beat, the exchange, the leap, the step and the hold;
+`fight.begin`, the beat, the exchange, the leap, the step and the hold;
 `world/distance.py`; the warning, the pursuit (`_pursue`) and the walk home;
 the wolf's prototype. Every delayed call the game sets -- `delay` in
-`world.melee`, `world.timed_actions`, `world.creature_turn`,
+`world.fight`, `world.timed_actions`, `world.creature_turn`,
 `world.creature_wounds` and `world.wounds` -- goes into a queue that the
 probe empties in the order of its times, on a clock the probe moves
-(`melee._now` and `creature_wounds._now` read it). No call of the game's
+(`fight._now` and `creature_wounds._now` read it). No call of the game's
 is mirrored.
 
 **The probe's:** the area -- The Den (home, flagged, *close* as PJ6 (5) has
@@ -28,13 +28,13 @@ it), The Hollow and Game Trail (the range, *open*) and Edge of the Woods
 (outside), the work database's names; the player, who acts `R` seconds after
 what she would see (0.5, 1 and 2) and waits `GAP` seconds at the edge; her
 body (11 in every characteristic, the sling's style at 70 as
-`tests.test_melee_shot` has it, Evade 30, no Hero Points, ten bullets and a
+`tests.test_fight_shot` has it, Evade 30, no Hero Points, ten bullets and a
 new sling each trial, a shot wearing the sling); `load` typed before each
 step in -- PJ-T19's command since PJ-T19, the mark written by hand before
 it -- and each row counts the times it refused, a fight being on her (PJ-T19's
 STOPP 0, val 1), and Q2 (d) runs without it; the exit taken by `at_traverse`
 directly, past the exit command's lock and signal; the counting, by
-wrappers round `melee.exchange`, `melee.leap` and `distance.nearer` that
+wrappers round `fight.exchange`, `fight.leap` and `distance.nearer` that
 call the real ones. A death is the death hook patched to a mark.
 
 **Left out:** a second player, Hero Points, the aim (PJ-T20) and p. 141's
@@ -60,10 +60,10 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from commands.melee_commands import CmdLoad, CmdShoot
-from tests.test_melee_leave import _accounts
-from tests.test_melee_shot import _Shot
-from world import creature_turn, creature_wounds, distance, melee, timed_actions
+from commands.fight_commands import CmdLoad, CmdShoot
+from tests.test_fight_leave import _accounts
+from tests.test_fight_shot import _Shot
+from world import creature_turn, creature_wounds, distance, fight, timed_actions
 
 N = int(os.environ.get("PROBE_N", "200"))
 TRACE = os.environ.get("PROBE_TRACE") == "1"
@@ -73,7 +73,7 @@ LIMIT = 20.0            # the longest the player waits for anything
 BULLETS = 10
 RANGE = ("alpha.range.den", "creature_range")
 SPAWN_FLAG = ("creature_spawn", "room_flag")
-DELAYED = ("world.melee.delay", "world.timed_actions.delay", "world.creature_turn.delay",
+DELAYED = ("world.fight.delay", "world.timed_actions.delay", "world.creature_turn.delay",
            "world.creature_wounds.delay", "world.wounds.delay")
 WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                     "wound_tended", "fought_at", "hero_glancing_off", "tactics")
@@ -91,12 +91,12 @@ class _Edge(_Shot):
         self.queue, self.seq = [], count()
         self.acts, self.log, self.phase = [], [], ""
         self.load_refused = Counter()
-        real_exchange, real_leap, real_nearer = melee.exchange, melee.leap, distance.nearer
+        real_exchange, real_leap, real_nearer = fight.exchange, fight.leap, distance.nearer
 
         def exchange(attacker, target, *args, **kwargs):
             result = real_exchange(attacker, target, *args, **kwargs)
             if result is not None:
-                self.acts.append((self.now, self.phase, attacker, "shot" if kwargs.get("how") == melee.HOW_SHOT
+                self.acts.append((self.now, self.phase, attacker, "shot" if kwargs.get("how") == fight.HOW_SHOT
                                   else "blow", bool(result.hit)))
             return result
 
@@ -115,8 +115,8 @@ class _Edge(_Shot):
 
         patches = [mock.patch(target, side_effect=self.later) for target in DELAYED]
         patches += [mock.patch("world.creature_wounds._now", side_effect=lambda: self.now),
-                    mock.patch("world.melee.exchange", side_effect=exchange),
-                    mock.patch("world.melee.leap", side_effect=leap),
+                    mock.patch("world.fight.exchange", side_effect=exchange),
+                    mock.patch("world.fight.leap", side_effect=leap),
                     mock.patch("world.distance.nearer", side_effect=nearer),
                     mock.patch("typeclasses.characters.Character.at_character_death", died),
                     _accounts(self.char1)]
@@ -218,7 +218,7 @@ class _Edge(_Shot):
 
     def down(self):
         me = self.char1
-        return bool(me.ndb.probe_dead) or me.is_helpless() or melee.lies(me)
+        return bool(me.ndb.probe_dead) or me.is_helpless() or fight.lies(me)
 
     def walk(self, exit_, phase):
         """The player walks through `exit_`; True when she is beyond it."""
@@ -236,7 +236,7 @@ class _Edge(_Shot):
         cmd.caller = me
         cmd.args = " wolf"
         cmd.func()
-        return melee.intent_of(me) is not None
+        return fight.intent_of(me) is not None
 
     def load(self):
         """`load`, typed (PJ-T19); a refusal counted by its line."""
@@ -247,7 +247,7 @@ class _Edge(_Shot):
         with mock.patch.object(me, "msg", side_effect=me.msg) as msg:   # the trace still hears it
             cmd.func()
         line = msg.call_args.args[0] if msg.call_args and msg.call_args.args else None
-        if line != melee.LOADS:
+        if line != fight.LOADS:
             self.load_refused[line] += 1
 
     def refused(self):
@@ -273,9 +273,9 @@ class _Edge(_Shot):
                  self.edge: "edge"}.get(wolf.location, "?")
         if where == "den":
             return where
-        why = ("lying" if melee.lies(wolf) else "lame" if creature_wounds.is_lame(wolf)
+        why = ("lying" if fight.lies(wolf) else "lame" if creature_wounds.is_lame(wolf)
                else "helpless" if wolf.is_helpless()
-               else "up again" if getattr(wolf.ndb, melee._PRONE, None) is not None else "")
+               else "up again" if getattr(wolf.ndb, fight._PRONE, None) is not None else "")
         return f"{where}, {why}" if why else where
 
     def first(self, label):
@@ -524,7 +524,7 @@ class TestTheHold(_Edge):
         self.until(lambda: self.loosed(since) or self.down() or not wolf.pk)
         if self.down() or not wolf.pk or not self.loosed(since):
             return {"kept": "down or no shot first"}
-        until = getattr(wolf.ndb, melee._HOLD, None)
+        until = getattr(wolf.ndb, fight._HOLD, None)
         if until is None or until <= self.now:
             return {"kept": "no hold"}
         self.sleep(reaction)

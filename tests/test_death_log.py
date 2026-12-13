@@ -124,7 +124,7 @@ class TestTheCause(_Deaths):
 
     def test_a_misfire_reads_character_and_writes_no_how(self):
         # OQ-PJ7: the one shot that can kill a character is its own, and
-        # the line reads as a fumbled blow on oneself does (`melee._land`).
+        # the line reads as a fumbled blow on oneself does (`fight._land`).
         self.hit(8, wounds.ALL, self.char1, how="shot")
         entry = self.the_death()
         self.assertEqual((entry["cause"], "how" in entry), ("character", False))

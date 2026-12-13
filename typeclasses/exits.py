@@ -46,10 +46,10 @@ class Exit(ObjectParent, DefaultExit):
             return
         if wounds.unconscious(traversing_object):
             return
-        # At the call: `world.melee` imports `world.names`, which imports the
+        # At the call: `world.fight` imports `world.names`, which imports the
         # characters' module, which imports this one.
-        from world import melee
+        from world import fight
 
-        if melee.lies(traversing_object):
+        if fight.lies(traversing_object):
             return
         super().at_failed_traverse(traversing_object, **kwargs)

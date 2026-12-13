@@ -60,7 +60,7 @@ from world.skillcheck import opposed_against
 VITAL = ("head", "chest", "abdomen")
 
 # The legs (DR11 (4)): a leg made useless by a Serious Wound, or that takes a
-# Major Wound, fells the body (`melee._leg_fells`), and a leg with any state
+# Major Wound, fells the body (`fight._leg_fells`), and a leg with any state
 # is ML15's term (`Character.physical_modifier`).
 LEGS = ("right_leg", "left_leg")
 
@@ -464,7 +464,7 @@ def resilience_test(char, made):
     -- being what is passed; `meaningful` stays True, each test costing a
     Serious or Major Wound. `improved` is the engine's answer, or None for
     a test lost or gated out. Nothing is pushed (the doors push nothing;
-    WN-T4, choice A): `melee._say` reads it from the door's answer (ML-T15).
+    WN-T4, choice A): `fight._say` reads it from the door's answer (ML-T15).
     """
     test = opposed_against(
         made, skill_base.value_of(char, "resilience"), char.physical_modifier()

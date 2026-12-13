@@ -38,9 +38,9 @@ from unittest import mock
 
 from evennia.utils.create import create_object
 
-from world import creature_turn, melee, timed_actions
+from world import creature_turn, fight, timed_actions
 from tests.test_creature_turn_pursuit import _Pursuit
-from tests.test_melee_beat import DIE
+from tests.test_fight_beat import DIE
 
 LAME = "world.creature_wounds.is_lame"
 
@@ -53,7 +53,7 @@ class _Edge(_Pursuit):
         self.walk_out()
         self.fire_pursuit()
         self.fight = timed_actions.is_busy(self.wolf).marker
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)   # premise
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)   # premise
 
     def exit_to(self, key, location, destination):
         exit_ = create_object(type(self.exit), key=key, location=location,
@@ -64,12 +64,12 @@ class _Edge(_Pursuit):
     def beat_and_look(self):
         """The wolf's beat finds its target gone; room2's look fired."""
         with self.quiet():
-            melee._beat(self.wolf, self.fight)
-        self.assertIsNone(melee.intent_of(self.wolf))           # GONE
+            fight._beat(self.wolf, self.fight)
+        self.assertIsNone(fight.intent_of(self.wolf))           # GONE
         self.fire_look(self.room2)
 
     def keeps_its_fight(self):
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertFalse(creature_turn.going_home(self.wolf))
 
 
@@ -79,7 +79,7 @@ class TestTheWalk(_Edge):
         rooms = type(self.room2)
         with mock.patch.object(rooms, "msg_contents", autospec=True) as said:
             self.walk_out(exit_=self.on)
-        self.assertNotIn(melee.STOPPED, [c.args[1] for c in said.call_args_list])
+        self.assertNotIn(fight.STOPPED, [c.args[1] for c in said.call_args_list])
         with mock.patch.object(rooms, "msg_contents", autospec=True) as said, \
                 mock.patch.object(self.wolf, "move_to",
                                   wraps=self.wolf.move_to) as moved:
@@ -152,7 +152,7 @@ class TestTheWarning(_Edge):
 
     def attack_the_wolf(self):
         with mock.patch(DIE, return_value=5):
-            self.assertIsNotNone(melee.begin(self.char1, self.wolf))
+            self.assertIsNotNone(fight.begin(self.char1, self.wolf))
         self.assertIs(timed_actions.is_busy(self.wolf).marker, self.warning)
 
     def test_an_attacker_in_the_warning_sends_it_home_at_once(self):
@@ -177,7 +177,7 @@ class TestThePursuitStands(_Edge):
         pursuit = self.pursuits()[-1][-1]
         self.assertIs(timed_actions.is_busy(self.wolf).marker, pursuit)
         with mock.patch(DIE, return_value=5):
-            melee.begin(self.char2, self.wolf)
+            fight.begin(self.char2, self.wolf)
         self.walk_out(body=self.char2, exit_=self.on)
         self.assertIs(timed_actions.is_busy(self.wolf).marker, pursuit)
         self.assertFalse(creature_turn.going_home(self.wolf))

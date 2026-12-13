@@ -166,17 +166,17 @@ class TestTheFinder(unittest.TestCase):
                                  "def _write(room, strike=None):\n"
                                  "    if strike is not None:\n        room.ndb.x = strike\n\n\n"
                                  "def again(body, room):\n    strike(body, room)\n",
-            "world/melee.py": "def f(strike):\n    return strike\n",
+            "world/fight.py": "def f(strike):\n    return strike\n",
         }, defined_in=("world/distance.py",))
         self.assertEqual(where(hits), {("world/distance.py", 11, "use")})
 
     def test_another_modules_name_is_not_the_symbol(self):
         _symbol, hits = search("distance.start", {
             "world/distance.py": "def start(room):\n    return None\n",
-            "world/melee.py": "from world import distance, timed_actions\n"
+            "world/fight.py": "from world import distance, timed_actions\n"
                               "timed_actions.start(c)\ndistance.start(room)\n",
         }, defined_in=("world/distance.py",))
-        self.assertEqual(where(hits), {("world/melee.py", 3, "use")})
+        self.assertEqual(where(hits), {("world/fight.py", 3, "use")})
 
     def test_a_name_that_is_a_prefix_of_another(self):
         _symbol, hits = search("wounds.damage", {

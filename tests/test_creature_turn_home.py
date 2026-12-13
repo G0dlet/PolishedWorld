@@ -41,10 +41,10 @@ from evennia.utils.create import create_object
 from commands.hunting_commands import CmdHunt
 from typeclasses.creatures import Creature
 from typeclasses.scripts import CreatureSpawnScript
-from world import creature_turn, melee, timed_actions
+from world import creature_turn, fight, timed_actions
 from tests.test_creature_turn_flight import TRACE, _Flight
-from tests.test_melee_beat import DIE, heard
-from tests.test_melee_leave import _accounts
+from tests.test_fight_beat import DIE, heard
+from tests.test_fight_leave import _accounts
 
 SPAWN_FLAG = ("creature_spawn", "room_flag")
 
@@ -171,7 +171,7 @@ class TestTheWalk(_Home):
                                side_effect=Creature.move_to) as move, \
                 mock.patch.object(Creature, "at_pre_move", autospec=True,
                                   side_effect=Creature.at_pre_move) as hook, \
-                mock.patch.object(melee, "disengage") as disengage:
+                mock.patch.object(fight, "disengage") as disengage:
             self.go_home()
         move.assert_called_once_with(self.target, self.room1, quiet=True,
                                      move_type="teleport")
@@ -242,7 +242,7 @@ class TestAnAttackOnTheWay(_Home):
     def attack(self):
         """char2, in room2, attacks the rabbit that waits to go home."""
         with _accounts(self.char2), mock.patch(DIE, return_value=5):
-            return melee.begin(self.char2, self.target)
+            return fight.begin(self.char2, self.target)
 
     def test_going_home_reads_the_walks_marker(self):
         self.assertTrue(creature_turn.going_home(self.target))
@@ -267,7 +267,7 @@ class TestAnAttackOnTheWay(_Home):
         # DR-T17: its walk ended, it fights back (DR9 (2)) and stays.
         self.target.temper = "aggressive"
         self.attack()
-        self.assertIs(melee.intent_of(self.target).target, self.char2)
+        self.assertIs(fight.intent_of(self.target).target, self.char2)
         self.go_home()
         self.assertEqual(self.target.location, self.room2)
 

@@ -3,7 +3,7 @@ tests/test_creature_turn_census.py
 
 A creature's turn asks for no class, runs in one thread and names no body by
 its key (Dangerous Rooms Decomposition DR-T13; DRD3, DRD5): the census of
-tests/test_melee_census.py, read on `world/creature_turn.py`. And DR3's list
+tests/test_fight_census.py, read on `world/creature_turn.py`. And DR3's list
 of the ways into a room is whole (DR-T15; DRD6): every place that moves
 something with no hook is in a table, a body or an item, and every place
 that moves a body calls the look.
@@ -56,7 +56,7 @@ WHAT IT DOES NOT READ
 import ast
 from unittest import TestCase
 
-from tests.test_melee_census import ROOT, class_questions, key_reads, thread_breaks
+from tests.test_fight_census import ROOT, class_questions, key_reads, thread_breaks
 
 TURN = "world/creature_turn.py"
 

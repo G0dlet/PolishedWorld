@@ -385,7 +385,7 @@ class TestAMaimedVitalLocation(_Body):
 
     def test_a_maimed_arm_is_nothing_and_a_maimed_leg_is_not(self):
         # A maimed arm is already useless (GR22); a leg is -20 since DR
-        # (DR11 (4); Dangerous Rooms DR-T24, tests/test_melee_legs.py).
+        # (DR11 (4); Dangerous Rooms DR-T24, tests/test_fight_legs.py).
         self.maim("left_arm", "right_leg")
         self.assertEqual(self.char1.physical_modifier(), -20)
 

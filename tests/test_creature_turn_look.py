@@ -18,7 +18,7 @@ Decomposition DR-T15; Combat Design DR3; DRD3, DRD5, DRD6; OQ-DR9).
   creature's fight that ends (`Creature.at_fight_ended`), a character's
   answering nothing; the hunt's flight and the spawn script, two of the
   four places that move a body with no hook (the census holds all four).
-- **TestEachEndOfTheBeatTellsTheBody** -- `tests/test_melee_beat.py`'s
+- **TestEachEndOfTheBeatTellsTheBody** -- `tests/test_fight_beat.py`'s
   `TestTheEnds` run again with the body's `at_fight_ended` watched: each
   end of `_beat` tells it once, the slot already empty; three more ends
   (no intent, out of the fight, no beat); a fight broken off by the slot,
@@ -31,7 +31,7 @@ Decomposition DR-T15; Combat Design DR3; DRD3, DRD5, DRD6; OQ-DR9).
 
 `world.creature_turn.delay` is patched and each look fired by hand (§3:
 nothing is driven through the reactor); `world.timed_actions.delay` and
-`world.melee.delay` are patched as in tests/test_creature_turn_flight.py.
+`world.fight.delay` are patched as in tests/test_creature_turn_flight.py.
 The rabbit is the prototype's, in `room1`, whose exit `out` leads to
 `room2`.
 
@@ -50,8 +50,8 @@ from commands.hunting_commands import CmdHunt
 from typeclasses.characters import Character
 from typeclasses.creatures import Creature
 from typeclasses.scripts import CreatureSpawnScript
-from world import creature_turn, melee, timed_actions
-from tests import test_melee_beat as beat
+from world import creature_turn, fight, timed_actions
+from tests import test_fight_beat as beat
 from tests.test_creature_turn_flight import TRACE, _Flight
 
 SPAWN_FLAG = ("creature_spawn", "room_flag")
@@ -210,7 +210,7 @@ class TestEachEndOfTheBeatTellsTheBody(beat.TestTheEnds):
 
     def test_no_intent(self):
         marker = self.begin()
-        setattr(self.char1.ndb, melee._INTENT, None)
+        setattr(self.char1.ndb, fight._INTENT, None)
         self.beat(marker)
         self.exchange.assert_not_called()
         self.assertEnded(marker)
@@ -224,7 +224,7 @@ class TestEachEndOfTheBeatTellsTheBody(beat.TestTheEnds):
 
     def test_no_beat(self):
         marker = self.begin()
-        with mock.patch("world.melee.beat_seconds", return_value=None):
+        with mock.patch("world.fight.beat_seconds", return_value=None):
             self.beat(marker)
         self.exchange.assert_called_once()
         self.assertEnded(marker)
@@ -257,7 +257,7 @@ class TestEachEndOfTheBeatTellsTheBody(beat.TestTheEnds):
             return beat._record()
 
         with mock.patch(beat.EXCHANGE, side_effect=walk_off):
-            melee._beat(self.char1, marker)
+            fight._beat(self.char1, marker)
         self.assertIsNone(timed_actions.is_busy(self.char1))
         self.told.assert_not_called()
 

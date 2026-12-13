@@ -30,7 +30,7 @@ read from the characteristics (BD3): STR + DEX in close combat, DEX x 2 at
 range (p. 14). So a style nobody has used does not exist on the character,
 and `skills` shows none.
 
-`world.melee.fighting_with` reads the rows to answer which style a body
+`world.fight.fighting_with` reads the rows to answer which style a body
 fights with, by the type and hand of what it holds (ML-T10, MLD6); it
 makes no trait. `commands.character_commands` reads the names, so the skill
 column is as wide as the longest style before any style is a trait.

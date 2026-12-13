@@ -10,7 +10,7 @@ her -- what `help shooting` says (PJD14 (2)).
 
 **The game's own code:** everything `probe_pj_edge.py`'s `_Edge` runs --
 the exits' `at_traverse` and their hooks, `load` and `shoot` typed, the
-warning, `melee.begin`, the beat, the exchange, the leap, the step, the
+warning, `fight.begin`, the beat, the exchange, the leap, the step, the
 hold, the pool and `_may_attack` under each setting, `from_hands`, the
 shield's parry, the fumble tables, p. 141's rows, the wear of the sling and
 the shield, the wounds and what they take from a hand -- and the wolf's
@@ -67,7 +67,7 @@ from collections import Counter
 from evennia.prototypes.spawner import spawn
 
 from tools.sim.probe_pj_edge import TRACE, _Edge
-from world import gear, melee, skill_base
+from world import gear, fight, skill_base
 
 N = int(os.environ.get("PROBE_N", "1000"))
 REACT = 2.0             # seconds from her arrival to `shoot wolf` (archer_sim.REACT)
@@ -125,7 +125,7 @@ class _Shield(_Edge):
         me, wolf = self.fresh(trace)
         self.unlearn()
         self.skill(me, "evade", EVADE)
-        self.skill(me, melee.shooting_with(me).style, sling)
+        self.skill(me, fight.shooting_with(me).style, sling)
         if parry is not None:
             obj = spawn("target_shield")[0]
             obj.location = me
@@ -133,19 +133,19 @@ class _Shield(_Edge):
             self.assertTrue(taken, why)                                   # premise
             self.shield = obj
             self.skill(me, SHIELD_STYLE, parry)
-            self.assertEqual(melee.fighting_with(me).main, obj)           # premise: the shield parries
-            best = melee._best_shield_style(me)
+            self.assertEqual(fight.fighting_with(me).main, obj)           # premise: the shield parries
+            best = fight._best_shield_style(me)
             self.assertEqual(skill_base.value_of(me, best), parry)        # premise: parries at `parry`
-        self.assertEqual(melee.pool_size(me), self.POOL)                  # premise: no second hand
+        self.assertEqual(fight.pool_size(me), self.POOL)                  # premise: no second hand
         me.db.tactics = self.TACTICS
         short = BULLETS - len(self.carried())
         if short > 0:
             self.bullets(me, short)
         self.load()
         if trace:
-            fw = melee.fighting_with(me)
+            fw = fight.fighting_with(me)
             self.log.append(f"   --  {self.TACTICS}, sling {sling}, shield {parry}: fights with "
-                            f"{fw.style} {fw.main}, pool {melee.pool_size(me)}, loaded {melee.loaded(me)}")
+                            f"{fw.style} {fw.main}, pool {fight.pool_size(me)}, loaded {fight.loaded(me)}")
         self.walk(self.back, "in")
         t_in = self.now
         self.sleep(REACT)
@@ -159,7 +159,7 @@ class _Shield(_Edge):
             return bool(me.ndb.probe_dead) or me.is_helpless()
 
         def done():
-            return (wolf_down() or her_down() or melee.intent_of(me) is None
+            return (wolf_down() or her_down() or fight.intent_of(me) is None
                     or wolf.location != self.trail)
 
         self.until(done, limit=LIMIT)
@@ -172,8 +172,8 @@ class _Shield(_Edge):
             out = "her"
         elif wolf.location != self.trail:
             out = "wolf gone"
-        elif melee.intent_of(me) is None:
-            if melee.shooting_with(me) is None:
+        elif fight.intent_of(me) is None:
+            if fight.shooting_with(me) is None:
                 held = gear.held(me)
                 out = ("sling lost, broke" if self.sling.pk and self.sling in held.values()
                        else "sling lost, arm")
@@ -204,7 +204,7 @@ class _Shield(_Edge):
 
 
 class TestGuarded(_Shield):
-    TACTICS = melee.GUARDED
+    TACTICS = fight.GUARDED
 
     def test_a_sling_22(self):
         self.run_sling(22)
@@ -217,7 +217,7 @@ class TestGuarded(_Shield):
 
 
 class TestAggressive(_Shield):
-    TACTICS = melee.AGGRESSIVE
+    TACTICS = fight.AGGRESSIVE
 
     def test_a_sling_22(self):
         self.run_sling(22)
@@ -239,14 +239,14 @@ class _ThreeActions(_Shield):
 
 
 class TestThreeGuarded(_ThreeActions):
-    TACTICS = melee.GUARDED
+    TACTICS = fight.GUARDED
 
     def test_sling_50(self):
         self.run_sling(50)
 
 
 class TestThreeAggressive(_ThreeActions):
-    TACTICS = melee.AGGRESSIVE
+    TACTICS = fight.AGGRESSIVE
 
     def test_sling_50(self):
         self.run_sling(50)

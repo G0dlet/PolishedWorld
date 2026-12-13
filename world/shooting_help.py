@@ -12,13 +12,13 @@ WHERE IT STANDS, AND WHAT IT IMPORTS (PJ-T25's STOPP 0, val 1)
 `world/help_entries.py` is imported while Evennia builds `default_cmds`
 (`evennia._init` -> `cmdset_account` -> `help.py` -> `filehelp`). A module
 reached from there that defines a command on `default_cmds` at import -- the
-dice contrib through `world/melee.py`, the clothing contrib once through
+dice contrib through `world/fight.py`, the clothing contrib once through
 `world/gear.py` -- finds it `None`, and the server does not start. So the
 topic is a module of its own, as `help death`'s is, reading `world.distance`
 (which imports nothing of the game's) and `world.gear` (whose one contrib
 import is made inside the two functions that use it), and nothing else.
 The tactics' names are written here, as `tactics`' own help writes them,
-and a test holds them to `melee.GUARDED` and `melee.AGGRESSIVE`.
+and a test holds them to `fight.GUARDED` and `fight.AGGRESSIVE`.
 
 Every constant is read at the call, through its module, so a test that
 changes one reads the change; the topic itself is built once, when

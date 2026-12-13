@@ -168,15 +168,15 @@ def char_snapshot(char):
 
 def combat_actions(char):
     """
-    The pool's size while a fight holds `char` (`melee.fight_holds`), else
-    None (CLD5 (1), (2); CL-T8): `melee.pool_size`, a shield's one more
+    The pool's size while a fight holds `char` (`fight.fight_holds`), else
+    None (CLD5 (1), (2); CL-T8): `fight.pool_size`, a shield's one more
     within it, and never `actions_left`.
     """
-    # At the call, as `weather` imports this module: `world.melee` reaches
+    # At the call, as `weather` imports this module: `world.fight` reaches
     # this one as it loads (`creature_wounds` -> `healing` -> `client_state`).
-    from world import melee
+    from world import fight
 
-    return {"max": melee.pool_size(char)} if melee.fight_holds(char) else None
+    return {"max": fight.pool_size(char)} if fight.fight_holds(char) else None
 
 
 def survival_snapshot(char):
