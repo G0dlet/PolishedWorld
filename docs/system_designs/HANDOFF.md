@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 34 · 2026-12-13** — Stage 5's close-out read this file, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b; lesson 633). Searched for *Stage 5* outside the Rev lines, 29 lines, and for `CoinPile`, `combat`, `wolf`, `shield`, `armour` and *First Aid*: eight places gain a dated note — the next step, predators, armour & padding, banking, rescue, traps, shields and Rest's watch — and the seven anchors in entries that name Stage 5 and no longer point where they said are dated at `07a043c`. **Found:** *Bank / post office* was still BLOCKED here; it is OPEN since BACKLOG Rev 136. The eight design notes the stage's slices revised are dated in their own Revs; the catalogue loop is 77/0, unchanged.
 > **Rev 33 · 2026-12-13** — the catalogue loop, docs only, in the commit that decomposes Stage 5's close-out (`docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 1): the loop is 77/0, the seventy-seventh document being the Combat Close-out decomposition (README Rev 150). No note of the one-system series is changed here; the close-out's CO-T4 reads all nineteen that name Stage 5 — eleven of them revised by no slice — and this file's anchors are searched and dated then (lesson 633). The close-out's labels — CO, CO-T, COD, COM, OQ-CO, and the components' XC — are its own and stand in its own document, as the slices' do.
 > **Rev 32 · 2026-12-13** — the catalogue loop, docs only, in the commit that closes Stage 5's slice CL (`docs/PolishedWorld_Character_Panel_Decomposition.md` Rev 16, CL-T12b; merged as `bf8c278`, PR #44, tagged `alpha-20261213`), as HL's Rev 22 and ML's Rev 23: the loop is 76/0, unchanged — CL added no document after its decomposition (README Rev 149). Searched this file for `panel`, `snapshot`, `char`, *Hero Points*, *Combat Actions*, `zone`, `silhouette`, `tended`, `wield`, `client_state` and `webclient` on word boundaries, outside the Rev lines (lesson 633): four hits, each another sense — the Newcomer note's *no school zone*, twice (its line in the list and NCP1), a prefix rule for webclient tasks, and the series order after the webclient — so no anchor is dated. Nothing in the one-system series changed: CL built no rule and read no design note against the code.
 > **Rev 31 · 2026-12-12** — the catalogue loop, docs only, in the commit that decomposes Stage 5's slice CL (`docs/PolishedWorld_Character_Panel_Decomposition.md` Rev 1): the loop is 76/0, the seventy-sixth document being the Character Panel decomposition (README Rev 144). Nothing in the one-system series changed: the slice builds no rule and read no design note against the code. The slice's labels — CL, CL-T, CLD, CLM, OQ-CL, and the components' LC — are a slice's and stand in its own document, as the earlier slices' do.
@@ -158,7 +159,7 @@ the dev instance (NCQ5, Newcomer Rev 2) and the slice is decomposed:
 
 **The roadmap's next step is not a series note:** Stage 5's design and
 source-verification session (roadmap *Nuläge* → *Next*, Rev 77; decision log
-*Order after the webclient*, step (4)). A series chat happens when Adam asks for
+*Order after the webclient*, step (4)). *(Rev 34: held on 2026-11-14; the stage's slices are built and its close-out is under way, `docs/PolishedWorld_Combat_Closeout_Decomposition.md`; after it, the hunting decomposition (roadmap *Next*).)* A series chat happens when Adam asks for
 one, and he picks the system.
 
 The previous leaning stands: lodging & safe logout — best beside Stage 5's
@@ -226,7 +227,7 @@ From the suggestion files:
   Newcomer NCP14/NCP20–NCP21/NCQ3; Legend's 20 % rule left to this note, NCP-L5)
 - predators (the reverse hunt; Stage 5 for teeth; bear SIZ 3D6+15, MoL p. 104, as a
   big fat and hide source — the deer is fat's first, Rendering ZP1; what a night
-  watch guards against, Rest NP18)
+  watch guards against, Rest NP18) *(Rev 34: the first is built, the wolf, with bite and claw — Combat Design DR8.)*
 
 Claude's additions*:
 - ornament & jewellery* (tusk `material_registry.py:225`, feather `:231`;
@@ -279,7 +280,7 @@ Claude's additions*:
   Projectile RWQ12; arrows and their yield per craft, RWP6; the training arrow
   against waiting for a feather, RWQ6, RWP22; drying shafts, Project Gorgon in
   Projectile §2.5; BACKLOG DECISION #10's wood revisit, Stage 5 and bows;
-  arrows as a sink; the feather orphan `:231`; sling bullets `world/prototypes.py:463`,
+  arrows as a sink; the feather orphan `:231` *(Rev 34: `:232` at `07a043c`)*; sling bullets `world/prototypes.py:463`,
   fired bullets wait, Pottery PQ16; sinew has no sink while the bow is strung
   with twine, AD4 — Creature Harvesting HTQ4 waits for a string that differs;
   and from Stage 5's slice PJ, Combat Design §4.19: the arrow and its bird, the
@@ -325,7 +326,7 @@ Claude's additions*:
   Rendering ZP7; ties travel)
 - armour & padding* (Stage 5's economy half; AoL's armour wear values already drive
   garments, `world/garment_wear.py`; quilted cloth, hide, leather as sinks; the
-  combat half stays Stage 5's)
+  combat half stays Stage 5's) *(Rev 34: the combat half is built — Combat Design AR1–AR6 and slice GR, the armour gated by a scroll each (GR24); the economy half is this entry's.)*
 - bone, horn & antler* (the bonework discipline exists, `world/recipe_mastery.py:81–87`;
   horn panes for a lantern, Legend p. 114 "brass or bone" — before glass, Pottery
   PP12; cups, combs, glue; antler from larger game, predators; Creature
@@ -336,7 +337,7 @@ Claude's additions*:
   ties markets, contracts, coin)
 - banking, credit & debt* (BACKLOG *Bank / post office* is BLOCKED on Stage 5
   `CoinPile`; player bankers, IOUs, loans and default; the GameGold layer; overlaps
-  coin, minting & money supply — decide which doc owns it)
+  coin, minting & money supply — decide which doc owns it) *(Rev 34: *Bank / post office* is OPEN since DL's merge, `8a00fdd` — BACKLOG Rev 136.)*
 - absence, upkeep & inheritance* (what becomes of a long-absent player's statue, house,
   herds, fields, kiln and stores — statues `typeclasses/characters.py:472`, Farming
   GG2; Wurm's kiln decays and its bins lose goods off a paid-up settlement, Pottery
@@ -634,8 +635,8 @@ Claude's additions*:
 - rescue, carrying & tending the fallen* (carrying a collapsed character, Rest
   NP14, later a wounded one, Stage 5, to shelter; characters cannot be picked up —
   `get:false()` in DefaultCharacter's lock setup at 6.1.0 — so a carry is its own
-  verb with a body's weight, `world/encumbrance.py:180`; First Aid, Foraging RP9;
-  tend-and-befriend, Comfort §2.1)
+  verb with a body's weight, `world/encumbrance.py:180` *(Rev 34: `:188` at `07a043c`)*; First Aid, Foraging RP9;
+  tend-and-befriend, Comfort §2.1) *(Rev 34: the wounds exist (slice WN) and First Aid is built — `treat`, slice HL; carrying the wounded is the rescue Combat Design TR5 names, which no slice built, and stays this entry's.)*
 - cooperative work & helping hands* (two players on one craft or one building
   stage, Housing BG2; Legend's Assistance p. 44 and augmenting one skill with
   another p. 42; one timed action per character, `world/timed_actions.py:89` —
@@ -820,7 +821,7 @@ Claude's additions*:
 - traps, pits & deadfalls* (traps for large game and for guarding stores, beyond
   Hunting TP11's snare: AoL snare/trap `:126`, block and tackle for traps `:158`,
   water trap `:510`; harm waits for Stage 5; overlaps Storage DP13's trap of
-  sticks and twine — decide whether they merge)
+  sticks and twine — decide whether they merge) *(Rev 34: the damage path exists, a source naming its location policy — Combat Design WO5, `wounds.damage`; a trap's harm is this entry's.)*
 - practice yards & training dummies* (archery butts and dummies, MUME's targets,
   Projectile §15: what practice teaches when E.2's trivial-work gate says easy
   work teaches nothing, `docs/PolishedWorld_Trivial_Work_Decomposition.md`; straw
@@ -828,7 +829,7 @@ Claude's additions*:
 - shields & bucklers* (the shield as a craft: only shields parry missiles,
   Legend p. 140, so Stage 5's projectiles need one; wood and hard leather, AoL
   `:1189`, buckler `:1539`, target shield `:1695`, Legend p. 104; Stage 5's
-  economy half beside armour & padding*)
+  economy half beside armour & padding*) *(Rev 34: the target shield is built, a weapon of type `shield` that parries a shot — Combat Design GR10, PJ5; the craft beyond its one recipe (GR24) is this entry's.)*
 - game seasons & hunting rights* (who may hunt where and when: closed seasons,
   overhunting, keeping game, players' own rules with no NPC wardens; Hunting
   TP9–TP10, stock and pressure; settlements & commons; law/crime/bounties)
@@ -1075,9 +1076,9 @@ Temple's straw pallets, room-wide, free, no wear. NP13: bed = one sleeper, statu
 holds it, wears per night; renting with taverns. NP14: collapse at Debilitated —
 Difficult Athletics per tick, forced sleep until out of the band, no eat/drink,
 always ends by logout. NP15 (O6): respawn at Wearied + DeathWeakness mods →
-fatigue_rate; changes death contract line (`world/death_contract.py:132`) — NQ14,
+fatigue_rate; changes death contract line (`world/death_contract.py:132` *(Rev 34: `:149` at `07a043c`)*) — NQ14,
 roadmap altitude. NP16–NP18: fire through the night (YP1, KP8, LP3) for online
-sleepers only; one camp many sleepers; watch later (Stage 5, law). NP19 (O4):
+sleepers only; one camp many sleepers; watch later (Stage 5, law). *(Rev 34: surprise is built (Combat Design HB3) and no watch; the watch waits on law/crime/bounties — Rest NP18's note.)* NP19 (O4):
 logout is sleep — stamp at unpuppet, credit once at login at the place's
 row/ceiling; statue's needs frozen. NP20: RP8 healing gets the same credit; bare
 ground one row slower (NQ2). NP21: First Aid +1 level/day, not above Winded, with
@@ -1217,9 +1218,9 @@ storage own no raw material.
   §22, and a protocol that names a player targets by dbref, Testing Ref §25.)*
 - No Magic Points trait in code — POW is a static trait (`typeclasses/characters.py:264`);
   the roadmap's Stage 7 said otherwise until Rev 66.
-- Cooldowns are a Character handler (`typeclasses/characters.py:155`); the forage
-  core is inside `CmdForage.func` (`commands/foraging_commands.py:77`); `Creature`
-  has only `siz` (`typeclasses/creatures.py:48`) and `get:false()` (`:59`) — a
+- Cooldowns are a Character handler (`typeclasses/characters.py:155` *(Rev 34: `:295` at `07a043c`)*); the forage
+  core is inside `CmdForage.func` (`commands/foraging_commands.py:77` *(Rev 34: `:78` at `07a043c`)*); `Creature`
+  has only `siz` (`typeclasses/creatures.py:48` *(Rev 34: `:107` at `07a043c`)*) and `get:false()` (`:59` *(Rev 34: `:145` at `07a043c`)*) — a
   non-character actor has none of the character's seams. Evennia 6.1.0 has no
   follower, pet or familiar contrib (EvAdventure's NPC/mob classes are the nearest).
   *(Rev 27: untrue since Stage 5 — a `Creature` carries CON, Evade and Combat

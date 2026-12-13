@@ -1,5 +1,6 @@
 # PolishedWorld — Hunting Design Notes (tracks, stalking, wind, herds)
 
+> **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 3 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left.
 > **Rev 3 · 2026-11-16** — one note, docs only, with `docs/PolishedWorld_Skill_Check_Forms_Decomposition.md` Rev 1: TP7 says what Stage 5's slice SC does to the roll the shot keeps. No proposal changes.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
 > **Rev 1 · 2026-11-07** — first version, docs only, with roadmap Rev 48, BACKLOG Rev 70 and README Rev 26. Written from a design chat, the third in the series of one-system design notes that follows `docs/PolishedWorld_Fishing_Design.md` and `docs/PolishedWorld_Housing_Design.md`. Unlike the first two, this system is **already shipped** (roadmap Stage 0, `docs/PolishedWorld_Hunting_Decomposition.md`), so the notes propose changes to live behaviour and name every one of them (§6). **Nothing here is locked.** Every numbered item is a proposal (TP…) or an open question (TQ…); a hunting decomposition locks or rejects each one. In the chat Adam took the recommended answer to TQ1–TQ4 as the design's working assumption; each is recorded as a *leaning* under its question, not as a decision. Prior art was read on 2026-11-07; code seams were read against `main` at `2d1c951` (Evennia 6.1.0).
@@ -7,7 +8,7 @@
 
 **Altitude:** design (one feature, before its decomposition).
 **Home:** roadmap, *Stage 0 — Hunting* (delivered), and its 2026-11-07 note (Rev 48); the forward-looking halves live in `docs/BACKLOG.md` — *Ecology & Supply*, *Seasonal supply & population memory* (its part (2) is TP9 here and its part (3) is TP2; TP10 adds pressure beside them), and *Professions & Chargen*, *A `hunter` profession* (TP11 would fire its trigger). Both gain a 2026-11-07 annotation (Rev 70) and neither is replaced by this document.
-**When to read:** at the start of any hunting decomposition; when *Seasonal supply & population memory* is triggered; at the Stage 5 design session (the wounded quarry, TP12); at the Stage 6 design session (passage records and ranges as coordinate data, §7, §9); and when housing's break-in traces are decomposed (Housing Design §9 reads the same passage log, TP4).
+**When to read:** at the start of any hunting decomposition; when *Seasonal supply & population memory* is triggered; at the Stage 5 design session (the wounded quarry, TP12); at the Stage 6 design session (passage records and ranges as coordinate data, §7, §9); and when housing's break-in traces are decomposed (Housing Design §9 reads the same passage log, TP4). *(2026-12-13, CO-T4: the session decided the wounded quarry (Combat Design HQ1, HQ2) and slice CE built its damage (CE10).)*
 **Departs from shipped behaviour in nine places**, listed with their source lines in §6. The largest: quarry is no longer a standing object in the room; it is met at the end of a stalk.
 
 ---
@@ -207,7 +208,7 @@ Unchanged: the corpse and its lazy decay (`typeclasses/corpse.py`), harvest and 
 
 **TP11 — The snare: hunting's first recipe.** AoL's snare as written, translated: placing it is a `hunting` test whose result is the number the animal's Perception must beat; it is checked lazily — the next time anyone reads that room, the elapsed time decides whether something walked into it, drawing from the range's stock. A sprung snare holds a small animal (SIZ 3 or less, AoL) until someone takes it — possibly not its owner, which is a trust question players settle (TQ12). Snares wear and break. A hunting recipe fires BACKLOG *A `hunter` profession*'s trigger. **The animal call** (+10 % on the stalk for hunting, AoL) is the second recipe.
 
-**TP12 — The wounded quarry and the clean kill.** A shot that wins narrowly (a success against the animal's success, under whatever margin the decomposition picks) wounds rather than kills: the animal bolts and leaves a **bleeding** trail that is easier to read and follow (MUME), ending at its body. A critical shot is a clean kill and could raise the hide's grade — but harvested parts carry no quality today (`world/harvest_templates.py:66–90`), so that half waits for a quality field on parts. The wound needs no Stage 5 damage: it is a state of the encounter, not hit points; whether Stage 5 should own it instead is TQ13.
+**TP12 — The wounded quarry and the clean kill.** A shot that wins narrowly (a success against the animal's success, under whatever margin the decomposition picks) wounds rather than kills: the animal bolts and leaves a **bleeding** trail that is easier to read and follow (MUME), ending at its body. A critical shot is a clean kill and could raise the hide's grade — but harvested parts carry no quality today (`world/harvest_templates.py:66–90`), so that half waits for a quality field on parts. The wound needs no Stage 5 damage: it is a state of the encounter, not hit points; whether Stage 5 should own it instead is TQ13. *(2026-12-13, CO-T4: TQ13 is decided: Stage 5 owns the damage and this note the trail (Combat Design HQ1); a creature's hurt is `world/creature_wounds.py::is_hurt` (CE10), and `hunt` does not read it: *Reconciling `hunt`*, Combat Design §7, the hunting decomposition's.)*
 
 ---
 
@@ -306,7 +307,7 @@ Re-read every row against live source before the decomposition locks anything (l
 - **TQ10** — Activity-log kinds for a kill and for snares: new kinds or fields on existing ones?
 - **TQ11** — Does pressure (TP10) ship with stock or after it?
 - **TQ12** — Snares that anyone can empty: allowed theft that leaves tracks, or owner-only?
-- **TQ13** — The wounded quarry: a state of the encounter now, or Stage 5's locational damage later?
+- **TQ13** — The wounded quarry: a state of the encounter now, or Stage 5's locational damage later? *(2026-12-13, CO-T4: decided: Combat Design HQ1, HQ2 and CE10 (TP12's note).)*
 - **TQ14** — Reading time, follow time and the encounter window in real seconds, at 4× game speed (a game hour is fifteen real minutes).
 
 ---

@@ -1,5 +1,6 @@
 # PolishedWorld — Housing & Building Design Notes
 
+> **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 6 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left. Found here: slice 4 and the prerequisites still had the till wait for Stage 5, where it waits for BACKLOG *Coin laid down by hand, coin in a container, and what coin weighs*.
 > **Rev 3 · 2026-12-04** — one dated note at the till, docs only, in the first half of Stage 5 slice DL's close-out (`docs/PolishedWorld_Coin_Decomposition.md` Rev 8, DL-T7a; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`): `CoinPile` exists, and the till still waits. Nothing else changes.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
 > **Rev 1 · 2026-11-07** — first version, docs only, with roadmap Rev 47 and README Rev 25. Written from a design chat, the second in a series of one-system design notes that follows `docs/PolishedWorld_Fishing_Design.md`: Adam wants players to build their own houses and perhaps open shops in them (roadmap Rev 42), and asked for the most immersive version of that to be kept for the day housing is taken up. **Nothing here is locked.** Every numbered item is a proposal (BP…) or an open question (BQ…); the housing decomposition locks or rejects each one. Prior art was read on 2026-11-07; code seams were read against `main` at `9f3c32f` (Evennia 6.1.0).
@@ -7,7 +8,7 @@
 
 **Altitude:** design (one feature, before its decomposition).
 **Home:** roadmap, *Parallel / opportunistic backlog*, *Persistent storage / housing / settlements*, and its 2026-11-05 note (Rev 42). The shop half has its own home in `docs/BACKLOG.md` (*Currency*, *Player shops and market stalls*); §10 is written against that entry and does not replace it.
-**When to read:** at the start of a housing decomposition, at the Stage 5 design session (break-in, §9), at the Stage 6 design session (where plots stand, §6), and when *Player shops and market stalls* is triggered.
+**When to read:** at the start of a housing decomposition, at the Stage 5 design session (break-in, §9), at the Stage 6 design session (where plots stand, §6), and when *Player shops and market stalls* is triggered. *(2026-12-13, CO-T4: the session of 2026-11-14 did not take break-in; §9 is this note's slices 3 and 4, the housing decomposition's.)*
 **Departs from the roadmap note in one place:** the note says housing waits on Stage 6 because *"where a house may stand is its question"*. BP4 proposes that a house is the state of an authored plot rather than a room created in play, which would make Stage 6 decide *where plots are* but not *how houses work*. That is a proposal, flagged here so it is not read as a decision.
 
 ---
@@ -157,7 +158,7 @@ Rungs 1–3 need no material the alpha lacks: `stick`, `wood`, `stone`, `clay`, 
 
 **BP10 — Rest at home.** A rest under a sound roof recovers more per tick. The seam exists: `_rest_tick` adds `char.rest_recovery` per `rest_interval` (`typeclasses/characters.py:1693–1736`, the add at 1727); a shelter term read from the room joins it. A tent or lean-to gives a smaller term; one's own bed (furniture, later) the full one.
 
-**BP11 — Logging out at home.** Characters stay in the world as statues when they log out (`at_post_unpuppet`, `typeclasses/characters.py:472`). Logging out inside one's own closed house is the natural "inn": nobody walks past your statue. It is privacy, not safety, until Stage 5 makes the difference matter.
+**BP11 — Logging out at home.** Characters stay in the world as statues when they log out (`at_post_unpuppet`, `typeclasses/characters.py:472`). Logging out inside one's own closed house is the natural "inn": nobody walks past your statue. It is privacy, not safety, until Stage 5 makes the difference matter. *(2026-12-13, CO-T4: Stage 5 leaves a statue unharmed everywhere: no creature takes one as prey (Combat Design DR4) and no player attacks another (PV1); whether a body in the wild may be attacked is the series note *lodging & safe logout*'s (§4.2).)*
 
 **Furniture** — beds, tables, chests, shelves, racks — is ordinary crafted items (woodwork discipline), set into the room. They give the room's text its life (*a narrow bed under the eaves*) and some give terms (bed → rest; workbench → a craft station once stations exist). Chests are storage, and storage is §9's question.
 
@@ -181,7 +182,7 @@ The rule is BG5: a place to keep goods that nobody can enter is the risk-free st
 
 1. **Slice 1 — shelter, rest, workshop; no private storage.** A hut or cottage with no lock. Things left in it are left in a room anyone can walk into, which is the honest state of an unlocked house. A door that can be **barred from inside** gives privacy while the owner is there.
 2. **Lock and key — when entry without the key exists.** A lock is a Mechanisms-made item (metal, after metallurgy's tools); its key is an item, and the door's traverse lock is `holds(<key>)` — Evennia's lockfunc exists at `v6.1.0` (`evennia/locks/lockfuncs.py:577`). Keys can be copied (AoL's clay-and-wax box), lent and lost: trust between players stays part of the economy, as on the *Wanted board*.
-3. **Ways in.** *Picking* the lock: Mechanisms against the lock's quality, one minute to an hour (Legend), with picks. *Forcing* the door: Brawn or a weapon against the door's AP and HP (Legend's table, scaled by quality and condition — BP13 makes a neglected door weaker). Forcing needs Stage 5's damage rules; picking does not obviously need combat — **BQ8** asks whether picking can come first.
+3. **Ways in.** *Picking* the lock: Mechanisms against the lock's quality, one minute to an hour (Legend), with picks. *Forcing* the door: Brawn or a weapon against the door's AP and HP (Legend's table, scaled by quality and condition — BP13 makes a neglected door weaker). Forcing needs Stage 5's damage rules; picking does not obviously need combat — **BQ8** asks whether picking can come first. *(2026-12-13, CO-T4: Stage 5's damage reaches bodies (Combat Design WO5, ML18) and wears weapons (GR19); a door has no Armour or Hit Points, and forcing it is this note's slice 4.)*
 4. **Every way in leaves a trace.** A forced door shows it; a picked lock is scratched; the owner reads who passed if their tracking is good enough (Haven & Hearth's scents, §2.2; a natural tie to the hunting immersion design's tracks and signs).
 
 **Containers in a house** follow the weight rules: ENC capacity, no nesting (`typeclasses/containers.py`, WD5). A chest is a container that stays put (`get:false()` once placed, BQ9) and is as safe as the door in front of it.
@@ -245,10 +246,10 @@ Written against *Player shops and market stalls* in `docs/BACKLOG.md`, whose fiv
 1. **Slice 1 (the smallest real thing):** `engineering` skill; plots as authored rooms in the starter settlement; the site fixture with stages and bills of materials; `deliver` and `build` on Task Rounds; rungs 0–2 (tent pitched, lean-to, hut) from existing materials; derived shelter (BP9); rest at home (BP10); text that changes with stages. **No locks and no private storage.** No new raw materials.
 2. **Slice 2:** lazy weather wear and repair (BP12–BP14); the cottage; furniture; plans as scrolls; ownership lapse (BQ2, BQ7).
 3. **Slice 3, after metallurgy's tools:** locks and keys, barred and locked doors, chests; picking (if BQ8 allows it before Stage 5); traces.
-4. **Slice 4, after Stage 5:** forcing doors; the shop front, shelves and till with `CoinPile`.
+4. **Slice 4, after Stage 5:** forcing doors; the shop front, shelves and till with `CoinPile`. *(2026-12-13, CO-T4: `CoinPile` exists and is not a till (the till's Rev 3 note); the till waits for BACKLOG *Coin laid down by hand, coin in a container, and what coin weighs*.)*
 5. **Slice 5, after Stage 6:** plots outside the starter settlement; houses in grid areas as map nodes with structure attributes.
 
-**Prerequisites:** none for slice 1 beyond the settlement having authored plots. Metallurgy's tools for slice 3. Stage 5 for forcing doors and for `CoinPile` (slice 4). Stage 6 for plots outside authored areas. **Not prerequisites:** the webclient (the OOB `room` snapshot can carry a house's state later), food professions, the economy milestone (housing is a sink; the shop half's trigger stays its own).
+**Prerequisites:** none for slice 1 beyond the settlement having authored plots. Metallurgy's tools for slice 3. Stage 5 for forcing doors and for `CoinPile` (slice 4). Stage 6 for plots outside authored areas. **Not prerequisites:** the webclient (the OOB `room` snapshot can carry a house's state later), food professions, the economy milestone (housing is a sink; the shop half's trigger stays its own). *(2026-12-13, CO-T4: Stage 5's slices are built; the till waits for that BACKLOG entry, not for Stage 5 (slice 4's note).)*
 
 ---
 
@@ -289,7 +290,7 @@ Re-read every row against live source before the decomposition locks anything (l
 - **BQ5** — `is_indoor` derived on read from the roof, or written on stage completion and on decay? The first is single-source; the second keeps today's readers untouched.
 - **BQ6** — What a fumble costs: progress only (AoL's −25 %), the pass's materials, or the stage (Legend's *collapses*)?
 - **BQ7** — The end of an abandoned house: the plot returns to the pool after how long untouched; the structure becomes a ruin others may salvage (Adam's salvage intent, BACKLOG *Disassemble yields parts and raw materials*); and what happens to the goods inside — always without an instant (§2.1).
-- **BQ8** — Can lock-picking (Mechanisms, no combat) ship before Stage 5, opening locked storage earlier?
+- **BQ8** — Can lock-picking (Mechanisms, no combat) ship before Stage 5, opening locked storage earlier? *(2026-12-13, CO-T4: Stage 5's slices are built before any housing slice, so *before Stage 5* orders nothing now; whether picking ships before forcing stays this question, the housing decomposition's.)*
 - **BQ9** — Furniture and chests: fixed once placed, or carryable (and so stealable) objects?
 - **BQ10** — Activity-log kinds for a delivery and a building pass: existing kinds with fields, or new ones?
 - **BQ11** — Shared houses: co-owners, a household, a guild hall (Discworld's clubs own houses together)?

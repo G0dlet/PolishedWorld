@@ -1,5 +1,6 @@
 # PolishedWorld — Temperature & Exposure Design Notes (cold, heat, wet, shelter)
 
+> **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 2 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left.
 > **Rev 3 · 2026-11-16** — one note on KP7, docs only, with `docs/PolishedWorld_Combat_Decomposition.md` Rev 12 (Names DONE; merged as `c4ac47a`, PR #31): the short description shows wet from *wet*, not *damp*, through a reader that waits for this note's slice 2. Nothing else changes.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
 > **Rev 1 · 2026-11-07** — first version, docs only, with roadmap Rev 50, BACKLOG Rev 72 and README Rev 28. Written from a design chat, the fifth in the series of one-system design notes that follows `docs/PolishedWorld_Fishing_Design.md`, `docs/PolishedWorld_Housing_Design.md`, `docs/PolishedWorld_Hunting_Design.md` and `docs/PolishedWorld_Cooking_Design.md`. Temperature is half shipped — the thermal model in `world/thermal.py` already turns clothing against climate into stress — so the notes name every place they would change live behaviour (§6). **Nothing here is locked.** Every numbered item is a proposal (KP…), a goal (KG…) or an open question (KQ…); the letter is for *köld*. In the chat Adam approved writing the document from the proposal; the recommended answers to KQ1–KQ6 are recorded as *leanings* under their questions, not as decisions. Prior art was read on 2026-11-07; code seams were read against `main` at `764ac79` (Evennia 6.1.0).
@@ -41,7 +42,7 @@ Sources: The Long Dark wiki (`thelongdark.fandom.com`, pages *Hypothermia* and *
 - The air, the wind and the clothing together give a "feels like" temperature; clothing has separate warmth and windproof values, and wet clothing protects less.
 
 **Worth taking:** a worded state with a direction (KP1); a buffer before harm, and an affliction that outlasts its cause so a player plans rather than steps indoors for a moment (KP4's threshold); wet as a warmth multiplier (KP7).
-**Not for PolishedWorld:** death within hours of real time, and per-body-part frostbite that waits for hit locations (Stage 5).
+**Not for PolishedWorld:** death within hours of real time, and per-body-part frostbite that waits for hit locations (Stage 5). *(2026-12-13, CO-T4: hit locations exist since slice BD (`world/body.py`, `LOCATIONS`) and damage to a named location since WN (Combat Design WO5); no slice built frostbite, and whether it comes is this note's.)*
 
 ### 2.3 Valheim — two tiers, wet, fire and roof
 
@@ -248,7 +249,7 @@ Both change garment wear through the shared regime (J6), which is intended: a ga
 3. **Slice 3, with Cooking slice 1:** the fire as a warmth term (KP8).
 4. **Slice 4, with *Weather inertia* part (2):** wind chill (KP9).
 
-**Prerequisites:** none for slice 1. **Not prerequisites:** Stage 5 (frostbite and location damage wait for hit locations), the webclient (its `survival` panel can show the state when both exist), *Fatigue-exhaustion consequence* (KP-L2 is honest without it, only quieter).
+**Prerequisites:** none for slice 1. **Not prerequisites:** Stage 5 (frostbite and location damage wait for hit locations), the webclient (its `survival` panel can show the state when both exist), *Fatigue-exhaustion consequence* (KP-L2 is honest without it, only quieter). *(2026-12-13, CO-T4: hit locations and the location policy exist (slice BD; Combat Design WO5); frostbite is not built.)*
 
 ---
 

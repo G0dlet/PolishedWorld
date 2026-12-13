@@ -1,5 +1,6 @@
 # PolishedWorld — Projectile Design Notes (bows, slings and thrown weapons, ammunition in bundles, range in rooms, the shot, breakage and recovery)
 
+> **Rev 5 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 9 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left. Two questions are left with no owner: the balance-and-position layer and RWQ14.
 > **Rev 4 · 2026-12-12** — one dated note, docs only, in the first half of slice PJ's close-out (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 31, PJ-T27a; merged as `909de70`, PR #43, tagged `alpha-20261212`). PJ's twelve locks are built; where the build read a lock otherwise, the Projectiles Decomposition and the Combat Design (Rev 34) date it, and this note's Rev 3 notes stand. **Found at PJ-T21:** core p. 141's note 2 sums the shooter's own group, so RWP-L6's *Legend says only that a group does not add up* is not so for that group; with one term built there the two agree. Nothing else changes.
 > **Rev 3 · 2026-12-08** — dated notes, docs only, from the design session of Stage 5's slice PJ (Combat Design Rev 30, §4.19: twelve locks, PJ1–PJ12; Adam, one at a time). Every proposal and question the session locked, answered or handed on says so where it stands, and keeps its words. **Two things here were wrong or are locked otherwise:** RWP-L4 says the book gives no penalty beyond a weapon's Range, and core p. 143 does; and a projectile is an object, not a bundle (RWP4, PJ7), Evennia stacking identical objects in `get`, `drop` and `give`. **The slice is not this note's slice 1:** PJ is the shot in the fight, and the hunting shot (RWP8, RWP23, Y1, half of RWP16) is the hunting decomposition's, which roadmap Rev 104 places after Stage 5. The bow, the arrow, recovery, the quiver and throwing wait (BACKLOG *Arrows: a feather, a bird, a fletcher*). §17 was read at `fac8e2b`; the session read at `d61717c`.
 > **Rev 2 · 2026-12-04** — two dated notes, docs only, in the first half of Stage 5 slice DL's close-out (`docs/PolishedWorld_Coin_Decomposition.md` Rev 8, DL-T7a; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`): `crumble` no longer deletes what a body holds, so the sink this note counted on for arrows left in a body is gone. Nothing else changes.
@@ -8,7 +9,7 @@
 
 **Altitude:** design (one feature, before any decomposition).
 **Home:** `docs/roadmap.md`, Stage 5, the dated *Projectiles* line (Rev 70); `docs/BACKLOG.md`, *Read EvAdventure's twitch combat before Stage 5's design* (annotated Rev 97, §2.7).
-**When to read:** at Stage 5's design session (distance, the hit, shots between rooms and the haven: RWP7, RWP10, RWQ13); at any hunting decomposition that touches the shot (Hunting TP7, TP12; RWP23); when *bowyery & fletching\** is written (arrows, the bundle's yield, the training arrow: RWP6, RWQ6); when Storage's counted goods are decomposed (bundles are counts, as Storage DP9's bins are: RWP4).
+**When to read:** at Stage 5's design session (distance, the hit, shots between rooms and the haven: RWP7, RWP10, RWQ13); at any hunting decomposition that touches the shot (Hunting TP7, TP12; RWP23); when *bowyery & fletching\** is written (arrows, the bundle's yield, the training arrow: RWP6, RWQ6); when Storage's counted goods are decomposed (bundles are counts, as Storage DP9's bins are: RWP4). *(2026-12-13, CO-T4: the session was held on 2026-11-14 and slice PJ's on 2026-12-08: distance is Combat Design PJ2 and PJ3, the hit PD1 and PJ5, shots between rooms SR1; each proposal says so where it stands (Rev 3).)*
 **Departs from shipped behaviour in six places**, listed with their source lines in §6. The largest: `hunt` starts to care what the hunter holds.
 
 ---
@@ -27,7 +28,7 @@ Text games have solved projectiles for decades. The lineage this note follows is
 
 In DragonRealms distance is a state between two combatants, not a property of the room: missile, pole and melee range, changed with advance and retreat. Outdoors a fight starts at missile range, indoors or in a cave at pole range. Aiming is a process: an unaimed shot uses about three quarters of the skill, a fully aimed one about a quarter more than the skill, and the game says when further aiming will not help ([Combat](https://elanthipedia.play.net/Combat), [Aim command](https://elanthipedia.play.net/Aim_command)).
 
-**Worth taking:** distance per encounter, the room setting only where it starts (RWP7); aim as a ramp with a cap (RWP13). **Not for PolishedWorld now:** the balance-and-position layer — Stage 5's to weigh.
+**Worth taking:** distance per encounter, the room setting only where it starts (RWP7); aim as a ramp with a cap (RWP13). **Not for PolishedWorld now:** the balance-and-position layer — Stage 5's to weigh. *(2026-12-13, CO-T4: Stage 5 did not weigh it; no lock, slice or BACKLOG entry holds it, and it has no owner.)*
 
 ### 2.2 MUME — the lesson: shoot, then recover
 
@@ -49,7 +50,7 @@ The series looks for an Achaea lesson in every note. Achaea's archery sits in th
 
 Project Gorgon has no ammunition slot: the right arrows are drawn from the inventory. Arrows are made in batches of a hundred, the shafts must first dry in real time so an archer has to plan ahead, and autopsying a corpse can return the arrows shot into it. Knowing a creature's anatomy raises the archer's chance of a critical ([Gorgon's archery system](https://wiki.projectgorgon.com/wiki/Elder_Game:_Gorgon%27s_Archery_System)).
 
-**Worth taking:** bundles (RWP4), drawing without a slot (RWP5), arrows back from the body (RWP19). **Not for PolishedWorld now:** anatomy-driven criticals (RWQ14, Stage 5); drying time belongs to the bowyery & fletching note.
+**Worth taking:** bundles (RWP4), drawing without a slot (RWP5), arrows back from the body (RWP19). **Not for PolishedWorld now:** anatomy-driven criticals (RWQ14, Stage 5); drying time belongs to the bowyery & fletching note. *(2026-12-13, CO-T4: Stage 5 built the Critical Wound table for creatures (Combat Design CE8, DR11) and no term from knowing an animal; RWQ14 has no owner.)*
 
 ### 2.6 Armageddon — fragile arrows, kept in check by skill
 
@@ -66,7 +67,7 @@ Evennia has no range and no ammunition. EvAdventure (`evennia.contrib.tutorials.
 ## 3. Design goals
 
 - **RWG1 — Every projectile is player-made.** No NPC sells an arrow or a bow (pillar 1). Each projectile has a source and a sink; this design is what gives the shipped bow, sling, spear and bullet their sink.
-- **RWG2 — Real time with cooldowns, not rounds.** Roadmap Stage 5's stance. Legend's Combat Actions become beats of the one timed-action slot (`world/timed_actions.py`).
+- **RWG2 — Real time with cooldowns, not rounds.** Roadmap Stage 5's stance. Legend's Combat Actions become beats of the one timed-action slot (`world/timed_actions.py`). *(2026-12-13, CO-T4: locked as Combat Design CT1–CT4 and CT6: a beat of one's own from a pool of Combat Actions, the attack held in `ndb.timed_action`.)*
 - **RWG3 — Nothing flies and nothing ticks.** A shot resolves in one synchronous call. Spent ammunition carries a timestamp and is read when someone looks.
 - **RWG4 — One writer for ammunition counts.** One module lowers and raises counts; commands never do (P-2).
 - **RWG5 — The hunting shot is not combat.** Hunting §16 makes Stage 5 not a prerequisite for the shot; whatever this note adds to `hunt` must work without Combat Styles.
@@ -195,7 +196,7 @@ Unchanged: the hunt's claim (`commands/hunting_commands.py:84–89`) and its 30 
 
 **RWP19 — What a shot does to its projectile** (RWP-L5): *(Rev 3: not built in PJ. Every shot spends its clay bullet, hit or miss (PJ9), so nothing lies and nothing is carried in a body; the rest waits for a projectile that survives its shot — BACKLOG* Arrows: a feather, a bird, a fletcher*.)*
 
-- **A hit** puts the projectile in the target. On a creature it is held with the quarry and goes into the corpse on death (Y5); it breaks on a roll against its `break_chance`, more often on a killing shot (§2.2). A wounded quarry that bolts (Hunting TP12) carries the arrow away: it is found where the quarry falls, or lost with the trail. On a character (Stage 5) it stays in the wound until removed.
+- **A hit** puts the projectile in the target. On a creature it is held with the quarry and goes into the corpse on death (Y5); it breaks on a roll against its `break_chance`, more often on a killing shot (§2.2). A wounded quarry that bolts (Hunting TP12) carries the arrow away: it is found where the quarry falls, or lost with the trail. On a character (Stage 5) it stays in the wound until removed. *(2026-12-13, CO-T4: under PvE no shot reaches a character (Combat Design PV1, PD1), and the one projectile built, the clay bullet, is spent at the loosing (PJ9); a projectile in a body waits for the bow — BACKLOG *Arrows: a feather, a bird, a fletcher*.)*
 - **A miss** joins the room's spent pile unless the room loses it on a roll against its `loss_chance` — high over water, in a `wide` room and in darkness, low on bare ground.
 - **Skill spends fewer arrows.** Both chances fall as the shooter's skill rises (§2.2, §2.6). A skilled archer is cheaper to keep supplied, which makes skill an economic lever and not only a better roll.
 - **A sun-dried clay bullet that hits always crumbles** — the cheap, honest ammunition. A fired bullet breaks less often, after the kiln (Pottery PQ16).
@@ -283,10 +284,10 @@ A shot is safe when it reads and writes in one synchronous call at release; Even
 ## 16. Layers — a suggested order
 
 1. **Now — this document.** Docs only.
-2. **Slice 1 — the sling.** No new material: RWP1, RWP2, RWP4, RWP5, RWP7, RWP8, RWP12–RWP14, RWP16–RWP20, RWP23, RWP26, RWP27 and rows Y1–Y6. The hunting shot is not combat (RWG5), so it can ship before Stage 5; when is the roadmap's to decide.
+2. **Slice 1 — the sling.** No new material: RWP1, RWP2, RWP4, RWP5, RWP7, RWP8, RWP12–RWP14, RWP16–RWP20, RWP23, RWP26, RWP27 and rows Y1–Y6. The hunting shot is not combat (RWG5), so it can ship before Stage 5; when is the roadmap's to decide. *(2026-12-13, CO-T4: Stage 5 shipped the sling in the fight instead (Combat Design PJ1); the hunting shot is the hunting decomposition's, which roadmap Rev 104 places after Stage 5.)*
 3. **Slice 2 — arrows and the bowyer's kit**, with *bowyery & fletching\**: RWP6, RWP21, RWP22.
 4. **Slice 3 — throwing**: RWP3, RWP15.
-5. **At Stage 5:** Combat Styles and the character's Evade, shields and missile size, damage dice (RWP24), firing into a crowd, shots between rooms with the haven (RWP10), anatomy (RWQ14).
+5. **At Stage 5:** Combat Styles and the character's Evade, shields and missile size, damage dice (RWP24), firing into a crowd, shots between rooms with the haven (RWP10), anatomy (RWQ14). *(2026-12-13, CO-T4: Stage 5 brought the styles (Combat Design CS1–CS3), Evade (CS1, ML12), a shield's parry of a shot with the launcher's Size against it (PJ5 (1)), the dice (PD1) and no shots between rooms (SR1); firing into a crowd waits for player against player (OQ-PJ1), and anatomy (RWQ14) has no owner.)*
 6. **At Stage 6:** coordinates replace the bands (RWP11).
 
 **Prerequisites for slice 1:** RWQ1, RWQ3, RWQ5, RWQ8 and RWQ15 locked. **Not prerequisites:** the webclient, Stage 4.6, wind and light (their terms read zero until they ship).
@@ -340,7 +341,7 @@ Re-read every row against live source before a decomposition locks anything (les
 - **RWQ11** — Do fog or night shrink a room's span? *Leaning (chat): no; the visibility terms carry it, and span stays authored data.*
 - **RWQ12** — One note or two? *Leaning (chat): this note owns the mechanic; the queue's* bowyery & fletching\* *owns the crafts (arrows, drying, yields, bows by wood).*
 - **RWQ13** — Shots between rooms (RWP10): never, at Stage 5 with the haven and a target that comes looking, or earlier? *Leaning (chat): Stage 5, after the haven is decided.* *(Rev 3: decided by Combat Design SR1, kept by PJ6.)*
-- **RWQ14** — Does knowing an animal, from hunting and harvesting it, add to a shot, as Project Gorgon's anatomy feeds criticals (§2.5)? *Leaning (chat): no new term before Stage 5's criticals.*
+- **RWQ14** — Does knowing an animal, from hunting and harvesting it, add to a shot, as Project Gorgon's anatomy feeds criticals (§2.5)? *Leaning (chat): no new term before Stage 5's criticals.* *(2026-12-13, CO-T4: open, with no owner: Stage 5's criticals are the Critical Wound table (Combat Design CE8, DR11), and no slice added a term for knowing an animal.)*
 - **RWQ15** — Found while writing: `delete()` clears an object's contents to their home (`evennia/objects/objects.py:1579`), and a quarry is deleted when it dies (`typeclasses/creatures.py:112`) and when it escapes with no exit (Hunting D5), so a projectile held inside it would land in its home. *Leaning: no projectile ever lives inside a creature; the quarry carries a count (`db.carried_projectiles`), turned into objects in the corpse at death and into the room's spent pile when it is deleted on escape — with a test for each path.* *(Rev 3: still true at `d61717c`, and not met in PJ, where nothing is carried in a creature (PJ9 (3)); it waits with the arrow.)*
 - **RWQ16** — The letter. Every single letter is taken by a series note or a departure row, or reads as a Legend or engine word (AP, HP, MP — Legend's Magic Points — SP, XP; IP and OQ are taken elsewhere). *Leaning: the stem RW, for ranged weapons (RWP/RWQ/RWG, 0 hits across `docs/`, `world/`, `commands/`, `typeclasses/`, `server/`); departure rows Y, which had no hits.*
 
@@ -355,5 +356,5 @@ Re-read every row against live source before a decomposition locks anything (les
 - **Sling stones searched from the ground** (MUME). The stone bullet was struck in the alpha content epic, and a free source has no maker (pillar 1).
 - **Shots between rooms from the first slice** (Aardwolf). Kiting before there is a haven (RWP10).
 - **A reaction-time aiming minigame.** Skill is in reading (RWG6).
-- **DragonRealms' balance and position layer.** Stage 5's to weigh, if at all.
+- **DragonRealms' balance and position layer.** Stage 5's to weigh, if at all. *(2026-12-13, CO-T4: not weighed by Stage 5, and with no owner.)*
 - **An NPC fletcher or arrow shop.** Pillar 1.
