@@ -1,11 +1,12 @@
 # PolishedWorld — Homunculi Design Notes (the made servant: the egg and the jar, the maker's bond, orders and their limits, the attended rule, loss and the shock, the flask in trade)
 
+> **Rev 2 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 5 (CO-T4a): 7 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. 1 line that only gives the order of things, or a past revision's record, is left as it is.
 > **Rev 1 · 2026-11-09** — first version, docs only, with roadmap Rev 66, BACKLOG Rev 93, README Rev 42 and the series handoff `docs/system_designs/HANDOFF.md` Rev 5. Written from a design chat, the seventeenth note in the one-system series and, like Comfort, written off the queue at Adam's request: he brought the idea from the viral egg experiments (an egg injected with human material in the hope of growing a homunculus) and asked whether players could make such a creature, command it to do simple tasks — a sanctioned, limited kind of player-made bot — and trade or sell it. In the chat Claude recommended the idea as a design note now and a build much later, a hard rule that a homunculus produces nothing that enters the economy, the creature as an item in a flask while it rests, a bond paid in the maker's own life-force, and a recipe of egg, blood and mandrake rather than the videos' version, for the tone. Adam agreed with the reasoning and the note on tone, and added that homunculi should be able to do somewhat simpler chores and some gathering too — not to be locked now. That softens the chat's "produces nothing" into JG4 and JP10, and the question stays open as JQ2 with Adam's leaning recorded. Nothing here changes live behaviour, so there is no departures table. **Nothing here is locked.** Every numbered item is a proposal (JP…), a goal (JG…) or an open question (JQ…); the letter is *J*, free across `docs/`, `world/`, `commands/`, `typeclasses/`, `server/` and `tests/` when checked — *H*, the natural letter, is avoided because HP is Legend's hit points, and Temperature's departure rows J1–J7 share the letter, not the shape. Two things were found while writing that the chat did not weigh, and they are recorded rather than decided: the roadmap's Stage 7 says the trait foundation holds POW and Magic Points, and only POW exists in code (JQ14); and the shipped gathering verb, the cooldowns and the timed-action slot are all written for a character that types commands, which a homunculus is not (JQ15). Prior art was read on 2026-11-09; code seams were read against `main` at `1f4ce0c` (Evennia 6.1.0).
 > **Canonical:** `docs/system_designs/PolishedWorld_Homunculus_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Altitude:** design (one feature, before its decomposition).
 **Home:** `docs/roadmap.md`, parallel backlog, *Homunculi — the made servant* — a new entry (Rev 66), because nothing owned a creature a player makes and commands: the only non-player actors in code are the sweeper on his beat (`typeclasses/npcs.py:68`) and the hunted animals (`typeclasses/creatures.py:34`); BACKLOG *Automated test players* is about software driving accounts, not creatures in the world; Stage 7 holds magic and the queue's *alchemy & poisons\** the laboratory. The roadmap's Stage 7 gains a dated note that only POW exists in code (JQ14). `docs/BACKLOG.md` gains one note (Rev 93): *Automated test players* — a homunculus is not an automated player; its lines are kept, and the runbook's offline filter drops them only when its maker is a listed bot (JP21).
-**When to read:** when *alchemy & poisons\** from the design-series queue is designed (the alchemist's homunculus, JP4; the discipline, JQ13); when livestock's eggs or *fowling & wild birds\** are decomposed (the egg, JQ12); when Foraging's herb nodes are decomposed (the mandrake, JP1); when Storage's jar and seal ship (JP1, JP7); when Stage 5's design session decides what may be attacked and what a haven guards (JP15, JQ8, JQ9); when Stage 7 reads POW (JP-L1, JQ14); when the economy milestone first reads gathering in the activity log (JP21, JP22); when BACKLOG *Strangers by description — `rpg/rpsystem`* is decided (JQ17).
+**When to read:** when *alchemy & poisons\** from the design-series queue is designed (the alchemist's homunculus, JP4; the discipline, JQ13); when livestock's eggs or *fowling & wild birds\** are decomposed (the egg, JQ12); when Foraging's herb nodes are decomposed (the mandrake, JP1); when Storage's jar and seal ship (JP1, JP7); when Stage 5's design session decides what may be attacked and what a haven guards (JP15, JQ8, JQ9); when Stage 7 reads POW (JP-L1, JQ14); when the economy milestone first reads gathering in the activity log (JP21, JP22); when BACKLOG *Strangers by description — `rpg/rpsystem`* is decided (JQ17). *(2026-12-13, CO-T4: fired — no attack begins in a haven (Combat Design PV3, HV2–HV7) and a creature attacks only a player character (DR4); whether a homunculus can be attacked is this note's decomposition's.)*
 
 ---
 
@@ -39,7 +40,7 @@ Sources: AchaeaWiki, *Homunculus* (`wiki.achaea.com`), and Achaea's own class pa
 
 **Worth taking:** the maker's own body as the material and the bond; powers that come one at a time, as orders do here (§16).
 
-**Not for PolishedWorld:** the homunculus as a combat piece (Stage 5's to decide); a laboratory before the first one (Pottery PG2 — the first of everything needs no station, JP1).
+**Not for PolishedWorld:** the homunculus as a combat piece (Stage 5's to decide); a laboratory before the first one (Pottery PG2 — the first of everything needs no station, JP1). *(2026-12-13, CO-T4: Stage 5 did not decide it; it is this note's decomposition's.)*
 
 Achaea has a rule here but no story — nothing in what was read says what the homunculus did to the game — so the lesson slot goes to Ultima Online (§2.1).
 
@@ -165,7 +166,7 @@ The watch over a sleeping maker (Rest NP18) and seeing through its eyes (Blood M
 
 ## 10. Loss
 
-**JP15 — It dissolves; there is no corpse.** A homunculus that starves (JP8), grows old, is released by its maker (`release <homunculus>`) or — once Stage 5 gives anything a way to attack — is killed, dissolves: *it slumps and crumbles to a curl of eggshell and a pinch of root dust*, which blows away. The shipped creature's death spawns a corpse for butchering (`typeclasses/creatures.py:61–108`); a homunculus overrides it, as the duplicate dissolves into slime (MoL II pp. 9–10), so homunculi are never a source of meat or parts.
+**JP15 — It dissolves; there is no corpse.** A homunculus that starves (JP8), grows old, is released by its maker (`release <homunculus>`) or — once Stage 5 gives anything a way to attack — is killed, dissolves: *it slumps and crumbles to a curl of eggshell and a pinch of root dust*, which blows away. The shipped creature's death spawns a corpse for butchering (`typeclasses/creatures.py:61–108`); a homunculus overrides it, as the duplicate dissolves into slime (MoL II pp. 9–10), so homunculi are never a source of meat or parts. *(2026-12-13, CO-T4: `attack` exists since slice ML (`alpha-20261204`); the rule waits for the homunculus.)*
 
 **JP16 — The shock follows a hard end, not a gentle one.** If it starves or is killed, its maker suffers JP-L2's shock — *Incapable* for one game day — wherever they are, with one line: *something tears inside you, far away*. If it is released or dies of age, there is no shock, only the quiet line. Either way the reserved point of POW comes back a game week later (JP-L1). Care is rewarded; neglect hurts.
 
@@ -237,7 +238,7 @@ A homunculus does nothing while its maker is offline (JP13). Its incubation (JP2
 3. **Slice 2 — chores:** tend fire and fill (JP9), with the fire and the vessels they read.
 4. **Slice 3 — gathering (JP10, JP12, JP21):** after the economy milestone can read gathering in the activity log, so its effect is measured, not guessed (roadmap [OPEN] *No milestone measures the economy*).
 5. **Slice 4 — the jar in trade (JP18–JP20).**
-6. **Later:** the alchemist's homunculus (JP4); the watch over a sleeper (Rest NP18); eyes at a distance (JQ18); what Stage 5 lets a homunculus do or suffer.
+6. **Later:** the alchemist's homunculus (JP4); the watch over a sleeper (Rest NP18); eyes at a distance (JQ18); what Stage 5 lets a homunculus do or suffer. *(2026-12-13, CO-T4: Stage 5 decided nothing of it; it is this note's decomposition's.)*
 
 **Prerequisites:** eggs, mandrake, the jar and seal, and a fire, each from its own system. **Not prerequisites:** Stage 5 (until a homunculus can be attacked), Stage 7 (the bond is priced in POW, not Magic Points), the webclient.
 
@@ -278,7 +279,7 @@ Evennia 6.1.0 has no follower, pet or familiar contrib; the nearest readings are
 - **JQ6** — What it eats and how often. *Leaning: any food, one portion a game week (JP8).*
 - **JQ7** — The shock's length, and which ends bring it. *Leaning: one game day of Incapable, after starving or being killed only (JP16).*
 - **JQ8** — Where it sleeps when its maker logs off, and whether a haven guards it as a body (Comfort EP10). *Leaning: where it stands; in a haven, yes.*
-- **JQ9** — Before Stage 5, can anyone harm, take or move a homunculus asleep in the open? *Leaning: no — it is a creature (`get:false()`) and nothing attacks yet; a corked jar is an item, and taking it is law & crime's.*
+- **JQ9** — Before Stage 5, can anyone harm, take or move a homunculus asleep in the open? *Leaning: no — it is a creature (`get:false()`) and nothing attacks yet; a corked jar is an item, and taking it is law & crime's.* *(2026-12-13, CO-T4: things attack since slice ML; theft from a person did not come in Stage 5 (Combat Design PV4); the question is this note's decomposition's.)*
 - **JQ10** — Activity-log kinds for making, binding, feeding and loss: new kinds or fields on existing ones? The family of Comfort EQ10. *Open.*
 - **JQ11** — Its skill: its maker's −20 (JP-L4), or a base of its own from its Characteristics? *Leaning: its maker's −20; it never improves.*
 - **JQ12** — The egg: livestock's exclusive only, or wild eggs from *fowling & wild birds\** too? *Leaning: either.*
@@ -287,7 +288,7 @@ Evennia 6.1.0 has no follower, pet or familiar contrib; the nearest readings are
 - **JQ15** — Found while writing: the forage core lives in a command's `func`, cooldowns are a Character handler, and the timed-action slot is written for a character that is messaged (`commands/foraging_commands.py:77`; `typeclasses/characters.py:155`; `world/timed_actions.py:107`). Which cores are extracted for a homunculus, and does a creature hold the timed-action slot unchanged? *Open — the decomposition's, verified against live source.*
 - **JQ16** — More than one homunculus for an alchemist, later? *Leaning: no (JG3).*
 - **JQ17** — What others see: *a homunculus*, or *Adam's homunculus*? *Open — with BACKLOG* Strangers by description — `rpg/rpsystem` *, which decides how characters are named to each other.*
-- **JQ18** — Eyes and voice at a distance (Blood Magic p. 70; Achaea's eyes and ears). *Leaning: later; it is scouting, and scouting is stealth's and Stage 5's question.*
+- **JQ18** — Eyes and voice at a distance (Blood Magic p. 70; Achaea's eyes and ears). *Leaning: later; it is scouting, and scouting is stealth's and Stage 5's question.* *(2026-12-13, CO-T4: Stage 5 built no stealth and no scouting; no note or slice holds stealth yet.)*
 
 ---
 
@@ -303,5 +304,5 @@ Evennia 6.1.0 has no follower, pet or familiar contrib; the nearest readings are
 - **Rolling the shock on Blood Magic's table.** Its permanent and decades-long rows are a lottery no one can weigh (JP-L2).
 - **Paying in Improvement Rolls.** There are none to spend (JP-L1).
 - **Transmutation or gold from alchemy.** AoL's own warning, and GameGold's 1:1 (JP-L7).
-- **A homunculus in combat.** Achaea's is a fighter (§2.2); Stage 5's to decide.
+- **A homunculus in combat.** Achaea's is a fighter (§2.2); Stage 5's to decide. *(2026-12-13, CO-T4: Stage 5 did not decide it; it is this note's decomposition's.)*
 - **Homunculi sold by an NPC.** Pillar 1.

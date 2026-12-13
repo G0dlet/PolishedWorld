@@ -1,5 +1,6 @@
 # PolishedWorld — Forest & Fuel Design Notes (fuel and burn time, green and seasoned wood, regrowth, felling, the charcoal clamp)
 
+> **Rev 3 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 5 (CO-T4a): 2 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
 > **Rev 1 · 2026-11-08** — first version, docs only, with roadmap Rev 55, BACKLOG Rev 80 and README Rev 34. Written from a design chat, the eleventh in the series of one-system design notes that follows `docs/PolishedWorld_Fishing_Design.md`, `docs/PolishedWorld_Housing_Design.md`, `docs/PolishedWorld_Hunting_Design.md`, `docs/PolishedWorld_Cooking_Design.md`, `docs/PolishedWorld_Temperature_Design.md`, `docs/PolishedWorld_Farming_Design.md`, `docs/PolishedWorld_Textiles_Design.md`, `docs/PolishedWorld_Water_Design.md`, `docs/PolishedWorld_Foraging_Design.md` and `docs/PolishedWorld_Light_Design.md`. Wood is gathered and crafted today, and the shipped tree regrows the same in every season, so the notes name the places they would change live behaviour (§6). **Nothing here is locked.** Every numbered item is a proposal (YP…), a goal (YG…) or an open question (YQ…); the letter is *Y* for *yew*, because F, W and T are taken by Fishing, Textiles and Hunting, and the departure rows are U1–U2. In the chat Adam approved writing the document from the proposal without answering its four questions; they are recorded here as YQ1–YQ4 with the leanings recommended in the chat, recorded as *leanings*, not as decisions. The leanings under the other questions are this document's own. Prior art was read on 2026-11-08; code seams were read against `main` at `345ffb3` (Evennia 6.1.0).
 > **Canonical:** `docs/system_designs/PolishedWorld_Forest_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
@@ -119,7 +120,7 @@ Sources: a review of medieval European firewood management (`pmc.ncbi.nlm.nih.go
 - **YP-L3 — No woodcutting skill.** The Woodsman is a profession bundle (p. 23), and the codebase's skills are five (`world/chargen.py:59–65`). Felling waits on no new skill; the clamp is `craft` (YQ3).
 - **YP-L4 — Poor wood is AoL's poor kindling.** `:262`'s penalty for poor wood becomes green wood's short burn and harder lighting (YP3); it is Light LP7's `kindle`, unchanged.
 - **YP-L5 — Hours are game hours.** As Light LP-L3: burn times are in game hours, a quarter of a real hour each at the 4× clock (`server/conf/settings.py:50–64`).
-- **YP-L6 — Fire damage waits for Stage 5.** Standing in a fire or a clamp is p. 83's and combat's; nothing here harms.
+- **YP-L6 — Fire damage waits for Stage 5.** Standing in a fire or a clamp is p. 83's and combat's; nothing here harms. *(2026-12-13, CO-T4: fire's location policy is Combat Design §3.3's (p. 83; WO5) and its test is OQ-WN1, open; the harm is this note's when the fire or the clamp is decomposed.)*
 - **YP-L7 — Legend's prices are not used.** Pillar 1.
 
 ---
@@ -320,6 +321,6 @@ Re-read every row against live source before the decomposition locks anything (l
 - **A woodcutting skill.** Legend has none (YP-L3).
 - **Wood bought from an NPC.** Pillar 1.
 - **Separate tags for log, firewood and timber now.** DECISION #10 (YQ2).
-- **A falling tree that hurts the feller.** Harm is Stage 5's (YP-L6).
+- **A falling tree that hurts the feller.** Harm is Stage 5's (YP-L6). *(2026-12-13, CO-T4: Stage 5 built no such source; whoever writes it names its location policy (Combat Design WO5), when felling is decomposed.)*
 - **Wildfire.** *Natural hazards* in the queue.
 - **A felled forest that never comes back.** Coppice woods were used, not cleared (§2.6); every stump regrows.
