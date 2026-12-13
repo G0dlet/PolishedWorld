@@ -1,5 +1,6 @@
 # PolishedWorld Art Style Guide
 
+> **Rev 11 · 2026-12-13** — §6's useless-limb line and its combat-resource line dated, docs only, in the first half of Stage 5's slice CL's close-out (`docs/PolishedWorld_Character_Panel_Decomposition.md` Rev 15, CL-T12a): the character panel shows them since `alpha-20261213`. No rule changes.
 > **Rev 10 · 2026-11-24** — §6's Hero Point line: the limit is decided, four (Combat Design HP4), and is shown as *n/4* — *Hero Points 2/4* in `sheet` and in `hero` — in the commit that closes Stage 5's slice HE (`docs/PolishedWorld_Hero_Points_Decomposition.md` Rev 3). No other change.
 > **Rev 9 · 2026-11-12** — the art direction Adam set when he chose the outdoor location picture V2.2.1 over three later redraws (visual decomposition Rev 11): a new §5 subsection *Approval: legible first*; the location-picture rule in *Weather icons and pictures* records the exception it was given; §8 adds that `validate` passing is not approval. The visual pass is closed, so every family in §2 exists.
 > **Rev 8 · 2026-11-12** — the webclient visual pass's weather, season and picture families (visual decomposition V3.3–V3.4, on `feature/webclient-visual`): §2 lists `world/` and `pictures/`; §5's Rev 7 note is closed, since `NATIVE_SIZES` now gives `room_` 96×54; §10 lists the tool's new rule that a banner or location picture carries no `#FF00FF`, and the publish command for any family.
@@ -187,10 +188,10 @@ Labels and assets follow the Legend core rules:
   - Minor Wound: HP above 0 but below starting value.
   - Serious Wound: HP 0 or below, but above minus the starting value.
   - Major Wound: HP at or below minus the starting value. At a boundary, the more severe level applies.
-- A limb made useless by a failed Resilience test is a separate functional state ("useless arm"), shown with its own symbol or text, not only a wound colour.
+- A limb made useless by a failed Resilience test is a separate functional state ("useless arm"), shown with its own symbol or text, not only a wound colour. *(Rev 11, 2026-12-13: built as text — the location's row reads* serious wound, useless *and a chip* useless right arm *stands under the key; no symbol (Character Panel Decomposition CL-T6, OQ-CL4).)*
 - **Fatigue levels:** Fresh, Winded, Tired, Wearied, Exhausted, Debilitated.
 - **Combat resources:** Combat Actions and Hero Points. Not Action Points or Luck Points, which belong to other rule systems.
-- Combat Actions are shown only where the mechanics justify it (for example during combat). Hero Point limits are not assumed until there is a game design decision. *(Rev 10: decided — four at most (Combat Design HP4, HE7), shown as* n/4*: *Hero Points 2/4* in `sheet`'s Combat block and in `hero`. The way to the next point is not shown.)*
+- Combat Actions are shown only where the mechanics justify it (for example during combat). Hero Point limits are not assumed until there is a game design decision. *(Rev 10: decided — four at most (Combat Design HP4, HE7), shown as* n/4*: *Hero Points 2/4* in `sheet`'s Combat block and in `hero`. The way to the next point is not shown.)* *(Rev 11, 2026-12-13: also in the character panel since `alpha-20261213` —* Hero Points 2/4 *with four squares, and* Combat Actions 3 *with a square for each while a fight holds the body: its size, not the number left (Character Panel Decomposition CL-T7–CL-T9, OQ-CL1).)*
 
 ## 7. Accessibility
 
