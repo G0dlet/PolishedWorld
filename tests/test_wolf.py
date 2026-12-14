@@ -45,7 +45,7 @@ from commands.consumption_commands import CmdEat
 from tests.test_creature_wounds import _creature_prototypes
 from typeclasses.corpse import Corpse
 from world import creature_wounds as cw
-from world import melee
+from world import fight
 from world import prototypes as world_prototypes
 from world.harvest_templates import compute_yield, get_template
 
@@ -64,7 +64,7 @@ def _guarded():
         for proto in _creature_prototypes()
         if proto.get("temper")
         and (proto.get("combat_actions") or 0) <= 2
-        and proto.get("tactics") != melee.AGGRESSIVE
+        and proto.get("tactics") != fight.AGGRESSIVE
     ]
 
 
@@ -90,7 +90,7 @@ class TestTheWolf(EvenniaTest):
 
     def test_its_tactics_are_aggressive(self):
         # DRM49: the word left out is *guarded*, the default (DRD4).
-        self.assertEqual(melee.tactics_of(self.wolf), melee.AGGRESSIVE)
+        self.assertEqual(fight.tactics_of(self.wolf), fight.AGGRESSIVE)
 
     def test_it_strikes_with_its_bite(self):
         # DRM50: the claw's skill above the bite's.

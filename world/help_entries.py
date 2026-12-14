@@ -33,7 +33,7 @@ Each dict is on the form
 # -- `help death` answering in-game is the receipt that it loaded. Any other
 # error stops the server from starting: this module is imported while Evennia
 # builds `default_cmds`, so nothing reached from here may import a contrib
-# that defines a command or a cmdset at import (`world/melee.py` does,
+# that defines a command or a cmdset at import (`world/fight.py` does,
 # through the dice contrib; Projectiles PJ-T25's STOPP 0).
 from world.death_contract import help_entry as _death_help_entry
 from world.chargen import help_entry as _chargen_help_entry

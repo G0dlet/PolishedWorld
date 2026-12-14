@@ -55,12 +55,12 @@ from unittest import mock
 from evennia.prototypes.spawner import spawn
 from evennia.utils.create import create_object
 
-from world import creature_turn, distance, melee, timed_actions
+from world import creature_turn, distance, fight, timed_actions
 from tests.test_creature_turn_attack import _Attack, _quiet
 from tests.test_creature_turn_flight import TRACE
 from tests.test_creature_turn_look import OBJECT, SPAWN_FLAG
 from tests.test_creature_turn_prey import LINE
-from tests.test_melee_beat import DIE, heard
+from tests.test_fight_beat import DIE, heard
 
 RANGE = ("woods", "creature_range")
 STOPPED = "The wolf stops fighting."
@@ -87,8 +87,8 @@ class _Pursuit(_Attack):
     @contextmanager
     def quiet(self):
         """Every free blow a quiet miss, the Initiative's die at 5."""
-        with mock.patch("world.melee.exchange",
-                        return_value=melee.Exchange(**_quiet())), \
+        with mock.patch("world.fight.exchange",
+                        return_value=fight.Exchange(**_quiet())), \
                 mock.patch(DIE, return_value=5), \
                 heard(self.char1, self.char2) as self.seen:
             yield
@@ -145,17 +145,17 @@ class TestThePursuitBegins(_Pursuit):
         self.assertEqual((record.key, record.label),
                          (creature_turn.PURSUE, creature_turn.FOLLOWING))
         [(seconds, callback, wolf, prey, exit_, marker)] = self.pursuits()
-        self.assertEqual(seconds, melee.beat_seconds(self.wolf))
+        self.assertEqual(seconds, fight.beat_seconds(self.wolf))
         self.assertEqual(seconds, 2.5)                          # the wolf's pool of 2
         self.assertEqual((prey, exit_, marker), (self.char1, self.exit, record.marker))
 
     def test_the_fight_is_given_up_with_nothing_said(self):
         self.walk_out()
-        self.assertIsNone(melee.intent_of(self.wolf))
+        self.assertIsNone(fight.intent_of(self.wolf))
         self.assertNotIn(STOPPED, self.seen[self.char1])
         looks = self.looks(self.room1)
         with heard(self.char1) as seen:
-            melee._beat(self.wolf, self.marker)                 # the old call
+            fight._beat(self.wolf, self.marker)                 # the old call
         self.assertEqual(seen[self.char1], [])
         self.assertEqual(self.looks(self.room1), looks)
 
@@ -169,7 +169,7 @@ class TestThePursuitBegins(_Pursuit):
         for wolf in (self.wolf, other):
             with self.subTest(wolf=wolf.dbref):
                 self.assertIs(wolf.location, self.room2)
-                self.assertIs(melee.intent_of(wolf).target, self.char1)
+                self.assertIs(fight.intent_of(wolf).target, self.char1)
 
     def test_a_warning_is_not_followed(self):
         timed_actions.claim(self.wolf, self.marker)
@@ -186,13 +186,13 @@ class TestThePursuitBegins(_Pursuit):
         with self.quiet():
             self.char1.move_to(self.room2, move_type="teleport")
         self.assertEqual(self.pursuits(), [])
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
 
     def test_a_destination_outside_the_range_is_not_followed(self):
         self.room2.tags.remove(*RANGE)
         self.walk_out()
         self.assertEqual(self.pursuits(), [])
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
 
     def test_a_haven_is_never_followed_into(self):
         self.room2.db.is_haven = True
@@ -220,15 +220,15 @@ class TestTheArrival(_Pursuit):
     def test_the_wolf_goes_for_its_prey_at_once(self):
         self.assertIsNotNone(self.fire_pursuit())
         self.assertIs(self.wolf.location, self.room2)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertIn(BEGUN, self.seen[self.char1])
 
     def test_with_a_new_initiative(self):
         self.fire_pursuit()
         seconds, callback, wolf, marker = [c for c in self.flight_calls(self.wolf)
-                                           if c[1] is melee._beat][-1]
+                                           if c[1] is fight._beat][-1]
         with mock.patch(DIE, return_value=5):
-            self.assertEqual(seconds, melee.opening_wait(self.wolf))
+            self.assertEqual(seconds, fight.opening_wait(self.wolf))
         self.assertIsNot(marker, self.marker)
 
     def test_and_no_second_warning(self):
@@ -237,7 +237,7 @@ class TestTheArrival(_Pursuit):
         with heard(self.char1) as seen:
             self.fire_look(self.room2)                          # the arrival's look
         self.assertNotIn(LINE, seen[self.char1])
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
 
     def test_the_walk_home_its_arrival_set_is_ended(self):
         self.fire_pursuit()
@@ -246,7 +246,7 @@ class TestTheArrival(_Pursuit):
                       [c[1] for c in self.flight_calls(self.wolf)])  # premise: it was set
 
     def test_through_the_same_exit_as_a_traverse(self):
-        with mock.patch("world.melee.disengage", return_value=True) as disengage:
+        with mock.patch("world.fight.disengage", return_value=True) as disengage:
             self.fire_pursuit()
         disengage.assert_called_once_with(self.wolf)
 
@@ -266,7 +266,7 @@ class TestTheSecondRead(_Pursuit):
     def stays(self):
         self.assertIsNone(self.fire_pursuit())
         self.assertIs(self.wolf.location, self.room1)
-        self.assertIsNone(melee.intent_of(self.wolf))
+        self.assertIsNone(fight.intent_of(self.wolf))
 
     def test_the_prey_gone_on_before_the_wolf_arrives(self):
         self.char1.location = self.room3
@@ -280,7 +280,7 @@ class TestTheSecondRead(_Pursuit):
         with heard(self.char1) as seen, mock.patch(DIE, return_value=5):
             self.fire_look(self.room1)
         self.assertNotIn(LINE, seen[self.char1])
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
 
     def test_the_room_beyond_now_a_haven(self):
         self.room2.db.is_haven = True
@@ -291,7 +291,7 @@ class TestTheSecondRead(_Pursuit):
             self.stays()
 
     def test_a_wolf_felled_by_a_free_blow_stays(self):
-        with mock.patch("world.melee.disengage", return_value=False):
+        with mock.patch("world.fight.disengage", return_value=False):
             self.stays()
 
     def test_a_stale_call_does_nothing(self):
@@ -312,8 +312,8 @@ class TestTheDistanceOnArrival(_Pursuit):
 
     def setUp(self):
         super().setUp()
-        # `tests.test_melee_step._open`'s two lines: that module reaches this
-        # one through `tests.test_melee_prone`, so it cannot be imported here.
+        # `tests.test_fight_step._open`'s two lines: that module reaches this
+        # one through `tests.test_fight_prone`, so it cannot be imported here.
         for room in (self.room1, self.room2, self.room3):
             room.attributes.remove(distance.ATTRIBUTE)
         self.char2.location = self.room2
@@ -350,7 +350,7 @@ class TestTheDistanceOnArrival(_Pursuit):
         self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
 
     def test_a_pursuit_that_does_not_arrive_writes_nothing(self):
-        with mock.patch("world.melee.disengage", return_value=False):
+        with mock.patch("world.fight.disengage", return_value=False):
             self.assertIsNone(self.fire_pursuit())
         self.assertIs(self.wolf.location, self.room1)           # premise
         self.no_row(self.room1, self.room2)
@@ -374,8 +374,8 @@ class TestTheDistanceOnArrival(_Pursuit):
     def test_the_prey_that_walks_on_is_bitten_free(self):
         # PJ6 (2) with (4): no shot for whoever runs inside the range.
         self.fire_pursuit()
-        with mock.patch("world.melee.exchange",
-                        return_value=melee.Exchange(**_quiet())) as exchange, \
+        with mock.patch("world.fight.exchange",
+                        return_value=fight.Exchange(**_quiet())) as exchange, \
                 mock.patch(DIE, return_value=5):
             moved = self.char1.move_to(self.room3, move_type="traverse",
                                        exit_obj=self.on)
@@ -396,7 +396,7 @@ class TestTheEdge(_Pursuit):
         self.walk_out(exit_=self.on)
         self.assertEqual(len(self.pursuits()), 1)               # the first alone
         self.assertIs(self.wolf.location, self.room2)
-        self.assertIsNone(melee.intent_of(self.wolf))
+        self.assertIsNone(fight.intent_of(self.wolf))
         self.assertTrue(creature_turn.going_home(self.wolf))
         seconds, callback, wolf, marker = self.flight_calls(self.wolf)[-1]
         self.assertEqual((seconds, callback), (0, creature_turn._go_home))

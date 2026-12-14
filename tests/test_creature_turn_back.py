@@ -37,18 +37,18 @@ from unittest import mock
 
 from evennia.utils.create import create_object
 
-from world import creature_turn, distance, melee, timed_actions
+from world import creature_turn, distance, fight, timed_actions
 from tests.test_creature_turn_edge import LAME, _Edge
 from tests.test_creature_turn_prey import LINE
 from tests.test_creature_turn_pursuit import _Pursuit
-from tests.test_melee_beat import DIE, heard
+from tests.test_fight_beat import DIE, heard
 
 
 class _Back:
     """Rooms 1-3 open, and `back` from room2 to room1, inside the range."""
 
     def open_and_back(self):
-        # `tests.test_melee_step._open`'s two lines, as
+        # `tests.test_fight_step._open`'s two lines, as
         # `TestTheDistanceOnArrival` writes them, for the same reason.
         for room in (self.room1, self.room2, self.room3):
             room.attributes.remove(distance.ATTRIBUTE)
@@ -81,16 +81,16 @@ class TestThePreyComesBack(_Back, _Pursuit):
         self.assertIsNone(timed_actions.is_busy(self.wolf))
         self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
         self.looked(self.room1)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertNotIn(LINE, self.seen[self.char1])
 
     def test_and_the_pursuits_call_then_does_nothing(self):
         self.out_and_back()
         self.looked(self.room1)
-        fight = timed_actions.is_busy(self.wolf).marker
+        held = timed_actions.is_busy(self.wolf).marker
         self.assertIsNone(self.fire_pursuit())
         self.assertIs(self.wolf.location, self.room1)
-        self.assertIs(timed_actions.is_busy(self.wolf).marker, fight)
+        self.assertIs(timed_actions.is_busy(self.wolf).marker, held)
 
     def test_a_second_body_that_comes_in_takes_nothing(self):
         self.walk_out()
@@ -105,7 +105,7 @@ class TestThePreyComesBack(_Back, _Pursuit):
         self.out_and_back()
         self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
         self.looked(self.room1)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertEqual(distance.between(self.wolf, self.char2), distance.OPEN)
 
     def test_a_mark_beside_another_slot_counts_for_nothing(self):
@@ -143,7 +143,7 @@ class TestTheShooterInTheWarning(_Back, _Edge):
 
     def attack_the_wolf(self):
         with mock.patch(DIE, return_value=5):
-            self.assertIsNotNone(melee.begin(self.char1, self.wolf))
+            self.assertIsNotNone(fight.begin(self.char1, self.wolf))
         self.assertIs(timed_actions.is_busy(self.wolf).marker, self.warning)
 
     def test_the_tasks_red_the_shooter_who_walks_on_inside_is_followed(self):
@@ -158,7 +158,7 @@ class TestTheShooterInTheWarning(_Back, _Edge):
         self.fire_pursuit()
         self.assertIs(self.wolf.location, self.room1)
         self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertNotIn(LINE, self.seen[self.char1])
 
     def test_she_steps_back_before_the_call_and_is_gone_for_at_once(self):
@@ -168,7 +168,7 @@ class TestTheShooterInTheWarning(_Back, _Edge):
         self.assertIsNone(timed_actions.is_busy(self.wolf))
         self.assertEqual(distance.between(self.wolf, self.char1), distance.CLOSE)
         self.looked(self.room2)
-        self.assertIs(melee.intent_of(self.wolf).target, self.char1)
+        self.assertIs(fight.intent_of(self.wolf).target, self.char1)
         self.assertNotIn(LINE, self.seen[self.char1])
 
     def test_a_warning_with_no_attack_is_not_followed(self):

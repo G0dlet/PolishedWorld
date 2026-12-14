@@ -473,7 +473,7 @@ SLING_BULLET = {
     "desc": "A hard oval of sun-dried clay, rolled smooth between the palms.",
     # SOURCE: SlingBulletRecipe (clay). SINK: every shot spends it, hit or
     # miss (Combat Design PJ9; `gear.AMMUNITION`'s `spent`, deleted in
-    # `world.melee.exchange`).
+    # `world.fight.exchange`).
     "enc": 0,   # AoL: Sling Bullets (10), ENC "—" -- too light to score (Q6)
 }
 
@@ -552,8 +552,8 @@ WOLF = {
         "bite": {"skill": 60, "damage": "1D8", "size": "M"},
         "claw": {"skill": 30, "damage": "1D3", "size": "M"},
     },
-    # `melee.AGGRESSIVE`, written out: the spawner stores it as `db.tactics`,
-    # the row `melee.tactics_of` reads (DRD4). A species with a temper and
+    # `fight.AGGRESSIVE`, written out: the spawner stores it as `db.tactics`,
+    # the row `fight.tactics_of` reads (DRD4). A species with a temper and
     # two Combat Actions must not stand on the default *guarded*, which asks
     # for a full pool before a blow (tests/test_wolf.py).
     "tactics": "aggressive",

@@ -3,7 +3,7 @@ Creature typeclass.
 
 Non-puppetable fauna that players hunt and fight: `hunt` is one Mongoose
 Legend skill check (commands/hunting_commands.py, Task H2.2), `attack` is close
-combat (world/melee.py), in which a creature defends with Evade. A Creature
+combat (world/fight.py), in which a creature defends with Evade. A Creature
 takes no turn of its own -- it neither strikes nor flees -- until slice DR's
 turn (Dangerous Rooms DRD3); what that turn will read is the species' data
 below.
@@ -53,8 +53,8 @@ skill, Dangerous Rooms DR-T9), `armour_at`, `evade_value`,
 `strike_rank_value` (its field, DR-T10), `combat_actions_max`,
 `is_helpless` (OUT or DYING), `physical_modifier` (0), and `note_fought`
 and `attempt_skill_improvement`, which do nothing here -- a creature is
-not stamped and has no skills to improve. `world/melee.py` never asks for
-the class (tests/test_melee_census.py). `attack` asks `is_body` first,
+not stamped and has no skills to improve. `world/fight.py` never asks for
+the class (tests/test_fight_census.py). `attack` asks `is_body` first,
 True here and on a character, False on everything else (ML-T14b).
 
 What the slot asks a body (Combat Design DR2; Dangerous Rooms DR-T1) a
@@ -85,7 +85,7 @@ from .objects import ObjectParent
 from evennia.utils import logger
 from evennia.utils.create import create_object
 
-from world import activity_log, body, creature_turn, creature_wounds, gametime_utils, gear, melee, names, wounds
+from world import activity_log, body, creature_turn, creature_wounds, gametime_utils, gear, fight, names, wounds
 from typeclasses.corpse import Corpse
 
 
@@ -148,7 +148,7 @@ class Creature(ObjectParent, DefaultObject):
         """
         The description, then one line of how the creature fares (Creatures
         CE12), as `typeclasses/durable.py` adds its condition, then one line
-        when it lies on the ground, `melee.LIES_IT` (DR10, DRD7 (3);
+        when it lies on the ground, `fight.LIES_IT` (DR10, DRD7 (3);
         Dangerous Rooms DR-T20). A creature OUT or DYING already lies and
         gets no second line; STANDING's *still on its feet* gives way to it.
         An unhurt creature, and one without CON (CE13), that does not lie
@@ -157,11 +157,11 @@ class Creature(ObjectParent, DefaultObject):
         """
         base = super().get_display_desc(looker, **kwargs)
         hurt = creature_wounds.hurt_of(self)
-        lying = melee.lies(self) and hurt not in (creature_wounds.OUT, creature_wounds.DYING)
+        lying = fight.lies(self) and hurt not in (creature_wounds.OUT, creature_wounds.DYING)
         lines = [] if lying and hurt == creature_wounds.STANDING else [
             creature_wounds.LOOK_LINES.get(hurt)]
         if lying:
-            lines.append(melee.LIES_IT)
+            lines.append(fight.LIES_IT)
         line = " ".join(text for text in lines if text)
         if not line:
             return base
@@ -186,8 +186,8 @@ class Creature(ObjectParent, DefaultObject):
 
     # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
     # A character answers the same questions by the same names, so
-    # `world/melee.py` never asks which kind of body it holds (the census in
-    # tests/test_melee_census.py). What only a character has -- the stamp,
+    # `world/fight.py` never asks which kind of body it holds (the census in
+    # tests/test_fight_census.py). What only a character has -- the stamp,
     # the improvement -- is here too, and does nothing.
 
     def armour_at(self, location):
@@ -222,7 +222,7 @@ class Creature(ObjectParent, DefaultObject):
         and no second hand. It reads its field and writes nothing.
 
         Returns:
-            melee.FightingWith: `main` the row, or None for a species with no
+            fight.FightingWith: `main` the row, or None for a species with no
                 natural weapon, which cannot attack.
         """
         best = None
@@ -230,13 +230,13 @@ class Creature(ObjectParent, DefaultObject):
             if best is None or fields["skill"] > best[1]["skill"]:
                 best = (name, fields)
         row = gear.natural_weapon(*best) if best is not None else None
-        return melee.FightingWith(None, row, None, ())
+        return fight.FightingWith(None, row, None, ())
 
     def shooting_with(self):
         """
         What the creature shoots with: nothing (Combat Design PJ10 (5);
         Projectiles PJD11 (3)). A character answers its launcher by the
-        same name, so `world/melee.py` never asks which kind of body it
+        same name, so `world/fight.py` never asks which kind of body it
         holds.
 
         Returns:
@@ -304,14 +304,14 @@ class Creature(ObjectParent, DefaultObject):
         A creature that walks out under attack takes every attacker's free
         exchange (SR3, Close Combat ML-T24), as a character does; one that
         falls stays, one the free exchange lays on the ground among them
-        (`melee.disengage`; DR-T26b). One that lies on the ground does not
+        (`fight.disengage`; DR-T26b). One that lies on the ground does not
         walk out, and nothing is said (DR10 (4); Dangerous Rooms DR-T20).
         Only a traverse: the hunt's flight moves with `move_hooks=False` and
         never reaches this, and a teleport is free.
         """
-        if move_type == "traverse" and melee.lies(self):
+        if move_type == "traverse" and fight.lies(self):
             return False
-        if move_type == "traverse" and not melee.disengage(self):
+        if move_type == "traverse" and not fight.disengage(self):
             return False
         return super().at_pre_move(destination, move_type=move_type, **kwargs)
 
@@ -366,8 +366,8 @@ class Creature(ObjectParent, DefaultObject):
     def at_attacked(self, attacker):
         """
         An attack on this creature has begun (DR9; Dangerous Rooms DRD3,
-        DR-T13): `melee.begin` and `melee.turn_to` say so, and the creature's
-        turn decides -- one with no temper flees. `world/melee.py` never
+        DR-T13): `fight.begin` and `fight.turn_to` say so, and the creature's
+        turn decides -- one with no temper flees. `world/fight.py` never
         imports `world/creature_turn.py`; this hook does.
 
         Args:
@@ -378,9 +378,9 @@ class Creature(ObjectParent, DefaultObject):
     def next_target(self, current):
         """
         Whom this creature strikes at a beat (DR5; Dangerous Rooms DR-T17):
-        `melee._beat` asks, and the creature's turn chooses again with
+        `fight._beat` asks, and the creature's turn chooses again with
         `current` kept -- another that stands when it has fallen, None when
-        nobody is left. `world/melee.py` never imports the turn; this does.
+        nobody is left. `world/fight.py` never imports the turn; this does.
 
         Args:
             current (Object): the fight's target now.
@@ -393,7 +393,7 @@ class Creature(ObjectParent, DefaultObject):
     def at_fight_ended(self):
         """
         This creature's fight has ended (DR3's fourth event; Dangerous Rooms
-        DRD3, DR-T15): `melee` says so at each end of `_beat`, the slot
+        DRD3, DR-T15): `fight` says so at each end of `_beat`, the slot
         already empty, and the creatures in its room look about.
         """
         creature_turn.look_about_soon(self.location)
@@ -450,9 +450,9 @@ class Creature(ObjectParent, DefaultObject):
         Natural Weapon Fumbles, for each of its fumbles, an Evade's too.
 
         Returns:
-            str: `melee.NATURAL`.
+            str: `fight.NATURAL`.
         """
-        return melee.NATURAL
+        return fight.NATURAL
 
     def attempt_skill_improvement(self, skill_key, outcome, meaningful=True):
         """

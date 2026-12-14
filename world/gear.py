@@ -61,7 +61,7 @@ minimum, hand, reach or manoeuvres, and three keys more -- the creature's
 (1)). The readers below answer for such a row: `weapon` gives it back,
 `usable` is True, and neither door wears it, a row having no condition.
 `short_of` is the one reader of a characteristic against a minimum, for
-`describe` here and for the fight's penalty in `world.melee` (BACKLOG
+`describe` here and for the fight's penalty in `world.fight` (BACKLOG
 *Close combat's small remnants* (3)).
 
 THE AMMUNITION
@@ -739,7 +739,7 @@ def short_of(body, key, need):
     Read as `body.derived` reads it, `int(stat.value)`, so a modifier would
     follow. A body with nothing to compare -- no `stats` (a creature), or no
     such characteristic -- lacks nothing (GR-T11's STOPP 0). The one reader
-    for `_meets` and `world.melee`'s minimum (BACKLOG *Close combat's small
+    for `_meets` and `world.fight`'s minimum (BACKLOG *Close combat's small
     remnants* (3)).
 
     Args:

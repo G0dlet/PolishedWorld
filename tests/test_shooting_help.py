@@ -114,9 +114,9 @@ class TestShootingText(EvenniaTest):
         self.assertIn("|wThe sling|n takes bullets of clay", self.text)
 
     def test_guarded_as_tactics_says_it(self):
-        from world import melee
+        from world import fight
 
-        self.assertEqual((melee.GUARDED, melee.AGGRESSIVE), ("guarded", "aggressive"))
+        self.assertEqual((fight.GUARDED, fight.AGGRESSIVE), ("guarded", "aggressive"))
         self.assertIn(
             "|wguarded|n keeps a Combat Action back to defend with, so one "
             "who has few may not shoot once the animal is on them",
@@ -135,9 +135,9 @@ class TestShootingText(EvenniaTest):
 
 class TestTheCommandsHelp(EvenniaTest):
     def _doc(self, name):
-        from commands import melee_commands
+        from commands import fight_commands
 
-        return getattr(melee_commands, name).__doc__
+        return getattr(fight_commands, name).__doc__
 
     def test_each_points_at_the_topic(self):
         for name in ("CmdAttack", "CmdShoot", "CmdLoad", "CmdAim"):

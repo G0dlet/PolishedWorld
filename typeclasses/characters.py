@@ -206,7 +206,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     `combat_actions_max`, `is_helpless`,
     `physical_modifier`, `note_fought` and `attempt_skill_improvement`,
     and `Creature` answers the same questions by the same names, so
-    `world/melee.py` never asks for the class (tests/test_melee_census.py).
+    `world/fight.py` never asks for the class (tests/test_fight_census.py).
     `attack` asks `is_body` first, which both answer True and
     `ObjectParent` False (ML-T14b). The slot asks `may_hold_slot` and
     `start_refusal` the same way (Combat Design DR2; Dangerous Rooms
@@ -622,11 +622,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             return
         # Character Panel CL-T8 (CLD5 (3); STOPP 0, val 3): a fight this body
         # ran stops counting at once (`attackers_of` asks `may_hold_slot`),
-        # so its target is told. At the call: `world.melee` imports
+        # so its target is told. At the call: `world.fight` imports
         # `world.names`, which imports this module.
-        from world import melee
+        from world import fight
 
-        melee.fight_left(self)
+        fight.fight_left(self)
         if wounds.holds_body(self):
             return
         self.turn_to_stone()
@@ -707,7 +707,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         client_state.push(self, *client_state.DOMAINS)
         # DR3 (Dangerous Rooms DR-T15): a statue that wakes is prey again,
         # so the creatures in its room look about. At the call:
-        # `world.creature_turn` imports `world.melee`, which imports this
+        # `world.creature_turn` imports `world.fight`, which imports this
         # module through `world.names`.
         from world import creature_turn
         creature_turn.look_about_soon(self.location)
@@ -1055,7 +1055,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         *X is attacking Y.*, or "" (Close Combat ML-T25, ML16, MLD10).
 
-        Read from this body's own intent through `melee.intent_of`, so a
+        Read from this body's own intent through `fight.intent_of`, so a
         record whose slot moved on -- a `stop`, a walk, a collapse, a
         knock-out -- shows nothing, and a body that only defends has no line.
         The target must still be there, by the beat's test (`_beat`, TR2):
@@ -1067,12 +1067,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         target itself, as every line of the fight names it. Reads and writes
         nothing else.
         """
-        # At the call: `world.melee` imports `world.names`, which imports this
+        # At the call: `world.fight` imports `world.names`, which imports this
         # module's `capital`, so a module-level import is a cycle whenever
         # this module loads first (the server's order).
-        from world import melee
+        from world import fight
 
-        intent = melee.intent_of(self)
+        intent = fight.intent_of(self)
         if intent is None:
             return ""
         target = intent.target
@@ -1084,16 +1084,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def _lying_line(self, looker):
         """
         *X lies on the ground.*, or "" (DR10, DRD7 (3); Dangerous Rooms
-        DR-T20): read from `melee.lies`, which writes nothing. A body a wound
+        DR-T20): read from `fight.lies`, which writes nothing. A body a wound
         keeps out shows nothing more: its *senseless* already lies (ML16,
         `wounds.lies_senseless`, which wakes no one).
         """
         # At the call, as `_attacking_line` imports it.
-        from world import melee
+        from world import fight
 
-        if not melee.lies(self) or wounds.lies_senseless(self):
+        if not fight.lies(self) or wounds.lies_senseless(self):
             return ""
-        return melee.LIES.format(name=capital(self.get_display_name(looker)))
+        return fight.LIES.format(name=capital(self.get_display_name(looker)))
 
     def get_display_things(self, looker, **kwargs):
         """
@@ -1224,41 +1224,41 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     # --- Close combat: what the fight asks (Close Combat MLD8) ---------------
     # `Creature` answers the same questions by the same names, so
-    # `world/melee.py` never asks which kind of body it holds (the census in
-    # tests/test_melee_census.py). `physical_modifier` above is one of them;
+    # `world/fight.py` never asks which kind of body it holds (the census in
+    # tests/test_fight_census.py). `physical_modifier` above is one of them;
     # the improvement's call is `attempt_skill_improvement` below.
 
     def fighting_with(self):
         """
         What this body fights with: what it holds, read by
-        `melee.from_hands` (MLD6; Dangerous Rooms DR-T9). A creature answers
+        `fight.from_hands` (MLD6; Dangerous Rooms DR-T9). A creature answers
         its natural weapon by the same name.
 
         Returns:
-            melee.FightingWith
+            fight.FightingWith
         """
-        # At the call: `world.melee` imports `world.names`, which imports this
-        # module (BACKLOG *`world/melee.py` reaches `typeclasses/characters.py`
+        # At the call: `world.fight` imports `world.names`, which imports this
+        # module (BACKLOG *`world/fight.py` reaches `typeclasses/characters.py`
         # through `world/names.py`, and back*).
-        from world import melee
+        from world import fight
 
-        return melee.from_hands(self)
+        return fight.from_hands(self)
 
     def shooting_with(self):
         """
         What this body shoots with: the launcher it holds, read by
-        `melee.launcher_from_hands` (Projectiles PJD11 (3)). A creature
+        `fight.launcher_from_hands` (Projectiles PJD11 (3)). A creature
         answers None by the same name (PJ10 (5)).
 
         Returns:
-            melee.ShootingWith or None
+            fight.ShootingWith or None
         """
-        # At the call: `world.melee` imports `world.names`, which imports this
-        # module (BACKLOG *`world/melee.py` reaches `typeclasses/characters.py`
+        # At the call: `world.fight` imports `world.names`, which imports this
+        # module (BACKLOG *`world/fight.py` reaches `typeclasses/characters.py`
         # through `world/names.py`, and back*).
-        from world import melee
+        from world import fight
 
-        return melee.launcher_from_hands(self)
+        return fight.launcher_from_hands(self)
 
     def armour_at(self, location):
         """
@@ -1330,7 +1330,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         the fatigue word, read through `body.derived` as `sheet` reads them,
         so the fight and the sheet never differ (core p. 10, p. 90; MLD8).
         A shield's or a second weapon's one more is not here: the pool adds
-        it from what is held (ML11): `world.melee.pool_size`.
+        it from what is held (ML11): `world.fight.pool_size`.
 
         Returns:
             int: at least 1; 0 for a body without the five characteristics,
@@ -1381,7 +1381,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         Nothing: an attack on a character begins with no answer from its
         body (Dangerous Rooms DRD3, DR-T13). HB3 reads its slot at the blow
-        (`melee._surprise`), and its player answers the rest. `Creature`
+        (`fight._surprise`), and its player answers the rest. `Creature`
         carries the same hook, and flees by it (DR9).
 
         Args:
@@ -1392,7 +1392,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def next_target(self, current):
         """
         `current`: a character strikes the target its player chose
-        (Dangerous Rooms DR-T17). `melee._beat` asks at each beat;
+        (Dangerous Rooms DR-T17). `fight._beat` asks at each beat;
         `Creature` carries the same hook, and chooses again by it (DR5).
 
         Args:
@@ -1406,7 +1406,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def at_fight_ended(self):
         """
         Nothing: a character's fight ending asks nothing of its body
-        (Dangerous Rooms DRD3, DRD5 (1), DR-T15). `melee` tells the body at
+        (Dangerous Rooms DRD3, DRD5 (1), DR-T15). `fight` tells the body at
         each end of `_beat`; `Creature` carries the same hook, and looks
         about by it (DR3).
         """
@@ -1415,7 +1415,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def at_fight_changed(self):
         """
         Push this body's panel: whether a fight holds it may answer otherwise
-        now (Character Panel CLD5 (3), CL-T8). `melee` says so at each door
+        now (Character Panel CLD5 (3), CL-T8). `fight` says so at each door
         where the answer changes, never at a beat that changes nothing;
         `Creature` carries the same hook and answers nothing. `push_soon`: a
         door can run inside a move (`interrupt` from `at_pre_move`), and a
@@ -1458,13 +1458,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         DR-T25): the Close Combat Fumble Table (core p. 130).
 
         Returns:
-            str: `melee.CLOSE`.
+            str: `fight.CLOSE`.
         """
-        # At the call, as `melee` is imported elsewhere in this module:
-        # `world.melee` imports `world.names`, which imports this module.
-        from world import melee
+        # At the call, as `fight` is imported elsewhere in this module:
+        # `world.fight` imports `world.names`, which imports this module.
+        from world import fight
 
-        return melee.CLOSE
+        return fight.CLOSE
 
     # --- The slot: what it asks (Combat Design DR2) ---------------------------
     # `Creature` answers the same two questions by the same names, so
@@ -1474,7 +1474,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         Whether this body may hold the timed-action slot (DR2; Dangerous
         Rooms DR-T1): while it is puppeted. A statue's slot is emptied by
-        whoever asks (Timed Actions T3), and `melee.attackers_of` passes it
+        whoever asks (Timed Actions T3), and `fight.attackers_of` passes it
         over. "Is puppeted" is `has_account`, a count of sessions.
 
         Returns:
@@ -1793,7 +1793,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
              E.2 trivial-work gate); repair, hunt-attack, hunt-harvest, scribe,
              First Aid (`treatment.first_aid`, HL6), surgery
              (`treatment.surgery`, HL9), the exchange's attack and defence
-             (`melee.exchange`, ML20) and the wound's Resilience test
+             (`fight.exchange`, ML20) and the wound's Resilience test
              (`wounds.resilience_test`, WN8) pass the default -- each site
              says why.
           3. Cooldown: at most one tick per skill per `improvement_cooldown` real
@@ -1864,8 +1864,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         returns the result and whose command, `treat`, messages it: Healing
         HL-T9, HL-T10 -- surgery, whose rule returns it for `operate`:
         HL-T12 -- and the exchange's two and the wound test's one, whose
-        answers wait in `melee.Exchange` and the door's answer until
-        `melee._say` messages them: ML20, WN8, ML-T13b, ML-T15), and the single seam the threshold
+        answers wait in `fight.Exchange` and the door's answer until
+        `fight._say` messages them: ML20, WN8, ML-T13b, ML-T15), and the single seam the threshold
         celebration composes onto. The count has been wrong here twice; if
         you add a twelfth, this line is part of the change.
 
@@ -2294,6 +2294,15 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 self._record_death(killer)
             except Exception:
                 logger.log_trace(f"at_character_death: death line failed for {self}")
+            # DR14 (Combat Close-out CO-T6): a death ends what every creature
+            # knows of this body, so going back for the corpse meets a warning
+            # (DR6 (3)) and not the wolf at once. `died` never raises; the
+            # guard is the steps' own, a death must never stall here.
+            try:
+                from world import creature_turn
+                creature_turn.died(self)
+            except Exception:
+                logger.log_trace(f"at_character_death: creatures could not forget {self}")
             # D7: end any timed action FIRST. The relocation below moves with
             # move_hooks=False, so at_pre_move -- the hook that normally does
             # this -- never runs, and a rest would otherwise keep ticking at the
@@ -2628,7 +2637,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         A body that lies on the ground does not walk out of the room (DR10
         (4); Dangerous Rooms DR-T20): after the collapse's refusal, a
-        traverse is refused with `melee.STILL_DOWN`, before any free blow
+        traverse is refused with `fight.STILL_DOWN`, before any free blow
         and before the interrupt; a teleport, a bare `move` and death's
         `move_hooks=False` go through.
 
@@ -2643,22 +2652,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
         refusal and before the interrupt, a traverse gives every attacker
-        one free exchange (`melee.disengage`); a body they fell -- dead,
+        one free exchange (`fight.disengage`); a body they fell -- dead,
         senseless, collapsed, or laid on the ground (DR10 (4); DR-T26b) --
         does not go, and says nothing more. A body whose clock runs walks
         (ML14, HL8), so no refusal is added.
         """
-        # At the call: `world.melee` imports `world.names`, which imports this
+        # At the call: `world.fight` imports `world.names`, which imports this
         # module's `capital`, so a module-level import is a cycle whenever
         # this module loads first (the server's order).
-        from world import melee
+        from world import fight
 
         if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
             return False
-        if move_type == "traverse" and melee.lies(self):
-            self.msg(melee.STILL_DOWN)
+        if move_type == "traverse" and fight.lies(self):
+            self.msg(fight.STILL_DOWN)
             return False
-        if move_type == "traverse" and not melee.disengage(self):
+        if move_type == "traverse" and not fight.disengage(self):
             return False
         timed_actions.interrupt(self)
         return super().at_pre_move(destination, move_type=move_type, **kwargs)

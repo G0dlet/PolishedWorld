@@ -53,7 +53,7 @@ same names, as the fight asks `is_helpless` (Close Combat MLD8).
                         Only the two bodies answer: `start` is handed
                         nothing else, and anything else fails loudly.
 
-tests/test_melee_census.py holds this module free of `has_account` and of
+tests/test_fight_census.py holds this module free of `has_account` and of
 the three class questions.
 
 WHAT AN UNPUPPETED CHARACTER MEANS HERE
@@ -270,7 +270,7 @@ def interrupt(char, reason=None):
 
     This is what `at_pre_move` calls unconditionally -- one branch for every
     timed action there will ever be -- and what `stop` calls with no reason
-    (Combat Design ML19; `commands/melee_commands.py`).
+    (Combat Design ML19; `commands/fight_commands.py`).
 
     `reason` wins over the record's `interrupt_msg` when supplied. Both spellings
     are needed: movement cuts a rest with "You get up, interrupting your rest."

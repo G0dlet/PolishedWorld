@@ -4,7 +4,7 @@ tests/test_creature_turn_flight.py
 A creature with no temper flees when an attack on it begins (Dangerous Rooms
 Decomposition DR-T13; Combat Design DR9, SR3, HB3; DRD3, DRD5).
 
-- **TestTheFlightBegins** -- `melee.begin` tells the target's body: a
+- **TestTheFlightBegins** -- `fight.begin` tells the target's body: a
   rabbit takes the slot with a flight whose wait is its own Initiative; a
   rabbit with no Strike Rank, one with a temper and a character take
   nothing; a second attacker starts no second flight; `turn_to` is an
@@ -38,10 +38,10 @@ from evennia.utils.create import create_object
 
 from typeclasses.characters import Character
 from typeclasses.creatures import Creature
-from world import creature_turn, melee, timed_actions
-from tests.test_melee_beat import DIE, EXCHANGE, _Beat, heard
-from tests.test_melee_exchange import CHARACTER, D100, START
-from tests.test_melee_leave import _accounts, _chore
+from world import creature_turn, fight, timed_actions
+from tests.test_fight_beat import DIE, EXCHANGE, _Beat, heard
+from tests.test_fight_exchange import CHARACTER, D100, START
+from tests.test_fight_leave import _accounts, _chore
 
 TRACE = "world.creature_turn.logger.log_trace"
 CHOICE = "world.creature_turn.choice"
@@ -98,7 +98,7 @@ class TestTheFlightBegins(_Flight):
         # DR-T17: it fights back at once (DR9 (2)), and no flight is set.
         self.target.temper = "aggressive"
         self.begin()
-        self.assertIs(melee.intent_of(self.target).target, self.char1)
+        self.assertIs(fight.intent_of(self.target).target, self.char1)
         self.assertEqual([c for c in self.flight_calls()
                           if c[1] is creature_turn._flee], [])
 
@@ -112,14 +112,14 @@ class TestTheFlightBegins(_Flight):
         marker = timed_actions.is_busy(self.target).marker
         self.skill(self.char2, "unarmed", 50)
         with _accounts(self.char2), mock.patch(DIE, return_value=5):
-            melee.begin(self.char2, self.target)
+            fight.begin(self.char2, self.target)
         self.assertEqual(len(self.flight_calls()), 1)
         self.assertIs(timed_actions.is_busy(self.target).marker, marker)
 
     def test_turning_to_the_rabbit_is_an_attack_begun(self):
         self.begin(self.char2)
         self.assertIsNone(timed_actions.is_busy(self.target))
-        self.assertTrue(melee.turn_to(self.char1, self.target))
+        self.assertTrue(fight.turn_to(self.char1, self.target))
         self.assertEqual(timed_actions.is_busy(self.target).key, creature_turn.FLEE)
 
     def test_a_fault_in_the_creature_leaves_the_fight(self):
@@ -127,7 +127,7 @@ class TestTheFlightBegins(_Flight):
                 mock.patch(TRACE) as trace:
             marker = self.begin()
         self.assertIsNotNone(marker)
-        self.assertIsNotNone(melee.intent_of(self.char1))
+        self.assertIsNotNone(fight.intent_of(self.char1))
         trace.assert_called_once()
 
 
@@ -155,11 +155,11 @@ class TestTheFlight(_Flight):
         self.assertEqual(hook.call_args.kwargs["move_type"], "traverse")
 
     def test_each_attacker_strikes_once(self):
-        left = melee.actions_left(self.char1)
-        with mock.patch(EXCHANGE, wraps=melee.exchange) as spy:
+        left = fight.actions_left(self.char1)
+        with mock.patch(EXCHANGE, wraps=fight.exchange) as spy:
             self.fire()
         self.assertEqual([c.args for c in spy.call_args_list], [(self.char1, self.target)])
-        self.assertEqual(melee.actions_left(self.char1), left - 1)
+        self.assertEqual(fight.actions_left(self.char1), left - 1)
         self.assertEqual(self.target.location, self.room2)
 
     def test_a_rabbit_the_free_blow_fells_does_not_go(self):
@@ -232,8 +232,8 @@ class TestTheFlight(_Flight):
         marker = timed_actions.is_busy(self.char1).marker
         with heard(self.char1) as seen:
             self.beat(marker)
-        self.assertIn(melee.GONE, seen[self.char1])
-        self.assertIsNone(melee.intent_of(self.char1))
+        self.assertIn(fight.GONE, seen[self.char1])
+        self.assertIsNone(fight.intent_of(self.char1))
 
 
 class TestNoSurprise(_Flight):
@@ -247,10 +247,10 @@ class TestNoSurprise(_Flight):
         marker = timed_actions.is_busy(self.target).marker
         self.strike(self.target, d100=(90, 95))
         self.assertIs(timed_actions.is_busy(self.target).marker, marker)
-        self.assertIsNone(getattr(self.target.ndb, melee._SURPRISED, None))
+        self.assertIsNone(getattr(self.target.ndb, fight._SURPRISED, None))
 
     def test_a_character_at_a_chore_is_still_surprised(self):
         _chore(self.char2)
         self.strike(self.char2, d100=(90, 95))  # +20 would hit at 60
         self.assertIsNone(timed_actions.is_busy(self.char2))
-        self.assertEqual(getattr(self.char2.ndb, melee._SURPRISED), START + melee.ROUND_SECONDS)
+        self.assertEqual(getattr(self.char2.ndb, fight._SURPRISED), START + fight.ROUND_SECONDS)

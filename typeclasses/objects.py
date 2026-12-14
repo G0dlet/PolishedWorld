@@ -74,7 +74,7 @@ class ObjectParent:
         """
         Whether this may hold the timed-action slot (Combat Design DR2;
         Dangerous Rooms DR-T1): no. `Character` and `Creature` answer for
-        themselves; `melee.attackers_of` asks everything in a room, as
+        themselves; `fight.attackers_of` asks everything in a room, as
         `attack` asks `is_body`. Only the bodies answer `start_refusal`:
         `timed_actions.start` is handed nothing else.
 

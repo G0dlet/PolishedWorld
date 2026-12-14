@@ -1,7 +1,7 @@
 """
 Distance: how far apart two bodies in one room stand, in steps, and where a
 pair begins. This module answers a room's start (PJ-T7) and holds the
-pair's table, its writer and its reader (PJ-T13); `world/melee.py` and
+pair's table, its writer and its reader (PJ-T13); `world/fight.py` and
 `world/creature_turn.py` read them from PJ-T14 on.
 
 Projectiles Decomposition, Tasks PJ-T7 and PJ-T13; the locks are the Combat

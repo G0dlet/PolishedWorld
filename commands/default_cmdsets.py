@@ -29,7 +29,7 @@ from commands.currency_commands import CmdWallet, CmdPay, CmdEconomy
 from commands.work_commands import CmdWork
 from commands.inventory_commands import CmdDrop, CmdGet, CmdGive, CmdInventory, CmdPut
 from commands.gear_commands import CmdUnwield, CmdWield
-from commands.melee_commands import CmdAim, CmdAttack, CmdLoad, CmdShoot, CmdStop, CmdTactics
+from commands.fight_commands import CmdAim, CmdAttack, CmdLoad, CmdShoot, CmdStop, CmdTactics
 from commands.crafting_commands import (
     CmdCraftGated,
     CmdRecipes,

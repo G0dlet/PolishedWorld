@@ -1,0 +1,107 @@
+# CO-T1 -- the seam checker (Combat Close-out Decomposition §6, COD6 (3)).
+# Run: python3 tools/mutate.py tools/mutants/co_t1.toml --parallel 2
+#
+# Predicted fail counts, written before the first run:
+#   COM1  ~11 -- comments counted: every test whose sources name the symbol
+#               outside a use (a def line, a comment, a docstring) gains a
+#               `text` hit; the strings tests (assertIn) and the bare-name
+#               tests (modules only) do not see it
+#   COM2   3 -- the getattr, hasattr and setattr tests
+#   COM3   2 -- the two subclass tests
+#   COM4   1 -- the prefix test (`damage_of`, `add_all`)
+#   COM5   1 -- the file that does not parse
+#   COM6   1 -- every package walked
+#   COM7   2 -- the loud no-use line, and the status test that looks for it
+#   COM8 ~10 -- every row test but the cannot-be-read one, and the report
+#               tests whose row has a symbol
+
+modules = ["tests.test_check_seams"]
+
+[[mutant]]
+id = "COM1"
+file = "tools/check_seams.py"
+old = '''        hits.add(Hit(path, node.lineno, node.func.id, _text(node.args[0])))
+    return sorted(hits)
+'''
+new = '''        hits.add(Hit(path, node.lineno, node.func.id, _text(node.args[0])))
+    for path, lines in index.lines.items():
+        for number, text in enumerate(lines, 1):
+            if re.search(rf"\b{re.escape(name)}\b", text):
+                hits.add(Hit(path, number, "text"))
+    return sorted(hits)
+'''
+expect = "test_a_comment_and_a_docstring_are_not_counted"
+
+[[mutant]]
+id = "COM2"
+file = "tools/check_seams.py"
+old = '''    for path, node in index.strings.get(name, ()):
+        hits.add(Hit(path, node.lineno, node.func.id, _text(node.args[0])))
+'''
+new = ''
+expect = ["test_the_name_as_a_string_in_getattr", "test_the_name_as_a_string_in_hasattr",
+          "test_the_name_as_a_string_in_setattr"]
+
+[[mutant]]
+id = "COM3"
+file = "tools/check_seams.py"
+old = '''        return "subclass" if (path, id(node)) in index.bases else kind
+'''
+new = '''        return kind
+'''
+expect = ["test_a_subclass", "test_a_subclass_of_a_name_from_outside"]
+
+[[mutant]]
+id = "COM4"
+file = "tools/check_seams.py"
+old = '''    for path, node in index.attrs.get(name, ()):
+'''
+new = '''    for path, node in [hit for key, found in index.attrs.items() if key.startswith(name)
+                       for hit in found]:
+'''
+expect = "test_a_name_that_is_a_prefix_of_another"
+
+[[mutant]]
+id = "COM5"
+file = "tools/check_seams.py"
+old = '''        except (SyntaxError, ValueError) as exc:
+            failures.append((path, _why(exc)))
+    return parsed, failures
+'''
+new = '''        except (SyntaxError, ValueError) as exc:
+            failures.append((path, _why(exc)))
+            break
+    return parsed, failures
+'''
+expect = "test_a_file_that_does_not_parse_is_reported_and_passed_over"
+
+[[mutant]]
+id = "COM6"
+file = "tools/check_seams.py"
+old = '''WALKED = ("world", "commands", "typeclasses", "server", "web")
+'''
+new = '''WALKED = ("world",)
+'''
+expect = "test_every_package_is_walked"
+
+[[mutant]]
+id = "COM7"
+file = "tools/check_seams.py"
+old = '''            if not hits:
+                out.append(f"    !! NO USE FOUND: row {row.number} `{token}`")
+                lonely.append(f"row {row.number} `{token}`")
+                continue
+'''
+new = '''            if not hits:
+                continue
+'''
+expect = ["test_a_symbol_with_no_use_is_said_loudly", "test_status_is_zero_whatever_is_found"]
+
+[[mutant]]
+id = "COM8"
+file = "tools/check_seams.py"
+old = '''                        backticked(cells[column["Symbol"]]),
+'''
+new = '''                        backticked(cells[column["Symbol"] + 2]),
+'''
+expect = "test_the_consumers_column_is_not_the_symbol"

@@ -140,7 +140,7 @@ def arrive(character):
         client_state.push_room_soon(source)
         # DR3 (Dangerous Rooms DR-T15, DRD6): nor the look, which it calls
         # itself; the temple is a haven, and the census still lists it. At
-        # the call: `world.creature_turn` imports `world.melee`.
+        # the call: `world.creature_turn` imports `world.fight`.
         from world import creature_turn
         creature_turn.look_about_soon(room)
         client_state.push_room_soon(room)

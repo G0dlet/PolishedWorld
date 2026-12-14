@@ -809,7 +809,7 @@ class TestImprovableSkillsSet(EvenniaTest):
         "commands/repair_commands.py",
         "commands/hunting_commands.py",
         "world/treatment.py",
-        "world/melee.py",
+        "world/fight.py",
         "world/wounds.py",
     )
 
@@ -866,12 +866,12 @@ class TestImprovableSkillsSet(EvenniaTest):
         # harvest's are, so they are checked as data (ML20; ML-T13b): Unarmed,
         # Evade, and every style a blow can be struck or parried with -- the
         # close ones, which `fighting_with` alone hands out.
-        from world import combat_styles, melee
+        from world import combat_styles, fight
 
         close = {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
         self.assertTrue(close, "no close styles found -- the table shape changed")
         self.assertLessEqual(
-            {melee._UNARMED, melee._EVADE} | close, set(self.char1.improvable_skills))
+            {fight._UNARMED, fight._EVADE} | close, set(self.char1.improvable_skills))
 
     def test_every_declared_skill_actually_exists_on_a_character(self):
         # Drift in the other direction: a renamed skill would leave a dead key
@@ -926,7 +926,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
         "commands/repair_commands.py": 1,     # repair
         "world/crafting_base.py": 1,          # craft (do_craft)
         "world/treatment.py": 2,              # first_aid (HL-T9), surgery (HL-T12a)
-        "world/melee.py": 3,                  # the attack, the defence (ML20; ML-T13b),
+        "world/fight.py": 3,                  # the attack, the defence (ML20; ML-T13b),
                                               # the leap's defence (DR-T22)
         "world/wounds.py": 1,                 # resilience_test (WN8; ML-T13b)
     }

@@ -123,7 +123,7 @@ class TestBy(_Slain):
         self.assertEqual(self.the_line()["by"], _pair(self.char1))
 
     def test_a_fumble_names_the_creature_itself(self):
-        # `melee._land`'s `source=body`: what dealt the blow is the body.
+        # `fight._land`'s `source=body`: what dealt the blow is the body.
         rabbit = _rabbit_in(self.room1)
         own = _pair(rabbit)
         self.struck(rabbit, rabbit)
