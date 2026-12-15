@@ -1,5 +1,6 @@
 # PolishedWorld — Hunting & Harvesting Decomposition
 
+> **Rev 3 · 2026-12-15** — a pointer, docs only: this document is what delivered Stage 0 (H1–H7) and is not continued. The reconciliation of `hunt` with Stage 5's fight is a document of its own, `docs/PolishedWorld_Hunt_Reconciliation_Decomposition.md` (its HRD2). No content changed.
 > **Rev 2 · 2026-07-11** — Doc hygiene (origin-trim): the two post-H7 backlog notes (per-item decay, full container support) migrated to the consolidated `docs/BACKLOG.md` and trimmed here to one-line pointers. The inline `DeathWeakness`→`fatigue_rate` note stays in H7.3c (it has a scheduled in-task home). No code change.
 > **Rev 1 · 2026-07-05** — first version header; H7 (Player Death & Corpse) implemented & committed on `feature/hunting` (H7.1/H7.2/H7.3a/3b/3c); resolved the staty-vs-död and soulbound open questions; added per-item-decay and full-container-support backlog notes.
 > **Canonical:** `docs/PolishedWorld_Hunting_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If this project-knowledge copy's Rev is lower than the repo's, it's stale — re-upload from the repo.
