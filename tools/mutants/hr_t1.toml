@@ -1,0 +1,101 @@
+# HR-T1 -- a helpless quarry is taken with no roll (Hunt Reconciliation
+# Decomposition §6; HRD4 (1), (3)).
+# Run: python3 tools/mutate.py tools/mutants/hr_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by reading each test in the module that runs `CmdHunt` and
+# asking whether it reaches the branch and what it asserts after it. The ten
+# tests before HR-T1 hunt a quarry with no state and never take the branch.
+#   HRM1 4 -- the branch never taken: every test of TestAHelplessQuarryIsTaken
+#          rolls into a patched `opposed_check` that raises.
+#   HRM2 1 -- taken for STANDING too: the quarry on its feet at 0 or below.
+#   HRM3 1 -- the cooldown not set on it: the cooldown's own test.
+#   HRM4 4 -- the improvement attempted on it: every test of
+#          TestAHelplessQuarryIsTaken, through the spy in `take`.
+#   HRM5 2 -- the branch above the haven's guard, whole: the helpless quarry
+#          in a haven is taken, and so is the claimed one, the guard being
+#          above the claim too. (Written 1 first: the claim was missed.)
+#   HRM6 1 -- the branch above the claim, whole: the second hunter takes the
+#          animal the first has claimed.
+# First run (2026-12-15): all six killed; HRM5 4 and HRM6 3, because the
+# moved branch had lost the hunter's line and the exact-line tests fell too.
+# A moved branch is moved whole; the two were run again with the line.
+# Run (2026-12-15): HRM1 4, HRM2 1, HRM3 1, HRM4 4, HRM5 2, HRM6 1; all
+# killed, as predicted. Baseline 18 OK in 11 s.
+
+modules = ["tests.test_hunt_resolution"]
+
+[[mutant]]
+id = "HRM1"
+file = "commands/hunting_commands.py"
+old = '''            if target.is_helpless():
+'''
+new = '''            if False:
+'''
+expect = ["test_a_senseless_quarry_is_taken_with_no_roll",
+          "test_a_dying_quarry_is_taken_with_no_roll",
+          "test_the_cooldown_is_set", "test_nothing_trains"]
+
+[[mutant]]
+id = "HRM2"
+file = "commands/hunting_commands.py"
+old = '''            if target.is_helpless():
+'''
+new = '''            if target.is_helpless() or creature_wounds.state_of(target) is not None:
+'''
+expect = ["test_a_quarry_standing_at_zero_or_below_rolls"]
+
+[[mutant]]
+id = "HRM3"
+file = "commands/hunting_commands.py"
+old = '''                caller.cooldowns.add("hunt", HUNT_COOLDOWN)
+                caller.msg(HELPLESS_QUARRY.format(
+'''
+new = '''                caller.msg(HELPLESS_QUARRY.format(
+'''
+expect = ["test_the_cooldown_is_set"]
+
+[[mutant]]
+id = "HRM4"
+file = "commands/hunting_commands.py"
+old = '''                    name=capital(target.name_in_sentence(caller))))
+                target.at_death(caller, how=creature_wounds.HOW_HUNT)
+'''
+new = '''                    name=capital(target.name_in_sentence(caller))))
+                caller.attempt_skill_improvement("hunting", None)
+                target.at_death(caller, how=creature_wounds.HOW_HUNT)
+'''
+expect = ["test_a_senseless_quarry_is_taken_with_no_roll",
+          "test_a_dying_quarry_is_taken_with_no_roll",
+          "test_the_cooldown_is_set", "test_nothing_trains"]
+
+[[mutant]]
+id = "HRM5"
+file = "commands/hunting_commands.py"
+old = '''        refusal = haven.attack_refusal(caller, target)
+'''
+new = '''        if target.is_helpless():
+            caller.cooldowns.add("hunt", HUNT_COOLDOWN)
+            caller.msg(HELPLESS_QUARRY.format(
+                name=capital(target.name_in_sentence(caller))))
+            target.at_death(caller, how=creature_wounds.HOW_HUNT)
+            return
+        refusal = haven.attack_refusal(caller, target)
+'''
+expect = ["test_in_a_haven_the_helpless_quarry_is_refused",
+          "test_a_second_hunter_meets_the_claim"]
+
+[[mutant]]
+id = "HRM6"
+file = "commands/hunting_commands.py"
+old = '''        if target.ndb.hunted_by is not None and target.ndb.hunted_by is not caller:
+'''
+new = '''        if target.is_helpless():
+            caller.cooldowns.add("hunt", HUNT_COOLDOWN)
+            caller.msg(HELPLESS_QUARRY.format(
+                name=capital(target.name_in_sentence(caller))))
+            target.at_death(caller, how=creature_wounds.HOW_HUNT)
+            return
+        if target.ndb.hunted_by is not None and target.ndb.hunted_by is not caller:
+'''
+expect = ["test_a_second_hunter_meets_the_claim"]

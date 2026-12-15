@@ -37,6 +37,11 @@ HARVEST_TOOL_BONUS = 10  # circumstance bonus when a knife is carried (no penalt
 # it in a sentence, with its capital.
 NO_QUARRY = "{name} is no quarry. It would turn on you."
 
+# What `hunt` says of a quarry that lies senseless or dying (Hunt
+# Reconciliation HR-T1; HRD4 (1), (3), OQ-HR2): why there was no chase, in a
+# line of its own before `at_death`'s *You fell*. `{name}` as in NO_QUARRY.
+HELPLESS_QUARRY = "{name} lies senseless and cannot run. There is nothing to stalk."
+
 
 class CmdHunt(Command):
     """
@@ -123,6 +128,22 @@ class CmdHunt(Command):
         target.ndb.hunted_by = caller
 
         try:
+            # 4b. A helpless quarry is taken with no roll (Hunt Reconciliation
+            #     HR-T1; HRD4 (1), (3)): one that lies senseless or dying
+            #     (OUT or DYING), as a blow at it is a critical with no roll
+            #     (HB1). After the guard, the temper and the claim, so a haven
+            #     still speaks first and two hunters cannot take one animal.
+            #     The cooldown is set as for any resolved hunt; no roll is no
+            #     test, so nothing trains. A quarry hurt and on its feet
+            #     (HURT, BADLY_HURT, STANDING) goes on to the test unmodified
+            #     (HRD4 (2); core p. 145).
+            if target.is_helpless():
+                caller.cooldowns.add("hunt", HUNT_COOLDOWN)
+                caller.msg(HELPLESS_QUARRY.format(
+                    name=capital(target.name_in_sentence(caller))))
+                target.at_death(caller, how=creature_wounds.HOW_HUNT)
+                return
+
             # 5. Resolve the opposed Legend skill test.
             hunting = caller.skills.get("hunting")
             hunting_value = hunting.value if hunting else 0  # counter .value = current + mod
