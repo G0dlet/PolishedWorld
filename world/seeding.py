@@ -4,7 +4,8 @@ Task AC3.1.
 
     from world.seeding import seed_world
     seed_world()   # -> {"rooms": {"created": 9, "skipped": 0}, "exits": ..., "nodes": ...,
-                   #     "scrolls": ..., "maps": {"joined": 1, "unspawned": 0}}
+                   #     "scrolls": ..., "maps": {"joined": 1, "unspawned": 0,
+                   #                               "cleared": 0, "stranded": 0}}
 
     from world.seeding import reseed_scroll
     reseed_scroll("tent")   # staff replenishment, one recipe (Launch Minimum L3.3)
@@ -17,8 +18,10 @@ object that the next run would duplicate). Before creating, the seeder looks
 the seed_id up; if it exists, it is skipped and left exactly as it is. A second
 run is therefore a no-op, and the function is safe on a database that already
 has the area (Adam's dev database) as well as on a fresh one (AC3.2's setup
-hook). It never updates an existing object -- see seed_data's "CHANGING THIS
-DATA" for why and what to do instead.
+hook). It never updates an object it seeded -- see seed_data's "CHANGING THIS
+DATA" for why and what to do instead. The one thing it takes away is a grid
+room's own data its prototype no longer states (the grid pass, below); a
+second run finds nothing more to take.
 
 SCROLLS ARE PLACED ONCE (Launch Minimum L3.3)
 ---------------------------------------------
@@ -66,12 +69,24 @@ Decomposition §4), so a node stays; one whose room is taken off the map is
 moved to its home, Limbo, by the room's deletion (`objects.py`
 `clear_contents`).
 
+The pass also removes, from each room of a joined map, what is the room's
+own (`world.maps`: `ROOM_OWN_DATA`, `ROOM_OWN_TAGS`,
+`ROOM_OWN_TAG_CATEGORIES`) and its prototype -- read from the grid at the
+room's coordinate -- no longer states (XG-T7; XGD2, OQ-XG3): a spawn writes
+what a prototype states but never takes a tag away. Each room that lost
+something gets a log line naming it, and is counted under "maps" as
+"cleared". A seeded node that stands on no room of its map -- its room left
+the map -- is named in a warning and counted as "stranded"; it is left where
+it is, and never laid again while it exists. A room off the map as the grid
+now holds it is passed over: the next spawn deletes it.
+
 WHAT IT DOES NOT DO
 -------------------
 It never creates the Treasury (AD7): `typeclasses/treasury.py` holds that a
 database must not silently acquire a money-holding object nobody placed. The
 Treasury is an admin step in AC3.2's runbook. It touches no object without one
-of its own seed tags.
+of its own seed tags, but for the grid pass's removals above, and those only
+on a grid room of a map in `GRID_MAPS`, only what `world.maps` names.
 
 MULTIPLAYER
 -----------
@@ -83,6 +98,9 @@ case worth code; it is a case for not doing that.
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
+from evennia.contrib.grid.xyzgrid.utils import MapError
+from evennia.contrib.grid.xyzgrid.xyzgrid import XYZGrid
+from evennia.objects.models import ObjectDB
 from evennia.prototypes.prototypes import search_prototype
 from evennia.server.models import ServerConfig
 from evennia.prototypes.spawner import spawn
@@ -92,6 +110,7 @@ from evennia.utils.search import search_object, search_tag
 
 from typeclasses.gridrooms import GridRoom
 from world import seed_data
+from world.maps import ROOM_OWN_DATA, ROOM_OWN_TAG_CATEGORIES, ROOM_OWN_TAGS
 
 SEED_CATEGORY = "seed"
 # Every seeded room carries this; the placement rule is stated against it.
@@ -258,7 +277,7 @@ def _seed_grid(exit_counts, node_counts, map_counts):
     for spec in seed_data.GRID_NODES:
         nodes_by_map.setdefault(_grid_map(spec), []).append(spec)
 
-    for zcoord in dict.fromkeys([*exits_by_map, *nodes_by_map]):
+    for zcoord in dict.fromkeys([*seed_data.GRID_MAPS, *exits_by_map, *nodes_by_map]):
         exits = exits_by_map.get(zcoord, [])
         nodes = nodes_by_map.get(zcoord, [])
         if not GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)).exists():
@@ -284,6 +303,7 @@ def _seed_grid(exit_counts, node_counts, map_counts):
         ]
         exit_counts["skipped"] += len(exits) - len(exits_todo)
         node_counts["skipped"] += len(nodes) - len(nodes_todo)
+        map_counts["cleared"] += _clear_rooms(zcoord)
         for spec, source, destination in exits_todo:
             create_object(
                 typeclass=EXIT_TYPECLASS,
@@ -297,7 +317,120 @@ def _seed_grid(exit_counts, node_counts, map_counts):
         for spec, room in nodes_todo:
             _spawn_node(spec, room)
             node_counts["created"] += 1
+        map_counts["stranded"] += _report_stranded(zcoord)
         map_counts["joined"] += 1
+
+
+def _xymap(zcoord):
+    """The grid's XYMap for `zcoord`; raises if the grid or the map is missing."""
+    grids = XYZGrid.objects.all()
+    if not grids:
+        raise RuntimeError(
+            f"seed_world: map {zcoord!r} has rooms but there is no XYZGrid script"
+        )
+    xymap = grids[0].get_map(zcoord)
+    if xymap is None:
+        raise RuntimeError(
+            f"seed_world: map {zcoord!r} has rooms but the grid holds no such map: "
+            f"run `evennia xyzgrid add {seed_data.GRID_MAPS.get(zcoord, '<module>')}`"
+        )
+    return xymap
+
+
+def _stated(prototype):
+    """The attribute names and (tag, category) pairs a flattened prototype states."""
+    attrs = {attr[0] for attr in prototype.get("attrs") or ()}
+    # A top-level key the spawner does not know is written as an attribute.
+    attrs.update(prototype)
+    tags = set()
+    for tag in prototype.get("tags") or ():
+        if isinstance(tag, str):
+            tags.add((tag.lower(), None))
+        else:
+            tags.add((str(tag[0]).lower(), tag[1] if len(tag) > 1 else None))
+    return attrs, tags
+
+
+def _clear_room(room, xymap):
+    """
+    Remove from `room` what is its own and its prototype no longer states.
+
+    Returns:
+        list: what was removed, as the log line names it.
+    """
+    try:
+        node = xymap.get_node_from_coord(tuple(room.xyz[:2]))
+    except MapError:
+        node = None
+    if node is None or not node.prototype:
+        # Off the map as the grid now holds it: the next spawn deletes it.
+        return []
+    stated_attrs, stated_tags = _stated(node.prototype)
+    removed = []
+    for name in ROOM_OWN_DATA:
+        if name not in stated_attrs and room.attributes.has(name):
+            room.attributes.remove(name)
+            removed.append(name)
+    own_tags = [*ROOM_OWN_TAGS] + [
+        (key, category)
+        for category in ROOM_OWN_TAG_CATEGORIES
+        for key in room.tags.get(category=category, return_list=True) or ()
+    ]
+    for key, category in own_tags:
+        if (key, category) not in stated_tags and room.tags.has(key, category=category):
+            room.tags.remove(key, category=category)
+            removed.append(f"{key} ({category})")
+    return removed
+
+
+def _clear_rooms(zcoord):
+    """
+    The pass's first half on a spawned map (XG-T7; XGD2, OQ-XG3): each room
+    loses what is its own (`world.maps`' three lists) and its prototype no
+    longer states. One log line per room that lost something; returns how
+    many did.
+    """
+    xymap = _xymap(zcoord)
+    cleared = 0
+    for room in GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)):
+        removed = _clear_room(room, xymap)
+        if removed:
+            cleared += 1
+            logger.log_info(
+                f"seed_world: {tuple(room.xyz)} {room.dbref} lost "
+                f"{', '.join(removed)}: no longer in its prototype"
+            )
+    return cleared
+
+
+def _report_stranded(zcoord):
+    """
+    Warn about every node seeded on `zcoord`'s map that stands on no room of
+    it -- its room was taken off the map, and the room's deletion moved it
+    home (`objects.py` `clear_contents`). The seed finds it by its tag, so
+    it never lays it again; it leaves it where it is (deleting is not the
+    seeder's job) and names it. Found by the seed_id's form,
+    `alpha.node.<zcoord>.<x>.<y>.<prototype>`, so a node whose row is gone
+    is found too. Returns how many.
+    """
+    nodes = ObjectDB.objects.filter(
+        db_tags__db_category=SEED_CATEGORY,
+        db_tags__db_key__startswith=f"alpha.node.{zcoord}.",
+    ).distinct()
+    stranded = 0
+    for node in nodes:
+        where = node.location
+        if getattr(where, "xyz", (None, None, None))[2] == zcoord:
+            continue
+        stranded += 1
+        logger.log_warn(
+            f"seed_world: node {node.tags.get(category=SEED_CATEGORY)!r} {node.dbref} "
+            f"stands in {where.key if where else 'nothing'} "
+            f"({where.dbref if where else '-'}), on no room of map {zcoord!r}: "
+            "its room left the map. The seed leaves it there and never lays it "
+            "again; delete it or move it back by hand"
+        )
+    return stranded
 
 
 def _spawn_node(spec, room):
@@ -425,7 +558,8 @@ def seed_world(limbo=None):
     Returns:
         dict: {"rooms" | "exits" | "nodes" | "scrolls":
             {"created": int, "skipped": int},
-            "maps": {"joined": int, "unspawned": int}}. A scroll in the ledger
+            "maps": {"joined": int, "unspawned": int, "cleared": int,
+            "stranded": int}}. A scroll in the ledger
             counts as skipped whether or not it still exists. An exit into a
             grid map counts under "exits", and a node in one under "nodes",
             only when its map is joined.
@@ -443,7 +577,7 @@ def seed_world(limbo=None):
         "exits": {"created": 0, "skipped": 0},
         "nodes": {"created": 0, "skipped": 0},
         "scrolls": {"created": 0, "skipped": 0},
-        "maps": {"joined": 0, "unspawned": 0},
+        "maps": {"joined": 0, "unspawned": 0, "cleared": 0, "stranded": 0},
     }
     # Order matters: exits, nodes and scrolls look their rooms up by seed tag.
     _seed_rooms(summary["rooms"])

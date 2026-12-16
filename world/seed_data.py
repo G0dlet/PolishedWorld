@@ -38,7 +38,7 @@ that already has the area.
 CHANGING THIS DATA
 ------------------
 The seeder skips anything whose seed_id already exists; it never updates an
-existing object (no-backfill, and the database is the only writer of a built
+object it seeded (no-backfill, and the database is the only writer of a built
 world -- a node's `available` and `last_regen`, or a desc a builder edited in
 game, must never be overwritten by a re-seed). A change made here therefore
 reaches fresh databases only. To push it into an existing one, delete the
@@ -323,7 +323,9 @@ EXITS = (
 # The grid's maps the seed joins to the area (World Grid Design XG3), by the
 # map's zcoord, with the module `evennia xyzgrid add` takes. The seed never
 # adds or spawns a map (XG4: spawn is a deploy step with a backup first); it
-# names the module in its log line when a map has no rooms (XGD7).
+# names the module in its log line when a map has no rooms (XGD7). Each map
+# here is passed even with no row below: once spawned, its rooms lose what
+# their prototypes no longer state (XG-T7).
 GRID_MAPS = {
     "alpha_north": "world.maps.alpha_north",
 }

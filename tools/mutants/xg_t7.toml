@@ -1,0 +1,93 @@
+# XG-T7 -- the grid pass removes what a prototype no longer states (World
+# Grid Foundation Decomposition §8; XGD2, OQ-XG3).
+# Run: python3 tools/mutate.py tools/mutants/xg_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# map is `clear_map` in tests/test_seeding.py: Burrow (0, 1), Den (0, 0),
+# Lair (1, 0), Hollow (2, 0), the last taken off by the second spawn.
+#   XGM19 4 -- the pass skipped: the three "has lost" tests and the log
+#          line's. The rest read what stays, or the node.
+#   XGM20 3 -- every listed tag removed, stated or not: the first seed then
+#          takes the flags off all three rooms (the receipt), Den and Burrow
+#          end without theirs (kept), and the second spawn puts theirs back
+#          for the seed to take again, two lines and not one (the log).
+#   XGM21 2 -- every attribute outside the list removed too: the first seed
+#          takes `room_message_rate` off every room (the receipt) and the
+#          second the house (outside the lists).
+#   XGM22 4 -- the prototype read from (y, x): Lair reads Burrow's, which
+#          states the flag and no winter desc, so the first seed takes the
+#          desc and the range (the receipt) and the second leaves the flag
+#          (lost creature_spawn); Burrow reads Lair's and loses its flag
+#          (kept); the line names Burrow and not Lair (the log). Hollow's
+#          (0, 2) is off the map and passed over.
+#   XGM23 2 -- ROOM_OWN_DATA emptied: the winter desc test and the log
+#          line's, which names it.
+# The run is held to XG-T7's class: XGM21 also clears the first map's rooms,
+# which every other grid class's summary would count.
+# Run (2026-12-16, sandbox, this spec, --parallel 2): XGM19 4, XGM20 4,
+# XGM21 2, XGM22 4, XGM23 2; all five killed by the tests named. XGM20's
+# 4 is three tests: the harness counts FAIL lines, and the kept-flag test
+# fails in both its subtests and at Den's range -- three lines, not the one
+# predicted. Baseline 10 OK in 24 s. Red before green: with the seed before
+# XG-T7 and these tests, 4 fail and 3 error (the summary had no "cleared"
+# or "stranded") -- the Lair keeps its flag, its range and its winter desc.
+
+modules = [
+    "tests.test_seeding.TestTheGridPassRemovesWhatAPrototypeNoLongerStates",
+]
+
+[[mutant]]
+id = "XGM19"
+file = "world/seeding.py"
+old = '''        map_counts["cleared"] += _clear_rooms(zcoord)'''
+new = '''        map_counts["cleared"] += 0'''
+expect = [
+    "test_a_room_that_lost_creature_spawn_has_lost_the_tag",
+    "test_a_room_that_lost_its_range_has_lost_it",
+    "test_a_room_that_lost_a_winter_desc_has_lost_the_attribute",
+    "test_the_pass_says_what_it_removed",
+]
+
+[[mutant]]
+id = "XGM20"
+file = "world/seeding.py"
+old = '''        if (key, category) not in stated_tags and room.tags.has(key, category=category):'''
+new = '''        if room.tags.has(key, category=category):'''
+expect = [
+    "test_the_first_seed_found_the_flags_and_removed_nothing",
+    "test_a_room_that_kept_its_flag_keeps_it",
+    "test_the_pass_says_what_it_removed",
+]
+
+[[mutant]]
+id = "XGM21"
+file = "world/seeding.py"
+old = '''    for name in ROOM_OWN_DATA:'''
+new = '''    for name in [attr.key for attr in room.attributes.all()]:'''
+expect = [
+    "test_the_first_seed_found_the_flags_and_removed_nothing",
+    "test_an_attribute_and_tags_outside_the_lists_stay",
+]
+
+[[mutant]]
+id = "XGM22"
+file = "world/seeding.py"
+old = '''        node = xymap.get_node_from_coord(tuple(room.xyz[:2]))'''
+new = '''        node = xymap.get_node_from_coord(tuple(room.xyz[1::-1]))'''
+expect = [
+    "test_the_first_seed_found_the_flags_and_removed_nothing",
+    "test_a_room_that_lost_creature_spawn_has_lost_the_tag",
+    "test_a_room_that_kept_its_flag_keeps_it",
+    "test_the_pass_says_what_it_removed",
+]
+
+[[mutant]]
+id = "XGM23"
+file = "world/maps/__init__.py"
+old = '''ROOM_OWN_DATA = ('''
+new = '''ROOM_OWN_DATA = () and ('''
+expect = [
+    "test_a_room_that_lost_a_winter_desc_has_lost_the_attribute",
+    "test_the_pass_says_what_it_removed",
+]

@@ -24,7 +24,7 @@ WHAT IS WORTH TESTING HERE
 4. **The log carries the receipt.** Evennia's "Running at_initial_setup()
    hook." line is followed by the hook's summary line with the counts. The
    grid's maps are counted in words of their own ("joined", "unspawned";
-   World Grid Foundation XG-T5), and a line that read "created" from every
+   World Grid Foundation XG-T5; "cleared", "stranded", XG-T7), and a line that read "created" from every
    kind would raise at the first start and stop it.
 
 HOW TO RUN
@@ -172,7 +172,9 @@ class TestEvenniaCallsTheHook(BaseEvenniaTestCase):
         )
 
     def test_the_grid_maps_are_logged_in_their_own_words(self):
-        summary = dict(SUMMARY, maps={"joined": 0, "unspawned": 1})
+        summary = dict(
+            SUMMARY, maps={"joined": 1, "unspawned": 0, "cleared": 1, "stranded": 0}
+        )
         with patch("world.seeding.seed_world", return_value=summary), patch.object(
             hook.logger, "log_info"
         ) as log_info:
@@ -181,5 +183,6 @@ class TestEvenniaCallsTheHook(BaseEvenniaTestCase):
             log_info.call_args_list[-1].args[0],
             "Initial setup: seeded the alpha area: "
             "rooms 6 created / 0 skipped, exits 11 created / 0 skipped, "
-            "nodes 9 created / 0 skipped, maps 0 joined / 1 unspawned.",
+            "nodes 9 created / 0 skipped, "
+            "maps 1 joined / 0 unspawned / 1 cleared / 0 stranded.",
         )

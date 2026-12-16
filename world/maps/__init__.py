@@ -26,13 +26,28 @@ Two readers hold this one list, so it stands here and nowhere else:
 - `tests/test_grid_map.py` checks that every room of every map states each
   field (XG-T3).
 - The seed's grid pass removes, from a spawned room, a field in this list
-  that the room's prototype no longer states (XGD2; XG-T7, whose STOPP 0
-  may still change what the list holds).
+  that the room's prototype no longer states (XGD2; XG-T7). A map whose
+  wildcard states every field never leaves one to remove -- the spawn
+  writes the default over it -- so the pass matters for a map that does
+  not, as the test maps in `tests/test_seeding.py` do not.
 
-Tags are not here. `creature_spawn` and a creature range are tags, not
-attributes, and what the grid pass does with them is XG-T7's.
+A dict or a list in a prototype reaches the room empty: the grid keeps its
+maps in an Attribute, so the value comes back a `_SaverDict` or
+`_SaverList`, and the spawner's `value_to_obj` (`prototypes.py`) rebuilds
+either without its contents (XG-T7's sandbox reading, Evennia 6.1.0). No
+map may state `spawn_creatures` with creatures in it until OQ-XG10 is
+settled.
 
-`desc` is not here either: every prototype states it, and Extended Room
+`ROOM_OWN_TAGS` and `ROOM_OWN_TAG_CATEGORIES` are the same for tags: the
+`creature_spawn` flag in `room_flag` by name, and every tag in
+`creature_range`, whose names are free (a range is whatever its rooms are
+called). A map states a tag in a prototype's `tags`; a spawn adds it but never
+takes it away (`exact=False`), so the seed's grid pass removes one the room's
+prototype no longer states (XG-T7). Only these: `room_flag` is not taken
+whole, because a house may flag a room there too (Housing BP4) and nothing
+here may remove what a house, a fight or a sweep wrote.
+
+`desc` is in neither list: every prototype states it, and Extended Room
 falls back to it when a season's description is empty (`extended_room.py`
 `get_stateful_desc` reads `desc_<season>` with `or`), so an empty
 `desc_spring` is the same as none.
@@ -49,4 +64,14 @@ ROOM_OWN_DATA = (
     "desc_summer",
     "desc_autumn",
     "desc_winter",
+)
+
+# By name: (tag, category).
+ROOM_OWN_TAGS = (
+    ("creature_spawn", "room_flag"),
+)
+
+# Every tag in these categories.
+ROOM_OWN_TAG_CATEGORIES = (
+    "creature_range",
 )
