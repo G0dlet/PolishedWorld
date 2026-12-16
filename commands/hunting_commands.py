@@ -50,15 +50,26 @@ class CmdHunt(Command):
     Usage:
         hunt <creature>
 
-    Pits your Hunting skill against the creature's instinct to flee. Success
-    brings the animal down; a clean escape sends it bolting from the area;
-    sometimes neither of you gains the upper hand and you can try again.
+    Pits your Hunting skill against the animal's wariness. Success brings
+    it down; a clean escape sends it bolting from the area; sometimes
+    neither of you gains the upper hand and you can try again. An animal
+    that lies senseless or dying cannot run, and is simply taken. A beast
+    that would turn on you is no quarry: that is a fight.
+
+    |whunt|n knows nothing of a sling. For an animal quick to dodge it is
+    the surer way; see |whelp shoot|n.
 
     Hunting is tiring -- you can only attempt it every half-minute or so.
     """
 
+    # What each of `hunt` and `shoot` rolls against, in each one's help (Hunt
+    # Reconciliation HR-T3; HRD5): Hunting against `flee_skill`, which the
+    # help calls wariness, and no figure printed. No alias: `stalk` will be
+    # how a hunter comes near (Hunting D3, TP6), which `HELPLESS_QUARRY`'s
+    # *nothing to stalk* already says, so it does not fell an animal today
+    # (OQ-HR3, HR-T3's STOPP 0).
     key = "hunt"
-    aliases = ["stalk"]
+    aliases = []
     locks = "cmd:all()"
     help_category = "Survival"
 

@@ -345,7 +345,10 @@ class CmdShoot(Command):
 
     Goes for a creature here with the sling in your hand and keeps
     shooting until it falls or is gone, until you walk away, or until you
-    |wstop|n. A shot is two things, one after the other: you ready it, and
+    |wstop|n. A shot is your skill with the sling against the creature's
+    Evade, and a hit wounds it; it falls when its wounds are enough. An
+    animal quick to dodge is hard to hit: for a rabbit, |whunt|n is the
+    surer way. A shot is two things, one after the other: you ready it, and
     then you loose it. Each shot takes a bullet from what you carry
     yourself, not from a sack or a pack, and wears the sling a little.
     Name another while you fight and your next shot is for it instead.

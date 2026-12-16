@@ -77,6 +77,19 @@ ground (`fight.lies`, DR10 (4)) breaks away and cannot run, as a lame one
 does; with no exit it is deleted. The lines name it as a sentence does,
 with its capital. Red before green: against `4b3f1fb` the room left
 pushes nothing.
+
+THE HELP SAYS WHAT EACH ROLLS (Hunt Reconciliation, Task HR-T3; HRD5)
+----------------------------------------------------------------------
+`TestTheHelpSaysWhatEachRolls` reads the two docstrings, which are the
+help (`help hunt`, `help shoot`), with their whitespace folded as
+`TestTheHelp` folds `attack`'s: `hunt` names Hunting and the animal's
+wariness, says a helpless animal is taken and a beast that fights is no
+quarry, and points at `shoot`; `shoot` names the sling against the
+creature's Evade, says a hit wounds, and points at `hunt` for a rabbit.
+Neither prints a figure (HR-T3's approach). `stalk` is no word of the
+character's cmdset (OQ-HR3, HR-T3's STOPP 0). The phrases held are the
+help's own. Red before green: against `93791e3` every test but the
+figures' is red.
 """
 
 from unittest import mock
@@ -84,6 +97,8 @@ from unittest import mock
 from evennia import create_object
 from evennia.utils.test_resources import EvenniaCommandTest
 
+from commands.default_cmdsets import CharacterCmdSet
+from commands.fight_commands import CmdShoot
 from commands.hunting_commands import CmdHunt
 from typeclasses.creatures import Creature
 from tests.test_activity_log import ActivityLogMixin
@@ -433,3 +448,46 @@ class TestTheFlightWalksThroughTheExit(ActivityLogMixin, _HuntFixture, EvenniaCo
         line = self.flee()
         self.assertIsNone(self.quarry.pk)
         self.assertEqual(line, BOLTS)
+
+def _help(cmd):
+    """A command's help as a player reads it, its whitespace folded."""
+    return " ".join(cmd.__doc__.split())
+
+
+class TestTheHelpSaysWhatEachRolls(EvenniaCommandTest):
+
+    def test_hunt_names_its_skill_and_what_it_rolls_against(self):
+        self.assertIn("Pits your Hunting skill against the animal's wariness.",
+                      _help(CmdHunt))
+
+    def test_hunt_says_a_helpless_animal_is_simply_taken(self):
+        self.assertIn("lies senseless or dying cannot run, and is simply taken.",
+                      _help(CmdHunt))
+
+    def test_hunt_says_a_beast_that_fights_is_no_quarry(self):
+        self.assertIn("A beast that would turn on you is no quarry: that is a fight.",
+                      _help(CmdHunt))
+
+    def test_hunt_points_at_shoot(self):
+        text = _help(CmdHunt)
+        self.assertIn("|whunt|n knows nothing of a sling.", text)
+        self.assertIn("see |whelp shoot|n.", text)
+
+    def test_shoot_names_the_sling_against_the_evade(self):
+        self.assertIn("A shot is your skill with the sling against the creature's "
+                      "Evade, and a hit wounds it;", _help(CmdShoot))
+
+    def test_shoot_points_at_hunt_for_a_rabbit(self):
+        self.assertIn("for a rabbit, |whunt|n is the surer way.", _help(CmdShoot))
+
+    def test_neither_prints_a_figure(self):
+        for cmd in (CmdHunt, CmdShoot):
+            with self.subTest(cmd=cmd.key):
+                self.assertFalse(any(ch.isdigit() for ch in cmd.__doc__))
+
+    def test_stalk_is_no_word_of_the_cmdset(self):
+        self.assertEqual(CmdHunt.aliases, [])
+        words = [name for cmd in CharacterCmdSet().commands
+                 for name in (cmd.key, *cmd.aliases)]
+        self.assertIn("hunt", words)   # receipt: the cmdset was built
+        self.assertNotIn("stalk", words)
