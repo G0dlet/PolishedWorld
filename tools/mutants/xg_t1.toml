@@ -1,0 +1,68 @@
+# XG-T1 -- the grid's room, its exit and the installation (World Grid
+# Foundation Decomposition §6; XG7, XG8, XGD4, XGD9).
+# Run: python3 tools/mutate.py tools/mutants/xg_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   XGM1 1 -- the room's bases the other way round: a valid MRO, so only the
+#          method both parents define shows it -- `get_display_name`.
+#          `return_appearance` and `get_display_desc` resolve as before.
+#   XGM2 1 -- the room's override left out: the room prototype's typeclass.
+#   XGM3 1 -- the exit's override left out: the exit prototype's typeclass.
+#   XGM4 1 -- the exit's bases the other way round: no name is defined both
+#          by `XYZExit` and by `Exit` or `ObjectParent`, so no method shows
+#          it; only the test that reads the MRO itself.
+#   XGM5 2 -- the prototype module not in PROTOTYPE_MODULES: both prototype
+#          tests, as errors (the search finds nothing).
+# Run (2026-12-16, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): XGM1 1, XGM2 1, XGM3 1, XGM4 1, XGM5 2; all killed, as predicted.
+# Baseline 16 OK in 8 s. A sixth, unnumbered, `map_display = True` on
+# GridRoom, run once by hand, was killed by `test_off_on_the_class`.
+
+modules = ["tests.test_grid_room"]
+
+[[mutant]]
+id = "XGM1"
+file = "typeclasses/gridrooms.py"
+old = '''class GridRoom(XYZRoom, Room):
+'''
+new = '''class GridRoom(Room, XYZRoom):
+'''
+expect = "test_contrib_names_the_room"
+
+[[mutant]]
+id = "XGM2"
+file = "server/conf/settings.py"
+old = '''XYZROOM_PROTOTYPE_OVERRIDE = {"typeclass": "typeclasses.gridrooms.GridRoom"}
+'''
+new = '''
+'''
+expect = "test_room_prototype"
+
+[[mutant]]
+id = "XGM3"
+file = "server/conf/settings.py"
+old = '''XYZEXIT_PROTOTYPE_OVERRIDE = {"typeclass": "typeclasses.gridrooms.GridExit"}
+'''
+new = '''
+'''
+expect = "test_exit_prototype"
+
+[[mutant]]
+id = "XGM4"
+file = "typeclasses/gridrooms.py"
+old = '''class GridExit(XYZExit, Exit):
+'''
+new = '''class GridExit(Exit, XYZExit):
+'''
+expect = "test_contrib_comes_first"
+
+[[mutant]]
+id = "XGM5"
+file = "server/conf/settings.py"
+old = '''PROTOTYPE_MODULES += ["evennia.contrib.grid.xyzgrid.prototypes"]
+'''
+new = '''
+'''
+expect = ["test_room_prototype", "test_exit_prototype"]
