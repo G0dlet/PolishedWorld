@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 49 · 2026-12-16** — **XYZGrid's second spawn tried, its commands and launcher read** (Stage 6's foundation decomposed; `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 1; docs only, on `main`). §14 gains **§14.12**: a second spawn writes and changes what a prototype states and does not remove what it stops stating; `spawn` needs a database that has been started; a lookup by coordinate sees only the subclasses a process has imported; what `XYZGridCmdSet` adds and replaces; the path matrix is built at every load; the exit's override; the `extra` install's SciPy pin. Nothing else is changed.
 > **Rev 48 · 2026-12-16** — **the three grid contribs read together, and XYZGrid measured** (Stage 6's design session; `docs/PolishedWorld_World_Grid_Design.md` Rev 1, XG1–XG9; docs only, on `main`). §14 gains three subsections and a dated note at its status line: **§14.9**, the wilderness contrib against what Stage 5 built — its step is not a `traverse`, `move_obj` sets the location with no hook, a room with no account in it is recycled, and its lines are written from `key`; **§14.10**, XYZGrid measured on a bare game at `v6.1.0` — spawn, parse, the pathfinding matrix and a step, at 100 to 4,900 rooms; **§14.11**, how the project's look reaches `XYZRoom`'s map, and what `get_display_name` does. §14.1–§14.8 stand as read on 2026-08-14. `main` was not diffed against the tag again.
 > **Rev 47 · 2026-12-14** — **the fight's module under its own name** (Combat Closeout Decomposition CO-T10b; docs only, on `main`, after the close-out's merge `9ba64d2`, PR #45, tagged `alpha-20261214`). Three names in §29 and §31 take `world/fight.py` and `tests/test_fight_census.py`, with one dated note at §29; the Rev lines keep theirs. Nothing in the pinned `v6.1.0` was read again: the move changed no call into Evennia.
 > **Rev 46 · 2026-12-12** — **what projectiles read, verified against the pinned `v6.1.0`** (the commit that closes Stage 5's slice PJ (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 32; merged as `909de70`, PR #43, tagged `alpha-20261212`)). New **§32: What projectiles read** — a field's `postsave` hook runs after every save that names the field, however the save came, and its `new` is True at every save without `update_fields`, not at the first alone; an exit's `at_traverse` does not ask where the exit stands; `CmdPy.func` is a generator, and a line's answer goes to the caller's sessions alone; the road by which the file help is imported while `default_cmds` is still `None`, and why a contrib's command class met on it stops the server; and the stacked search, which compares the first match's key alone, with the containers contrib's `get` and `put` searching without it. An exception in `at_object_leave` and a `delete()` that runs no leave hook are §11's and Rev 6's table's, and are pointed at. Each line read in the installed 6.1.0 at PJ-T27b.
@@ -2099,6 +2100,36 @@ Not measured: 10,000 rooms, a spawn of 4,900, PostgreSQL, a running server.
   reached.
 - **The class.** §14.7's `PWGridRoom` is `GridRoom(XYZRoom, Room)` (World Grid Design XG7), set by
   `XYZROOM_PROTOTYPE_OVERRIDE` (`xyzgrid/prototypes.py:21`), which extends the `xyz_room` parent.
+
+### 14.12 XYZGrid's second spawn, its commands and its installation
+
+Read at `v6.1.0` and tried on a bare game, 2026-12-16 (`docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` §3, §4). A model, not the game.
+
+- **A second spawn writes and changes; it does not take away.** A node that exists is updated with
+  `batch_update_objects_with_prototype(..., exact=False)` (`xymap_legend.py:346`). Tried: a key, an
+  attribute or a tag changed by hand is written back; an attribute changed or a tag added in the
+  prototype is written; an attribute or a tag the prototype does not name is left; an object in the
+  room and a hand-made exit are left. **A tag or an attribute taken out of the prototype stays on
+  the room.** A room taken off the map is deleted (`xymap.py:688`) and what lay in it goes to its
+  `home` (`objects/objects.py:1348`).
+- **`spawn` needs Limbo.** On a database that has never been started it fails with
+  `settings.DEFAULT_HOME (= '#2') does not exist`. It also asks *Do you want to continue? [Y]/N?* on
+  standard input (`launchcmd.py:294`).
+- **⚠️ A lookup by coordinate sees only imported subclasses.** `XYZRoom.objects.get_xyz` and
+  `filter_xyz` filter on the typeclass paths of `XYZRoom` and of its subclasses *that the process has
+  imported* (`xyzroom.py:60`; `typeclasses/managers.py:787`, `:816`). In a process that had not
+  imported the game's subclass, a room that was there raised `DoesNotExist`. Look up through the
+  subclass's own manager.
+- **The commands.** `XYZGridCmdSet` (`commands.py:495`) adds `CmdXYZTeleport` (`:28`) and `CmdXYZOpen`
+  (`:113`), which keep the default commands' keys and locks and so replace them; `CmdMap` (`:445`,
+  `cmd:perm(Builders)`); and `CmdGoto` (`:177`, key `goto`, alias `path`, `cmd:all()`), which walks a
+  step every two seconds (`:201`) by `execute_cmd` of the exit's name — an ordinary traverse.
+- **The path matrix is built at every load** (`xyzgrid.py:174`, in `reload`), read from a pickle
+  under `server/.cache` when the map string is unchanged (`xymap.py:600`). Leaving `goto` out saves
+  none of it.
+- **The exit has an override too:** `XYZEXIT_PROTOTYPE_OVERRIDE` updates the parent `xyz_exit`
+  (`xyzgrid/prototypes.py`). `XYZExit` (`xyzroom.py:521`) defines no hook.
+- **SciPy:** Evennia's `extra` pins `scipy==1.17.0` among thirteen packages (the wheel's `METADATA`).
 
 ---
 
