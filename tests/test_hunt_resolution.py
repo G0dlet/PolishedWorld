@@ -61,6 +61,22 @@ the in-game protocol uses the same expression.
 - `TestTheTakeKeepsItsPlace` presses on the branch moved above the haven's
   guard or above the claim: a haven still speaks first, and two hunters
   still cannot take one animal.
+
+THE FLIGHT WALKS THROUGH THE EXIT (Hunt Reconciliation, Task HR-T2; HRD7)
+--------------------------------------------------------------------------
+`TestTheFlightWalksThroughTheExit`: the dice pinned to a flight (the hunter
+fails at 30 with 90, the quarry succeeds at 30 with 10), the quarry walks
+through room1's exit `out` as a traverse with its hooks and without its
+announcements, as `creature_turn._flee` walks (OQ-HR1, HR-T2's STOPP 0).
+The rooms push their panels, `Creature.at_post_move` calls
+`creature_turn.arrived` once, and `Room.at_object_receive` has the room
+reached look about once. A walk `at_pre_move` refuses -- a free exchange
+that fells or kills the quarry (SR3) -- leaves it in the room with the
+claim released and no line that says it bolted; one that lies on the
+ground (`fight.lies`, DR10 (4)) breaks away and cannot run, as a lame one
+does; with no exit it is deleted. The lines name it as a sentence does,
+with its capital. Red before green: against `4b3f1fb` the room left
+pushes nothing.
 """
 
 from unittest import mock
@@ -69,8 +85,9 @@ from evennia import create_object
 from evennia.utils.test_resources import EvenniaCommandTest
 
 from commands.hunting_commands import CmdHunt
+from typeclasses.creatures import Creature
 from tests.test_activity_log import ActivityLogMixin
-from world import creature_wounds
+from world import client_state, creature_turn, creature_wounds, fight
 from world.skillcheck import opposed_check
 
 CHARACTER = "typeclasses.characters.Character"
@@ -85,6 +102,10 @@ TAKEN = (
     f"The {QUARRY} lies senseless and cannot run. There is nothing to stalk.\n"
     f"You fell the {QUARRY}."
 )
+# The hunt's lines on a flight (HR-T2's STOPP 0, question 3: the name as a
+# sentence names it, with its capital).
+BOLTS = f"The {QUARRY} breaks away and bolts before you can close in."
+CANNOT_RUN = f"The {QUARRY} breaks away from you, but it cannot run."
 
 
 class _HuntFixture:
@@ -349,3 +370,66 @@ class TestTheTakeKeepsItsPlace(ActivityLogMixin, _BodyFixture, EvenniaCommandTes
         )
         self.assertUntouched()
         self.assertIs(self.quarry.ndb.hunted_by, self.char2)
+
+
+class TestTheFlightWalksThroughTheExit(ActivityLogMixin, _HuntFixture, EvenniaCommandTest):
+    """The quarry's flight is a walk through the exit, with its hooks (HRD7)."""
+
+    def setUp(self):
+        super().setUp()
+        # Made before any patch: a creation fires the room's hooks too.
+        self.quarry = create_object(CREATURE, key=QUARRY, location=self.room1)
+        self.quarry.db.flee_skill = 30
+        trait = self.char1.skills.get("hunting")
+        trait.mod = 30 - trait.current
+
+    def flee(self):
+        """Hunt with the dice pinned to a flight; return the hunter's line."""
+        with mock.patch(ROLL, side_effect=[90, 10]):
+            return self.call(CmdHunt(), QUARRY, caller=self.char1)
+
+    def test_the_quarry_is_in_the_room_beyond(self):
+        line = self.flee()
+        self.assertEqual(self.quarry.location, self.room2)
+        self.assertEqual(line, BOLTS)
+        self.assertIsNone(self.quarry.ndb.hunted_by)
+
+    def test_both_rooms_push_their_panels(self):
+        # Red before green: the move ran no hook, and no room pushed.
+        with mock.patch.object(client_state, "push_room_soon") as push:
+            self.flee()
+        pushed = [c.args[0] for c in push.call_args_list]
+        self.assertIn(self.room1, pushed)
+        self.assertIn(self.room2, pushed)
+
+    def test_the_walk_home_is_asked_once(self):
+        with mock.patch.object(creature_turn, "arrived",
+                               wraps=creature_turn.arrived) as arrived:
+            self.flee()
+        arrived.assert_called_once_with(self.quarry)
+
+    def test_the_room_reached_looks_about_once(self):
+        with mock.patch.object(creature_turn, "look_about_soon") as look:
+            self.flee()
+        look.assert_called_once_with(self.room2)
+
+    def test_a_refused_walk_leaves_it_with_no_bolting_line(self):
+        # A free exchange that fells or kills the quarry calls the walk off
+        # (SR3, `fight.disengage`), and its own lines say so.
+        with mock.patch.object(Creature, "at_pre_move", return_value=False):
+            line = self.flee()
+        self.assertEqual(self.quarry.location, self.room1)
+        self.assertIsNone(self.quarry.ndb.hunted_by)
+        self.assertNotIn("bolt", line)
+
+    def test_a_quarry_that_lies_cannot_run(self):
+        with mock.patch.object(fight, "lies", return_value=True):
+            line = self.flee()
+        self.assertEqual(self.quarry.location, self.room1)
+        self.assertEqual(line, CANNOT_RUN)
+
+    def test_with_no_exit_it_is_deleted(self):
+        self.exit.delete()
+        line = self.flee()
+        self.assertIsNone(self.quarry.pk)
+        self.assertEqual(line, BOLTS)

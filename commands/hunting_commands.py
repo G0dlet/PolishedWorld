@@ -23,9 +23,9 @@ from world.skillcheck import (
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
-from world import creature_turn
 from world import creature_wounds
 from world import fatigue
+from world import fight
 from world import haven
 
 HUNT_COOLDOWN = 30      # real seconds between hunt attempts, per character
@@ -211,35 +211,44 @@ class CmdHunt(Command):
 
         Prefers moving it through a random traversable exit so it stays in the
         world (the spawn cap then self-heals naturally via CreatureSpawnScript).
-        Despawns it only when the room has no exit to flee through. A
-        creature that fled sets its walk home (DR7 (4), DR-T14): the move
-        runs no hook, so `creature_turn.arrived` is called here. A lame
-        creature does not leave the room by itself (DR11 (3), DR-T23): it
-        breaks away and stays, and is never despawned.
+        Despawns it only when the room has no exit to flee through. A lame
+        creature does not leave the room by itself (DR11 (3), DR-T23), and
+        one that lies on the ground does not walk out (DR10 (4)): it breaks
+        away and stays, and is never despawned.
+
+        The walk is a traverse through the chosen exit, with its hooks and
+        without its announcements, as `creature_turn._flee` walks (Hunt
+        Reconciliation HR-T2; HRD7, OQ-HR1): both rooms push their panels,
+        `Creature.at_post_move` sets the walk home and the room reached looks
+        about. `Creature.at_pre_move` gives each attacker of the quarry its
+        free exchange (SR3), and a blow that fells or kills it calls the walk
+        off, its own lines having said so; the hunt's lines are said only
+        once the walk is made.
         """
-        name = creature.get_display_name(caller)
-        if creature_wounds.is_lame(creature):
+        name = capital(creature.name_in_sentence(caller))
+        if creature_wounds.is_lame(creature) or fight.lies(creature):
             caller.msg(f"{name} breaks away from you, but it cannot run.")
             caller.location.msg_contents(
                 f"{name} breaks away, but it cannot run.", exclude=caller
             )
             return
-        caller.msg(f"{name} breaks away and bolts before you can close in.")
-        caller.location.msg_contents(
-            f"{name} bolts away, startled.", exclude=caller
-        )
 
         exits = [ex for ex in creature.location.exits if ex.access(creature, "traverse")]
-        if exits:
-            # move_hooks=False: a passive animal has no traversal hooks worth
-            # firing, and we don't want enter/leave spam in the destination room.
-            creature.move_to(choice(exits).destination, quiet=True, move_hooks=False)
-            creature_turn.arrived(creature)
-            # DR3, HQ2's note (Dangerous Rooms DR-T15, DRD6): the move runs no
-            # hook, so the flight calls the look in the room it reached.
-            creature_turn.look_about_soon(creature.location)
-        else:
+        if not exits:
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+            caller.location.msg_contents(
+                f"{name} bolts away, startled.", exclude=caller
+            )
             creature.delete()
+            return
+
+        exit_ = choice(exits)
+        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_):
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+            caller.location.msg_contents(
+                f"{name} bolts away, startled.", exclude=caller
+            )
 
 
 class CmdHarvest(Command):

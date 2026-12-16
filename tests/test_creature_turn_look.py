@@ -16,8 +16,9 @@ Decomposition DR-T15; Combat Design DR3; DRD3, DRD5, DRD6; OQ-DR9).
   walk in (`Room.at_object_receive`, for what answers `is_body`), an item
   that does not; a statue that wakes (`Character.at_post_puppet`); a
   creature's fight that ends (`Creature.at_fight_ended`), a character's
-  answering nothing; the hunt's flight and the spawn script, two of the
-  four places that move a body with no hook (the census holds all four).
+  answering nothing; the hunt's flight, through `Room.at_object_receive`
+  since HR-T2, and the spawn script, one of the places that move a body
+  with no hook (the census holds them).
 - **TestEachEndOfTheBeatTellsTheBody** -- `tests/test_fight_beat.py`'s
   `TestTheEnds` run again with the body's `at_fight_ended` watched: each
   end of `_beat` tells it once, the slot already empty; three more ends
@@ -182,7 +183,8 @@ class TestTheEvents(_Look):
         self.assertEqual(self.look_calls(), [])
 
     def test_the_hunts_flight(self):
-        # HQ2's note: the flight moves with no hook, and calls the look itself.
+        # HR-T2 (HRD7): the flight is a traverse, and the room reached looks
+        # about through `Room.at_object_receive`.
         CmdHunt._flee(self.char1, self.target)
         self.assertEqual(self.target.location, self.room2)
         self.assertEqual(self.look_calls(self.room2), [(0, _look(), self.room2)])

@@ -19,13 +19,14 @@ off. A creature with no exit, no Strike Rank or a temper stands, and
 dodges as before.
 
 DR-T14 builds the walk home (DR7 (4), DR9 (4)). A creature that arrives
-anywhere -- `Creature.at_post_move` calls `arrived`, and so does the
-hunt's flight, whose move runs no hook -- and is not at home, with
-nothing else in the slot, takes the slot with the walk for `HOME_WAIT`
-seconds. The delayed call reads it all again and moves it home in one
-quiet `move_to`, a teleport with its hooks and no path (OQ-DR4). Home is
-a room that counts it: one that carries the spawn script's flag, so a
-creature at home in Limbo, in nothing or in a thing stays where it is.
+anywhere -- `Creature.at_post_move` calls `arrived`, for the hunt's
+flight too, a traverse with its hooks (HR-T2; HRD7) -- and is not at
+home, with nothing else in the slot, takes the slot with the walk for
+`HOME_WAIT` seconds. The delayed call reads it all again and moves it
+home in one quiet `move_to`, a teleport with its hooks and no path
+(OQ-DR4). Home is a room that counts it: one that carries the spawn
+script's flag, so a creature at home in Limbo, in nothing or in a thing
+stays where it is.
 The walk's marker lies beside the slot (`going_home`, MLD7's form), and
 an attack ends the walk before it does anything else.
 
@@ -214,7 +215,7 @@ WARNING = "{creature}'s head comes up. It has seen you, and it does not look awa
 _MET = "creature_met"
 
 # The room left behind is told, once the creature is through the exit; the
-# room entered hears nothing, as for the hunt's flight (DR9, DRD7). The
+# room entered hears nothing, as for the hunt's flight (DR9, DRD7; HR-T2). The
 # creature is named as a sentence names it, *The rabbit* (MLD11).
 FLED = "$You(creature) $conj(bolt, creature) {exit}."
 
@@ -389,9 +390,10 @@ def arrived(creature):
     """
     `creature` has arrived somewhere (DR7 (4)): one away from home, with
     nothing in the slot, takes it with the walk home for `HOME_WAIT`
-    seconds. Called by `Creature.at_post_move`, by the hunt's flight,
-    which moves with no hook, and by the look for a creature that finds
-    nobody (DR-T18). It sets a delayed call and nothing else (DRD3).
+    seconds. Called by `Creature.at_post_move` -- the hunt's flight
+    reaches it there, a traverse with its hooks (HR-T2; HRD7) -- and by the
+    look for a creature that finds nobody (DR-T18). It sets a delayed
+    call and nothing else (DRD3).
 
     Args:
         creature (Object): the body that arrived.

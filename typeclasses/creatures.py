@@ -306,8 +306,8 @@ class Creature(ObjectParent, DefaultObject):
         falls stays, one the free exchange lays on the ground among them
         (`fight.disengage`; DR-T26b). One that lies on the ground does not
         walk out, and nothing is said (DR10 (4); Dangerous Rooms DR-T20).
-        Only a traverse: the hunt's flight moves with `move_hooks=False` and
-        never reaches this, and a teleport is free.
+        Only a traverse, which the hunt's flight is too (Hunt Reconciliation
+        HR-T2; HRD7); a teleport is free.
         """
         if move_type == "traverse" and fight.lies(self):
             return False
@@ -319,8 +319,8 @@ class Creature(ObjectParent, DefaultObject):
         """
         A creature that arrives away from home sets its walk home (DR7 (4);
         Dangerous Rooms DR-T14): `creature_turn.arrived` decides, and sets a
-        delayed call or nothing. The hunt's flight moves with
-        `move_hooks=False` and calls it itself.
+        delayed call or nothing. The hunt's flight comes here too, a
+        traverse with its hooks (Hunt Reconciliation HR-T2; HRD7).
         """
         super().at_post_move(source_location, move_type=move_type, **kwargs)
         creature_turn.arrived(self)

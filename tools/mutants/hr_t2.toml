@@ -1,0 +1,85 @@
+# HR-T2 -- the quarry's flight is a walk through the exit (Hunt
+# Reconciliation Decomposition §7; HRD7, OQ-HR1).
+# Run: python3 tools/mutate.py tools/mutants/hr_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by reading each test in the module that runs `CmdHunt` and
+# asking whether it reaches the flight and what it asserts after it. The
+# seven tests of TestTheFlightWalksThroughTheExit are made for it; of the
+# eighteen before HR-T2, four reach a flight, all through `assertFled`,
+# which allows a delete, so only the haven's P3 test, which also reads the
+# quarry in room2, presses on the delete.
+#   HRM7 4 -- `move_hooks=False` put back: no room pushes, `arrived` and the
+#          look are not called, and a refused walk is walked (no hook asks).
+#   HRM8 1 -- `arrived` called by hand as well: called twice.
+#   HRM9 1 -- the bolting line said before the walk, as before HR-T2: the
+#          refused walk's line says it bolted.
+#   HRM10 6 -- the delete taken although an exit stood: five of the class
+#          (beyond, push, walk home, look, refused) and the haven's P3 test.
+#          The lying quarry stops above it, and the test with no exit is
+#          the delete's own.
+# Run (2026-12-16): HRM7 4, HRM8 1, HRM9 1, HRM10 6; all killed, as
+# predicted, each by its parallel run's serial retry. Baseline 25 OK in 16 s.
+
+modules = ["tests.test_hunt_resolution"]
+
+[[mutant]]
+id = "HRM7"
+file = "commands/hunting_commands.py"
+old = '''        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_):
+'''
+new = '''        if creature.move_to(exit_.destination, quiet=True, move_hooks=False):
+'''
+expect = ["test_both_rooms_push_their_panels",
+          "test_the_walk_home_is_asked_once",
+          "test_the_room_reached_looks_about_once",
+          "test_a_refused_walk_leaves_it_with_no_bolting_line"]
+
+[[mutant]]
+id = "HRM8"
+file = "commands/hunting_commands.py"
+old = '''                            exit_obj=exit_):
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+'''
+new = '''                            exit_obj=exit_):
+            from world import creature_turn
+            creature_turn.arrived(creature)
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+'''
+expect = ["test_the_walk_home_is_asked_once"]
+
+[[mutant]]
+id = "HRM9"
+file = "commands/hunting_commands.py"
+old = '''        exit_ = choice(exits)
+        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_):
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+            caller.location.msg_contents(
+                f"{name} bolts away, startled.", exclude=caller
+            )
+'''
+new = '''        exit_ = choice(exits)
+        caller.msg(f"{name} breaks away and bolts before you can close in.")
+        caller.location.msg_contents(
+            f"{name} bolts away, startled.", exclude=caller
+        )
+        creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                         exit_obj=exit_)
+'''
+expect = ["test_a_refused_walk_leaves_it_with_no_bolting_line"]
+
+[[mutant]]
+id = "HRM10"
+file = "commands/hunting_commands.py"
+old = '''        if not exits:
+'''
+new = '''        if True:
+'''
+expect = ["test_the_quarry_is_in_the_room_beyond",
+          "test_both_rooms_push_their_panels",
+          "test_the_walk_home_is_asked_once",
+          "test_the_room_reached_looks_about_once",
+          "test_a_refused_walk_leaves_it_with_no_bolting_line",
+          "test_a_quarry_that_flees_into_a_haven_is_refused_there"]
