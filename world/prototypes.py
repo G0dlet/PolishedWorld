@@ -486,8 +486,14 @@ RABBIT = {
         "A small wild rabbit with a soft grey-brown coat, ears flat against "
         "its back. It freezes, watchful, ready to bolt at the first wrong move."
     ),
-    # siz 4 overrides the typeclass default (8): a rabbit is small prey. This
-    # value drives harvest yield (H4) and feeds the hunt difficulty (H2.2).
+    # siz 4 overrides the typeclass default (8): a rabbit is small prey. The
+    # value is the project's own (Hunt Reconciliation HRD8): the books have no
+    # rabbit, and the smallest dogs are SIZ 1D3, 2 on average, while 4 is the
+    # medium mongrel's 1D6 (Monsters of Legend p. 110). At 2 its meat would go
+    # from 2 to 1 and its General Hit Points from 4 to 3; whether 4 stands is
+    # a calibration row read against the alpha's ledger, meat made against
+    # hunger (OQ-CE1). It drives harvest yield (H4) and the Hit Points below;
+    # the hunt does not read it, and rolls against `flee_skill` alone.
     "siz": 4,
     # con 4 is the hawk's (Monsters of Legend p. 113: CON 2D3, average 4): the
     # books have no rabbit (pp. 103-122), and the hawk is the only wild animal

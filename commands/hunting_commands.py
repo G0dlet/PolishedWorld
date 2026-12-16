@@ -23,9 +23,9 @@ from world.skillcheck import (
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
-from world import creature_turn
 from world import creature_wounds
 from world import fatigue
+from world import fight
 from world import haven
 
 HUNT_COOLDOWN = 30      # real seconds between hunt attempts, per character
@@ -37,6 +37,11 @@ HARVEST_TOOL_BONUS = 10  # circumstance bonus when a knife is carried (no penalt
 # it in a sentence, with its capital.
 NO_QUARRY = "{name} is no quarry. It would turn on you."
 
+# What `hunt` says of a quarry that lies senseless or dying (Hunt
+# Reconciliation HR-T1; HRD4 (1), (3), OQ-HR2): why there was no chase, in a
+# line of its own before `at_death`'s *You fell*. `{name}` as in NO_QUARRY.
+HELPLESS_QUARRY = "{name} lies senseless and cannot run. There is nothing to stalk."
+
 
 class CmdHunt(Command):
     """
@@ -45,15 +50,26 @@ class CmdHunt(Command):
     Usage:
         hunt <creature>
 
-    Pits your Hunting skill against the creature's instinct to flee. Success
-    brings the animal down; a clean escape sends it bolting from the area;
-    sometimes neither of you gains the upper hand and you can try again.
+    Pits your Hunting skill against the animal's wariness. Success brings
+    it down; a clean escape sends it bolting from the area; sometimes
+    neither of you gains the upper hand and you can try again. An animal
+    that lies senseless or dying cannot run, and is simply taken. A beast
+    that would turn on you is no quarry: that is a fight.
+
+    |whunt|n knows nothing of a sling. For an animal quick to dodge it is
+    the surer way; see |whelp shoot|n.
 
     Hunting is tiring -- you can only attempt it every half-minute or so.
     """
 
+    # What each of `hunt` and `shoot` rolls against, in each one's help (Hunt
+    # Reconciliation HR-T3; HRD5): Hunting against `flee_skill`, which the
+    # help calls wariness, and no figure printed. No alias: `stalk` will be
+    # how a hunter comes near (Hunting D3, TP6), which `HELPLESS_QUARRY`'s
+    # *nothing to stalk* already says, so it does not fell an animal today
+    # (OQ-HR3, HR-T3's STOPP 0).
     key = "hunt"
-    aliases = ["stalk"]
+    aliases = []
     locks = "cmd:all()"
     help_category = "Survival"
 
@@ -123,6 +139,22 @@ class CmdHunt(Command):
         target.ndb.hunted_by = caller
 
         try:
+            # 4b. A helpless quarry is taken with no roll (Hunt Reconciliation
+            #     HR-T1; HRD4 (1), (3)): one that lies senseless or dying
+            #     (OUT or DYING), as a blow at it is a critical with no roll
+            #     (HB1). After the guard, the temper and the claim, so a haven
+            #     still speaks first and two hunters cannot take one animal.
+            #     The cooldown is set as for any resolved hunt; no roll is no
+            #     test, so nothing trains. A quarry hurt and on its feet
+            #     (HURT, BADLY_HURT, STANDING) goes on to the test unmodified
+            #     (HRD4 (2); core p. 145).
+            if target.is_helpless():
+                caller.cooldowns.add("hunt", HUNT_COOLDOWN)
+                caller.msg(HELPLESS_QUARRY.format(
+                    name=capital(target.name_in_sentence(caller))))
+                target.at_death(caller, how=creature_wounds.HOW_HUNT)
+                return
+
             # 5. Resolve the opposed Legend skill test.
             hunting = caller.skills.get("hunting")
             hunting_value = hunting.value if hunting else 0  # counter .value = current + mod
@@ -190,35 +222,44 @@ class CmdHunt(Command):
 
         Prefers moving it through a random traversable exit so it stays in the
         world (the spawn cap then self-heals naturally via CreatureSpawnScript).
-        Despawns it only when the room has no exit to flee through. A
-        creature that fled sets its walk home (DR7 (4), DR-T14): the move
-        runs no hook, so `creature_turn.arrived` is called here. A lame
-        creature does not leave the room by itself (DR11 (3), DR-T23): it
-        breaks away and stays, and is never despawned.
+        Despawns it only when the room has no exit to flee through. A lame
+        creature does not leave the room by itself (DR11 (3), DR-T23), and
+        one that lies on the ground does not walk out (DR10 (4)): it breaks
+        away and stays, and is never despawned.
+
+        The walk is a traverse through the chosen exit, with its hooks and
+        without its announcements, as `creature_turn._flee` walks (Hunt
+        Reconciliation HR-T2; HRD7, OQ-HR1): both rooms push their panels,
+        `Creature.at_post_move` sets the walk home and the room reached looks
+        about. `Creature.at_pre_move` gives each attacker of the quarry its
+        free exchange (SR3), and a blow that fells or kills it calls the walk
+        off, its own lines having said so; the hunt's lines are said only
+        once the walk is made.
         """
-        name = creature.get_display_name(caller)
-        if creature_wounds.is_lame(creature):
+        name = capital(creature.name_in_sentence(caller))
+        if creature_wounds.is_lame(creature) or fight.lies(creature):
             caller.msg(f"{name} breaks away from you, but it cannot run.")
             caller.location.msg_contents(
                 f"{name} breaks away, but it cannot run.", exclude=caller
             )
             return
-        caller.msg(f"{name} breaks away and bolts before you can close in.")
-        caller.location.msg_contents(
-            f"{name} bolts away, startled.", exclude=caller
-        )
 
         exits = [ex for ex in creature.location.exits if ex.access(creature, "traverse")]
-        if exits:
-            # move_hooks=False: a passive animal has no traversal hooks worth
-            # firing, and we don't want enter/leave spam in the destination room.
-            creature.move_to(choice(exits).destination, quiet=True, move_hooks=False)
-            creature_turn.arrived(creature)
-            # DR3, HQ2's note (Dangerous Rooms DR-T15, DRD6): the move runs no
-            # hook, so the flight calls the look in the room it reached.
-            creature_turn.look_about_soon(creature.location)
-        else:
+        if not exits:
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+            caller.location.msg_contents(
+                f"{name} bolts away, startled.", exclude=caller
+            )
             creature.delete()
+            return
+
+        exit_ = choice(exits)
+        if creature.move_to(exit_.destination, quiet=True, move_type="traverse",
+                            exit_obj=exit_):
+            caller.msg(f"{name} breaks away and bolts before you can close in.")
+            caller.location.msg_contents(
+                f"{name} bolts away, startled.", exclude=caller
+            )
 
 
 class CmdHarvest(Command):

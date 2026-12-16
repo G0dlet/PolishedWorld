@@ -46,6 +46,7 @@ prey out -- and the module's new names are missing.
 from unittest import mock
 
 from commands.hunting_commands import CmdHunt
+from typeclasses.characters import capital
 from world import creature_turn, creature_wounds, gametime_utils, fight, timed_actions
 from world.fight import ROUND_SECONDS
 from tests.test_creature_turn_flight import _Flight
@@ -361,7 +362,8 @@ class TestTheHuntsFlight(_Flight):
 
     def test_a_lame_rabbit_breaks_away_and_stays(self):
         lame(self.target)
-        name = self.target.get_display_name(self.char1)
+        # HR-T2's STOPP 0, question 3: named as a sentence names it.
+        name = capital(self.target.name_in_sentence(self.char1))
         self.flee()
         self.assertIs(self.target.location, self.room1)
         self.assertIsNone(timed_actions.is_busy(self.target))

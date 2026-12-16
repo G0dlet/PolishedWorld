@@ -67,10 +67,10 @@ ITEM = "moves an item"
 
 # Read at `0fdf8e4` (DR-T15): the four bodies of DRD6 -- at `0cd13d6` the
 # spawn script, the hunt's flight, a death's relocation and a new
-# character's arrival -- and the two items.
+# character's arrival -- and the two items. The hunt's flight left the
+# table at HR-T2 (HRD7): it walks through the exit with its hooks.
 SITES = {
     ("typeclasses/scripts.py", "CreatureSpawnScript._spawn_one", "spawned[0]"): BODY,
-    ("commands/hunting_commands.py", "CmdHunt._flee", "creature"): BODY,
     ("typeclasses/characters.py", "Character.at_character_death", "self"): BODY,
     ("world/arrival.py", "arrive", "character"): BODY,
     # The dead body's carried things into its corpse.

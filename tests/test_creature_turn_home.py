@@ -8,7 +8,7 @@ Design DR7 (4), DR9 (4); DRD3, DRD5).
 - **TestTheWalkBegins** -- a creature's arrival starts the walk:
   `Creature.at_post_move` calls `creature_turn.arrived`, which takes the
   slot for `HOME_WAIT` seconds; a fled rabbit takes it, and so does one the
-  hunt's flight moves, whose move runs no hook; a creature at home, one
+  hunt's flight moves, through the same hook (HR-T2); a creature at home, one
   whose slot holds something, and one whose home is no room that counts it
   -- none, a thing, a room without the spawn flag, Limbo's case -- start
   nothing (the flag alone decides; the seeder puts it on rooms only); a fault is logged and the move stands.
@@ -106,8 +106,8 @@ class TestTheWalkBegins(_Home):
         arrived.assert_called_once_with(self.target)
 
     def test_the_hunts_flight_starts_it_too(self):
-        # The hunt moves with `move_hooks=False`: `at_post_move` never runs,
-        # so the flight calls `arrived` itself (DR-T14's approach).
+        # The hunt's flight is a traverse with its hooks (HR-T2; HRD7):
+        # `at_post_move` calls `arrived`.
         CmdHunt._flee(self.char1, self.target)
         self.assertEqual(self.target.location, self.room2)
         self.assertEqual(timed_actions.is_busy(self.target).key, creature_turn.HOME)
