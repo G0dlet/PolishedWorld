@@ -8,6 +8,12 @@ reads at merge time. These tests make the values claims a test reads:
 
 * TestTickIntervals -- both intervals pinned to their calibrated values, and
   at_server_start registers exactly the two tickers with them.
+* TestGridTypeclassesImported -- at_server_start imports the grid's room and
+  exit classes (World Grid Foundation XG-T4), so the contrib's `teleport`
+  finds a grid room after a reload; and the name it imports is the module
+  those classes live in. What the import is for cannot be shown here: this
+  process has imported the module long before (XG-T4's in-game check is
+  the receipt).
 * TestNoMergeMarkers -- no production module carries a "before merge" marker,
   so the next dev value parked behind one fails here instead of shipping.
 """
@@ -45,6 +51,22 @@ class TestTickIntervals(TestCase):
             mock.call(interval=10800, callback=wear_all_garments,
                       idstring="garment_wear", persistent=True, window=10800),
         ])
+
+
+class TestGridTypeclassesImported(TestCase):
+    """The start hook imports the grid's typeclasses, by their module's name."""
+
+    def test_start_imports_the_grid_typeclasses(self):
+        with mock.patch.object(startstop, "TICKER_HANDLER"), \
+                mock.patch.object(startstop, "importlib") as importlib:
+            startstop.at_server_start()
+        importlib.import_module.assert_called_once_with(startstop.GRID_TYPECLASSES)
+
+    def test_the_name_is_the_grid_classes_module(self):
+        from typeclasses.gridrooms import GridExit, GridRoom
+
+        self.assertEqual(startstop.GRID_TYPECLASSES, GridRoom.__module__)
+        self.assertEqual(startstop.GRID_TYPECLASSES, GridExit.__module__)
 
 
 class TestNoMergeMarkers(TestCase):
