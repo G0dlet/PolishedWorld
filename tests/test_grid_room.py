@@ -1,7 +1,7 @@
 """
 Unit tests for `typeclasses.gridrooms` and the XYZGrid installation (World
-Grid Foundation Decomposition, Task XG-T1; World Grid Design XG7, XG8;
-XGD4, XGD9).
+Grid Foundation Decomposition, Task XG-T1, and the title XG-T4's walk
+mended; World Grid Design XG7, XG8; XGD4, XGD9).
 
 Nothing here loads a map or spawns a room: that is XG-T3 and XG-T4. These
 tests hold the two classes the spawner will make, the settings that make the
@@ -28,6 +28,10 @@ WHAT EACH CLASS PRESSURES
   `Room.at_object_creation`, and the contrib's manager finds it by
   coordinate through `GridRoom.objects` (a family query sees only imported
   subclasses; this module imports `typeclasses.gridrooms` itself).
+- TestTheBuildersTitle -- a builder reads a grid room's dbref once. The
+  contrib's name already holds it, and Evennia 6.1.0's room template adds
+  `(#id)` after the name as well; XG-T4's walk found the two. A player reads
+  the name alone, before the fix and after it.
 - TestScipyPin -- XGD4: SciPy is in `requirements.txt` by itself, and the
   version installed is the version pinned. A machine that has not run
   `pip install -r requirements.txt` fails here, not at `evennia xyzgrid`.
@@ -164,6 +168,39 @@ class TestGridRoomCreate(EvenniaTest):
 
     def test_found_by_coordinate(self):
         self.assertEqual(GridRoom.objects.get_xyz(xyz=self.XYZ), self.room)
+
+
+class TestTheBuildersTitle(EvenniaTest):
+    """A builder reads a grid room's dbref once, a player not at all."""
+
+    character_typeclass = "typeclasses.characters.Character"
+    XYZ = (2, 3, "test_grid_room")
+
+    def setUp(self):
+        super().setUp()
+        self.room, errors = GridRoom.create("Grid Test", xyz=self.XYZ)
+        self.assertFalse(errors)
+        # char1's account is a Developer in EvenniaTest; char2's a player.
+        self.char2.account.permissions.remove("Developer")
+        self.char2.account.permissions.add("Player")
+
+    def tearDown(self):
+        self.room.delete()
+        super().tearDown()
+
+    def title(self, looker):
+        return self.room.return_appearance(looker).splitlines()[0]
+
+    def test_a_builder_reads_the_dbref_once(self):
+        title = self.title(self.char1)
+        self.assertIn(f"Grid Test[#{self.room.id}(2,3,test_grid_room)]", title)
+        self.assertEqual(title.count(f"#{self.room.id}"), 1)
+
+    def test_a_player_reads_the_name(self):
+        self.assertEqual(self.title(self.char2), "|cGrid Test|n")
+
+    def test_the_room_says_it_once(self):
+        self.assertIs(owner(GridRoom, "get_extra_display_name_info"), GridRoom)
 
 
 class TestScipyPin(SimpleTestCase):

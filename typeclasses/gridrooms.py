@@ -37,6 +37,8 @@ class GridRoom(XYZRoom, Room):
       (rooms.py) only calls `super()` today, so nothing of the project's is
       lost by letting the contrib's win. The `objects` manager is the
       contrib's `XYZManager`, which is what `get_xyz` and `filter_xyz` need.
+    - From `GridRoom` itself: `get_extra_display_name_info`, which says
+      nothing, because the contrib's name already holds the dbref (below).
     - From Extended Room, through `Room`: `get_display_desc`, so seasonal
       and time-of-day descriptions work in grid rooms as in the nine rooms.
     - From `Room`: `at_object_creation` (the default desc, the echo rate),
@@ -58,6 +60,27 @@ class GridRoom(XYZRoom, Room):
     # webclient. Set here rather than in each map, so a new map that says
     # nothing is off too: the webclient has no pane for the map yet (BACKLOG).
     map_display = False
+
+    def get_extra_display_name_info(self, looker=None, **kwargs):
+        """
+        Nothing: the room's name already shows a builder its dbref.
+
+        Evennia 6.1.0's room template prints the name and then this method's
+        `(#id)` for a builder (objects.py `return_appearance`,
+        `get_extra_display_name_info`). The contrib's `get_display_name` was
+        written before that and puts the dbref in the name itself
+        (xyzroom.py `get_display_name`), so a builder read
+        `The Stile[#8(1,0,alpha_north)](#8)`. Found by XG-T4's walk. A
+        player is shown neither.
+
+        Args:
+            looker (Object, optional): who is looking.
+            **kwargs: unused.
+
+        Returns:
+            str: always empty.
+        """
+        return ""
 
 
 class GridExit(XYZExit, Exit):
