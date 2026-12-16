@@ -256,8 +256,10 @@ SEARCH_MULTIMATCH_TEMPLATE = " {number}-{name}{aliases}{info}\n"
 # XYZGRID (World Grid Design XG7, XG8; Foundation Decomposition XG-T1)
 # ============================================================
 # The grid is built outside the game with `evennia xyzgrid spawn` (XG4), so
-# the contrib's launcher command is added to `evennia` itself. Its maps are
-# read from XYZGRID_MAP_LIST once there is a map (XG-T3).
+# the contrib's launcher command is added to `evennia` itself. No setting
+# names the maps: each is added once with `evennia xyzgrid add <module>`
+# (the first, `world.maps.alpha_north`, XG-T3), and the grid's script keeps
+# the list in its own Attribute.
 EXTRA_LAUNCHER_COMMANDS["xyzgrid"] = "evennia.contrib.grid.xyzgrid.launchcmd.xyzcommand"
 
 # The two prototypes every map room and map exit is built from: `xyz_room`
