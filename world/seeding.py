@@ -44,21 +44,27 @@ node prototype and the scroll prototype are resolved before anything is
 created, so bad data fails before half an area exists. A run that dies midway anyway is recovered by
 running it again: what was built is skipped, the rest is created.
 
-THE GRID PASS (World Grid Foundation XG-T5; XG3, XGD7)
---------------------------------------------------------
+THE GRID PASS (World Grid Foundation XG-T5, XG-T6; XG3, XG6, XG9, XGD7)
+-------------------------------------------------------------------------
 Last, the seed joins the grid's maps to the area: `seed_data.GRID_EXITS` are
-exits with a coordinate (x, y, zcoord) at one end, resolved through
-`GridRoom.objects`. They are counted under "exits" like the others. The seed
+exits with a coordinate (x, y, zcoord) at one end, and `seed_data.GRID_NODES`
+are resource nodes whose room is a coordinate, each resolved through
+`GridRoom.objects`. They are counted under "exits" and "nodes" like the
+others. The seed
 never adds or spawns a map (World Grid Design XG4), and on a fresh database
 it runs at the first start, before `evennia xyzgrid spawn` can (it needs
 Limbo). So a map with no room in the database is passed: nothing is laid for
 it, it is counted under "maps" as "unspawned", and a warning names the two
 commands and asks for a second `seed_world()`. A map that has rooms is
 "joined", and a coordinate the seed names and cannot find there raises, as a
-missing seeded room does: both ends of every exit of a map are resolved
-before either is laid. The exits are the project's `Exit`, not `GridExit`:
-they are not the map's, and a second spawn deletes only the map's own exits
-(`xymap_legend.py` `spawn_links`).
+missing seeded room does: every room an exit or a node of a map needs is
+resolved before anything of that map is laid. The exits are the project's
+`Exit`, not `GridExit`: they are not the map's, and a second spawn deletes
+only the map's own exits (`xymap_legend.py` `spawn_links`). A second spawn
+leaves an object lying in a grid room where it is (World Grid Foundation
+Decomposition §4), so a node stays; one whose room is taken off the map is
+moved to its home, Limbo, by the room's deletion (`objects.py`
+`clear_contents`).
 
 WHAT IT DOES NOT DO
 -------------------
@@ -152,7 +158,7 @@ def _prototype(prototype_key):
 
 def _check_prototypes():
     """Fail before building anything if a node or the scroll prototype is unknown."""
-    for node in seed_data.NODES:
+    for node in seed_data.NODES + seed_data.GRID_NODES:
         _prototype(node["prototype"])
     _prototype(SCROLL_PROTOTYPE)
 
@@ -238,30 +244,47 @@ def _end(end):
     return _grid_room(end) if _is_coordinate(end) else _room(end)
 
 
-def _seed_grid(exit_counts, map_counts):
-    by_map = {}
-    for spec in seed_data.GRID_EXITS:
-        xyz = spec["from"] if _is_coordinate(spec["from"]) else spec["to"]
-        by_map.setdefault(xyz[2], []).append(spec)
+def _grid_map(spec):
+    """The zcoord of the map a GRID_EXITS or GRID_NODES row lies on."""
+    if "room" in spec:
+        return spec["room"][2]
+    return (spec["from"] if _is_coordinate(spec["from"]) else spec["to"])[2]
 
-    for zcoord, specs in by_map.items():
+
+def _seed_grid(exit_counts, node_counts, map_counts):
+    exits_by_map, nodes_by_map = {}, {}
+    for spec in seed_data.GRID_EXITS:
+        exits_by_map.setdefault(_grid_map(spec), []).append(spec)
+    for spec in seed_data.GRID_NODES:
+        nodes_by_map.setdefault(_grid_map(spec), []).append(spec)
+
+    for zcoord in dict.fromkeys([*exits_by_map, *nodes_by_map]):
+        exits = exits_by_map.get(zcoord, [])
+        nodes = nodes_by_map.get(zcoord, [])
         if not GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)).exists():
             map_counts["unspawned"] += 1
             logger.log_warn(
-                f"seed_world: map {zcoord!r} has no rooms, so its {len(specs)} "
-                "exits are not laid: run `evennia xyzgrid add "
+                f"seed_world: map {zcoord!r} has no rooms, so its {len(exits)} "
+                f"exits and {len(nodes)} nodes are not laid: run `evennia xyzgrid add "
                 f"{seed_data.GRID_MAPS[zcoord]}` (if not added) and "
                 "`evennia xyzgrid spawn`, then seed_world() again"
             )
             continue
-        # Every end first, so a missing node raises before anything is laid.
-        todo = [
+        # Every room first, so a coordinate the map lacks raises before
+        # anything of the map is laid.
+        exits_todo = [
             (spec, _end(spec["from"]), _end(spec["to"]))
-            for spec in specs
+            for spec in exits
             if not find_seeded(spec["seed_id"])
         ]
-        exit_counts["skipped"] += len(specs) - len(todo)
-        for spec, source, destination in todo:
+        nodes_todo = [
+            (spec, _grid_room(spec["room"]))
+            for spec in nodes
+            if not find_seeded(spec["seed_id"])
+        ]
+        exit_counts["skipped"] += len(exits) - len(exits_todo)
+        node_counts["skipped"] += len(nodes) - len(nodes_todo)
+        for spec, source, destination in exits_todo:
             create_object(
                 typeclass=EXIT_TYPECLASS,
                 key=spec["key"],
@@ -271,7 +294,35 @@ def _seed_grid(exit_counts, map_counts):
                 tags=[(spec["seed_id"], SEED_CATEGORY)],
             )
             exit_counts["created"] += 1
+        for spec, room in nodes_todo:
+            _spawn_node(spec, room)
+            node_counts["created"] += 1
         map_counts["joined"] += 1
+
+
+def _spawn_node(spec, room):
+    """
+    Spawn the node a NODES or GRID_NODES row names into `room`; return it.
+
+    The shipped prototype itself, plus where the node stands and its seed
+    tag -- so the node is tagged ("<key>", "from_prototype") like anything
+    `@spawn <key>` makes. Not a child prototype: a child without a
+    prototype_key gets a hashed one from the spawner, and a child that repeats
+    its parent's key is refused ("tries to parent itself"). search_prototype
+    returns a shallow copy of the module's dict, so top-level keys are ours to
+    replace; tags gets a new list, never an in-place append into one the
+    module might share. A row's own "desc" replaces the prototype's (species
+    is flavour, AD2); the home is left to the spawner, DEFAULT_HOME.
+    """
+    prototype = _prototype(spec["prototype"])
+    prototype["location"] = room
+    prototype["tags"] = list(prototype.get("tags", [])) + [(spec["seed_id"], SEED_CATEGORY)]
+    if spec.get("desc"):
+        prototype["desc"] = spec["desc"]
+    spawned = spawn(prototype)
+    if not spawned:
+        raise RuntimeError(f"seed_world: spawning {spec['seed_id']!r} failed")
+    return spawned[0]
 
 
 def _seed_nodes(counts):
@@ -279,20 +330,7 @@ def _seed_nodes(counts):
         if find_seeded(spec["seed_id"]):
             counts["skipped"] += 1
             continue
-        # The shipped prototype itself, plus where the node stands and its
-        # seed tag -- so the node is tagged ("<key>", "from_prototype") like
-        # anything `@spawn <key>` makes. Not a child prototype: a child without
-        # a prototype_key gets a hashed one from the spawner, and a child that
-        # repeats its parent's key is refused ("tries to parent itself").
-        # search_prototype returns a shallow copy of the module's dict, so
-        # top-level keys are ours to replace; tags gets a new list, never an
-        # in-place append into one the module might share.
-        prototype = _prototype(spec["prototype"])
-        prototype["location"] = _room(spec["room"])
-        prototype["tags"] = list(prototype.get("tags", [])) + [(spec["seed_id"], SEED_CATEGORY)]
-        spawned = spawn(prototype)
-        if not spawned:
-            raise RuntimeError(f"seed_world: spawning {spec['seed_id']!r} failed")
+        _spawn_node(spec, _room(spec["room"]))
         counts["created"] += 1
 
 
@@ -389,7 +427,8 @@ def seed_world(limbo=None):
             {"created": int, "skipped": int},
             "maps": {"joined": int, "unspawned": int}}. A scroll in the ledger
             counts as skipped whether or not it still exists. An exit into a
-            grid map counts under "exits" only when its map is joined.
+            grid map counts under "exits", and a node in one under "nodes",
+            only when its map is joined.
 
     Raises:
         RuntimeError, ValueError: no Limbo, an unknown node or scroll
@@ -412,5 +451,5 @@ def seed_world(limbo=None):
     _seed_nodes(summary["nodes"])
     _seed_scrolls(summary["scrolls"])
     # Last: an exit into the grid stands in a seeded room (the grid pass).
-    _seed_grid(summary["exits"], summary["maps"])
+    _seed_grid(summary["exits"], summary["nodes"], summary["maps"])
     return summary

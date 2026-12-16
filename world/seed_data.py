@@ -23,6 +23,10 @@ looks up before creating it again. The schema:
     alpha.room.<room>                 a room
     alpha.exit.<from-room>.<name>     an exit, named after where it stands
     alpha.node.<room>.<prototype>     a resource node
+    alpha.node.<zcoord>.<x>.<y>.<prototype>
+                                      a resource node in a grid room: the
+                                      coordinate, not the room's name, which
+                                      the map may change (XG6, XG9)
     alpha.scroll.<recipe>             a stamped recipe scroll (spaces in the
                                       recipe name become underscores)
 
@@ -42,9 +46,11 @@ object in game and run `seed_world()` again.
 
 THE PLACEMENT RULE (roadmap, Stage 6 entry)
 -------------------------------------------
-Resource nodes exist only through this seed, and only in `alpha_area` rooms.
-At most one node of each prototype per room: two of a kind in one room would
-make `forage <node>` a multimatch. `tests/test_seeding.py` asserts all three.
+Resource nodes exist only through this seed, and only in the alpha's area: an
+`alpha_area` room, or a grid room of a map in `GRID_MAPS` (World Grid Design,
+question 2, narrowed the Rev 27 interim rule so; XG-T6). At most one node of
+each prototype per room: two of a kind in one room would make `forage <node>`
+a multimatch. `tests/test_seeding.py` asserts all three.
 
 ROOM FIELDS
 -----------
@@ -359,6 +365,31 @@ NODES = (
      "room": "alpha.room.ridge", "prototype": "stone_outcrop"},
     {"seed_id": "alpha.node.ridge.flint_scatter",
      "room": "alpha.room.ridge", "prototype": "flint_scatter"},
+)
+
+
+# Nodes in grid rooms (World Grid Foundation XG-T6; XG6, XG9). "room" is a
+# coordinate (x, y, zcoord), resolved by `world/seeding.py`'s grid pass once
+# the map is spawned, as the grid end of a GRID_EXITS row is; where the map
+# has no rooms they are not laid. Kept apart from NODES for that reason. Each
+# node's home is Limbo, as every seeded node's (the spawner's DEFAULT_HOME):
+# a room taken off the map moves what stands in it there. A row may give its
+# own "desc": species is flavour (AD2), so the Birch Stand's tree is a birch
+# and yields the same wood. Skip, never sync, holds here too: a desc changed
+# below does not reach a node already laid.
+#
+# Sources and their sinks (pillar 1): the tree's wood goes to the club, the
+# quarterstaff, the spear, the bow, the target shield and the tent; the
+# outcrop's stones to the stone axe and the milling stones.
+GRID_NODES = (
+    {"seed_id": "alpha.node.alpha_north.2.2.tree",
+     "room": (2, 2, "alpha_north"), "prototype": "tree",
+     "desc": (
+         "A tall birch, straighter than the rest, its papery bark peeling in "
+         "curls. Nothing comes off it by hand."
+     )},
+    {"seed_id": "alpha.node.alpha_north.0.3.stone_outcrop",
+     "room": (0, 3, "alpha_north"), "prototype": "stone_outcrop"},
 )
 
 

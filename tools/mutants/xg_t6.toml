@@ -1,0 +1,55 @@
+# XG-T6 -- the seed lays objects by coordinate (World Grid Foundation
+# Decomposition §8; XG6, XG9).
+# Run: python3 tools/mutate.py tools/mutants/xg_t6.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   XGM16 2 -- the seed_id without its coordinate: the data test that builds
+#          each grid node's seed_id from its row, and the birch test, which
+#          names the tree by its seed_id as written. Every other test reads
+#          the seed_id from the row, so it finds the node either way.
+#   XGM17 -- dropped (the dated note at XG-T6, Rev 6): the lookup with the
+#          map's Z as a wildcard is told apart only by a coordinate the test
+#          map also has, (0, 0) or (1, 0), and the first map's nodes stand at
+#          (2, 2) and (0, 3). A wildcard lookup there finds the same rooms.
+#   XGM18 1 -- a node laid again at every seed: the second-seed test. The
+#          seed after the spawn without the map lays both for the first time
+#          either way, and every other test seeds once.
+# The run is held to the classes that seed with a map, without one, or
+# read the data; TestIdempotency and the rest seed no grid node.
+# Run (2026-12-16, sandbox, this spec, --parallel 2; each mutant's run was
+# run again serially, as the harness does): XGM16 2, XGM18 1; both killed,
+# as predicted. Baseline 25 OK in 38 s. Red before green: with the seed
+# before XG-T6 and these tests, 5 fail and 6 error (ten tests; the home test
+# errors once per node) -- the grid rooms hold nothing.
+
+modules = [
+    "tests.test_seeding.TestSeedData",
+    "tests.test_seeding.TestTheGridPassWithoutTheMap",
+    "tests.test_seeding.TestTheGridPassWithoutItsJoin",
+    "tests.test_seeding.TestTheGridPassLaysTheNodes",
+]
+
+[[mutant]]
+id = "XGM16"
+file = "world/seed_data.py"
+old = '''    {"seed_id": "alpha.node.alpha_north.2.2.tree",'''
+new = '''    {"seed_id": "alpha.node.alpha_north.tree",'''
+expect = [
+    "test_a_grid_nodes_seed_id_carries_its_coordinate",
+    "test_the_birch_is_the_tree_with_its_own_desc",
+]
+
+[[mutant]]
+id = "XGM18"
+file = "world/seeding.py"
+old = '''            (spec, _grid_room(spec["room"]))
+            for spec in nodes
+            if not find_seeded(spec["seed_id"])
+        ]'''
+new = '''            (spec, _grid_room(spec["room"]))
+            for spec in nodes
+        ]'''
+expect = [
+    "test_a_second_seed_lays_none",
+]
