@@ -35,7 +35,7 @@ A dict or a list in a prototype reaches the room empty: the grid keeps its
 maps in an Attribute, so the value comes back a `_SaverDict` or
 `_SaverList`, and the spawner's `value_to_obj` (`prototypes.py`) rebuilds
 either without its contents (XG-T7's sandbox reading, Evennia 6.1.0). No
-map may state `spawn_creatures` with creatures in it until OQ-XG10 is
+map may state `spawn_creatures` with creatures in it until OQ-XG12 is
 settled.
 
 `ROOM_OWN_TAGS` and `ROOM_OWN_TAG_CATEGORIES` are the same for tags: the

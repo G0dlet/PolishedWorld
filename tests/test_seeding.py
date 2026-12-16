@@ -1029,7 +1029,7 @@ class TestTheGridPassLaysTheNodes(ActivityLogMixin, _GridSeedBase):
 # The map XG-T7's tests spawn twice (World Grid Foundation XG-T7; XGD2,
 # OQ-XG3). Parents are named by key, as WALK_MAP's are: a dict map cannot
 # embed one after a reload (XG-T4). A dict or list value is not stated here:
-# one in a map's prototype reaches the room empty (OQ-XG10).
+# one in a map's prototype reaches the room empty (OQ-XG12).
 #
 #     (0, 1) Burrow  -- states the flag in both versions
 #     (0, 0) Den     -- keeps its flag and its range
