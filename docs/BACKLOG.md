@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 172 · 2026-12-16** — **one entry added and one annotated**, docs only, with `docs/PolishedWorld_World_Grid_Design.md` Rev 1 (Stage 6's design session, XG1–XG9). **Added:** *Webclient: the grid's minimap has no pane* (*UX & Item Identity*; XG8). **Annotated:** *World atlas — Azgaar's Fantasy Map Generator as the source* — its *Trigger* named the design session, which was held without an export, so the spike is the stage's third sub-step (XG2, OQ-XG2). No entry closed.
 > **Rev 171 · 2026-12-16** — **one entry DONE, one added and three annotated**, docs only, with `docs/PolishedWorld_Hunt_Reconciliation_Decomposition.md` Rev 6 (HR-T5a), after the reconciliation's merge `beedb3a` (PR #46, tagged `alpha-20261216`). BACKLOG was searched for `hunting_commands`, `CmdHunt`, `stalk`, OQ-CE1, *row 23*, SIZ, HQ2, *Reconciling* and `hunt` on word boundaries (16 of 208 entries not DONE matched), and each hit was read at the lines that matched (lesson 699). **DONE:** *Webclient: a quarry that flees stays in the location panel* (HR-T2). **Added:** *`commands/hunting_commands.py`'s docstring says creatures do not fight back* (*Tooling & Process*; HR-T5's STOPP 0). **Annotated:** *Repair, disassemble and hunt have no command tests of their own* (its *Trigger* fired for `hunt`), *The calibration register's rows with no reader* (row 23 joins them) and *When the closed alpha opens — now, or after Stage 5* (the tag L6.1 deploys is `alpha-20261216`). **Read again and left,** the two others annotated at Rev 170: *A dangerous animal as quarry*, whose *Trigger* is the sounding after Stage 6, and *`world/fight.py` is 3 774 lines, and whether it is split*, whose second *Trigger* stands, since no line of `world/fight.py` changed between `da818f8` and `beedb3a`. The other eleven hits are a word in another sense, or a *Trigger* the reconciliation did not reach (*`Creature.at_death`'s steps are unguarded*: `at_death` is called by one more branch of `hunt`, and not touched). 208 → 209 entries.
 > **Rev 170 · 2026-12-15** — **three entries annotated**, docs only, with `docs/PolishedWorld_Hunt_Reconciliation_Decomposition.md` Rev 1: *A dangerous animal as quarry* (its *Trigger* moves to the Hunting note's sounding after Stage 6, HRD6), *Webclient: a quarry that flees stays in the location panel* (triggered; HR-T2 takes it, HRD7) and *`world/fight.py` is 3 774 lines, and whether it is split* (its first *Trigger* is not met: no task of the reconciliation writes in the module, HRD5). No entry added or closed; 208 entries.
 > **Rev 169 · 2026-12-14** — **one entry added**, docs only, with Combat Closeout Decomposition Rev 14 (CO-T10c): *`world/skill_xp.py`'s docstring says nothing reads it* (*Tooling & Process*), the stale docstring CO-T3b found and no entry held, its readers counted at `6b2ef16` — `Character.improve_skill_on_use` and `progress`. 207 → 208 entries.
@@ -3860,6 +3861,11 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** Roadmap Stage 6's design session — run the spike (read a Full
   export in Python, measure, check cell containment, QQ5) and decide the scale
   there. The biome mapping table waits for *Biome fragment library*'s keys.
+  *(Rev 172, 2026-12-16: the session was held — `docs/PolishedWorld_World_Grid_Design.md`
+  Rev 1 — and the spike was not run: it needs a Full export, which is Adam's to make. It is
+  the stage's third sub-step (XG2), after the grid's foundation, and decides the scale there
+  (OQ-XG2). The session measured what a room costs on the grid (that note's §3), which the
+  scale is read against.)*
 - **Origin:** World atlas design chat (2026-11-10), from Adam's question about
   using Azgaar's generator for PolishedWorld's world.
 - **Status:** OPEN
@@ -4820,6 +4826,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** read where the exit is withheld; then a `CMD_NOMATCH` for a senseless body that says *You lie senseless where you fell.*, the line `at_pre_move` gives, and suggests nothing.
 - **Trigger:** before the alpha's first players, or a player's report.
 - **Origin:** Dangerous Rooms Decomposition DR-T26, finding 4, written at DR-T27b, 2026-12-08.
+- **Status:** OPEN
+
+### Webclient: the grid's minimap has no pane
+- **What:** `XYZRoom.return_appearance` sends an ASCII map of the rooms around the looker as a message of its own, `{"type": "xymap"}` (`evennia/contrib/grid/xyzgrid/xyzroom.py:516` at `v6.1.0`), and the project's look reaches it (`world/room_text.py:199`), so it arrives before every room's description. Nothing under `web/` names the type, and how the client shows a message type it does not know has not been read. The map is turned off in the grid's first map (`map_display: False`; World Grid Design XG8).
+- **Why deferred:** the grid is not built, and whether the map is wanted at all — and at what range — is Adam's to say once he has seen it in telnet and in the webclient (OQ-XG4). A pane is webclient work with its own decomposition.
+- **Smallest fix:** read what `pw_text.js` does with an unknown `type`; then route `xymap` to a pane, or to the text as it comes, and turn the map on in the map's options.
+- **Trigger:** the first grid map walked in the game (Stage 6's foundation), when Adam has seen the map.
+- **Origin:** Stage 6's design session, 2026-12-16 (`docs/PolishedWorld_World_Grid_Design.md` §2.1, XG8).
 - **Status:** OPEN
 
 ## Tooling & Process

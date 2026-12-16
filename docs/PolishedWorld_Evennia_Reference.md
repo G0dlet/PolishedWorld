@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 48 · 2026-12-16** — **the three grid contribs read together, and XYZGrid measured** (Stage 6's design session; `docs/PolishedWorld_World_Grid_Design.md` Rev 1, XG1–XG9; docs only, on `main`). §14 gains three subsections and a dated note at its status line: **§14.9**, the wilderness contrib against what Stage 5 built — its step is not a `traverse`, `move_obj` sets the location with no hook, a room with no account in it is recycled, and its lines are written from `key`; **§14.10**, XYZGrid measured on a bare game at `v6.1.0` — spawn, parse, the pathfinding matrix and a step, at 100 to 4,900 rooms; **§14.11**, how the project's look reaches `XYZRoom`'s map, and what `get_display_name` does. §14.1–§14.8 stand as read on 2026-08-14. `main` was not diffed against the tag again.
 > **Rev 47 · 2026-12-14** — **the fight's module under its own name** (Combat Closeout Decomposition CO-T10b; docs only, on `main`, after the close-out's merge `9ba64d2`, PR #45, tagged `alpha-20261214`). Three names in §29 and §31 take `world/fight.py` and `tests/test_fight_census.py`, with one dated note at §29; the Rev lines keep theirs. Nothing in the pinned `v6.1.0` was read again: the move changed no call into Evennia.
 > **Rev 46 · 2026-12-12** — **what projectiles read, verified against the pinned `v6.1.0`** (the commit that closes Stage 5's slice PJ (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 32; merged as `909de70`, PR #43, tagged `alpha-20261212`)). New **§32: What projectiles read** — a field's `postsave` hook runs after every save that names the field, however the save came, and its `new` is True at every save without `update_fields`, not at the first alone; an exit's `at_traverse` does not ask where the exit stands; `CmdPy.func` is a generator, and a line's answer goes to the caller's sessions alone; the road by which the file help is imported while `default_cmds` is still `None`, and why a contrib's command class met on it stops the server; and the stacked search, which compares the first match's key alone, with the containers contrib's `get` and `put` searching without it. An exception in `at_object_leave` and a `delete()` that runs no leave hook are §11's and Rev 6's table's, and are pointed at. Each line read in the installed 6.1.0 at PJ-T27b.
 > **Rev 45 · 2026-12-08** — **what dangerous rooms read, verified against the pinned `v6.1.0`** (the commit that closes Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 31; merged as `aad164a`, PR #42, tagged `alpha-20261208`)). New **§31: What dangerous rooms read** — `at_server_start` runs at every start, a reload included, and `at_server_reload_start` and `at_server_cold_start` are the hooks that tell them apart, so the creatures' walks home are set again after `evennia reload` (DR3's *Not read*, closed at DR-T15); when the start-stop module is imported, which is §29's start order and the reason DR's call is made at the call; and `spawn` takes `create_object`'s road, so a room hears a spawned body before its tags and Attributes are written. `move_hooks` is §11's and only pointed at: what DR added to it is the game's census of hookless moves (Testing Ref §35.2). Dated notes point here from §11's *`create_object(location=…)` is not a move* (`spawn` the same), from §11.29 (a prototype's `temper` is among its `attrs`) and from §29's start order (DR's import at the call). Each line was read in the installed source at DR-T27b; the facts are the DR slice's candidates 57 and 58 and the two findings of DR-T15's STOPP 0.
@@ -1858,6 +1859,11 @@ Roadmap cross-ref: backlog item *"Search / disambiguation UX + item identity"*.
 > date, so these findings hold for the pinned version this project runs. Nothing here has been
 > exercised against a running server — it is source reading, not measurement, and the distinction
 > matters until Stage 6 actually starts.
+>
+> *(Rev 48, 2026-12-16: Stage 6's design session read the contribs again at `v6.1.0`, this time
+> against Stage 5's code, and measured XYZGrid on a bare game — §14.9–§14.11. Neither contrib is
+> in use yet. XYZGrid is chosen as the base and the wilderness contrib is not taken up now
+> (`docs/PolishedWorld_World_Grid_Design.md`, XG1). Still nothing has run on a server.)*
 
 The working shape is the two contribs side by side: **XYZGrid for authored, persistent structure**
 (roads, villages, anything a player should be able to return to and find unchanged) and
@@ -2021,6 +2027,78 @@ straightforward to route into its own client pane later.
 
 Pathfinding across a map is also built in — `InterruptMapNode` (`I`) marks a node the auto-stepper
 stops at, `InterruptMapLink` (`i`) the same for a link.
+
+*(Rev 48: neither is free of cost — the map is sent before every description (§14.11), and the
+pathfinder keeps a matrix that grows with the square of the map's rooms (§14.10).)*
+
+### 14.9 The wilderness contrib against Stage 5's hooks
+
+Read 2026-12-16 at `v6.1.0` against the project at `c7ce1cc`. §14.4 said the wilderness's move fires
+no hook from the assignment and calls `at_pre_move(None)` and `at_post_move(None)` by hand. What
+that meets since Stage 5:
+
+- **The step is a `"move"`, not a `"traverse"`.** `WildernessExit.at_traverse` passes no `move_type`
+  (`wilderness.py:710`, `:724`), so the hooks see the default. Every refusal in
+  `Character.at_pre_move` and `Creature.at_pre_move` asks `move_type == "traverse"` — the collapsed
+  body, the body on the ground, the free exchange for leaving under attack — and none runs. The
+  fatigue of an overloaded step is not charged either.
+- **No hook on the room.** `move_obj` assigns `obj.location` twice (`:332`, `:360`). The setter
+  (`objects/models.py:307`) updates the two contents caches and calls nothing, so the room's
+  `at_object_receive` and `at_object_leave` do not run whatever class `room_typeclass` names.
+- **A room is kept only for an account.** `_destroy_room` returns early for an object with
+  `has_account` (`:428`), or for any object when `preserve_items` is set. A logged-out character and
+  a creature alone get `location = None` and stay in `itemcoordinates` until someone stands there.
+- **The lines are the contrib's own.** `"{} leaves to {}"` and `"{} arrives from {}"`, formatted
+  with the mover's `key` and the coordinate tuples (`:713`, `:720`).
+- **`ndb` follows the shell too.** §14.5 named Tags and Attributes; anything kept on the room's
+  `ndb` is likewise not cleared when the shell is re-pointed.
+
+The map provider names both classes (`room_typeclass`, `exit_typeclass`, `:735–736`), so each has a
+place to be mended.
+
+### 14.10 XYZGrid measured
+
+2026-12-16, a bare `evennia --init` game on 6.1.0 (Python 3.13.18, Django 6.0.11, SciPy 1.17.0),
+SQLite, two cores, no server running; square maps with every room linked to four neighbours, built
+through `XYZGrid.add_maps`, `reload` and `spawn`. **A model, not the game:** no project hook ran.
+
+| Rooms | Exits | First spawn | Spawn again, unchanged | Database | Parse | Matrix on disk |
+|---|---|---|---|---|---|---|
+| 100 | 360 | 10.5 s | 3.1 s | 0.5 MB | — | — |
+| 625 | 2,400 | 81 s | 27 s | 3.4 MB | 2.4 s | 4.7 MB |
+| 2,500 | 9,800 | 499 s | 238 s | 13.9 MB | 9.8 s | 75 MB |
+| 4,900 | — | — | — | — | 21.8 s | 288 MB |
+
+- **A step is flat:** 2.1–2.7 ms for a `DefaultCharacter` through an `XYZExit`, at every size.
+  `XYZRoom.objects.get_xyz` took 1.0, 1.7 and 4.4 ms.
+- **The pathfinding matrix is dense and quadratic.** `calculate_path_matrix` builds
+  `zeros((nnodes, nnodes))` (`xymap.py:632`) and keeps Dijkstra's distances and routes for every
+  pair, pickled beside the game's cache. Peak memory at 4,900 rooms was 875 MB.
+- **Loading the grid parses every map and loads its matrix** (`xyzgrid.py:172–174`), about 4 ms a
+  room; the script's `reload` docstring places it at a server reload. When exactly, and whether it
+  holds the reactor, was not measured.
+- **`spawn` is slow and not cheap to repeat:** an unchanged map costs about half its first spawn,
+  since every node is updated from its prototype again (§14.2).
+- **XYZGrid needs SciPy** (`pip install evennia[extra]`); the project's `requirements.txt` pins
+  `evennia==6.1.0` without the extra.
+
+Not measured: 10,000 rooms, a spawn of 4,900, PostgreSQL, a running server.
+
+### 14.11 The project's look, and the room's name, on a grid room
+
+- **The look reaches the map.** `world/room_text.room_look` sends the description by
+  `char.at_look(room, …)` (`world/room_text.py:199`), which calls the room's `return_appearance`.
+  With `XYZRoom` first in the MRO that is `xyzroom.py:395`, which sends the map itself, as
+  `looker.msg(text=(map_display, {"type": "xymap"}), options=None)` (`:516`) — so the map arrives
+  *before* the description `room_look` sends on return. `map_display` is `True` by default (`:278`);
+  a map's `options` turn it off.
+- **`room_look` takes a grid room for a project room** when the class inherits `Room`
+  (`world/room_text.py:196`, `inherits_from(room, settings.BASE_ROOM_TYPECLASS)`).
+- **`XYZRoom.get_display_name` does not call `super()`** (`:376`): a Builder sees
+  `name[#id(x,y,z)]`, anyone else the bare name. A `get_display_name` further down the MRO is never
+  reached.
+- **The class.** §14.7's `PWGridRoom` is `GridRoom(XYZRoom, Room)` (World Grid Design XG7), set by
+  `XYZROOM_PROTOTYPE_OVERRIDE` (`xyzgrid/prototypes.py:21`), which extends the `xyz_room` parent.
 
 ---
 

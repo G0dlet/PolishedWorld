@@ -1,5 +1,6 @@
 # PolishedWorld — World Atlas Design Notes (the map the world is cut from: Azgaar's generator as the source, a frozen extraction, one cell to a region, biomes, rivers and climate as data, realms as lore, the frontier as a window)
 
+> **Rev 2 · 2026-12-16** — two dated notes, docs only, with `docs/PolishedWorld_World_Grid_Design.md` Rev 1 (Stage 6's design session), roadmap Rev 114 and BACKLOG Rev 172. The session this note handed its scale to was held, and did not decide it: there was no export to read. §16's step 1 and QQ2 say where the spike now stands and what the session measured that the scale is read against. No QP or QQ is changed.
 > **Rev 1 · 2026-11-10** — first version, docs only, with roadmap Rev 69, BACKLOG Rev 96, README Rev 47 and the series handoff `docs/system_designs/HANDOFF.md` Rev 10. Written from a design chat, the nineteenth note in the one-system series and, like Comfort and Homunculi, written off the queue at Adam's request: he asked what Claude thought of using Azgaar's Fantasy Map Generator (`azgaar.github.io/Fantasy-Map-Generator`) to make PolishedWorld's world — a later step he wanted to talk through now. The chat's answer was yes, as an atlas and a canon, not as a room generator; Adam then asked for a BACKLOG entry and this note. The generator was read at version 1.157.0 (commit `4b34afc`, 2026-11-09) from a shallow clone of `github.com/Azgaar/Fantasy-Map-Generator`; PolishedWorld was read at `main` `f157bc0`. Adam answered the proposal with a bare "kör", so its questions are QQ1–QQ4 with the chat's leanings; QQ5–QQ14 were found while writing. Nothing is decided; no proposal changes live behaviour, so there is no departures section and the system's content starts at §6.
 > **Canonical:** `docs/system_designs/PolishedWorld_Atlas_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
@@ -214,7 +215,7 @@ Proposed phases; the first three are staff work, the rest are what players meet.
 ## 16. Layers — a suggested order
 
 0. **Now — no code.** Adam chooses a world in the browser and keeps its `.map` file, with notes on where the frontier lies (QQ4).
-1. **Spike, at Stage 6's design session.** Read a Full export in Python: confirm the fields and units named in §2.2, the area and distance scale, the containment rule (QQ5) and the extraction's size. Decide QQ2.
+1. **Spike, at Stage 6's design session.** Read a Full export in Python: confirm the fields and units named in §2.2, the area and distance scale, the containment rule (QQ5) and the extraction's size. Decide QQ2. *(Rev 2, 2026-12-16: the session was held without an export, so the spike was not run. It is Stage 6's third sub-step, after the grid's foundation (World Grid Design XG2, OQ-XG2), and needs a Full export from the generator.)*
 2. **Importer and extraction, with the biome keys.** QP1–QP3, QP12 and the struck-field test, once BACKLOG *Biome fragment library* has fixed its keys.
 3. **The lookup, read by the "what is here" helper.** QP5, QP13–QP15, QP25, with the first wilderness.
 4. **The frontier window.** QP22–QP24, with Stage 6's first open land.
@@ -247,7 +248,7 @@ Re-read every row against live source before the decomposition locks anything (l
 ## 18. Open questions
 
 - **QQ1** — Its own note, or does it absorb the queue's *biomes & regional resources\**? *Leaning (chat, 2026-11-10): its own note; the biomes entry stays in the queue and reads this one for its ground (QP13).*
-- **QQ2** — How many rooms make a cell (QP6)? *Leaning (chat, 2026-11-10): decided at Stage 6's design session after the spike, checked against Legend's walking day (QP-L2).*
+- **QQ2** — How many rooms make a cell (QP6)? *Leaning (chat, 2026-11-10): decided at Stage 6's design session after the spike, checked against Legend's walking day (QP-L2).* *(Rev 2, 2026-12-16: not decided at the session; it waits for the spike (§16, step 1). The session measured the other side of the choice: on XYZGrid a room costs about 5.6 kB of database and 4 ms of parsing at every load, and a map of 2,500 rooms — QP6's example of one cell — takes over eight minutes to build and 75 MB for its pathfinding (World Grid Design §3). What carries a cell's coordinates is that note's OQ-XG1, and QQ12 stands: the atlas works whichever way it is decided.)*
 - **QQ3** — Do the realms beyond the frontier still stand, or is the old world gone? *Leaning (chat, 2026-11-10): drawn back and fallen quiet — it suits a frontier and keeps every realm out of trade (QP19–QP20).*
 - **QQ4** — Map size, cell count and where the frontier lies. *Leaning (chat, 2026-11-10): open until Adam has chosen a map.*
 - **QQ5** — Found while writing: is nearest-cell-point the generator's packed-cell containment in every case, or do coast and lake cells need the polygons? *Open — the spike checks it against the exported vertices.*
