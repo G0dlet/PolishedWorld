@@ -44,14 +44,29 @@ WHAT IS WORTH TESTING HERE
    Edge of the Woods -- all written by hand, so that a mutant of the data
    meets a figure it did not write. A wolf the spawn script places in the
    den reads the three as its range through `creature_turn.range_of`.
+9. **The grid pass** (World Grid Foundation XG-T5; XG3, XGD7). With
+   `alpha_north` spawned (`spawn_grid` from `tests/test_grid_walk.py`, the
+   grid's cache in a temporary folder and the grid deleted before
+   `super().tearDown()`), the Meadow's `north` reaches The Stile and its
+   `south` comes back, each laid once and kept by a second seed and a second
+   spawn, and both are the project's `Exit`; with the test map spawned
+   first, which also has a room at (1, 0), the join is still The Stile.
+   Without the map the seed returns, counts one unspawned map, names both
+   commands in one warning and leaves the nine rooms whole; a seed after the
+   spawn then lays the two. A spawned map without its join raises before
+   either exit is laid. Mutants (XGM12-XGM15): the lookup with the map's Z
+   as a wildcard; the unspawned map raising; the missing node passed over
+   in silence; the exits made as `GridExit`.
 
 HOW TO RUN
 ----------
     evennia test --settings settings.py tests.test_seeding
 """
+import tempfile
 from unittest import mock
 
 from django.test import override_settings
+from evennia.contrib.grid.xyzgrid import xymap
 from evennia.objects.models import ObjectDB
 from evennia.prototypes.prototypes import search_prototype
 from evennia.server.models import ServerConfig
@@ -59,9 +74,13 @@ from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.crafting_commands import CmdLearn
+from tests.test_grid_walk import MAP_MODULE, WALK_MAP, spawn_grid
+from typeclasses.exits import Exit
+from typeclasses.gridrooms import GridExit, GridRoom
 from typeclasses.scripts import CreatureSpawnScript
-from world import creature_turn, seed_data, seeding
+from world import client_state, creature_turn, seed_data, seeding
 from world.haven import is_haven
+from world.maps import alpha_north
 from world.thermal import thermal_regime
 from world.seeding import (
     AREA_TAG,
@@ -98,6 +117,8 @@ class TestIdempotency(SeedingBase):
             "exits": {"created": len(seed_data.EXITS), "skipped": 0},
             "nodes": {"created": len(seed_data.NODES), "skipped": 0},
             "scrolls": {"created": len(seed_data.SCROLLS), "skipped": 0},
+            # No map is spawned here: the grid pass counts and passes it.
+            "maps": {"joined": 0, "unspawned": 1},
         })
         total = (len(seed_data.ROOMS) + len(seed_data.EXITS)
                  + len(seed_data.NODES) + len(seed_data.SCROLLS))
@@ -109,6 +130,8 @@ class TestIdempotency(SeedingBase):
             "exits": {"created": 0, "skipped": len(seed_data.EXITS)},
             "nodes": {"created": 0, "skipped": len(seed_data.NODES)},
             "scrolls": {"created": 0, "skipped": len(seed_data.SCROLLS)},
+            # No map is spawned here: the grid pass counts and passes it.
+            "maps": {"joined": 0, "unspawned": 1},
         })
         # The database agrees with the summary.
         self.assertEqual(len(seeded_objects()), total)
@@ -198,9 +221,27 @@ class TestSeedData(SeedingBase):
     def test_seed_ids_are_unique(self):
         ids = [
             x["seed_id"]
-            for x in seed_data.ROOMS + seed_data.EXITS + seed_data.NODES + seed_data.SCROLLS
+            for x in (
+                seed_data.ROOMS + seed_data.EXITS + seed_data.GRID_EXITS
+                + seed_data.NODES + seed_data.SCROLLS
+            )
         ]
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_the_grid_exits_join_a_room_to_the_maps_join(self):
+        join = (*alpha_north.JOIN, alpha_north.XYMAP_DATA["zcoord"])
+        room_ids = {room["seed_id"] for room in seed_data.ROOMS}
+        for spec in seed_data.GRID_EXITS:
+            with self.subTest(exit=spec["seed_id"]):
+                ends = (spec["from"], spec["to"])
+                coordinates = [end for end in ends if isinstance(end, tuple)]
+                seed_ids = [end for end in ends if not isinstance(end, tuple)]
+                self.assertEqual(coordinates, [join])
+                self.assertEqual(len(seed_ids), 1)
+                self.assertIn(seed_ids[0], room_ids)
+        self.assertEqual(
+            seed_data.GRID_MAPS, {alpha_north.XYMAP_DATA["zcoord"]: alpha_north.__name__}
+        )
 
     def test_every_node_prototype_resolves_to_a_resource_node(self):
         for spec in seed_data.NODES:
@@ -642,3 +683,158 @@ class TestScrollSeed(EvenniaCommandTest):
         with self.assertRaises(ValueError):
             reseed_scroll("cloth")
         self.assertEqual(scroll_count(), 20)
+
+
+class _GridSeedBase(SeedingBase):
+    """The maps in MAPS spawned before each test; none if MAPS is empty."""
+
+    MAPS = (MAP_MODULE,)
+
+    def setUp(self):
+        super().setUp()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        patcher = mock.patch.object(xymap, "_CACHE_DIR", cache.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.grid = spawn_grid(*self.MAPS) if self.MAPS else None
+
+    def tearDown(self):
+        # Before EvenniaTest's own, as in tests/test_grid_walk.py: a deleted
+        # room tells what stands in it, which needs the account still there.
+        if self.grid is not None:
+            self.grid.delete()
+        super().tearDown()
+
+    def stile(self):
+        return GridRoom.objects.get_xyz(xyz=(*alpha_north.JOIN, "alpha_north"))
+
+
+class TestTheGridPassJoinsTheMap(_GridSeedBase):
+    def test_the_meadow_leads_north_into_the_stile_and_back(self):
+        self.seed()
+        meadow, stile = find_seeded("alpha.room.meadow"), self.stile()
+        north = find_seeded("alpha.exit.meadow.north")
+        south = find_seeded("alpha.exit.stile.south")
+
+        self.assertEqual((north.key, north.location, north.destination), ("north", meadow, stile))
+        self.assertEqual((south.key, south.location, south.destination), ("south", stile, meadow))
+        self.assertEqual(sorted(e.key for e in meadow.exits), ["north", "south"])
+        self.assertEqual([e.key for e in stile.exits].count("south"), 1)
+
+    def test_the_summary_counts_the_two_exits_and_the_joined_map(self):
+        summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 19, "skipped": 0})
+        self.assertEqual(summary["maps"], {"joined": 1, "unspawned": 0})
+
+    def test_a_second_seed_lays_nothing(self):
+        self.seed()
+        summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 0, "skipped": 19})
+        self.assertEqual(summary["maps"], {"joined": 1, "unspawned": 0})
+        for seed_id in ("alpha.exit.meadow.north", "alpha.exit.stile.south"):
+            with self.subTest(exit=seed_id):
+                self.assertEqual(len(search_tag(seed_id, category=SEED_CATEGORY)), 1)
+
+    def test_both_exits_are_the_projects_exit(self):
+        self.seed()
+        for seed_id in ("alpha.exit.meadow.north", "alpha.exit.stile.south"):
+            with self.subTest(exit=seed_id):
+                found = find_seeded(seed_id)
+                self.assertEqual(found.typeclass_path, seeding.EXIT_TYPECLASS)
+                self.assertIs(type(found), Exit)
+                self.assertNotIsInstance(found, GridExit)
+
+    def test_a_second_spawn_leaves_both_exits(self):
+        self.seed()
+        before = [find_seeded(s).id for s in ("alpha.exit.meadow.north", "alpha.exit.stile.south")]
+
+        self.grid.spawn()
+
+        after = [find_seeded(s) for s in ("alpha.exit.meadow.north", "alpha.exit.stile.south")]
+        self.assertEqual([found.id for found in after if found], before)
+        self.assertEqual(after[1].location, self.stile())
+
+    def test_a_character_walks_north_and_back(self):
+        self.seed()
+        meadow = find_seeded("alpha.room.meadow")
+        self.char1.move_to(meadow, quiet=True, move_hooks=False)
+
+        with mock.patch.object(client_state, "push_room_soon"), \
+                mock.patch.object(creature_turn, "came_in"), \
+                mock.patch.object(creature_turn, "look_about_soon"), \
+                mock.patch.object(creature_turn, "left"):
+            self.char1.execute_cmd("north")
+            at_the_stile = self.char1.location
+            self.char1.execute_cmd("south")
+
+        self.assertEqual(at_the_stile, self.stile())
+        self.assertEqual(self.char1.location, meadow)
+
+
+class TestTheGridPassFindsTheJoinOnItsOwnMap(_GridSeedBase):
+    """The test map is spawned first: it too has a room at (1, 0)."""
+
+    MAPS = (WALK_MAP, MAP_MODULE)
+
+    def test_the_join_is_the_stile_and_not_the_other_maps_room(self):
+        self.seed()
+        north = find_seeded("alpha.exit.meadow.north")
+
+        self.assertEqual(north.destination, self.stile())
+        self.assertEqual(north.destination.key, "The Stile")
+
+
+class TestTheGridPassWithoutTheMap(_GridSeedBase):
+    MAPS = ()
+
+    def test_the_seed_returns_and_counts_one_unspawned_map(self):
+        with mock.patch.object(seeding.logger, "log_warn") as warn:
+            summary = self.seed()
+
+        self.assertEqual(summary["maps"], {"joined": 0, "unspawned": 1})
+        self.assertEqual(summary["exits"], {"created": 17, "skipped": 0})
+        warn.assert_called_once()
+        line = warn.call_args.args[0]
+        self.assertIn("'alpha_north' has no rooms", line)
+        self.assertIn("`evennia xyzgrid add world.maps.alpha_north`", line)
+        self.assertIn("`evennia xyzgrid spawn`", line)
+        self.assertIn("seed_world() again", line)
+
+    def test_the_nine_rooms_are_whole_and_nothing_leads_north(self):
+        summary = self.seed()
+
+        self.assertEqual(summary["rooms"], {"created": 9, "skipped": 0})
+        for spec in seed_data.ROOMS:
+            with self.subTest(room=spec["seed_id"]):
+                self.assertIsNotNone(find_seeded(spec["seed_id"]))
+        for spec in seed_data.GRID_EXITS:
+            with self.subTest(exit=spec["seed_id"]):
+                self.assertIsNone(find_seeded(spec["seed_id"]))
+        meadow = find_seeded("alpha.room.meadow")
+        self.assertEqual([e.key for e in meadow.exits], ["south"])
+
+    def test_a_seed_after_the_spawn_lays_the_two_exits(self):
+        self.seed()
+        self.grid = spawn_grid(MAP_MODULE)
+
+        summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 2, "skipped": 17})
+        self.assertEqual(summary["maps"], {"joined": 1, "unspawned": 0})
+        self.assertEqual(find_seeded("alpha.exit.meadow.north").destination, self.stile())
+
+
+class TestTheGridPassWithoutItsJoin(_GridSeedBase):
+    def test_a_spawned_map_without_the_join_raises_before_laying_anything(self):
+        self.stile().delete()
+
+        with self.assertRaises(RuntimeError) as raised:
+            self.seed()
+
+        self.assertIn("(1, 0, 'alpha_north')", str(raised.exception))
+        for spec in seed_data.GRID_EXITS:
+            with self.subTest(exit=spec["seed_id"]):
+                self.assertIsNone(find_seeded(spec["seed_id"]))

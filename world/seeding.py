@@ -4,7 +4,7 @@ Task AC3.1.
 
     from world.seeding import seed_world
     seed_world()   # -> {"rooms": {"created": 9, "skipped": 0}, "exits": ..., "nodes": ...,
-                   #     "scrolls": ...}
+                   #     "scrolls": ..., "maps": {"joined": 1, "unspawned": 0}}
 
     from world.seeding import reseed_scroll
     reseed_scroll("tent")   # staff replenishment, one recipe (Launch Minimum L3.3)
@@ -44,6 +44,22 @@ node prototype and the scroll prototype are resolved before anything is
 created, so bad data fails before half an area exists. A run that dies midway anyway is recovered by
 running it again: what was built is skipped, the rest is created.
 
+THE GRID PASS (World Grid Foundation XG-T5; XG3, XGD7)
+--------------------------------------------------------
+Last, the seed joins the grid's maps to the area: `seed_data.GRID_EXITS` are
+exits with a coordinate (x, y, zcoord) at one end, resolved through
+`GridRoom.objects`. They are counted under "exits" like the others. The seed
+never adds or spawns a map (World Grid Design XG4), and on a fresh database
+it runs at the first start, before `evennia xyzgrid spawn` can (it needs
+Limbo). So a map with no room in the database is passed: nothing is laid for
+it, it is counted under "maps" as "unspawned", and a warning names the two
+commands and asks for a second `seed_world()`. A map that has rooms is
+"joined", and a coordinate the seed names and cannot find there raises, as a
+missing seeded room does: both ends of every exit of a map are resolved
+before either is laid. The exits are the project's `Exit`, not `GridExit`:
+they are not the map's, and a second spawn deletes only the map's own exits
+(`xymap_legend.py` `spawn_links`).
+
 WHAT IT DOES NOT DO
 -------------------
 It never creates the Treasury (AD7): `typeclasses/treasury.py` holds that a
@@ -60,6 +76,7 @@ case worth code; it is a case for not doing that.
 """
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from evennia.prototypes.prototypes import search_prototype
 from evennia.server.models import ServerConfig
 from evennia.prototypes.spawner import spawn
@@ -67,6 +84,7 @@ from evennia.utils import logger
 from evennia.utils.create import create_object
 from evennia.utils.search import search_object, search_tag
 
+from typeclasses.gridrooms import GridRoom
 from world import seed_data
 
 SEED_CATEGORY = "seed"
@@ -200,6 +218,62 @@ def _seed_exits(counts, limbo):
         counts["created"] += 1
 
 
+def _is_coordinate(end):
+    """True for a grid end, (x, y, zcoord); False for a seed_id."""
+    return isinstance(end, tuple)
+
+
+def _grid_room(xyz):
+    """The grid room at `xyz`; raises if the spawned map has none there."""
+    try:
+        return GridRoom.objects.get_xyz(xyz=tuple(xyz))
+    except ObjectDoesNotExist:
+        raise RuntimeError(
+            f"seed_world: map {xyz[2]!r} is spawned but has no room at {tuple(xyz)}"
+        ) from None
+
+
+def _end(end):
+    """An exit's end: a grid room for a coordinate, else a seeded room."""
+    return _grid_room(end) if _is_coordinate(end) else _room(end)
+
+
+def _seed_grid(exit_counts, map_counts):
+    by_map = {}
+    for spec in seed_data.GRID_EXITS:
+        xyz = spec["from"] if _is_coordinate(spec["from"]) else spec["to"]
+        by_map.setdefault(xyz[2], []).append(spec)
+
+    for zcoord, specs in by_map.items():
+        if not GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)).exists():
+            map_counts["unspawned"] += 1
+            logger.log_warn(
+                f"seed_world: map {zcoord!r} has no rooms, so its {len(specs)} "
+                "exits are not laid: run `evennia xyzgrid add "
+                f"{seed_data.GRID_MAPS[zcoord]}` (if not added) and "
+                "`evennia xyzgrid spawn`, then seed_world() again"
+            )
+            continue
+        # Every end first, so a missing node raises before anything is laid.
+        todo = [
+            (spec, _end(spec["from"]), _end(spec["to"]))
+            for spec in specs
+            if not find_seeded(spec["seed_id"])
+        ]
+        exit_counts["skipped"] += len(specs) - len(todo)
+        for spec, source, destination in todo:
+            create_object(
+                typeclass=EXIT_TYPECLASS,
+                key=spec["key"],
+                aliases=list(spec["aliases"]),
+                location=source,
+                destination=destination,
+                tags=[(spec["seed_id"], SEED_CATEGORY)],
+            )
+            exit_counts["created"] += 1
+        map_counts["joined"] += 1
+
+
 def _seed_nodes(counts):
     for spec in seed_data.NODES:
         if find_seeded(spec["seed_id"]):
@@ -312,13 +386,15 @@ def seed_world(limbo=None):
 
     Returns:
         dict: {"rooms" | "exits" | "nodes" | "scrolls":
-            {"created": int, "skipped": int}}. A scroll in the ledger counts as
-            skipped whether or not it still exists.
+            {"created": int, "skipped": int},
+            "maps": {"joined": int, "unspawned": int}}. A scroll in the ledger
+            counts as skipped whether or not it still exists. An exit into a
+            grid map counts under "exits" only when its map is joined.
 
     Raises:
         RuntimeError, ValueError: no Limbo, an unknown node or scroll
-            prototype, or a failed spawn. Deliberately uncaught -- see the
-            module docstring.
+            prototype, a failed spawn, or a spawned map without a room the
+            seed names. Deliberately uncaught -- see the module docstring.
     """
     limbo = _resolve_limbo(limbo)
     _check_prototypes()
@@ -328,10 +404,13 @@ def seed_world(limbo=None):
         "exits": {"created": 0, "skipped": 0},
         "nodes": {"created": 0, "skipped": 0},
         "scrolls": {"created": 0, "skipped": 0},
+        "maps": {"joined": 0, "unspawned": 0},
     }
     # Order matters: exits, nodes and scrolls look their rooms up by seed tag.
     _seed_rooms(summary["rooms"])
     _seed_exits(summary["exits"], limbo)
     _seed_nodes(summary["nodes"])
     _seed_scrolls(summary["scrolls"])
+    # Last: an exit into the grid stands in a seeded room (the grid pass).
+    _seed_grid(summary["exits"], summary["maps"])
     return summary

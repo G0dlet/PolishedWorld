@@ -22,7 +22,10 @@ WHAT IS WORTH TESTING HERE
    come out of Evennia's caller instead of being caught on the way: that is
    what stops startup and leaves the step to be re-run.
 4. **The log carries the receipt.** Evennia's "Running at_initial_setup()
-   hook." line is followed by the hook's summary line with the counts.
+   hook." line is followed by the hook's summary line with the counts. The
+   grid's maps are counted in words of their own ("joined", "unspawned";
+   World Grid Foundation XG-T5), and a line that read "created" from every
+   kind would raise at the first start and stop it.
 
 HOW TO RUN
 ----------
@@ -166,4 +169,17 @@ class TestEvenniaCallsTheHook(BaseEvenniaTestCase):
                 "rooms 6 created / 0 skipped, exits 11 created / 0 skipped, "
                 "nodes 9 created / 0 skipped.",
             ],
+        )
+
+    def test_the_grid_maps_are_logged_in_their_own_words(self):
+        summary = dict(SUMMARY, maps={"joined": 0, "unspawned": 1})
+        with patch("world.seeding.seed_world", return_value=summary), patch.object(
+            hook.logger, "log_info"
+        ) as log_info:
+            evennia_setup.at_initial_setup()
+        self.assertEqual(
+            log_info.call_args_list[-1].args[0],
+            "Initial setup: seeded the alpha area: "
+            "rooms 6 created / 0 skipped, exits 11 created / 0 skipped, "
+            "nodes 9 created / 0 skipped, maps 0 joined / 1 unspawned.",
         )

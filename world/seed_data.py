@@ -314,6 +314,28 @@ EXITS = (
      "from": "alpha.room.den", "to": "alpha.room.hollow"},
 )
 
+# The grid's maps the seed joins to the area (World Grid Design XG3), by the
+# map's zcoord, with the module `evennia xyzgrid add` takes. The seed never
+# adds or spawns a map (XG4: spawn is a deploy step with a backup first); it
+# names the module in its log line when a map has no rooms (XGD7).
+GRID_MAPS = {
+    "alpha_north": "world.maps.alpha_north",
+}
+
+# Exits with a grid room at one end. That end is a coordinate (x, y, zcoord),
+# which `world/seeding.py`'s grid pass resolves once the map is spawned; the
+# other end is a seed_id. Kept apart from EXITS, which are laid on every
+# database: these are laid only where the map's rooms exist. The coordinate
+# is `world.maps.alpha_north.JOIN`, written out because this module imports
+# nothing; a test holds the two equal. The map draws no link south from the
+# join, so this `south` is the only one there.
+GRID_EXITS = (
+    {"seed_id": "alpha.exit.meadow.north", "key": "north", "aliases": ["n"],
+     "from": "alpha.room.meadow", "to": (1, 0, "alpha_north")},
+    {"seed_id": "alpha.exit.stile.south", "key": "south", "aliases": ["s"],
+     "from": (1, 0, "alpha_north"), "to": "alpha.room.meadow"},
+)
+
 # One node of each of the nine node prototypes. The stone axe's three inputs
 # (flint, stick, fiber for twine) sit in three different rooms and the tree it
 # fells two steps from the temple, so that distance means something once
