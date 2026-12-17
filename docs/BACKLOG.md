@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 175 · 2026-12-17** — **three entries annotated**, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`). BACKLOG was searched for *Stage 6*, *wilderness*, *recycl*, *grid*, `xyzgrid`, *minimap*, `goto`, *atlas* and `hunting_commands` before anything was written (lesson 699). **Annotated:** *World atlas — Azgaar's Fantasy Map Generator as the source* (the spike is the next sub-step; §3's parse figure not reproduced), *Decay for an item that lies* (a grid room does not reset a floor) and *Regional weather* (half of its Stage 6 condition is met; blocked as before). *Webclient: the grid's minimap has no pane*, *The grid's `goto` and `path` are not given to players* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back* were read: none's trigger is reached by the merge. No entry added or closed; 211 entries.
 > **Rev 174 · 2026-12-16** — **two entries annotated**, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 5 (XG-T4: the first grid map spawned and walked on the home machine). The walk reached two entries' triggers; BACKLOG was searched for *minimap*, `xymap`, `goto`, *teleport*, `gridrooms`, `.cache` and *family* before anything was written (lesson 699), and no other entry names what XG-T4 found. **Annotated:** *Webclient: the grid's minimap has no pane* (Adam has seen the minimap) and *The grid's `goto` and `path` are not given to players* (its trigger moves to the large areas). No entry added or closed; 211 entries.
 > **Rev 173 · 2026-12-16** — **one entry added and one annotated**, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 1 (Stage 6's foundation decomposed, XGD1–XGD9). BACKLOG was searched for `goto`, *pathfind*, *auto-walk*, *speedwalk*, `XYZGridCmdSet`, `scipy`, `xymap` and *minimap* before anything was written (lesson 699): one hit for `goto` is an EvMenu's, and one entry names the minimap. **Added:** *The grid's `goto` and `path` are not given to players* (*UX & Item Identity*; XGD3, OQ-XG11). **Annotated:** *Webclient: the grid's minimap has no pane* — what the client does with a type it does not know is read. No entry closed; 210 → 211 entries.
 > **Rev 172 · 2026-12-16** — **one entry added and one annotated**, docs only, with `docs/PolishedWorld_World_Grid_Design.md` Rev 1 (Stage 6's design session, XG1–XG9). **Added:** *Webclient: the grid's minimap has no pane* (*UX & Item Identity*; XG8). **Annotated:** *World atlas — Azgaar's Fantasy Map Generator as the source* — its *Trigger* named the design session, which was held without an export, so the spike is the stage's third sub-step (XG2, OQ-XG2). No entry closed.
@@ -1666,6 +1667,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   sink by DL1 (2026-12-04). Combat Design OQ-DL1.
 - **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** DL is merged (`8a00fdd`), so from `alpha-20261204-2` a floor only gathers. At DL-T6 a crumbled body left its pile and a ring on Limbo's floor, for anyone. The Projectile note counted on the old sink for arrows left in a body (Projectile Design Rev 2), and they land here too. The System Map's *Known gaps* and the Source/Sink Ledger's Pillar-1 audit now name this as the gap.
 - **Annotation (2026-12-08, Combat Design Rev 30, PJ9):** PJ adds nothing to a floor: a clay bullet is spent by every shot, hit or miss, partly so that it would not. A projectile that survives its shot — an arrow, a fired bullet — is named as waiting for this entry (BACKLOG *Arrows: a feather, a bird, a fletcher*).
+- **Annotation (2026-12-17, World Grid Foundation Decomposition Rev 11, XG-T10a):** the grid that Stage 6 built does not reset a floor. A grid room is a stored room that stays when it is left (World Grid Design XG9), and what lies on it stays as in the nine rooms — the first map's birch and stone outcrop since `alpha-20261217`. *Stage 6's room recycling* is the wilderness contrib's, which is not taken up (XG1); whether the large surfaces recycle is OQ-XG1's. This entry's question is unchanged.
 - **Status:** OPEN
 
 ### ⚠️ `CoinPile` vs the corpse's atomic content delete
@@ -3443,6 +3445,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the roll and its temperature decide rain against snow (QP17), and a cell's
   temperature can shift how the season reads there (QP16, QQ14). The atlas gives
   the inputs; the split is this entry's. Blocked as before.
+- **Annotation (2026-12-17, World Grid Foundation Decomposition Rev 11, XG-T10a):** half of *Stage 6's coordinate model* is decided and built: XYZGrid's coordinates are the base (World Grid Design XG1), and its first map is merged at `alpha-20261217`. The large surfaces, where a region's weather would be read, are OQ-XG1's, at the stage's fourth sub-step. Blocked as before.
 - **Status:** BLOCKED (biome layer + Stage 6 world architecture)
 
 ---
@@ -3868,6 +3871,10 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the stage's third sub-step (XG2), after the grid's foundation, and decides the scale there
   (OQ-XG2). The session measured what a room costs on the grid (that note's §3), which the
   scale is read against.)*
+  *(Rev 175, 2026-12-17: the grid's foundation is merged — `alpha-20261217` — so the spike is the
+  stage's next sub-step. It still needs a Full export, Adam's. §3's cost per room stands, but its
+  parse time for 625 rooms is not reproduced: 28–46 ms in the sandbox against 2.4 s (World Grid
+  Design Rev 5, §3's dated note).)*
 - **Origin:** World atlas design chat (2026-11-10), from Adam's question about
   using Azgaar's generator for PolishedWorld's world.
 - **Status:** OPEN

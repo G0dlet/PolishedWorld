@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 50 · 2026-12-17** — **XYZGrid in the game: what Stage 6's foundation found** (`docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11, XG-T10a; docs only, on `main`, after the foundation's merge `3f3fb7c`, PR #47, tagged `alpha-20261217`). §14's status line gains a dated note (XYZGrid is in use), and §14 gains **§14.13**: what XG-T3–XG-T8 read while the first map was built, walked and deployed — a room's own prototype replaces the wildcard, the grid passes a dict, a dict map embeds no parent, a dict or a list in a prototype reaches the room empty (OQ-XG12), the dbref shown twice, `teleport`'s family query, the path matrix's folder, exits a spawn leaves, home, a spawn that never takes a tag away, when the grid is loaded (OQ-XG9), a spawn beside a running server, and the launcher's answers.
 > **Rev 49 · 2026-12-16** — **XYZGrid's second spawn tried, its commands and launcher read** (Stage 6's foundation decomposed; `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 1; docs only, on `main`). §14 gains **§14.12**: a second spawn writes and changes what a prototype states and does not remove what it stops stating; `spawn` needs a database that has been started; a lookup by coordinate sees only the subclasses a process has imported; what `XYZGridCmdSet` adds and replaces; the path matrix is built at every load; the exit's override; the `extra` install's SciPy pin. Nothing else is changed.
 > **Rev 48 · 2026-12-16** — **the three grid contribs read together, and XYZGrid measured** (Stage 6's design session; `docs/PolishedWorld_World_Grid_Design.md` Rev 1, XG1–XG9; docs only, on `main`). §14 gains three subsections and a dated note at its status line: **§14.9**, the wilderness contrib against what Stage 5 built — its step is not a `traverse`, `move_obj` sets the location with no hook, a room with no account in it is recycled, and its lines are written from `key`; **§14.10**, XYZGrid measured on a bare game at `v6.1.0` — spawn, parse, the pathfinding matrix and a step, at 100 to 4,900 rooms; **§14.11**, how the project's look reaches `XYZRoom`'s map, and what `get_display_name` does. §14.1–§14.8 stand as read on 2026-08-14. `main` was not diffed against the tag again.
 > **Rev 47 · 2026-12-14** — **the fight's module under its own name** (Combat Closeout Decomposition CO-T10b; docs only, on `main`, after the close-out's merge `9ba64d2`, PR #45, tagged `alpha-20261214`). Three names in §29 and §31 take `world/fight.py` and `tests/test_fight_census.py`, with one dated note at §29; the Rev lines keep theirs. Nothing in the pinned `v6.1.0` was read again: the move changed no call into Evennia.
@@ -1865,6 +1866,10 @@ Roadmap cross-ref: backlog item *"Search / disambiguation UX + item identity"*.
 > against Stage 5's code, and measured XYZGrid on a bare game — §14.9–§14.11. Neither contrib is
 > in use yet. XYZGrid is chosen as the base and the wilderness contrib is not taken up now
 > (`docs/PolishedWorld_World_Grid_Design.md`, XG1). Still nothing has run on a server.)*
+>
+> *(Rev 50, 2026-12-17: **XYZGrid is in use** — Stage 6's foundation is merged at `alpha-20261217`, one
+> map of twelve rooms north of the Meadow, and it has run on a server, in the sandbox and on the home
+> machine (§14.13). The wilderness contrib is not in use.)*
 
 The working shape is the two contribs side by side: **XYZGrid for authored, persistent structure**
 (roads, villages, anything a player should be able to return to and find unchanged) and
@@ -2130,6 +2135,62 @@ Read at `v6.1.0` and tried on a bare game, 2026-12-16 (`docs/PolishedWorld_World
 - **The exit has an override too:** `XYZEXIT_PROTOTYPE_OVERRIDE` updates the parent `xyz_exit`
   (`xyzgrid/prototypes.py`). `XYZExit` (`xyzroom.py:521`) defines no hook.
 - **SciPy:** Evennia's `extra` pins `scipy==1.17.0` among thirteen packages (the wheel's `METADATA`).
+
+### 14.13 XYZGrid in the game: what the foundation found
+
+Read at `v6.1.0` while the first map was built, walked and deployed (`docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` XG-T3–XG-T8, 2026-12-16 → 2026-12-17); merged at `alpha-20261217`.
+
+- **A room's own prototype replaces the wildcard.** `xymap.py:521` takes the coordinate's prototype
+  *instead of* `("*", "*")`, so each room names the wildcard as its `prototype_parent`. Flattening
+  merges `attrs` key by key and moves `desc` into them (`spawner.py` `_inherit_attrs`), and searches
+  for a parent named by key (`xyz_room`) without `no_db` (`spawner.py:245`), so a test that flattens a
+  map reads the database.
+- **The grid passes a dict, never a module path.** `XYMap` given a module path raises in 6.1.0
+  (`xymap.py:363`, `.get` on a string); the grid reads `XYMAP_DATA` and passes a dict (`xyzgrid.py:125`,
+  `:172`).
+- **A map added as a dict cannot embed a `prototype_parent`.** The grid's Attribute gives a
+  `_SaverDict` back, and `validate_prototype` takes an embedded parent only when it is a `dict`
+  (`prototypes.py:913`), so it searches for it by key and finds none. A map added from a module is
+  read from the module again at every load (`xyzgrid.py:160`, the `module_path` that
+  `maps_from_module` writes) and is not caught — and a module already added needs no second `add`
+  when it changes.
+- **⚠️ A dict or a list in a map's prototype reaches the room empty.** `value_to_obj`
+  (`prototypes.py:1235`) rebuilds what is not a plain `dict` or `list` from its type, with nothing in
+  it, and the grid's Attribute gives a `_SaverDict` or `_SaverList` back. World Grid Design OQ-XG12.
+- **A Builder saw the dbref twice:** `The Stile[#8(1,0,alpha_north)](#8)`. The contrib puts it in the
+  name (`xyzroom.py:392`) and the room template adds `get_extra_display_name_info` after it
+  (`objects.py:1673`, `:1913`); `GridRoom.get_extra_display_name_info` returns nothing.
+- **`teleport` finds a room through `XYZRoom.objects`** (`commands.py:84`), §14.12's family query: a
+  server that had not imported the game's subclass answered *Found no target XYZRoom* for a room that
+  was there. The project imports `typeclasses.gridrooms` at every start
+  (`server/conf/at_server_startstop.py`).
+- **The path matrix is written under `server/.cache/`** when a map is loaded and its matrix is not
+  there (`settings_default.py:202`, `xymap.py:254`). The project ignores the folder, and its tests point
+  `xymap._CACHE_DIR` at a temporary one.
+- **A spawn leaves an exit the map did not make.** `spawn_links` finds a node's exits by their
+  coordinate tags (`xymap_legend.py:382`, `:391`), which `create_object` does not write, so the seed's
+  two exits at the join stand through every spawn.
+- **Home.** The spawner gives an object whose prototype names no `home` `settings.DEFAULT_HOME`
+  (`spawner.py:968`). A deleted room's `clear_contents` moves what stands in it to its `home`, and an
+  object whose home is that room to `DEFAULT_HOME` (`objects.py:1369`), and tells a character so —
+  which needs its account, so a test deletes the grid before `EvenniaTest` takes the account away.
+- **A spawn never takes a tag away.** It applies a prototype with `exact=False`: a prototype without
+  `tags` is passed over for them, and an attribute no prototype names is left (`implicit_keep`). What a
+  map stops stating stays on the room until the seed's grid pass takes it (World Grid Foundation XGD2).
+- **When the grid is loaded** (World Grid Design OQ-XG9). Not at a reload or a start: `XYZGrid.reload`
+  says *This is done on a server reload* (`xyzgrid.py:138`), and nothing calls it there. The grid is
+  loaded the first time something in the server asks for it, through the `grid` property (`:44`) or
+  `get_xyzgrid` (`:304`) — the first `look` in a grid room (`XYZRoom.return_appearance` fetches the map
+  before it asks whether to draw it, `xyzroom.py:451`, so a minimap that is off does not spare it), the
+  seed, `teleport` or `map`. It runs in the reactor: 53 ms, and 106 ms with a matrix built, for
+  `alpha_north` and a 25 × 25 test map.
+- **⚠️ A spawn from the shell beside a running server leaves the server's memory as it was.** The
+  server shows a changed description as before, and keeps a deleted room for whoever stands in it —
+  they can look and walk out of it — while the database has moved them home. The launcher advises a
+  reload (`launchcmd.py:339`); the project stops the server for a spawn (Alpha Runbook §7, Rev 27).
+- **The launcher's answers:** `init` → *The grid is initalized as the Script 'XYZGrid'(#4)*; `add` →
+  *Loaded and linked 1 map(s).* and *Added (or readded) 1 XYMaps to grid.*; `list` draws each map with
+  its size and node count; `spawn` asks *Do you want to continue? [Y]/N?* (`launchcmd.py:330`).
 
 ---
 
