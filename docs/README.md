@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 173 · 2026-12-17** — one row changed, docs only, in the commit that closes OQ-XG12 (World Grid Design Rev 8), with Evennia Reference Rev 51, Lessons Rev 39 (803), World Grid Foundation Decomposition Rev 13 (a dated note on its status line), roadmap Rev 118 and `docs/system_designs/HANDOFF.md` Rev 42. The Lessons register's row reads *1–803*; the rows of the other six name no Rev and are unchanged; it had read *1–786* since Rev 158, and Rev 171, which came with Lessons 787–802, left it so while saying the row named nothing that changed. No document added; the directory-vs-list loop was run (80/0).
 > **Rev 172 · 2026-12-17** — no row changed, docs only, in the commit that puts the atlas spike off and narrows OQ-XG12 (roadmap Rev 117, World Grid Design Rev 7, BACKLOG Rev 176, `docs/system_designs/HANDOFF.md` Rev 41). No document added; the directory-vs-list loop was run (80/0).
 > **Rev 171 · 2026-12-17** — one row changed, docs only, in the commit that closes Stage 6's foundation (`PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 12, XG-T10b: **DONE**), with Lessons Rev 38 (787–802), roadmap Rev 116 and `docs/system_designs/HANDOFF.md` Rev 40. The foundation decomposition's row names DONE, the merge and the tag; the rows of Lessons, the roadmap and the series handoff name no Rev and are unchanged. No document added; the directory-vs-list loop was run (80/0).
 > **Rev 170 · 2026-12-17** — one row changed, docs only, in the commit that writes XG-T10a's *Shipped* line (`PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11), with World Grid Design Rev 6, Evennia Reference Rev 50, System Map Rev 21, Testing Reference Rev 42, BACKLOG Rev 175 and dated lines in eleven design notes under `docs/system_designs/`. The foundation decomposition's row names XG-T10a shipped; the other rows name no Rev and are unchanged. No document added; the directory-vs-list loop was run (80/0).
@@ -224,7 +225,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Testing reference | reference (`@py` idioms & gotchas) | `docs/PolishedWorld_Testing_Reference.md` |
 | Art style guide | reference (pixel art palette & production rules) | `docs/PolishedWorld_Art_Style_Guide.md` |
 | Tone guide (hard roads, warm hearths — writing and review rules) | reference (tone and writing) | `docs/PolishedWorld_Tone_Guide.md` |
-| Lessons register | reference (numbered working lessons, 1–786) | `docs/PolishedWorld_Lessons.md` |
+| Lessons register | reference (numbered working lessons, 1–803) | `docs/PolishedWorld_Lessons.md` |
 | Consolidated backlog | tactical (deferrals — canonical home) | `docs/BACKLOG.md` |
 | Recipe knowledge decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Knowledge_Decomposition.md` |
 | Hunting decomposition | tactical (feature tasks) | `docs/PolishedWorld_Hunting_Decomposition.md` |
