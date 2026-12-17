@@ -20,6 +20,7 @@ from evennia.contrib.game_systems.crafting.crafting import CraftingCmdSet
 from commands import character_commands
 from commands.admin_commands import CmdAppearance, CmdWeather
 from commands.world_commands import CmdRoomLook, CmdTime
+from commands.grid_commands import GridCmdSet
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdRest
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
@@ -80,6 +81,10 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         #
         # any commands you add below will overload the default ones.
         #
+        # The builders' grid commands (XG-T2; XGD3): the xyzgrid contrib's
+        # `teleport` and `open` keep the defaults' keys and replace them, so
+        # they are added after super(); `map` is new; `goto` is left out.
+        self.add(GridCmdSet)
         self.add(character_commands.CmdStatus())
         self.add(character_commands.CmdStats())
         self.add(character_commands.CmdSkills())

@@ -1,0 +1,61 @@
+# XG-T2 -- the builders' grid commands, without goto (World Grid Foundation
+# Decomposition §6; XGD3).
+# Run: python3 tools/mutate.py tools/mutants/xg_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   XGM6 1 -- the contrib's whole XYZGridCmdSet in place of ours: it holds
+#          the same teleport, open and map, so only the test that looks
+#          for `goto` and `path`. The locks and the plain rooms are as
+#          before.
+#   XGM7 2 -- the grid set added before super(): the default set's
+#          CmdTeleport and CmdOpen, added after, take their keys back.
+#          `map` has no default to lose to, so its test stands; the
+#          defaults hold the same locks and reach the plain rooms, so the
+#          lock and room tests stand too.
+#   XGM8 1 -- CmdGoto added to our set alone: the goto/path test.
+# Run (2026-12-16, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): XGM6 1, XGM7 2, XGM8 1; all killed, as predicted. Baseline 10 OK
+# in 12 s. Red before green: before CharacterCmdSet added the set, the
+# three class tests and both lock tests failed (`teleport` and `open` were
+# the defaults' classes; nothing answered `map`), and the four plain-room
+# tests passed on the defaults.
+
+modules = ["tests.test_grid_commands"]
+
+[[mutant]]
+id = "XGM6"
+file = "commands/default_cmdsets.py"
+old = '''from commands.grid_commands import GridCmdSet
+'''
+new = '''from evennia.contrib.grid.xyzgrid.commands import XYZGridCmdSet as GridCmdSet
+'''
+expect = "test_nobody_has_goto_or_path"
+
+[[mutant]]
+id = "XGM7"
+file = "commands/default_cmdsets.py"
+old = '''        super().at_cmdset_creation()
+        #
+        # any commands you add below will overload the default ones.
+        #
+        # The builders' grid commands (XG-T2; XGD3): the xyzgrid contrib's
+        # `teleport` and `open` keep the defaults' keys and replace them, so
+        # they are added after super(); `map` is new; `goto` is left out.
+        self.add(GridCmdSet)
+'''
+new = '''        self.add(GridCmdSet)
+        super().at_cmdset_creation()
+'''
+expect = ["test_teleport_is_the_contribs", "test_open_is_the_contribs"]
+
+[[mutant]]
+id = "XGM8"
+file = "commands/grid_commands.py"
+old = '''        self.add(xyzcommands.CmdMap())
+'''
+new = '''        self.add(xyzcommands.CmdMap())
+        self.add(xyzcommands.CmdGoto())
+'''
+expect = "test_nobody_has_goto_or_path"

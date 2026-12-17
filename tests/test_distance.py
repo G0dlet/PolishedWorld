@@ -88,7 +88,15 @@ from world.seeding import find_seeded, seed_world
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
 ATTRIBUTE = "start_distance"
-ALLOWED = frozenset({"world/distance.py", "world/seeding.py", "world/seed_data.py"})
+# The reader, the seeder and the seed data (PJ2 (4)); and, since the grid's
+# first map (World Grid Foundation XG-T3), the grid's map data, whose
+# prototypes state a room's own data (`world.maps.ROOM_OWN_DATA`) for
+# `evennia xyzgrid spawn` to write. They never read it; the game still reads
+# a room's start through `distance.start` alone.
+ALLOWED = frozenset({
+    "world/distance.py", "world/seeding.py", "world/seed_data.py",
+    "world/maps/__init__.py", "world/maps/alpha_north.py",
+})
 WARN = "world.distance.logger.log_warn"
 
 DEN = "alpha.room.den"
@@ -259,7 +267,7 @@ def _fixture(source):
 
 
 class TestDistanceCensus(TestCase):
-    """The Attribute is named in three files only (PJ2 (4), PJD5)."""
+    """The Attribute is named in the reader and the world's data only (PJ2 (4), PJD5)."""
 
     def test_only_the_reader_and_the_seed_name_the_attribute(self):
         self.assertEqual(

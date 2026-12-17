@@ -1,0 +1,101 @@
+# XG-T5 -- the seed joins the map to the Meadow (World Grid Foundation
+# Decomposition §8; XG3, XGD7).
+# Run: python3 tools/mutate.py tools/mutants/xg_t5.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   XGM12 1 -- the lookup with the map's Z as a wildcard (reworded at XG-T5's
+#          STOPP 0: `typeclasses.gridrooms` is imported wherever the seed
+#          runs, so a lookup through `XYZRoom.objects` finds the same rooms,
+#          and the mutant as first named would survive). Only the class that
+#          spawns the test map first, which also has a room at (1, 0), can
+#          tell The Stile from Safe Ground.
+#   XGM13 3 -- the unspawned map raising: the three tests here that seed with
+#          no map spawned. Outside these four classes every test that seeds
+#          (TestIdempotency, the arrival, the distance) would fail with it,
+#          which is why the run is held to the grid pass's own classes.
+#   XGM14 1 -- the missing join passed over in silence: the test that
+#          deletes The Stile and expects the seed to raise.
+#          (Its `old` names `exits_todo` and `exits` since XG-T9: XG-T6
+#          renamed the list, and the spec skipped XGM14 until then.)
+#   XGM15 1 -- the exits made as `GridExit`: the typeclass test, once per
+#          exit (two subTests). A second spawn does not delete them, since
+#          `create_object` writes no coordinate tags on the exit and
+#          `spawn_links` finds a node's exits through those tags.
+# Run (2026-12-16, sandbox, this spec, --parallel 2; each mutant's run was
+# run again serially, as the harness does): XGM12 1, XGM13 3, XGM14 1,
+# XGM15 1; all killed, as predicted. Baseline 11 OK in 32 s. Red before
+# green: with the code before XG-T5 and these tests, 4 fail and 7 error,
+# and the hook's test errors with the KeyError a fifth key in the old shape
+# would have raised at the first start.
+
+modules = [
+    "tests.test_seeding.TestTheGridPassJoinsTheMap",
+    "tests.test_seeding.TestTheGridPassFindsTheJoinOnItsOwnMap",
+    "tests.test_seeding.TestTheGridPassWithoutTheMap",
+    "tests.test_seeding.TestTheGridPassWithoutItsJoin",
+]
+
+[[mutant]]
+id = "XGM12"
+file = "world/seeding.py"
+old = '''        return GridRoom.objects.get_xyz(xyz=tuple(xyz))
+    except ObjectDoesNotExist:'''
+new = '''        room = GridRoom.objects.filter_xyz(xyz=(xyz[0], xyz[1], "*")).first()
+        if room is None:
+            raise GridRoom.DoesNotExist()
+        return room
+    except ObjectDoesNotExist:'''
+expect = [
+    "test_the_join_is_the_stile_and_not_the_other_maps_room",
+]
+
+[[mutant]]
+id = "XGM13"
+file = "world/seeding.py"
+old = '''            map_counts["unspawned"] += 1
+'''
+new = '''            raise RuntimeError(f"seed_world: map {zcoord!r} is not spawned")
+'''
+expect = [
+    "test_the_seed_returns_and_counts_one_unspawned_map",
+    "test_the_nine_rooms_are_whole_and_nothing_leads_north",
+    "test_a_seed_after_the_spawn_lays_the_two_exits",
+]
+
+[[mutant]]
+id = "XGM14"
+file = "world/seeding.py"
+old = '''        exits_todo = [
+            (spec, _end(spec["from"]), _end(spec["to"]))
+            for spec in exits
+            if not find_seeded(spec["seed_id"])
+        ]'''
+new = '''        exits_todo = []
+        for spec in exits:
+            if find_seeded(spec["seed_id"]):
+                continue
+            try:
+                exits_todo.append((spec, _end(spec["from"]), _end(spec["to"])))
+            except RuntimeError:
+                continue'''
+expect = [
+    "test_a_spawned_map_without_the_join_raises_before_laying_anything",
+]
+
+[[mutant]]
+id = "XGM15"
+file = "world/seeding.py"
+old = '''            create_object(
+                typeclass=EXIT_TYPECLASS,
+                key=spec["key"],
+                aliases=list(spec["aliases"]),
+                location=source,'''
+new = '''            create_object(
+                typeclass="typeclasses.gridrooms.GridExit",
+                key=spec["key"],
+                aliases=list(spec["aliases"]),
+                location=source,'''
+expect = [
+    "test_both_exits_are_the_projects_exit",
+]

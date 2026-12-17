@@ -32,6 +32,9 @@ server/conf/secret_settings.py
 server/logs/*.log.*
 server/.static/*
 server/.media/*
+# The XYZGrid's path matrices, written at every load of the grid
+# (settings_default.py CACHE_DIR; xymap.py `pathfinder_baked_filename`).
+server/.cache/
 
 # Installer logs
 pip-log.txt

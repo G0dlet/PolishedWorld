@@ -1,0 +1,71 @@
+# XG-T3 -- the first grid map, alpha_north (World Grid Foundation
+# Decomposition §7; XG4-XG6, XGD5).
+# Run: python3 tools/mutate.py tools/mutants/xg_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   XGM9  1 -- a field dropped from the wildcard prototype: every room
+#          inherits its attrs from ROOM, so the one test that reads each
+#          field on every room. Every other test reads the key, the desc,
+#          the winter or the shape, which are unchanged.
+#   XGM10 2 -- a south link drawn at the join. The join is on the bottom
+#          row, so a node below it is a new row 0 and every row moves up
+#          by one. The join test cannot see that: (1,0) is now the new
+#          node, and its only link is north. What sees it is that the
+#          prototypes no longer meet their nodes (the match test), and that
+#          the new top row and the Holloway's new place have no prototype
+#          of their own, so they fall to the wildcard, whose winter is
+#          empty (the winter test). Fields, names and spawns are as before.
+#   XGM11 3 -- a row added that makes the map 26 wide: an unlinked node at
+#          (25,4). The size test; and, the node having no prototype of its
+#          own, the match test and the winter test as in XGM10.
+# Run (2026-12-16, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): XGM9 1, XGM10 2, XGM11 3; all killed, as predicted. Baseline 10 OK
+# in 6 s. Red before green: `world.maps` did not exist, and the module
+# failed to import.
+
+modules = ["tests.test_grid_map"]
+
+[[mutant]]
+id = "XGM9"
+file = "world/maps/alpha_north.py"
+old = '''        _attr("thermal_regime", None),
+'''
+new = ""
+expect = "test_every_room_states_every_field"
+
+[[mutant]]
+id = "XGM10"
+file = "world/maps/alpha_north.py"
+old = '''     |
+ 0   #
+'''
+new = '''     |
+ 0   #
+     |
+     #
+'''
+expect = [
+    "test_every_node_has_its_own_prototype_and_every_prototype_a_node",
+    "test_every_room_has_its_own_winter",
+]
+
+[[mutant]]
+id = "XGM11"
+file = "world/maps/alpha_north.py"
+old = ''' + 0 1 2 3
+
+ 3 #-#-#
+'''
+new = ''' + 0 1 2 3
+
+                                                     #
+
+ 3 #-#-#
+'''
+expect = [
+    "test_at_most_25_by_25",
+    "test_every_node_has_its_own_prototype_and_every_prototype_a_node",
+    "test_every_room_has_its_own_winter",
+]

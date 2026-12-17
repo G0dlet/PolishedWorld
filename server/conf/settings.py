@@ -252,6 +252,29 @@ CLOTHING_TYPE_LIMIT = {
 SEARCH_MULTIMATCH_REGEX = r"(?P<number>[0-9]+)-(?P<name>[^-]*)(?P<args>.*)"
 SEARCH_MULTIMATCH_TEMPLATE = " {number}-{name}{aliases}{info}\n"
 
+# ============================================================
+# XYZGRID (World Grid Design XG7, XG8; Foundation Decomposition XG-T1)
+# ============================================================
+# The grid is built outside the game with `evennia xyzgrid spawn` (XG4), so
+# the contrib's launcher command is added to `evennia` itself. No setting
+# names the maps: each is added once with `evennia xyzgrid add <module>`
+# (the first, `world.maps.alpha_north`, XG-T3), and the grid's script keeps
+# the list in its own Attribute.
+EXTRA_LAUNCHER_COMMANDS["xyzgrid"] = "evennia.contrib.grid.xyzgrid.launchcmd.xyzcommand"
+
+# The two prototypes every map room and map exit is built from: `xyz_room`
+# and `xyz_exit` (evennia/contrib/grid/xyzgrid/prototypes.py).
+PROTOTYPE_MODULES += ["evennia.contrib.grid.xyzgrid.prototypes"]
+
+# Out of the box those prototypes name the contrib's XYZRoom and XYZExit,
+# which sit straight on DefaultRoom and DefaultExit. These make every grid
+# room the project's Room (Extended Room, the panel pushes, the creatures'
+# turn) and every grid exit the project's Exit (at_failed_traverse, XGD9).
+# The prototype module reads both at import (prototypes.py), so they must
+# stand in this file, not be set later. The minimap is off on GridRoom (XG8).
+XYZROOM_PROTOTYPE_OVERRIDE = {"typeclass": "typeclasses.gridrooms.GridRoom"}
+XYZEXIT_PROTOTYPE_OVERRIDE = {"typeclass": "typeclasses.gridrooms.GridExit"}
+
 ######################################################################
 # Settings given in secret_settings.py override those in this file.
 ######################################################################

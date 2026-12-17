@@ -3,3 +3,9 @@
 # Upgrading is a decision: bump this line, re-verify the anchors, run the suite.
 # (BACKLOG "Evennia is not pinned in the repo"; Launch Minimum L1.1.)
 evennia==6.1.0
+
+# The XYZGrid contrib builds its path matrix with SciPy (World Grid
+# Foundation Decomposition XGD4). Pinned by itself, at the version Evennia
+# 6.1.0's own `extra` names, rather than through evennia[extra], which would
+# also put jupyter, boto3 and more on the alpha's box. Bump with Evennia.
+scipy==1.17.0

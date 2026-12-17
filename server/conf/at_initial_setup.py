@@ -58,7 +58,7 @@ def at_initial_setup():
 
     summary = seed_world()
     counts = ", ".join(
-        f"{kind} {result['created']} created / {result['skipped']} skipped"
+        f"{kind} " + " / ".join(f"{count} {state}" for state, count in result.items())
         for kind, result in summary.items()
     )
     logger.log_info(f"Initial setup: seeded the alpha area: {counts}.")

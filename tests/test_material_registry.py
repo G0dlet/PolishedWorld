@@ -63,9 +63,10 @@ HOW THE DATA IS READ (same paths production uses)
   crafting contrib itself resolves `craft <name>` against (keyed on cls.name),
   as world/knowledge.py and commands/crafting_commands.py already do.
 * Item or not (g): the prototype's typeclass resolved to its class and tested
-  with issubclass, so a subclass of ResourceNode or Creature is excluded by
-  what it is, not by how its path is spelled. `enc` is not a reserved
-  prototype key, so it arrives as a homogenized attr and is read with _attr().
+  with issubclass, so a subclass of ResourceNode, Creature, DefaultRoom or
+  DefaultExit is excluded by what it is, not by how its path is spelled.
+  `enc` is not a reserved prototype key, so it arrives as a homogenized attr
+  and is read with _attr().
 
 Each per-entry check runs in a subTest, so one run names every bad entry.
 A guard runs first: an empty prototype or recipe set would make every
@@ -82,6 +83,7 @@ from evennia.contrib.game_systems.crafting.crafting import (
     _load_recipes,
     _RECIPE_CLASSES,
 )
+from evennia.objects.objects import DefaultExit, DefaultRoom
 from evennia.prototypes.prototypes import homogenize_prototype, search_prototype
 from evennia.utils.test_resources import EvenniaTestCase
 from evennia.utils.utils import class_from_module
@@ -123,7 +125,9 @@ LEDGER_HEADER = re.compile(r"^(TOOLS )?(EXISTS|DATA|BLOCKED|DECISION) \((\d+)\) 
 LEDGER_ENTRY = re.compile(r"^  ([a-z_]+)(?: -> ([a-z_]+))?(?:   \[blocked_on: .+\])?$")
 
 # Typeclasses whose objects cannot be picked up, so they carry no `enc` (AD8).
-NOT_CARRIED = (ResourceNode, Creature)
+# A room and an exit since the grid's prototypes, `xyz_room` and `xyz_exit`,
+# joined the module prototypes (World Grid Foundation XG-T1, found at XG-T9).
+NOT_CARRIED = (ResourceNode, Creature, DefaultRoom, DefaultExit)
 
 
 def _prototypes():
@@ -315,7 +319,7 @@ class TestMaterialRegistry(EvenniaTestCase):
 
     def test_g_nodes_and_creatures_carry_no_enc(self):
         excluded = [p for p in self.prototypes if not _is_item(p)]
-        # Receipt that both kinds are in the excluded set, by class.
+        # Receipt that each kind is in the excluded set, by class.
         classes = {class_from_module(p["typeclass"]) for p in excluded}
         for kind in NOT_CARRIED:
             with self.subTest(kind=kind.__name__):

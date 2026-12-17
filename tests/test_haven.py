@@ -76,9 +76,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
 ATTRIBUTE = "is_haven"
 
-# The three files that may name the Attribute (HV2, HV3): the reader, the
-# seeder that writes it, and the seed data that says where.
-ALLOWED = frozenset({"world/haven.py", "world/seeding.py", "world/seed_data.py"})
+# The files that may name the Attribute (HV2, HV3): the reader, the seeder
+# that writes it, and the seed data that says where. And, since the grid's
+# first map (World Grid Foundation XG-T3), the grid's map data: a map's
+# prototypes state a room's own data (`world.maps.ROOM_OWN_DATA`), and
+# `evennia xyzgrid spawn` writes it. They name the field as data and never
+# read it; the game still reads it through `is_haven` alone.
+ALLOWED = frozenset({
+    "world/haven.py", "world/seeding.py", "world/seed_data.py",
+    "world/maps/__init__.py", "world/maps/alpha_north.py",
+})
 
 
 class TestIsHaven(EvenniaTest):
@@ -138,7 +145,7 @@ def _fixture(source):
 
 
 class TestHavenCensus(TestCase):
-    """The flag is named in three files only (HV2)."""
+    """The flag is named in the reader and the world's data only (HV2)."""
 
     def test_only_the_reader_and_the_seed_name_the_flag(self):
         self.assertEqual(

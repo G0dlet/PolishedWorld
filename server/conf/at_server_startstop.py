@@ -16,6 +16,8 @@ at_server_cold_start()
 at_server_cold_stop()
 
 """
+import importlib
+
 from evennia import TICKER_HANDLER
 from world.survival_ticker import deplete_all_survival_traits
 from world.garment_wear import wear_all_garments
@@ -33,6 +35,16 @@ SURVIVAL_TICK_INTERVAL = 600
 # shipped in every merge from 2026-07-02 until 2026-11-07. Pinned by
 # tests/test_server_startstop.py.
 WEAR_TICK_INTERVAL = 10800
+
+# The grid's room and exit classes (World Grid Foundation XG-T4). Imported at
+# every start, because the contrib's builder commands look a room up through
+# `XYZRoom.objects` (xyzgrid/commands.py `CmdXYZTeleport.parse`), a family
+# query that sees only the subclasses this process has imported
+# (evennia/typeclasses/managers.py `_get_subclasses`). After a reload nothing
+# had imported this module until a grid room was loaded, so
+# `teleport (1,0,alpha_north)` found no room that was there. Pinned by
+# tests/test_server_startstop.py.
+GRID_TYPECLASSES = "typeclasses.gridrooms"
 
 def at_server_init():
     """
@@ -71,6 +83,10 @@ def at_server_start():
         persistent=True,
         window=WEAR_TICK_INTERVAL,
     )
+
+    # The grid's classes, before any command can look a grid room up (see
+    # GRID_TYPECLASSES). Imported at the call, for the reason given below.
+    importlib.import_module(GRID_TYPECLASSES)
 
     # DR3's fifth event (Dangerous Rooms DR-T15): the creatures with a temper
     # look about, and those away from home set their walk again (OQ-DR9).
