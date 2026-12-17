@@ -16,6 +16,8 @@
 #          which is why the run is held to the grid pass's own classes.
 #   XGM14 1 -- the missing join passed over in silence: the test that
 #          deletes The Stile and expects the seed to raise.
+#          (Its `old` names `exits_todo` and `exits` since XG-T9: XG-T6
+#          renamed the list, and the spec skipped XGM14 until then.)
 #   XGM15 1 -- the exits made as `GridExit`: the typeclass test, once per
 #          exit (two subTests). A second spawn does not delete them, since
 #          `create_object` writes no coordinate tags on the exit and
@@ -64,17 +66,17 @@ expect = [
 [[mutant]]
 id = "XGM14"
 file = "world/seeding.py"
-old = '''        todo = [
+old = '''        exits_todo = [
             (spec, _end(spec["from"]), _end(spec["to"]))
-            for spec in specs
+            for spec in exits
             if not find_seeded(spec["seed_id"])
         ]'''
-new = '''        todo = []
-        for spec in specs:
+new = '''        exits_todo = []
+        for spec in exits:
             if find_seeded(spec["seed_id"]):
                 continue
             try:
-                todo.append((spec, _end(spec["from"]), _end(spec["to"])))
+                exits_todo.append((spec, _end(spec["from"]), _end(spec["to"])))
             except RuntimeError:
                 continue'''
 expect = [
