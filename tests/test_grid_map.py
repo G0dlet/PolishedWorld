@@ -42,6 +42,14 @@ WHAT EACH CLASS PRESSURES
   room has a winter of its own, no room spawns creatures, and no name holds
   `(`, `)` and `,` together (lesson candidate 6: the contrib's `teleport`
   reads such a name as a coordinate).
+- TestEveryMapsCreatures -- OQ-XG12: on every map in
+  `world.seed_data.GRID_MAPS`, and on `tests.grid_creature_map`, whose Warren
+  spawns, a room carries the `creature_spawn` flag exactly when it states
+  creatures, and states them in the form the creatures' spawner reads: a
+  plain `dict` of a creature prototype's key and a count above nought
+  (`typeclasses/scripts.py` `CreatureSpawnScript.at_repeat`). Mutants XGM24
+  (`alpha_north` states creatures without the flag) and XGM25 (the Warren's
+  count written as a string).
 
 HOW TO RUN
 ----------
@@ -51,7 +59,10 @@ from django.test import SimpleTestCase
 from evennia.contrib.grid.xyzgrid.xymap import XYMap
 from evennia.utils.utils import variable_from_module
 
+from evennia.prototypes.prototypes import search_prototype
+
 from world.maps import ROOM_OWN_DATA
+from world.seed_data import GRID_MAPS
 
 MAP_MODULE = "world.maps.alpha_north"
 ZCOORD = "alpha_north"
@@ -60,12 +71,17 @@ MAX_SIDE = 25
 # The `room_flag` tag the creatures' spawner reads (world/seeding.py
 # SPAWN_TAG). Name a coordinate here to let one room carry it.
 SPAWN_ROOMS = ()
+SPAWN_TAG = ("creature_spawn", "room_flag")
+
+# The maps the shape of `spawn_creatures` is read on: the game's, and the
+# tests' map whose Warren spawns, so the reading is never vacuous.
+CREATURE_MAPS = {**GRID_MAPS, "test_grid_creatures": "tests.grid_creature_map"}
 
 
-def parsed_map():
+def parsed_map(module=MAP_MODULE, zcoord=ZCOORD):
     """The map as the grid reads it from the module, parsed."""
-    mapdata = variable_from_module(MAP_MODULE, "XYMAP_DATA")
-    xymap = XYMap(dict(mapdata), Z=ZCOORD)
+    mapdata = variable_from_module(module, "XYMAP_DATA")
+    xymap = XYMap(dict(mapdata), Z=zcoord)
     xymap.parse()
     return xymap
 
@@ -159,3 +175,26 @@ class TestRoomText(GridMapTestCase):
             with self.subTest(coord=coord):
                 key = node.prototype.get("key", "")
                 self.assertFalse(all(char in key for char in "(),"), key)
+
+
+class TestEveryMapsCreatures(SimpleTestCase):
+    databases = {"default"}
+
+    def test_a_room_flagged_for_creatures_states_them_as_the_spawner_reads(self):
+        spawning = 0
+        for zcoord, module in CREATURE_MAPS.items():
+            for node in parsed_map(module, zcoord).node_index_map.values():
+                prototype = node.prototype
+                tags = {tuple(tag[:2]) for tag in prototype.get("tags", ())}
+                creatures = attr_value(prototype, "spawn_creatures")
+                with self.subTest(map=zcoord, coord=(node.X, node.Y)):
+                    self.assertEqual(SPAWN_TAG in tags, bool(creatures))
+                    if not creatures:
+                        continue
+                    spawning += 1
+                    self.assertIs(type(creatures), dict)
+                    for key, count in creatures.items():
+                        self.assertEqual(len(search_prototype(key=key, no_db=True)), 1, key)
+                        self.assertIs(type(count), int)
+                        self.assertGreater(count, 0)
+        self.assertTrue(spawning)   # vacuity guard: the Warren

@@ -1,0 +1,53 @@
+# OQ-XG12 -- a dict and a list in a grid map's prototype (World Grid Design
+# §5). The behaviour held is Evennia's, so the mutants change the maps the
+# tests read, not the game's code.
+# Run: python3 tools/mutate.py tools/mutants/oq_xg12.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   XGM24 2 -- Old Field states creatures without the `creature_spawn` flag.
+#          alpha_north's own test (no room spawns creatures, XG-T3), and the
+#          form test on every map (the flag and the creatures go together).
+#          The Warren's tests read another map and are unchanged.
+#   XGM25 3 -- the Warren's count written as a string. The form test (a
+#          count is an int); the dict test, which reads the value whole; and
+#          the fill, since the spawner passes over a count that is not an
+#          int. The second spawn writes a value of its own, and the dict
+#          map's values are empty either way.
+# Outside the spec, by hand: Evennia's `reload` made to parse the stored
+# value for a module map too (`if False and "module_path" in ...`, then
+# restored and compared): the four tests of TestAModuleMapKeepsItsValues
+# failed, the dict map's passed.
+# Run (2026-12-17, sandbox, this spec, --parallel 2; each mutant's run
+# went serial, as the harness does): XGM24 2, XGM25 3; both killed, as
+# predicted. Baseline 16 OK in 12 s.
+
+modules = ["tests.test_grid_map", "tests.test_grid_creatures"]
+
+[[mutant]]
+id = "XGM24"
+file = "world/maps/alpha_north.py"
+old = '''            _attr(
+                "desc_winter",
+                "Frost picks out'''
+new = '''            _attr("spawn_creatures", {"rabbit": 2}),
+            _attr(
+                "desc_winter",
+                "Frost picks out'''
+expect = [
+    "test_no_room_spawns_creatures_unless_named_here",
+    "test_a_room_flagged_for_creatures_states_them_as_the_spawner_reads",
+]
+
+[[mutant]]
+id = "XGM25"
+file = "tests/grid_creature_map.py"
+old = '''CREATURES = {"rabbit": 2}
+'''
+new = '''CREATURES = {"rabbit": "2"}
+'''
+expect = [
+    "test_a_room_flagged_for_creatures_states_them_as_the_spawner_reads",
+    "test_the_dict_reaches_the_room_whole",
+    "test_the_creatures_spawner_fills_the_room",
+]

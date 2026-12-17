@@ -31,12 +31,17 @@ Two readers hold this one list, so it stands here and nowhere else:
   writes the default over it -- so the pass matters for a map that does
   not, as the test maps in `tests/test_seeding.py` do not.
 
-A dict or a list in a prototype reaches the room empty: the grid keeps its
-maps in an Attribute, so the value comes back a `_SaverDict` or
-`_SaverList`, and the spawner's `value_to_obj` (`prototypes.py`) rebuilds
-either without its contents (XG-T7's sandbox reading, Evennia 6.1.0). No
-map may state `spawn_creatures` with creatures in it until OQ-XG12 is
-settled.
+A dict or a list in a prototype reaches the room whole, because a map here
+is added from its module (`evennia xyzgrid add`) and the grid reads the
+module again at every load (`xyzgrid.py` `reload`): the spawner gets the
+module's own dict. A map added as a dict is parsed from the grid's
+Attribute, a `_SaverDict`, and the spawner's `value_to_obj`
+(`prototypes.py`) rebuilds its dicts and lists empty (Evennia 6.1.0). So a
+map is only ever added from its module, and a room that spawns states
+`spawn_creatures` as a plain dict, `{creature prototype key: count}`, with
+the `creature_spawn` flag in `room_flag` beside it (OQ-XG12, settled:
+`tests/test_grid_creatures.py` holds the deploy path, `tests/test_grid_map.py`
+the form on every map).
 
 `ROOM_OWN_TAGS` and `ROOM_OWN_TAG_CATEGORIES` are the same for tags: the
 `creature_spawn` flag in `room_flag` by name, and every tag in
