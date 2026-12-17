@@ -1,5 +1,6 @@
 # PolishedWorld — Alpha Runbook
 
+> **Rev 29 · 2026-12-17** — **L6.1 is run** (Launch Minimum Rev 5): `alpha-20261217` runs on `polishedworld.online` from a fresh database, under `systemd`, behind Caddy, from the home machine with Adam at the keyboard. A new **§11 *The box*** holds what was built and read off the screen — locks (A)–(E), decided 2026-11-06/09 and in the repo for the first time, as built; the host key; the Caddyfile; the unit; the updates; the receipts. **Changed, and saying so:** the swap is Vultr's own 2.3 GB `/swapfile`, kept, not the 1 GB lock (A) named (Adam, 2026-12-17, as recommended); Vultr's `linuxuser` is deleted, not locked; Caddy comes from Caddy's own apt repository, not Ubuntu's 2.6.2. **§7:** the head line is run; *The webclient behind TLS* is run, with the value that worked (`wss://polishedworld.online/ws`, Caddy's `handle_path /ws*`); *A grid map* gains two notes — the seed's summary is `Initial setup: seeded`, and the superuser's first login is character creation — and on the box its `evennia stop` and `evennia start` are `systemctl`'s; the deploy sequence says the same. **§10** gains one line: no `evennia start`, `stop` or `reboot` on the box. Nothing in §1–§6 or §8–§9 changes; L6.2 and L6.3 are not run.
 > **Rev 28 · 2026-12-17** — §7 names the tag L6.1 deploys: **`alpha-20261217`** on `3f3fb7c` (PR #47, the World Grid Foundation's merge; annotated), in place of `alpha-20261216`, which predates the grid and is not deployed (World Grid Foundation Decomposition XG-T9, Adam). The foundation changes what a player meets — a map of twelve rooms north of the Meadow, through The Stile, with a birch and a stone outcrop in it — and deployed onto a running alpha it would need the server stopped for a first spawn (*A grid map*, Rev 27). The tag line says L6.1's database is made by that paragraph's order for a fresh database, and *A grid map* names the tag. No entry is added for a database made before the tag: *A grid map*'s order for a running database is that entry. It still goes out before the first player makes a character (OQ-BD4).
 > **Rev 27 · 2026-12-17** — §7 gains *A grid map: the server is stopped while it is spawned* and *When the grid is read* (World Grid Foundation Decomposition XG-T8; World Grid Design XG4, OQ-XG9), for the tag that merges the World Grid Foundation and every tag after it that changes a map; the tag L6.1 deploys is unchanged, `alpha-20261216`, which carries no grid. **Choice at XG-T8's STOPP 0** (Adam, 2026-12-17, as recommended): the server is stopped while a map is spawned and started after it, on a fresh database and on a running one. *Rejected:* a spawn beside the running server and a reload after it — in the sandbox the server went on showing a deleted room to the character who stood in it, while the database had moved them home. Both orders were run as written in the sandbox on `feature/world-grid-foundation` at `74cf70d` before this commit. The paragraph also says what the fifth key of `seed_world()`'s summary, `maps`, reads in this section's seed lines.
 > **Rev 26 · 2026-12-16** — §7 names the tag L6.1 deploys: **`alpha-20261216`** on `beedb3a` (PR #46, the hunt's reconciliation merge; annotated), in place of `alpha-20261214`, which predates the reconciliation and is not deployed (Hunt Reconciliation Decomposition HR-T4, OQ-HR5, Adam). The reconciliation changes what a player meets — a quarry that lies senseless is taken with no roll, one that bolts walks through the exit so the location panels follow it, the help of `hunt` and `shoot` says what each rolls against, and `hunt` has no alias `stalk` — and deployed onto a running alpha it would need no line on the players' database: it adds no Attribute, no persistent task and no stored path; the walk home a bolting quarry begins is kept where the old flight already kept it, and the alias lives in the command's code. So §7 gains no entry for a database made before the tag. It still goes out before the first player makes a character (OQ-BD4).
@@ -446,7 +447,7 @@ python -c "import sqlite3,os; s=sqlite3.connect('server/evennia.db3'); d=sqlite3
 
 ## 7. Deploy
 
-**Not yet run — L6.1.** The tag L6.1 deploys is **`alpha-20261217`** (on `3f3fb7c`, the World Grid Foundation's merge, PR #47; tree `c32b8d4`; annotated), **and it goes out before the first player makes a character** (OQ-BD4, OQ-WN7). Its database is made by *A grid map*'s order for a fresh database, below: the first start, a stop, the map added and spawned, a start and the seed. *(Rev 28)* `alpha-20261216` (on `beedb3a`, the hunt's reconciliation merge, PR #46; tree `cc00f5f`) predates the World Grid Foundation and is not deployed: its world ends north of the Meadow, and deployed later the grid would need a stop, an `add` and a first spawn on the players' database (*A grid map*, the order for a running database). *(Rev 26)* `alpha-20261214` (on `9ba64d2`, the close-out merge, PR #45; tree `987e484`) predates the hunt's reconciliation and is not deployed: its `hunt` rolls against a rabbit that lies senseless and can let it bolt, a quarry's flight from it leaves both location panels as they were, its help does not say what `hunt` and `shoot` roll against, and `stalk` still fells an animal; deployed later the reconciliation would need nothing on the players' database, since it stores nothing. *(Rev 25)* `alpha-20261213` (on `bf8c278`, the character panel merge, PR #44; tree `f1e48da`) predates Stage 5's close-out and is not deployed: its wolf meets a body that died and comes back for its corpse with no warning (DR14); deployed later the close-out would need nothing on the players' database, since it stores nothing. *(Rev 24)* `alpha-20261212` (on `909de70`, the projectiles merge, PR #43; tree `ac07d30`) predates the character panel slice and is not deployed: its panel shows no hit location, so a player would read where they are hurt in `status` alone; deployed later the slice would need nothing on the players' database, since it stores nothing. *(Rev 23)* `alpha-20261208` (on `aad164a`, the dangerous rooms merge, PR #42; tree `938d171`) predates the projectiles slice and is not deployed: its players could not shoot, and deployed later the slice would need two lines on the players' database. *(Rev 21)* `alpha-20261204-2` (on `8a00fdd`, the coin merge, PR #41; tree `a677070`) predates the dangerous rooms slice and is not deployed: its creatures would count Limbo as home and its world would end at Edge of the Woods, and deployed later the slice would need four steps on the players' database. *(Rev 20)* `alpha-20261204` (on `bdf70be`, the close combat merge, PR #40; tree `f455409`) predates the coin slice and is not deployed: its players would keep their coin through a death, as its `help death` says, and deployed later the slice would change that rule under them. *(Rev 19)* `alpha-20261129` (on `d70b3b9`, the healing merge, PR #39; tree `323458c`) predates the close combat slice and is not deployed: its players could not fight, and deployed later the slice would need three lines on the players' database. *(Rev 18)* `alpha-20261127` (on `0f25d51`, the haven merge, PR #38; tree `42f18b5`) predates the healing slice and is not deployed: its players would have no First Aid and wounds that heal at the old pace, and deployed later the slice would need up to four lines on the players' database. *(Rev 17)* `alpha-20261126` (on `02238ac`, the creatures merge, PR #37; tree `4497632`) predates the haven slice and is not deployed: its Old Temple is no haven, and deployed later the slice would need two lines on the players' database. *(Rev 16)* `alpha-20261125` (on `e6c9e2b`, the gear merge, PR #36; tree `dde8040`) predates the creature slice and is not deployed: its creatures would have no CON, and deployed later the slice would need them deleted on the players' database. *(Rev 15)* `alpha-20261124-2` (on `3dc009d`, the Hero Points merge, PR #35; tree `da67ec5`) predates the gear slice and is not deployed: GR changes what a player meets, and deployed later it would need two migrations on the players' database. *(Rev 14)* `alpha-20261124` (on `c3df740`, the wounds merge, PR #34; tree `780bfd1`) predates the Hero Point slice and is not deployed: HE changes nothing a player meets before ML (HE2, HE8), so one deploy carries both. *(Rev 13)* `alpha-20261122` (on `22fb018`, the body merge, PR #33; tree `e030305`) predates the wound slice and is not deployed: its players would starve by CON alone and meet new rules mid-alpha. *(Rev 12)* `alpha-20261116` (on `c4ac47a`, the Names merge, PR #31; tree `111f074`) predates the body slice and is not deployed. *(Rev 11)* `alpha-20261114-2` (on `185a47a`, the arrival merge, PR #30; tree `b21cfaf`) predates Names and is not deployed. *(Rev 10)* `alpha-20261114` (on `98fa60e`, the survival loop merge, PR #29; tree `2271ab3`) predates the arrival slice and is not deployed; a day's second tag carries `-2`, because a pushed tag is never moved. *(Rev 9)* `alpha-20261112` (on `ea41a0f`, the webclient visual pass merge, PR #28) predates the survival loop and is not deployed. *(Rev 8)* `alpha-20261111` (on `399e306`, the webclient merge, PR #27) predates the visual pass and is not deployed. *(Rev 7)* `alpha-20261107` (on `d19cfd4`, PR #26) predates the webclient and is not deployed. *(Rev 6)* `alpha-20261105` (on `fbbe222`) and `alpha-20261104` (on `df0dc4e`) are not deployed either: both tick garment wear every 30 s instead of every 10800 s. After the first start, `@py from evennia import TICKER_HANDLER; self.msg(str(sorted(k[3:5] for k in TICKER_HANDLER.all_display())))` prints `[(600, 'survival'), (10800, 'garment_wear')]` — the deploy's receipt that the right intervals run. Later deploys use a later `alpha-YYYYMMDD` on `main`. The sequence, in the game directory as the `evennia` user:
+**Run — L6.1, 2026-12-17** *(Rev 29: it read *Not yet run — L6.1*; what was built and its receipts are §11)*. The tag L6.1 deploys is **`alpha-20261217`** (on `3f3fb7c`, the World Grid Foundation's merge, PR #47; tree `c32b8d4`; annotated), **and it goes out before the first player makes a character** (OQ-BD4, OQ-WN7). Its database is made by *A grid map*'s order for a fresh database, below: the first start, a stop, the map added and spawned, a start and the seed. *(Rev 28)* `alpha-20261216` (on `beedb3a`, the hunt's reconciliation merge, PR #46; tree `cc00f5f`) predates the World Grid Foundation and is not deployed: its world ends north of the Meadow, and deployed later the grid would need a stop, an `add` and a first spawn on the players' database (*A grid map*, the order for a running database). *(Rev 26)* `alpha-20261214` (on `9ba64d2`, the close-out merge, PR #45; tree `987e484`) predates the hunt's reconciliation and is not deployed: its `hunt` rolls against a rabbit that lies senseless and can let it bolt, a quarry's flight from it leaves both location panels as they were, its help does not say what `hunt` and `shoot` roll against, and `stalk` still fells an animal; deployed later the reconciliation would need nothing on the players' database, since it stores nothing. *(Rev 25)* `alpha-20261213` (on `bf8c278`, the character panel merge, PR #44; tree `f1e48da`) predates Stage 5's close-out and is not deployed: its wolf meets a body that died and comes back for its corpse with no warning (DR14); deployed later the close-out would need nothing on the players' database, since it stores nothing. *(Rev 24)* `alpha-20261212` (on `909de70`, the projectiles merge, PR #43; tree `ac07d30`) predates the character panel slice and is not deployed: its panel shows no hit location, so a player would read where they are hurt in `status` alone; deployed later the slice would need nothing on the players' database, since it stores nothing. *(Rev 23)* `alpha-20261208` (on `aad164a`, the dangerous rooms merge, PR #42; tree `938d171`) predates the projectiles slice and is not deployed: its players could not shoot, and deployed later the slice would need two lines on the players' database. *(Rev 21)* `alpha-20261204-2` (on `8a00fdd`, the coin merge, PR #41; tree `a677070`) predates the dangerous rooms slice and is not deployed: its creatures would count Limbo as home and its world would end at Edge of the Woods, and deployed later the slice would need four steps on the players' database. *(Rev 20)* `alpha-20261204` (on `bdf70be`, the close combat merge, PR #40; tree `f455409`) predates the coin slice and is not deployed: its players would keep their coin through a death, as its `help death` says, and deployed later the slice would change that rule under them. *(Rev 19)* `alpha-20261129` (on `d70b3b9`, the healing merge, PR #39; tree `323458c`) predates the close combat slice and is not deployed: its players could not fight, and deployed later the slice would need three lines on the players' database. *(Rev 18)* `alpha-20261127` (on `0f25d51`, the haven merge, PR #38; tree `42f18b5`) predates the healing slice and is not deployed: its players would have no First Aid and wounds that heal at the old pace, and deployed later the slice would need up to four lines on the players' database. *(Rev 17)* `alpha-20261126` (on `02238ac`, the creatures merge, PR #37; tree `4497632`) predates the haven slice and is not deployed: its Old Temple is no haven, and deployed later the slice would need two lines on the players' database. *(Rev 16)* `alpha-20261125` (on `e6c9e2b`, the gear merge, PR #36; tree `dde8040`) predates the creature slice and is not deployed: its creatures would have no CON, and deployed later the slice would need them deleted on the players' database. *(Rev 15)* `alpha-20261124-2` (on `3dc009d`, the Hero Points merge, PR #35; tree `da67ec5`) predates the gear slice and is not deployed: GR changes what a player meets, and deployed later it would need two migrations on the players' database. *(Rev 14)* `alpha-20261124` (on `c3df740`, the wounds merge, PR #34; tree `780bfd1`) predates the Hero Point slice and is not deployed: HE changes nothing a player meets before ML (HE2, HE8), so one deploy carries both. *(Rev 13)* `alpha-20261122` (on `22fb018`, the body merge, PR #33; tree `e030305`) predates the wound slice and is not deployed: its players would starve by CON alone and meet new rules mid-alpha. *(Rev 12)* `alpha-20261116` (on `c4ac47a`, the Names merge, PR #31; tree `111f074`) predates the body slice and is not deployed. *(Rev 11)* `alpha-20261114-2` (on `185a47a`, the arrival merge, PR #30; tree `b21cfaf`) predates Names and is not deployed. *(Rev 10)* `alpha-20261114` (on `98fa60e`, the survival loop merge, PR #29; tree `2271ab3`) predates the arrival slice and is not deployed; a day's second tag carries `-2`, because a pushed tag is never moved. *(Rev 9)* `alpha-20261112` (on `ea41a0f`, the webclient visual pass merge, PR #28) predates the survival loop and is not deployed. *(Rev 8)* `alpha-20261111` (on `399e306`, the webclient merge, PR #27) predates the visual pass and is not deployed. *(Rev 7)* `alpha-20261107` (on `d19cfd4`, PR #26) predates the webclient and is not deployed. *(Rev 6)* `alpha-20261105` (on `fbbe222`) and `alpha-20261104` (on `df0dc4e`) are not deployed either: both tick garment wear every 30 s instead of every 10800 s. After the first start, `@py from evennia import TICKER_HANDLER; self.msg(str(sorted(k[3:5] for k in TICKER_HANDLER.all_display())))` prints `[(600, 'survival'), (10800, 'garment_wear')]` — the deploy's receipt that the right intervals run. Later deploys use a later `alpha-YYYYMMDD` on `main`. The sequence, in the game directory as the `evennia` user:
 
 ```
 git fetch --prune
@@ -457,15 +458,15 @@ evennia migrate
 evennia reload
 ```
 
-Backup (§6) before every deploy. A change to the connection screen and to file-help entries takes effect on `evennia reload` (seen in L4.2). **A change that arrives through the login hook reaches a connected player only at their next login**: `evennia reload` does not run `at_post_login` (seen for the report commands, 2026-11-05). After such a deploy, say so: `wall Log out and in once to get the new commands.` Which changes need `evennia reboot` (portal-side: ports, protocols) is verified in L6.1.
+Backup (§6) before every deploy. A change to the connection screen and to file-help entries takes effect on `evennia reload` (seen in L4.2). **A change that arrives through the login hook reaches a connected player only at their next login**: `evennia reload` does not run `at_post_login` (seen for the report commands, 2026-11-05). After such a deploy, say so: `wall Log out and in once to get the new commands.` Which changes need `evennia reboot` (portal-side: ports, protocols) is verified in L6.1. *(Rev 29: on the box Evennia runs under `systemd` (§11), so the sequence's `evennia reload` stands — it restarts the Server and leaves the Portal, which the unit watches — but `evennia reboot`, `evennia stop` and `evennia start` are never typed there: a Portal started by hand runs outside the unit. A change the Portal must read is `sudo systemctl restart evennia`, as `adam`. Which changes need it was not tried in L6.1: every setting was in place before the first start.)*
 
-**The webclient behind TLS** *(Rev 7; not yet run — L6.1)*. The page builds its websocket address as `ws://<host>:4002` unless `WEBSOCKET_CLIENT_URL` is set (Evennia Ref §19.1). Served over https, a `ws://` address is mixed content and the browser refuses it: the website loads and the client never connects. Before the first visit over https, add one line to `server/conf/secret_settings.py` (git-ignored, imported last by `settings.py`), in Evennia's form `"ws[s]://hostname[:port]"` (`settings_default.py:118–123`), with the host, and the port if any, at which the TLS proxy forwards to the websocket port 4002:
+**The webclient behind TLS** *(Rev 7; run in L6.1, Rev 29 — see the end of this paragraph)*. The page builds its websocket address as `ws://<host>:4002` unless `WEBSOCKET_CLIENT_URL` is set (Evennia Ref §19.1). Served over https, a `ws://` address is mixed content and the browser refuses it: the website loads and the client never connects. Before the first visit over https, add one line to `server/conf/secret_settings.py` (git-ignored, imported last by `settings.py`), in Evennia's form `"ws[s]://hostname[:port]"` (`settings_default.py:118–123`), with the host, and the port if any, at which the TLS proxy forwards to the websocket port 4002:
 
 ```
 WEBSOCKET_CLIENT_URL = "wss://<host>"
 ```
 
-The value is chosen with the proxy in L6. Then `evennia reboot` from the shell, which stops and starts Portal and Server, so both read the setting. Receipt: in the browser, DevTools → *Network → WS* shows the socket at that address with status 101, and `look` answers in the text area.
+The value is chosen with the proxy in L6. Then `evennia reboot` from the shell, which stops and starts Portal and Server, so both read the setting. Receipt: in the browser, DevTools → *Network → WS* shows the socket at that address with status 101, and `look` answers in the text area. *(Rev 29, run in L6.1 on 2026-12-17: the line is `WEBSOCKET_CLIENT_URL = "wss://polishedworld.online/ws"`, and Caddy sends every path that begins `/ws` to `127.0.0.1:4002` with `handle_path /ws*`, which strips `/ws`, so Evennia gets `/?…` as from a direct socket (§11's Caddyfile). The webclient uses the value as it is and appends only `?…` (`base.html:74`, `evennia.js:231` at `v6.1.0`), so a path is kept. The line was in `secret_settings.py` before the first start, so no reboot was needed. Firefox's DevTools showed `wss://polishedworld.online/ws?…` with **101 Switching Protocols**; a phone on 4G reached the login prompt; in the game `self.sessions.all()` answered `('websocket', '217.209.118.97')`, the client's own address through `UPSTREAM_IPS`' default.)*
 
 **Respawn without a setting** *(Rev 10)*. Since `alpha-20261114-2`, `DEFAULT_RESPAWN_DBREF` in `secret_settings.py` is an override, not a requirement: `_get_respawn_location()` reads the character's own override, then the setting, then `home`, and a made character's `home` is the Old Temple (Arrival AV3). An instance without the line respawns its dead in the temple; an instance with it set to another room still obeys it. Receipt after a first character is made: `@py from evennia import search_object; c = search_object("<name>")[0]; self.msg(f"{c.location} {c.home} {c._get_respawn_location()}")` → the temple three times.
 
@@ -498,7 +499,7 @@ evennia start
 @py self.msg(str(__import__("typeclasses.gridrooms", fromlist=["x"]).GridRoom.objects.filter_xyz(xyz=("*", "*", "alpha_north")).count()))
 ```
 
-The first answers `'exits': {'created': 2, 'skipped': 17}, 'nodes': {'created': 2, 'skipped': 9}` and `'maps': {'joined': 1, 'unspawned': 0, 'cleared': 0, 'stranded': 0}`, the second `'created': 0` throughout and `'joined': 1`, the count `12`; from the Meadow `north` leads to The Stile, and its `south` leads back.
+The first answers `'exits': {'created': 2, 'skipped': 17}, 'nodes': {'created': 2, 'skipped': 9}` and `'maps': {'joined': 1, 'unspawned': 0, 'cleared': 0, 'stranded': 0}`, the second `'created': 0` throughout and `'joined': 1`, the count `12`; from the Meadow `north` leads to The Stile, and its `south` leads back. *(Rev 29, run so in L6.1 on 2026-12-17, before the unit existed, and every answer above came as written — `'XYZGrid'(#4)`, `4x4, 12 nodes`, twelve rooms spawned, exits `2 created / 17 skipped` and nodes `2 / 9`, then `created 0` and `joined 1`, the count `12`, The Stile at `#60(1,0,alpha_north)` — and the ticker receipt above `[(600, 'survival'), (10800, 'garment_wear')]`. Two things the paragraph does not say: the summary line is found with `grep 'Initial setup: seeded' server/logs/server.log`, since it is written by `server/conf/at_initial_setup.py` and does not hold the words `seed_world` (it read `rooms 9 created / 0 skipped, exits 17 created / 0 skipped, nodes 9 created / 0 skipped, scrolls 20 created / 0 skipped, maps 0 joined / 1 unspawned / 0 cleared / 0 stranded.`); and the superuser's first login opens character creation, which has no way out but its end (`world/chargen.py`, `auto_quit=False`), so the seed lines are typed after it — `G0dlet` was made a generalist and stood in the Old Temple.)*
 
 On a **running database**, a tag that changes a map — `git diff --stat <the deployed tag> alpha-YYYYMMDD -- world/maps/` names a file — is deployed with the server stopped, by these lines in place of the sequence above. The first tag with the grid, on a database made before it, is such a tag, and its map is new, so it is added:
 
@@ -515,6 +516,8 @@ evennia xyzgrid add world.maps.<map>               # only for a map the tag adds
 evennia xyzgrid spawn     # Y
 evennia start
 ```
+
+*(Rev 29: on the box, under `systemd` (§11), the order's `evennia stop` is `sudo systemctl stop evennia` and its `evennia start` is `sudo systemctl start evennia`, both typed as `adam`; the lines between them are typed as `evennia` (`sudo -iu evennia`, then `cd ~/PolishedWorld`).)*
 
 A map already added needs no second `add`: the grid reads each map from its module again whenever it is loaded (`xyzgrid.py:160`). Then, as a Developer, the seed line above. It lays what the map's new rooms are owed, and takes away from a room what its prototype no longer states (`cleared`, one line in `server/logs/server.log` per room); a node whose room the map no longer holds is reported (`stranded`, a warning in the log) and left where it stands — read the warning before going on. The seed must come after the start, never between the spawn and it: the server reads the grid from its own memory. A room the spawn deletes moves what stands in it to its `home`, a character to the Old Temple, with no word to them; when a tag takes a room away, the `wall` says so. Seen in the sandbox (World Grid Foundation XG-T8, 2026-12-17), with a tag that took Dry Pond away and rewrote Old Field while a character stood in Dry Pond: the backup `ok` (Python's form, the sandbox having no `sqlite3`); `spawn` answered `deleting room at (3, 1, 'alpha_north') (not found on map).`; 18 s from `stop` to `start`; at the next login the character stood in the Old Temple, the seed answered `joined 1` and `cleared 0`, the count `11`, and Old Field read its new words.
 
@@ -756,7 +759,158 @@ Evennia's load tester is not an automated test player. It logs in with `create` 
 - **No account deletion during the alpha** (§1): ban instead; a deleted account leaves its character behind.
 - **No `ban/ip` over your own address** without staying logged in (§2).
 - **No `evennia test` in the box's game directory** (§5).
+- **No `evennia start`, `stop` or `reboot` on the box** (§7, §11): the unit owns the Portal. `sudo systemctl start|stop|restart evennia` as `adam`; `evennia reload` stands.
 - **No `evennia --dummyrunner` against the box** (§9): it grants Developer to every account it makes.
 - **No automated account without its row in §9's list** before its first login: its lines would count as a player's.
 - **Do not leave a staff character to starve.** Survival runs on staff characters too: `G0dlet` died of thirst in Limbo partway through this protocol (*"You have died."*). Feed it, or expect a corpse mid-moderation.
 - **Text after the colon in `trade` is spoken aloud**: `trade G0dlet : smoke` printed `You say, "smoke"` in the room. It is an emote, not a note.
+
+---
+
+## 11. The box
+
+*(Rev 29; L6.1, run 2026-12-17 from the home machine.)* What was built on the alpha instance, and what it answered. Every value was read off the screen in the session. Nothing secret is written here. Passwords and passphrases are in Adam's KeePassXC database (`~/Lösenord/losenord.kdbx` on the home machine, made on 2026-12-17; the work machine's older copy, which held only the 2026-11-09 entries, is to be merged into it with *Database → Merge from database*). `SECRET_KEY` exists only in `secret_settings.py` on the box.
+
+**The machine.**
+- Vultr Cloud Compute `vc2-1c-1gb` in Stockholm: label `pw-alpha`, hostname `polishedworld`, Automatic Backups on.
+- IPv4 `65.20.115.195`, IPv6 `2a05:f480:2000:1aa7:5400:7ff:fe07:d59b`.
+- DNS at GoDaddy: A and AAAA `@` (TTL 600) and `CNAME www → polishedworld.online.`
+- The instance was created on 2026-11-09. Its first install held a weak sudo password that a screenshot had shown, so Adam decided that day to reinstall it. At STOPP 1 its host key was still the first install's (`SHA256:3Hfz69QJ…`): the reinstall had not been done.
+- It was reinstalled with Vultr's *Settings → Reinstall SSH Keys*, which does both things the plan held as two. It wipes the disk, keeps both addresses, and installs the chosen key for `root`. Only `pw-alpha-home` was chosen.
+- The result is Ubuntu 26.04.1 LTS with Python 3.14.4. `cloud-init status --wait` answered `done` before SSH was changed.
+
+**Host key** (ED25519): `SHA256:7ScL3Ypgc6xf8NvrA+CzP+fEeWXl2oLQdN4L8j+rQ/k`. `ssh-keyscan` gave it before the first login, and the first login showed it again. A client that is shown another key has not reached this box, or the box was reinstalled.
+
+**Keys.** Each machine has its own key, so a lost machine is shut out alone.
+- The home machine's key is `~/.ssh/pw_alpha` (ed25519, `-a 100`, comment `adam@hem pw-alpha-home`). It is in Vultr as `pw-alpha-home`, and its passphrase is the KeePassXC entry `pw_alpha-hem`. Its receipt was `ssh-keygen -y` against the `.pub`, which gave `SAMMA`.
+- The home machine reaches the box as `ssh pw-alpha` (`~/.ssh/config`: `HostName polishedworld.online`, `User adam`, `IdentityFile ~/.ssh/pw_alpha`, `IdentitiesOnly yes`).
+- The work machine's key, `pw-alpha` in Vultr, is not on the reinstalled box. It is added by hand to `/home/adam/.ssh/authorized_keys` when that machine needs the box.
+
+**Locks (A)–(E), as built.** They were decided 2026-11-06/09 and are written into the repo here for the first time.
+
+- **(A)** Vultr in Stockholm, Ubuntu 26.04 LTS, 1 GB RAM, IPv6 on.
+  - The swap is the image's own `/swapfile`, 2.3 GB and already in `/etc/fstab`. It was kept in place of the 1 GB swap file the lock named (Adam, 2026-12-17, as recommended): more swap costs nothing, and the disk had room.
+  - At the first start the game held 206 MB (peak 305 MB).
+- **(B)** TLS by Caddy and Let's Encrypt in front of the web.
+  - Caddy is 2.11.9 from Caddy's own apt repository (`dl.cloudsmith.io/public/caddy/stable`, its signing key in `/usr/share/keyrings/caddy-stable-archive-keyring.gpg`). It was not taken from Ubuntu's `caddy` 2.6.2 in universe, whose security fixes come only through ESM.
+  - Both certificates (`polishedworld.online`, `www.polishedworld.online`) were obtained at the first reload, with no e-mail address. The journal's `"error"` fields beside *creating new account* are `info` lines from that first run.
+  - `UPSTREAM_IPS` is Evennia's default, `["127.0.0.1"]`, and `ban/ip` sees the player's address (§7, *The webclient behind TLS*).
+  - The Caddyfile is `/etc/caddy/Caddyfile` (`Caddyfile.orig` beside it is the package's):
+
+    ```
+    polishedworld.online {
+        handle_path /ws* {
+            reverse_proxy 127.0.0.1:4002
+        }
+        handle {
+            reverse_proxy 127.0.0.1:4001
+        }
+    }
+
+    www.polishedworld.online {
+        redir https://polishedworld.online{uri} permanent
+    }
+    ```
+
+- **(C)** The firewall, `ufw`, denies incoming traffic and allows outgoing traffic. It allows `22/tcp`, `80/tcp`, `443/tcp` and `4000/tcp`, on IPv4 and IPv6 (`IPV6=yes`). The image had `ufw` active with 22 open; the other three were added before `--force enable`.
+  - After the first start, `ss -tln` showed `0.0.0.0:4000`, `127.0.0.1:4001`, `127.0.0.1:4002`, `127.0.0.1:4005` and `127.0.0.1:4006`. The names `WEBSERVER_INTERFACES` (a list) and `WEBSOCKET_CLIENT_INTERFACE` (a string) were read in `settings_default.py:92, 117` at `v6.1.0`.
+  - Telnet listens on IPv4 alone: `TELNET_INTERFACES` is the default, `["0.0.0.0"]`. A client that tries the AAAA address first is refused there and falls back to IPv4. The home network reached IPv4 at once, so the fallback was not tried.
+- **(D)** `server/conf/secret_settings.py` is git-ignored and imported last (`settings.py:281–284` at the tag). Its words, with the key left out:
+
+    ```
+    """pw-alpha's own settings. Git-ignored; settings.py imports it last."""
+
+    SECRET_KEY = "<generated on the box>"
+    SERVER_HOSTNAME = "polishedworld.online"
+    ALLOWED_HOSTS = ["polishedworld.online"]
+    CSRF_TRUSTED_ORIGINS = ["https://polishedworld.online"]
+
+    # Web (4001) and websocket (4002) listen on the box only; Caddy fronts them.
+    WEBSERVER_INTERFACES = ["127.0.0.1"]
+    WEBSOCKET_CLIENT_INTERFACE = "127.0.0.1"
+    # Unverified until L6.1's Caddy step (runbook section 7, The webclient behind TLS).
+    WEBSOCKET_CLIENT_URL = "wss://polishedworld.online/ws"
+    ```
+
+  - The key was written into the file by `secrets.token_urlsafe(50)` under `umask 077`, with the file opened in mode `"x"`, and was never printed.
+  - Receipts: `-rw------- evennia evennia`; `git status --short --ignored server/conf` lists it `!!`; and Django read it as `True 67 ['polishedworld.online'] ['https://polishedworld.online'] ['127.0.0.1'] 127.0.0.1 wss://polishedworld.online/ws False`. That is the key not Evennia's default, its length, the four lines, and `NEW_ACCOUNT_REGISTRATION_ENABLED` from `settings.py`.
+  - The file's last comment, *Unverified*, is out of date since §7's run.
+  - The file is not in the database, so **L6.2's backup carries it**. A lost key is replaced by a new one, which signs everyone out.
+  - `TREASURY_DBREF` comes at L6.3.
+- **(E)** Two users.
+  - `adam` (uid 1001) is in `sudo`; its sudo password is the KeePassXC entry `pw-alpha adam sudo`, and its `authorized_keys` was copied from `root`'s.
+  - `evennia` (uid 1000) has no password (`passwd -S` answers `L`), is not in `sudo`, runs the game, and is reached with `sudo -iu evennia`.
+  - SSH is changed by the drop-in `/etc/ssh/sshd_config.d/10-polishedworld.conf`. It is read before the image's `50-cloud-init.conf`, which says `PasswordAuthentication yes`, and sshd keeps the first value:
+
+    ```
+    PermitRootLogin no
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    PubkeyAuthentication yes
+    AllowUsers adam
+    ```
+
+  - The receipt is `sshd -T`, which answered the five values. Then three trials from home: `root` was refused (`Permission denied (publickey)`), `adam` without a key was refused with no password prompt, and `adam` with the key answered `OK`.
+  - Vultr's image makes `linuxuser` (uid 1000, in `sudo`, locked) even unasked. It was deleted with its home (`deluser --remove-home`), not locked. Before `evennia` took uid 1000, `find / -xdev -uid 1000` found nothing left.
+  - Ubuntu 26.04's `sudo` is `sudo-rs`, and its group is still `sudo`. A remote `sudo` needs `ssh -t`.
+
+**Updates.** `unattended-upgrades` is on: `20auto-upgrades` answers `"1"` twice. `/etc/apt/apt.conf.d/51unattended-upgrades-caddy` adds `"site=dl.cloudsmith.io"` to `Unattended-Upgrade::Origins-Pattern`, and the dry run's `Allowed origins …` line ends with it.
+- Nothing reboots the box on its own. A kernel update waits for a `sudo reboot`, which the unit survives (below).
+- A Caddy upgrade restarts Caddy, so the web is gone for seconds and telnet is not.
+- The login banner counts security updates *with ESM Apps* (three on 2026-12-17). ESM is not enabled.
+
+**The game.** As `evennia`:
+- `git clone https://github.com/G0dlet/PolishedWorld.git ~/PolishedWorld`, then `git checkout alpha-20261217`, which gave `3f3fb7c c32b8d4`.
+- `python3 -m venv ~/evenv` (`python3-venv` from apt), activated by a line in `~/.bashrc`.
+- `pip install -r requirements.txt` installed every package from a wheel: evennia 6.1.0, scipy 1.17.0 and Django 6.0.11.
+- The database was made by §7's *A grid map* for a fresh database, with the answers noted there.
+- Account #1, the superuser, is `G0dlet`. Its character was made at its first login: a generalist, home in the Old Temple.
+
+**The unit.** `evennia start` puts the Portal in the background as a `twistd` daemon that writes `server/portal.pid`. It then has the Portal start the Server, waits until both are up, and exits (`evennia_launcher.py`, `start_evennia`, at `v6.1.0`). That is a forking service. `evennia reload` restarts only the Server and leaves the Portal, so the unit sees nothing. *Rejected:* `Type=simple` over `evennia ipstart`, a Portal in the foreground — a mode for debugging, which starts the Server first and relies on it to connect. `/etc/systemd/system/evennia.service`:
+
+```
+[Unit]
+Description=PolishedWorld (Evennia 6.1.0: Portal + Server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# `evennia start` daemonizes the Portal (twistd), has it start the Server,
+# waits until both are up, then exits: a forking service.
+Type=forking
+User=evennia
+Group=evennia
+WorkingDirectory=/home/evennia/PolishedWorld
+Environment=PATH=/home/evennia/evenv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/evennia/evenv/bin/evennia start
+ExecStop=/home/evennia/evenv/bin/evennia stop
+PIDFile=/home/evennia/PolishedWorld/server/portal.pid
+TimeoutStartSec=120
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+- `PATH` names the venv because the launcher finds `twistd` there.
+- `systemd-analyze verify` had nothing to say about the file.
+- `systemctl status` showed `active (running)`, `Main PID … (twistd)` and both `twistd` processes, Portal and Server, in the unit's cgroup.
+- `systemctl restart` answered `active` and the five ports came back.
+- The unit is `enabled`, and `sudo reboot` brought back `evennia`, `caddy` and `ssh` `active`, the swap and `Status: active`. The server log shows a clean stop (`Server Shut Down.`) and a start (`Evennia Server successfully started.`) with no traceback.
+
+From here on, the unit starts and stops the game, never the launcher (§10).
+
+**L6.1's receipts** (Launch Minimum L6.1), from the home machine after the reboot unless dated otherwise:
+- `curl -s -o /dev/null -w '%{http_code}' https://polishedworld.online/auth/register` gives `404`, before and after the reboot.
+- A new name at the telnet login prompt (port 4000) gives *Registration is currently disabled.* and the prompt again; the menu has no `create`.
+- HTTP goes to HTTPS: `http://` gives `308` to `https://polishedworld.online/`, `https://www.…` gives `301` to the same, and `https://polishedworld.online` gives `HTTP/2 200`.
+- The website's login as `G0dlet` came back logged in, with no 403. That is `CSRF_TRUSTED_ORIGINS` at work.
+- `wss` gave 101, a phone on 4G reached the login prompt, and the game saw the client's own address (§7, *The webclient behind TLS*).
+- `systemctl status` and the server log's lines are in *The unit*, above.
+
+**Not done here:**
+- L6.2: the nightly backup, carrying `secret_settings.py` beside the database, and the restore rehearsal.
+- L6.3: the Treasury, the staff and cohort accounts, the smoke test and the Game Index listing.
+- The work machine's key on the box.

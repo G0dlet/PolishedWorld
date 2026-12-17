@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 177 · 2026-12-17** — **one entry annotated**, docs only, with the Alpha Runbook Rev 29 and Launch Minimum Rev 5: *Persistent alpha instance* — L6.1 is run, and its status names L6.2 and L6.3. No entry added or closed; 211 entries.
 > **Rev 176 · 2026-12-17** — **one entry annotated**, docs only, with roadmap Rev 117 and World Grid Design Rev 7: *World atlas — Azgaar's Fantasy Map Generator as the source* — Adam puts the spike off, and OQ-XG12 comes first. No entry added or closed; 211 entries.
 > **Rev 175 · 2026-12-17** — **three entries annotated**, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`). BACKLOG was searched for *Stage 6*, *wilderness*, *recycl*, *grid*, `xyzgrid`, *minimap*, `goto`, *atlas* and `hunting_commands` before anything was written (lesson 699). **Annotated:** *World atlas — Azgaar's Fantasy Map Generator as the source* (the spike is the next sub-step; §3's parse figure not reproduced), *Decay for an item that lies* (a grid room does not reset a floor) and *Regional weather* (half of its Stage 6 condition is met; blocked as before). *Webclient: the grid's minimap has no pane*, *The grid's `goto` and `path` are not given to players* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back* were read: none's trigger is reached by the merge. No entry added or closed; 211 entries.
 > **Rev 174 · 2026-12-16** — **two entries annotated**, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 5 (XG-T4: the first grid map spawned and walked on the home machine). The walk reached two entries' triggers; BACKLOG was searched for *minimap*, `xymap`, `goto`, *teleport*, `gridrooms`, `.cache` and *family* before anything was written (lesson 699), and no other entry names what XG-T4 found. **Annotated:** *Webclient: the grid's minimap has no pane* (Adam has seen the minimap) and *The grid's `goto` and `path` are not given to players* (its trigger moves to the large areas). No entry added or closed; 211 entries.
@@ -5280,7 +5281,16 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   PR #39), in place of `alpha-20261127`; a database made before it takes the
   the runbook's §7 lines for HL — the listing before the reload,
   `backfill_first_aid()` before the first login and `seed_world()`.
-- **Status:** OPEN — pending L6 (Launch Minimum §10)
+- **Annotation (2026-12-17, Launch Minimum Rev 5, L6.1):** L6.1 is run. The
+  instance is Vultr's `pw-alpha` in Stockholm, `polishedworld.online`, running
+  **`alpha-20261217`** (`3f3fb7c`, PR #47) from a fresh database, under
+  `systemd`, behind Caddy with Let's Encrypt; what was built and its receipts
+  are the Alpha Runbook's §11 (Rev 29). The tags this entry's annotations name
+  between `alpha-20261129` and it are in runbook §7's head line. Not a home IP;
+  no GameGold on the box. Left: L6.2 (backup, restore rehearsal) and L6.3
+  (Treasury, accounts, smoke test, Game Index listing, the first invitation).
+- **Status:** OPEN — pending L6.2 and L6.3 (Launch Minimum §10) *(it read
+  *pending L6* until 2026-12-17)*
 
 ### When the closed alpha opens — now, or after Stage 5
 - **What:** Adam's question (2026-11-24): should L6.1 wait until Stage 5 is
