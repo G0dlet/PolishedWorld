@@ -1,11 +1,12 @@
 # PolishedWorld — Biome Fragments Decomposition (the fragment library built: the words' module, the composition, the hook on `Room`: BF-T)
 
+> **Rev 3 · 2026-12-18** — docs only, on `main`, with README Rev 183: the status line, BF-T2's *Shipped* line, Appendix B (the pair reading, verbatim) and two lesson candidates (6, 7). BF-T2 is on `feature/biome-fragments` as `0a05acc`, not merged. **Choices at BF-T2's STOPP 0** (Adam, 2026-12-18): five variants in every layer, Adam's number after the recommendation had moved from four base variants and two a state to four in every layer; the 95 lines as drafted; and their layout in the file — each in the *Shipped* line. Nothing was built otherwise than §6 wrote. BF-T3 is next.
 > **Rev 2 · 2026-12-18** — docs only, on `main`, with README Rev 182: the status line, BF-T1's *Shipped* line and one lesson candidate (5). BF-T1 is on `feature/biome-fragments` as `f378a3a`, not merged. **Choices at BF-T1's STOPP 0** (Adam, 2026-12-18, each as recommended): the module's names, `facts` one level deep with `river`'s grades as its states, the seasons read from `Room.seasons_per_year`, and what one sentence is — each in the *Shipped* line. Two things were built otherwise than §6 wrote, and the *Shipped* line says why: the test that reads the maps reads the database, read only; and BFM1–BFM3 write a key into the module, which ships with none. No other choice is changed. BF-T2 is next.
 > **Rev 1 · 2026-12-18** — first version, docs only, on `main`, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 2, World Grid Design Rev 14, the Atlas note Rev 7, Evennia Reference Rev 55, roadmap Rev 123, BACKLOG Rev 182, `docs/system_designs/HANDOFF.md` Rev 48 and README Rev 181. Decomposes the biome fragment library, which Biome Fragments Design §5 left as the large surfaces' decomposition's first question. Nine choices (BFD1–BFD9; Adam, 2026-12-18, each as recommended at three STOPPs) and eight tasks (BF-T1–BF-T8) in four components. **In short:** the library has a decomposition of its own, before the large surfaces' (BFD1); OQ-BF1 was tried before the cut and found a second default text, the contrib's *An empty room.* (BFD2, §4); so a generated room states an empty `desc`, and a room's own words are a `desc` that is not empty (BFD3); three of the five facts join a room's own data now (BFD5); the words come before the hook (BFD7). No code is written by this document.
 > **Canonical:** `docs/PolishedWorld_Biome_Fragments_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` BF1–BF11 and OQ-BF1, OQ-BF5, OQ-BF7 and OQ-BF8; `docs/PolishedWorld_World_Grid_Design.md` XG4, XG6 and XG10; `docs/PolishedWorld_Evennia_Reference.md` §2.7 and §14.15; `docs/PolishedWorld_Tone_Guide.md` §5.
-**Status:** **IN PROGRESS** (Rev 2). BFD1–BFD9 are locked. BF-T1 is on `feature/biome-fragments`, at `f378a3a`, not merged; BF-T2 is next.
+**Status:** **IN PROGRESS** (Rev 3). BFD1–BFD9 are locked. BF-T1 and BF-T2 are on `feature/biome-fragments`, at `0a05acc`, not merged; BF-T3 is next.
 **Feature branch:** `feature/biome-fragments` — one branch, one merge. Create it with `git switch -c feature/biome-fragments --no-track origin/main`, when BF-T1 writes code. BF-T8's documents go on `main`.
 **Rough scope:** eight tasks, of which six write code or words (BF-T1–BF-T6), one is played in the game (BF-T7) and one is the suite, the merge and the documents (BF-T8). About eight to ten hours: two sessions at 5 h/week. Two new modules under `world/`, one method on `Room`, three fields in `world.maps.ROOM_OWN_DATA`; no stored field changes on a room that exists, no migration, and no spawn on the alpha's box (BFD5).
 **Philosophy:** skynda långsamt — one key's words, read in the game in one room, before any generator writes a fact for 2,372 of them.
@@ -120,6 +121,7 @@ FL4  T7 ─> T8
 - **Red before green:** `forest` has no words.
 - **In-game check:** none yet; the words are read in the game at BF-T7.
 - **Commit:** `feat(fragments): forest's words (BF3, BF8)`
+- **Shipped (Rev 3):** `0a05acc` on `feature/biome-fragments`, tree `0e29f40`, parent `f378a3a`; a `git am` on a fresh clone gave the same tree, and so did one on the home clone with its uncommitted `settings.py` line stashed around it (Adam, 2026-12-18). **The choices at STOPP 0** (Adam, 2026-12-18). (a) **Five variants in every layer:** the base and each of the 18 states, 95 lines. The recommendation was four base variants and two a state; Adam asked why not ten or a hundred, since variants cost nothing at a look. The cost is in the words: every line must hold beside every line it can meet, a layer's own words run out before its variants do and a line nearly like another reads worse than the same line, and what tells one room from another is its facts (BF9), not noise — so the count starts small and grows by BF7. Answering the question showed the recommendation itself was skewed: on a walk the season, the time and the weather are the same in every room, and each layer is chosen per room, so a state line of two variants repeats every other step and a base of four every fourth. It was moved to four in every layer, and Adam took five. *Rejected:* one line a state, 22 lines — every step in one state reads alike; ten or more a layer, 190 lines and up — more than can be read at a STOPP, and OQ-BF8 waits for players. (b) **The words as drafted**, put to Adam in two drafts against the Tone Guide §5: a base of one sentence, since BF-T1's form test holds every variant to one sentence, so OQ-BF7's *one or two* is one here and a text is at most five sentences — base, one fact, season, time and weather. Each layer keeps to words of its own — the base the trunks, the oak, the ash, the holly and the moss; the facts the water; the season the ground and the smell, so that it holds at night; the time the light and the birds, with no sky and no shadows; the weather the branches — and every pair of lines that can stand in one text was read (Appendix B). Human traces stand in a fifth of their rooms each (the axe-cut stump, the stepping stones, the slab, the mooring post, the punt); kept, for BF-T7 to judge. (c) **The layout:** within the key the layers in the order a room reads them (BF6), the states in their source's order, and each variant one line with no string split across lines, so a mended word is one line of diff. *Rejected:* `alpha_north`'s strings split over lines. **Tests:** `tests/test_room_fragments.py`, 26: `TestTheModulesForm` gains `test_forest_is_written`, since the form test passes on a module with no key; the test module's docstring no longer says the module ships empty, and the module gains a comment on the layout and on each layer's words. **Red before green:** with the module as BF-T1 left it, `'forest' not found in {}`. With `tests.test_grid_map` as neighbour, 37 OK in the sandbox, before the commit and on the fresh clone. **Mutations:** none (§6); BF-T1's form test presses on the words. **In-game check:** none; BF-T7 reads them. **Carried to BF-T7:** the time lines follow the game's clock, so dusk (18:00–20:00) says the light is nearly gone in summer too, and the evening lines (15:00–18:00) leave the light alone; and whether a fifth of the rooms with a human trace is too many.
 
 ---
 
@@ -193,12 +195,14 @@ FL4  T7 ─> T8
 
 **Open questions** are in `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` §4. OQ-BF1 is answered there at Rev 2 (§4 above). OQ-BF7 is BF-T7's. OQ-BF8 and OQ-BF5 stay open, with their triggers.
 
-**Lesson candidates,** written into the register at BF-T8 (5 at BF-T1):
+**Lesson candidates,** written into the register at BF-T8 (5 at BF-T1; 6 and 7 at BF-T2):
 1. A default may have two writers: the project's hook wrote one default description and the contrib's parent prototype wrote another over it, and only the trial found the second (§4).
 2. A test that reads a list which is empty today passes and tests nothing; give it a made-up row that it must fail on (BFD9).
 3. Where a thing will be seen is read before it is promised: the library was to be seen on `alpha_north`, whose rooms' own words stand in the base's place (BFD6).
 4. A save file is read line by line before it is called a source for a field (below).
 5. A module of data that ships empty is mutated by writing into it, not by taking from it: BFM1 as §6 first wrote it took a line from a key that did not exist yet, so the mutant writes a key that is whole but for one mistake (BF-T1, Rev 2).
+6. Lines chosen apart from each other are read in pairs, not in products: five variants to a layer make 900,375 texts of `forest`, but a clash is between two lines, and the 3,300 pairs that can stand in one text were read by a script for a shared word and then by hand for meaning (BF-T2, Appendix B).
+7. How many variants a layer needs is weighed by what repeats on a walk: the season, the time and the weather are the same in every room a player walks through, so a state line repeats as often as its variants are few, and the recommendation of four base variants and two a state had it the wrong way round (BF-T2).
 
 **Carried to the large surfaces' decomposition,** which follows in a chat of its own:
 - **The `.map` does not hold the packed cells' points.** Read from `world/atlas/knagoz.map` on 2026-12-18, each of its 57 lines counted but the SVG's, the lines numbered from 0: the grid's 9,975 points are there (line 6, with five lines of 9,975 values), the packed cells have fifteen lines of 8,082 single values (biome among them, line 16), and no line holds a pair for each of the 8,082. How the generator makes the packed points again at a load was **not read**. So the frozen extraction (Atlas QP2) is made from the Full export, which is Adam's to hand over, or by `tools/atlas_probe.py --write-extraction` on his machine (Atlas QQ6's Rev 7 note).
@@ -323,4 +327,66 @@ order (first rooms):
   (2,0) 'desc None attr'         has_desc=True  db.desc=None                         shown=''
   (3,0) 'desc text'              has_desc=True  db.desc='Oaks.'                      shown='Oaks.'
   (4,0) 'biome only'             has_desc=True  db.desc='An empty room.'             shown='An empty room.'
+```
+
+---
+
+## Appendix B — The pair reading of `forest`'s words (Rev 3)
+
+Run at BF-T2's STOPP 0 in the sandbox, on `world/room_fragments.py` with the drafts written in, as `python3 -I clash.py <clone>`. Every pair of lines that can stand in one composed text is read once: the base with each fact, season, time and weather line; a fact with each season, time and weather line; a season with each time line and with the weather its season allows (`world.weather.SEASON_ALLOWED_WEATHER`, so rain never meets winter nor snow spring or summer); a time line with each weather line. A pair is a clash when the two lines share a content word, crudely stemmed. The stop list gained *their*, *they* and *them* after the first run, as below. **The figures:** 3,300 pairs; on the first draft of 95 lines, 75 clashes; after three rounds of rewording, 0. Then the lines were read by hand for meaning, which the script cannot see, and six were reworded — a rustle that carries far beside fog that dulls every noise, still winter air beside snow driven sideways, leaves rattling in the wind in the fog, a quiet midday beside hard rain, a swollen river in summer, and a night line about the viewer's way ahead — after which the script found one clash more (`make`), reworded, and 0. A first draft of 40 lines (four base variants and two a state) had been read the same way by an earlier script that composed every text, 22,176 of them; that script is not in git.
+
+```python
+"""Every pair of forest's lines that can stand in one composed text; flag shared content words.
+Pairs, not products: a clash is between two lines, so every pair that can meet is read once."""
+import re, sys, itertools
+sys.path.insert(0, sys.argv[1])
+from world.room_fragments import FRAGMENTS
+from world.weather import SEASON_ALLOWED_WEATHER
+F = FRAGMENTS["forest"]
+STOP = set("""a an the and of in on to it its is as at by from under over with every one ones for are be
+up off out into through there here somewhere among between has have that what each all but nothing
+something more than only still now any their they them""".split())
+def stem(w):
+    for suf in ("ing", "ies", "ed", "es", "ly", "s", "y"):
+        if w.endswith(suf) and len(w) - len(suf) >= 4:
+            return w[: -len(suf)]
+    return w
+def words(t):
+    return {stem(w) for w in re.findall(r"[a-z']+", t.lower().replace("'s", "")) if w not in STOP and len(w) > 2}
+def lines(layer, state=None):
+    v = F[layer] if layer == "base" else F[layer][state]
+    return [(f"{layer}.{state}" if state else layer, t) for t in v]
+groups = [lines("base")]
+pairs = set()
+B = lines("base")
+facts = [lines("facts", f) for f in F["facts"]]
+seasons = {s: lines("season", s) for s in F["season"]}
+times = [lines("time", t) for t in F["time"]]
+weathers = {w: lines("weather", w) for w in F["weather"]}
+def meet(a, b):
+    for x in a:
+        for y in b:
+            pairs.add((x, y))
+for f in facts: meet(B, f)
+for s in seasons.values(): meet(B, s)
+for t in times: meet(B, t)
+for w in weathers.values(): meet(B, w)
+for f in facts:
+    for s in seasons.values(): meet(f, s)
+    for t in times: meet(f, t)
+    for w in weathers.values(): meet(f, w)
+for s, allowed in SEASON_ALLOWED_WEATHER.items():
+    for t in times: meet(seasons[s], t)
+    for w in allowed:
+        if w != "clear": meet(seasons[s], weathers[w])
+for t in times:
+    for w in weathers.values(): meet(t, w)
+hits = []
+for (la, a), (lb, b) in sorted(pairs):
+    common = words(a) & words(b)
+    if common:
+        hits.append((sorted(common), la, a, lb, b))
+print("pairs that can meet:", len(pairs), " clashes:", len(hits))
+for c, la, a, lb, b in hits:
+    print(c, f"\n   {la}: {a}\n   {lb}: {b}")
 ```
