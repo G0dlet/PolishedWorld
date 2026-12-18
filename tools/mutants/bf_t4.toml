@@ -9,13 +9,16 @@
 #          line its place's variant, a coast, a river by its grade (its
 #          second line is the season's), a coast and a river, own words
 #          with a brook, and indoors with a coast. Where the cap has taken
-#          the season, or there is no fact, nothing moves.
+#          the season, or there is no fact, nothing moves. (6 since BF-T7:
+#          indoors lays no lines, so its test holds no fact and no season.)
 #   BFM10  3 -- the base laid beside the room's own words. Own words in the
 #          base's place; own season with own words (the base comes back);
 #          and own words of two sentences, where the base takes the fact's
 #          room under the cap. Blank own words already lay the base.
 #   BFM11  1 -- a weather line indoors: indoors. The cap test's indoor
-#          rooms still keep to the cap.
+#          rooms still keep to the cap. (Since BF-T7, lines laid indoors:
+#          indoors lays no lines, and the cap test's indoor rooms, laid
+#          as outdoor ones, still keep to it.)
 #   BFM12  2 -- the season line laid beside the room's own season: own
 #          season, and own season with own words. With own season of three
 #          sentences the cap takes the season first anyway.
@@ -29,6 +32,9 @@
 # is not in GIVE_WAY and, laid beside own words of six sentences, makes
 # seven that the cap cannot take back. Baseline 38 OK in 3 s. Red before
 # green: `lines_for` did not exist, and the test module failed to import.
+# Run again at BF-T7 (2026-12-18, sandbox, this spec as changed there,
+# --parallel 2, serially as above): BFM9 6, BFM10 4, BFM11 1, BFM12 2,
+# BFM13 3; all killed, as predicted. Baseline 38 OK in 2 s.
 
 modules = ["tests.test_room_layers"]
 
@@ -44,8 +50,7 @@ expect = ["test_a_room_reads_base_facts_season_time_weather",
           "test_a_coast",
           "test_a_river_by_its_grade",
           "test_a_coast_and_a_river_keep_the_rivers_line_alone",
-          "test_own_words_stand_in_the_bases_place",
-          "test_indoors_has_no_time_line_and_no_weather_line"]
+          "test_own_words_stand_in_the_bases_place"]
 
 [[mutant]]
 id = "BFM10"
@@ -63,11 +68,11 @@ expect = ["test_own_words_stand_in_the_bases_place",
 [[mutant]]
 id = "BFM11"
 file = "world/room_layers.py"
-old = '''    if indoors or not weather or weather == "clear":
+old = '''    if not words or indoors:
 '''
-new = '''    if not weather or weather == "clear":
+new = '''    if not words:
 '''
-expect = "test_indoors_has_no_time_line_and_no_weather_line"
+expect = "test_indoors_lays_no_lines"
 
 [[mutant]]
 id = "BFM12"

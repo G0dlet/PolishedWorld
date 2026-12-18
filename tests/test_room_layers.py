@@ -52,8 +52,8 @@ line to a state, named after it, so a text reads as the layers it laid:
 - TestOwnSeason -- a room's own season stands in the season line's place,
   and the base is still laid when the room has no own words. Mutant BFM12
   (the season line laid beside it).
-- TestIndoors -- no time line and no weather line; the base, the fact and
-  the season stay. Mutant BFM11 (a weather line indoors).
+- TestIndoors -- no lines at all, whatever the room's facts, states and
+  own words (BF-T7). Mutant BFM11 (lines laid indoors).
 - TestTheWeather -- `clear` lays no line even where the words hold one,
   and no weather lays none.
 - TestTheCap -- five sentences at most, the room's own words never cut,
@@ -298,9 +298,17 @@ class TestOwnSeason(TestCase):
 
 
 class TestIndoors(TestCase):
-    def test_indoors_has_no_time_line_and_no_weather_line(self):
-        self.assertEqual(
-            lay(coast=True, indoors=True), ("Base.", "Coast.", "Winter."))
+    def test_indoors_lays_no_lines(self):
+        cases = (
+            dict(),
+            dict(coast=True),
+            dict(river="brook", weather="foggy"),
+            dict(own_words=OWN_TWO),
+            dict(own_season="Snow lies deep."),
+        )
+        for given in cases:
+            with self.subTest(**given):
+                self.assertEqual(lay(indoors=True, **given), ())
 
 
 class TestTheWeather(TestCase):

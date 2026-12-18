@@ -26,7 +26,8 @@ WHAT EACH CLASS PRESSURES
   (a key read for every room).
 - TestAKeyedRoom -- BF6's rules on a plain `Room`: the base and its lines
   for an empty `desc` (red before green: nothing at all), own words in the
-  base's place and counted as they are shown, own season, indoors, a pinned
+  base's place and counted as they are shown, own season, no lines indoors
+  (BF-T7; Mutant BFM21, the hook reading no `is_indoor`), a pinned
   fog and a pinned clear, the default text read as own words (BFD3), a line
   holding markup shown as written, and a key with no words. Mutants
   BFM16 (grid rooms only), BFM18 (the global weather past a pin), BFM19 (the
@@ -183,12 +184,11 @@ class TestAKeyedRoom(_RoomBase):
                 "Leaves lie thick.", line(here, "time", "morning"),
                 line(here, "weather", "raining")))
 
-    def test_indoors_there_is_no_time_and_no_weather_line(self):
-        room = self.keyed(is_indoor=True)
-        here = self.place(room)
+    def test_indoors_there_are_no_lines(self):
+        # The room's own words alone, and with none an empty text (BF-T7).
         with at():
-            self.assertEqual(self.look(room), joined(
-                line(here, "base"), line(here, "season", "autumn")))
+            self.assertEqual(self.look(self.keyed(OWN, is_indoor=True)), OWN)
+            self.assertEqual(self.look(self.keyed(is_indoor=True)), "")
 
     def test_a_pinned_fog_reads_whatever_the_global_weather(self):
         room = self.keyed()
@@ -370,7 +370,7 @@ class TestTheMapReadsAsItsPrototypesSay(_GridFragmentsBase):
             "Shore": lambda here: joined(line(here, "base"), *states(here, "coast")),
             "Ford": lambda here: joined(line(here, "base"), *states(here, "stream")),
             "Oakwood": lambda here: joined(fragment_map.OWN_WORDS, *states(here)),
-            "Hut": lambda here: joined(line(here, "base"), line(here, "season", "autumn")),
+            "Hut": lambda here: "",
             "Bare": lambda here: joined("An empty room.", *states(here)),
         }
         coords = {"Glade": fragment_map.GLADE, "Shore": fragment_map.SHORE,

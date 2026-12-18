@@ -68,7 +68,9 @@ as Tone Guide §5 writes a room. The rules (STOPP 0, 2026-12-18):
 - At most one fact line: a river's when the room has one, else a coast's.
   The river runs through the room and is followed from room to room; the
   coast's lines speak of a shore nearby.
-- Indoors there is no time line and no weather line; `clear` has none.
+- Indoors there are no lines at all (BF-T7, 2026-12-18): the words tell
+  of trunks, banks and a canopy, and read as a lie under a roof, so an
+  indoor room's own words tell its place alone. `clear` has no line.
 - A key with no words, a layer missing and a state with no line give no
   line for it, and a look never raises for it.
 - At most MAX_SENTENCES in all (OQ-BF7's leaning). The room's own words are
@@ -138,7 +140,8 @@ def lines_for(place, words, *, coast, river, season, time, weather,
         time (str or None): the time of day the room reads.
         weather (str or None): the weather the room reads; `clear` and None
             lay no line.
-        indoors (bool): whether the room is indoors.
+        indoors (bool): whether the room is indoors; an indoor room gets
+            no lines (BF-T7).
         own_words (str or None): the room's own `desc` as shown, "" or None
             when it has none (BFD3).
         own_season (str or None): the room's own description for the
@@ -147,7 +150,7 @@ def lines_for(place, words, *, coast, river, season, time, weather,
     Returns:
         tuple of str: the lines, to be laid after the room's own text.
     """
-    if not words:
+    if not words or indoors:
         return ()
     own_words = (own_words or "").strip()
     own_season = (own_season or "").strip()
@@ -159,9 +162,9 @@ def lines_for(place, words, *, coast, river, season, time, weather,
         del states["facts"]
     if own_season or not season:
         del states["season"]
-    if indoors or not time:
+    if not time:
         del states["time"]
-    if indoors or not weather or weather == "clear":
+    if not weather or weather == "clear":
         del states["weather"]
     laid = {}
     for layer, state in states.items():

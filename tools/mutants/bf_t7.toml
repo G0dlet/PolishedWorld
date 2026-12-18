@@ -1,0 +1,29 @@
+# BF-T7 -- read in the game: an indoor room lays no lines (Biome Fragments
+# Decomposition §8; BF6, OQ-BF7). The rule itself is BF-T4's BFM11, which
+# `bf_t4.toml` now holds at the new line; this mutant is the hook's side.
+# Run: python3 tools/mutate.py tools/mutants/bf_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   BFM21  2 -- the hook reading no `is_indoor` (every room passed as
+#          outdoors). The keyed plain room indoors (its own words and lines
+#          after them; the base and lines for an empty `desc`) and the map's
+#          Hut (the base and its lines where "" is expected). No other room
+#          in either module is indoors.
+# Run (2026-12-18, sandbox, this spec, --parallel 2; the mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): BFM21 2; killed, as predicted. Baseline 45 OK in 14 s. Red before
+# green: with BF-T6's `lines_for`, the indoor test of the hook, the map's
+# Hut and the five cases of `test_indoors_lays_no_lines` failed.
+
+modules = ["tests.test_room_fragments_hook", "tests.test_grid_room"]
+
+[[mutant]]
+id = "BFM21"
+file = "typeclasses/rooms.py"
+old = '''            indoors=bool(self.attributes.get("is_indoor")),
+'''
+new = '''            indoors=False,
+'''
+expect = ["test_indoors_there_are_no_lines",
+          "test_each_room_reads_as_its_prototype_says"]

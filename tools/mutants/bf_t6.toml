@@ -4,10 +4,11 @@
 #
 # Predicted fail counts, in tests (Testing Reference §28.1), worked through
 # before the run by asking which test reads what each mutant changes.
-#   BFM16 14 -- the hook on grid rooms alone (a room with no `xyz` is
+#   BFM16 13 -- the hook on grid rooms alone (a room with no `xyz` is
 #          passed over). Every keyed plain `Room` that expects a line fails:
-#          ten of TestAKeyedRoom's eleven (a key with no words reads the
-#          chain's text either way) and the four rung tests of
+#          nine of TestAKeyedRoom's eleven (a key with no words reads the
+#          chain's text either way, and since BF-T7 so does a room indoors,
+#          which gets no lines; 14 before) and the four rung tests of
 #          TestTheChainsAnswer; the line after one space fails too, since
 #          the text is returned before its trailing whitespace is dropped.
 #          The map's rooms are grid rooms and pass; so do the mirror's tests,
@@ -36,6 +37,9 @@
 # `test_own_words_are_counted_as_they_are_shown` was written, killed BFM16
 # with 13 against a prediction of 13. Red before green: a keyed room with
 # an empty `desc` showed '' (TestAKeyedRoom, TestTheMapReadsAsItsPrototypesSay).
+# Run again at BF-T7 (2026-12-18, sandbox, this spec as changed there,
+# --parallel 2, serially as above): BFM16 13, BFM17 5, BFM18 2, BFM19 1,
+# BFM20 2; all killed, as predicted. Baseline 45 OK in 14 s.
 
 modules = ["tests.test_room_fragments_hook", "tests.test_grid_room"]
 
@@ -52,7 +56,6 @@ expect = ["test_an_empty_desc_shows_the_base_and_its_lines",
           "test_own_words_stand_in_the_bases_place",
           "test_own_words_are_counted_as_they_are_shown",
           "test_its_own_season_leaves_the_season_line_out",
-          "test_indoors_there_is_no_time_and_no_weather_line",
           "test_a_pinned_fog_reads_whatever_the_global_weather",
           "test_a_pinned_clear_lays_no_weather_line",
           "test_the_default_text_is_the_rooms_own_words",
