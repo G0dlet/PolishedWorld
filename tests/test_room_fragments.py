@@ -1,12 +1,13 @@
 """
 Unit tests for the fragment library's words, `world/room_fragments.py`
-(Biome Fragments Decomposition, Task BF-T1; Biome Fragments Design BF2, BF3,
-BF5, BF8; BFD9).
+(Biome Fragments Decomposition, Tasks BF-T1 and BF-T2; Biome Fragments
+Design BF2, BF3, BF5, BF8; BFD9).
 
-The module ships with no key written, so the form is pressed on small
-tables made up here as well as on the module: a test that read only the
-module, or only the keys the maps state, would pass today while testing
-nothing (BFD9).
+The module shipped with no key written (BF-T1), so the form is pressed on
+small tables made up here as well as on the module: a test that read only
+the module, or only the keys the maps state, would have passed while
+testing nothing (BFD9). `forest` is written since BF-T2, and the form
+holds it whole.
 
 The states a key must have a line for are read from the modules that
 define them, so a new season, time of day, weather state or river grade
@@ -25,6 +26,8 @@ WHAT EACH CLASS PRESSURES
   `coast` and river grade, and every variant passes the line rules below.
   Mutants BFM1 (a written key with no line for one weather state), BFM2 (a
   time line that names the moon) and BFM3 (a variant of two sentences).
+  And `forest` is written at all (BF-T2), so its words cannot be lost
+  without a failure: the form test passes on a module with no key.
 - TestTheFormOnMadeUpTables -- the form check itself, on tables made up
   here: a whole key passes, so the check is not stricter than the form; a
   key outside the ten fails; a key with only some of its words fails even
@@ -170,6 +173,9 @@ class TestTheKeys(TestCase):
 class TestTheModulesForm(TestCase):
     def test_every_written_key_has_its_whole_form(self):
         self.assertEqual(form_errors(room_fragments.FRAGMENTS), [])
+
+    def test_forest_is_written(self):
+        self.assertIn("forest", room_fragments.FRAGMENTS)
 
 
 class TestTheFormOnMadeUpTables(TestCase):
