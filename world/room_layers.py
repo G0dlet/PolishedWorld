@@ -2,8 +2,9 @@
 world/room_layers.py
 ====================
 
-The fragment library's composition: which variant a place reads (Biome
-Fragments Design BF7; Biome Fragments Decomposition BF-T3).
+The fragment library's composition: which variant a place reads, and the
+layers laid in order (Biome Fragments Design BF6, BF7; Biome Fragments
+Decomposition BF-T3, BF-T4).
 
 Why this exists
 ---------------
@@ -53,13 +54,53 @@ Appendix A; lessons 813, 814):
 A consequence (BF7): the text is part of the score, so a mended word is one
 variant taken away and one added, and the rooms that read it may read
 another afterwards. The order of the variants in the module moves nothing.
+
+How the layers are laid
+-----------------------
+`lines_for` gives a room's lines in the order base, facts, season, time,
+weather (BF6), each one sentence (BF8), as a tuple; the hook (BF-T6) joins
+them to the text the contrib's chain shows with one space, one paragraph
+as Tone Guide §5 writes a room. The rules (STOPP 0, 2026-12-18):
+
+- A room's own words stand in the base's place, and its own description
+  for the season in the season line's place. They come as the texts the
+  room shows, "" when there are none, so the cap can count them.
+- At most one fact line: a river's when the room has one, else a coast's.
+  The river runs through the room and is followed from room to room; the
+  coast's lines speak of a shore nearby.
+- Indoors there is no time line and no weather line; `clear` has none.
+- A key with no words, a layer missing and a state with no line give no
+  line for it, and a look never raises for it.
+- At most MAX_SENTENCES in all (OQ-BF7's leaning). The room's own words are
+  never cut; the lines give way in GIVE_WAY's order. A generated room's
+  base is one sentence, so it reads at most five and the cap never bites;
+  it bites on a room with own words of two sentences or more, as each of
+  `alpha_north`'s twelve rooms has three in its `desc` and in its
+  `desc_winter`.
 """
 import hashlib
+import re
 
 # Bytes of the digest a score is compared by. Eight make a tie between two
 # different texts a one-in-2**64 event; 16 and 64 spread 576 rooms no
 # better (STOPP 0, 2026-12-18). Changing it moves every room.
 DIGEST_SIZE = 8
+
+# The layers in the order a room reads them (BF6).
+LAYERS = ("base", "facts", "season", "time", "weather")
+
+# Tone Guide §5: three to five sentences for a room (OQ-BF7's leaning).
+MAX_SENTENCES = 5
+
+# The order the lines give way in when a text would pass the cap. The season
+# first: the layer a player has read longest (OQ-BF7). The fact next: where
+# the cap bites, the room's own words already tell its place. The weather
+# last: it changes most, and it is what a player needs to know.
+GIVE_WAY = ("season", "facts", "time", "weather")
+
+# A sentence ends at `.`, `!` or `?` before a space or the end of the text;
+# a run of them (`...`, `?!`) is one end.
+_SENTENCE_END = re.compile(r"[.!?]+(?=\s|$)")
 
 
 def variant_for(place, layer, state, variants):
@@ -81,6 +122,65 @@ def variant_for(place, layer, state, variants):
         return None
     head = (*place, layer, state)
     return max(variants, key=lambda text: _score(head, text))
+
+
+def lines_for(place, words, *, coast, river, season, time, weather,
+              indoors, own_words="", own_season=""):
+    """A room's lines, in order and within the cap, or ().
+
+    Args:
+        place (tuple): as `variant_for` takes it, passed to every layer.
+        words (dict or None): the key's words, `FRAGMENTS.get(biome)`; None
+            for a key with no words.
+        coast (bool): whether the room lies on a coast.
+        river (str or None): the river's grade, or None.
+        season (str or None): the season the room reads.
+        time (str or None): the time of day the room reads.
+        weather (str or None): the weather the room reads; `clear` and None
+            lay no line.
+        indoors (bool): whether the room is indoors.
+        own_words (str or None): the room's own `desc` as shown, "" or None
+            when it has none (BFD3).
+        own_season (str or None): the room's own description for the
+            season as shown, "" or None when it has none.
+
+    Returns:
+        tuple of str: the lines, to be laid after the room's own text.
+    """
+    if not words:
+        return ()
+    own_words = (own_words or "").strip()
+    own_season = (own_season or "").strip()
+    states = {"base": None, "facts": river or ("coast" if coast else None),
+              "season": season, "time": time, "weather": weather}
+    if own_words:
+        del states["base"]
+    if not states["facts"]:
+        del states["facts"]
+    if own_season or not season:
+        del states["season"]
+    if indoors or not time:
+        del states["time"]
+    if indoors or not weather or weather == "clear":
+        del states["weather"]
+    laid = {}
+    for layer, state in states.items():
+        held = words.get(layer) or {}
+        line = variant_for(place, layer, state,
+                           held if layer == "base" else held.get(state))
+        if line:
+            laid[layer] = line
+    room = _sentences(own_season or own_words)
+    for layer in GIVE_WAY:
+        if room + len(laid) <= MAX_SENTENCES:
+            break
+        laid.pop(layer, None)
+    return tuple(laid[layer] for layer in LAYERS if layer in laid)
+
+
+def _sentences(text):
+    """How many sentences a text holds, as the cap counts them."""
+    return len(_SENTENCE_END.findall((text or "").strip()))
 
 
 def _score(head, text):
