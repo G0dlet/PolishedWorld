@@ -88,6 +88,8 @@ ROOM = {
         _attr("desc_autumn", ""),
         _attr("desc_winter", ""),
         _attr("biome", None),
+        _attr("atlas_cell", None),
+        _attr("height", None),
         _attr("coast", False),
         _attr("river", None),
         _attr("refused", None),

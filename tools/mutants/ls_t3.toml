@@ -30,7 +30,9 @@
 # does): LSM9 17, LSM10 2, LSM11 1; all killed, every count as predicted.
 # Baseline 31 OK in 26 s. Red before green: with the commands written and
 # not in the character's set, `west` at the Stile gave *Command 'west' is
-# not available*, and 17 tests failed.
+# not available*, and 15 of the 19 tests failed (20 failures, counting
+# subtests). This line said 17 until LS-T4: it was written before the red
+# run was counted.
 
 modules = ["tests.test_direction_commands", "tests.test_room_refusals"]
 

@@ -91,26 +91,39 @@ constants they share are copied, and the tests hold the copies equal.
 Status 0 when the file is written, 1 when it is not. Its tests are
 `tests/test_atlas_extraction.py`.
 
-## `atlas_maps.py` — a cell of the extraction as rooms
+## `atlas_maps.py` — a cell of the extraction as rooms, and its map module
 
-    python3 -m tools.atlas_maps                   # the open maps, from the repository root
-    python3 -m tools.atlas_maps knagoz_4116       # a map by name, beside the open cells
+    python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
+    python3 -m tools.atlas_maps knagoz_4116           # a map by name, beside the open cells
+    python3 -m tools.atlas_maps --write               # write the open maps' modules into world/maps/
+    python3 -m tools.atlas_maps --write knagoz_4115   # one map's module
 
-The large surfaces' generator (Large Surfaces Decomposition LS-T2; LSD3–LSD8,
-LSD10, LSD12, LSD13, LSD16). It reads `world/atlas/knagoz.json` through
+The large surfaces' generator (Large Surfaces Decomposition LS-T2, LS-T4;
+LSD2–LSD8, LSD10–LSD13, LSD16). It reads `world/atlas/knagoz.json` through
 `atlas_import.read()` and, for a cell, works out its world rooms in one
 frame of 500 m rooms, X east and Y north, a room's centre deciding its cell;
 which rooms are coast (a step into the sea); what each room refuses and
 why — `sea`, a closed land cell's biome key, or the kind of a square left
 out; where its edge nodes stand, toward the open cells only; and the map's
 origin, its least room less one step. A cell with a river or beside a lake
-raises, naming the BACKLOG entry. Today it prints each map's plan in a
-line; writing the map module into `world/maps/` is LS-T4's.
+raises, naming the BACKLOG entry. Without `--write` it prints each map's
+plan in a line.
 
-A map's name, its cell's point, the open maps and the square left out are
-written once at the top of the file (`MAPS`, `OPEN`, `LEFT_OUT`). It
-imports `tools.atlas_import`, so it runs as a module from the repository
-root; it needs SciPy, as the grid does. The extraction is the repository's
-own file, so `-I` is not needed as it is for an export. Status 0 when every
-plan is printed, 1 when a name is unknown or a cell cannot be planned. Its
+With `--write` it writes each map's module into `world/maps/` (or `--into`
+a directory): the map string, a wildcard prototype stating every field of
+`world.maps.ROOM_OWN_DATA` with the cell's `biome`, `atlas_cell` and
+`height` and an empty `desc`, and a one-line prototype for each room that
+differs — a coast room, named a shore, and a room that refuses a step. The
+modules are committed, and `tests/test_atlas_maps.py` holds each open map's
+module equal to what the generator writes, to the byte: after a change to
+the generator or the extraction, write the maps again and commit the diff.
+A plan with edge nodes is refused until the edge node's class (LS-T8).
+
+A map's name, its cell's point, the open maps, the square left out and a
+room's names are written once at the top of the file (`MAPS`, `OPEN`,
+`LEFT_OUT`, `NAMES`, `COAST_NAMES`). It imports `tools.atlas_import`, so it
+runs as a module from the repository root; it needs SciPy, as the grid
+does. The extraction is the repository's own file, so `-I` is not needed
+as it is for an export. Status 0 when every plan is printed or module
+written, 1 when a name is unknown or a cell cannot be planned or named. Its
 tests are `tests/test_atlas_maps.py`.

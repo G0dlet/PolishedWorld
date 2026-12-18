@@ -22,7 +22,10 @@ facts of a room's place the biome fragment library reads (Biome Fragments
 Design BF9; Decomposition BFD5): `biome`, `None` or one of
 `world.room_fragments.BIOME_KEYS`; `coast`, true or false; and `river`,
 `None` or one of `RIVER_GRADES` there, as `world.room_layers.lines_for`
-takes them; and `refused`, `None` or `{direction: kind}`, what a step
+takes them; `atlas_cell` and `height`, the cell's id in the frozen
+extraction and its raw height, alike throughout a generated cell and `None`
+on a hand-drawn map (BF9; Large Surfaces LSD6, LS-T4), which nothing in the
+game reads yet; and `refused`, `None` or `{direction: kind}`, what a step
 where the room has no exit is told (Large Surfaces LSD7, LS-T3; the kinds'
 words are `world.room_refusals.WORDS`, the commands
 `commands/direction_commands.py`). Every map's wildcard prototype states
@@ -87,6 +90,8 @@ ROOM_OWN_DATA = (
     "desc_autumn",
     "desc_winter",
     "biome",
+    "atlas_cell",
+    "height",
     "coast",
     "river",
     "refused",

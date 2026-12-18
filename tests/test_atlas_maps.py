@@ -15,6 +15,15 @@ leave Y as the generator's (south), to count a diagonal step into the sea as
 coast, to take the origin from the edge nodes (it then moves when a
 neighbour is opened), and to let a river cell through.
 
+The second half writes a map module (LS-T4; LSD2, LSD6, LSD13). Its form
+is read on the made-up atlas -- the wildcard, the rooms that differ, the
+names, the map string read back by a reader written here -- and on the
+committed extraction the drift test holds every open map's committed module
+equal to what the generator writes now, to the byte. The check reads the
+file and writes nothing: a check that wrote the module first would always
+find it equal, and a changed copy beside it is what shows the check sees a
+change at all (LSM14).
+
 They import nothing of Evennia or Django, and are plain
 `unittest.TestCase`s; they need SciPy, as the generator does:
 
@@ -25,9 +34,13 @@ from the repository root.
 
 import contextlib
 import io
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from tools import atlas_import, atlas_maps
+from world.maps import ROOM_OWN_DATA
 
 # The made-up atlas: 12 x 12 km, so 24 x 24 rooms; points in the
 # generator's frame, y growing south.
@@ -302,6 +315,164 @@ class TestTheCommittedExtraction(unittest.TestCase):
         self.assertEqual(out.getvalue().splitlines(), [
             "knagoz_4115: cell 4115, 404 rooms, 25 coast, 81 refusing (forest, sea, settlement),"
             " 0 edge nodes, origin (2235, 981)"])
+
+
+def read_map(text):
+    """The rooms and links of a map string, read back by hand (not by the contrib)."""
+    lines = text.split("\n")
+    marks = [i for i, line in enumerate(lines) if line.startswith(" + ")]
+    top, bottom = marks[0] + 2, marks[1] - 2   # the rows between the blank lines
+    rows = lines[top:bottom + 1][::-1]         # bottom up: rows[2 * Y] holds Y's rooms
+    rooms, east, north = set(), set(), set()
+    for r, line in enumerate(rows):
+        for c, ch in enumerate(line[3:]):
+            if ch == "#":
+                rooms.add((c // 2, r // 2))
+            elif ch == "-":
+                east.add(((c - 1) // 2, r // 2))
+            elif ch == "|":
+                north.add((c // 2, (r - 1) // 2))
+    return rooms, east, north
+
+
+def module_data(text):
+    """The names a module's text binds: it is plain data, and run as such."""
+    namespace = {}
+    exec(compile(text, "<map module>", "exec"), namespace)
+    return namespace
+
+
+class TestTheModule(unittest.TestCase):
+    """LS-T4: one cell's plan written as a module, on the made-up atlas."""
+
+    def setUp(self):
+        self.atlas = atlas_maps.load(made_up_extraction())
+        self.plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"})
+        self.text = atlas_maps.source(self.atlas, "made_up_4", self.plan)
+        self.data = module_data(self.text)
+        ox, oy = self.plan.origin
+        self.local = {(x - ox, y - oy): (x, y) for x, y in self.plan.rooms}
+
+    def test_the_wildcard_states_every_field_in_its_order(self):
+        self.assertEqual(tuple(key for key, _ in atlas_maps.DEFAULTS), ROOM_OWN_DATA)
+        attrs = self.data["ROOM"]["attrs"]
+        self.assertEqual(tuple(a[0] for a in attrs), ROOM_OWN_DATA)
+        self.assertTrue(all(a[2:] == (None, "") for a in attrs))
+
+    def test_the_wildcard_states_the_cells_facts_and_an_empty_desc(self):
+        room = self.data["ROOM"]
+        values = {a[0]: a[1] for a in room["attrs"]}
+        self.assertEqual((values["biome"], values["atlas_cell"], values["height"]),
+                         ("forest", HOME, 30))
+        self.assertEqual(room["desc"], "")
+        self.assertEqual((room["prototype_parent"], room["key"]), ("xyz_room", "Forest"))
+        defaults = dict(atlas_maps.DEFAULTS)
+        for key in set(ROOM_OWN_DATA) - {"biome", "atlas_cell", "height"}:
+            self.assertEqual(values[key], defaults[key], key)
+
+    def test_only_a_room_that_differs_has_a_prototype(self):
+        prototypes = self.data["PROTOTYPES"]
+        self.assertIs(prototypes[("*", "*")], self.data["ROOM"])
+        differs = {here for here, room in self.local.items()
+                   if room in self.plan.coast or room in self.plan.refused}
+        self.assertEqual(set(prototypes) - {("*", "*")}, differs)
+        self.assertTrue(differs and differs < set(self.local))   # vacuity guard
+
+    def test_a_coast_room_is_a_shore_and_a_refusal_is_the_plans(self):
+        coast = 0
+        for here, own in self.data["PROTOTYPES"].items():
+            if here == ("*", "*"):
+                continue
+            room = self.local[here]
+            attrs = {a[0]: a[1] for a in own["attrs"]}
+            with self.subTest(room=here):
+                self.assertIs(own["prototype_parent"], self.data["ROOM"])
+                if room in self.plan.coast:
+                    coast += 1
+                    self.assertEqual(own["key"], "Shore")
+                    self.assertIs(attrs.pop("coast"), True)
+                else:
+                    self.assertNotIn("key", own)
+                self.assertEqual(attrs, {"refused": self.plan.refused[room]})
+        self.assertEqual(coast, len(self.plan.coast))
+        self.assertTrue(coast)   # vacuity guard
+
+    def test_the_map_string_draws_each_room_and_each_link(self):
+        rooms, east, north = read_map(self.data["MAP"])
+        self.assertEqual(rooms, set(self.local))
+        self.assertEqual(east, {(x, y) for x, y in rooms if (x + 1, y) in rooms})
+        self.assertEqual(north, {(x, y) for x, y in rooms if (x, y + 1) in rooms})
+        self.assertEqual(min(x for x, _ in rooms), 1)   # LSD10's margin of one
+        self.assertEqual(min(y for _, y in rooms), 1)
+
+    def test_the_map_data_binds_the_name(self):
+        self.assertEqual(self.data["XYMAP_DATA"], {
+            "zcoord": "made_up_4", "map": self.data["MAP"], "prototypes": self.data["PROTOTYPES"]})
+
+    def test_the_same_plan_in_another_order_gives_the_same_bytes(self):
+        shuffled = self.plan._replace(
+            rooms=frozenset(sorted(self.plan.rooms, reverse=True)),
+            refused=dict(reversed(list(self.plan.refused.items()))))
+        self.assertEqual(atlas_maps.source(self.atlas, "made_up_4", shuffled), self.text)
+
+    def test_a_biome_with_no_name_raises(self):
+        with mock.patch.object(atlas_maps, "NAMES", {}):
+            with self.assertRaises(atlas_maps.Unnamed):
+                atlas_maps.source(self.atlas, "made_up_4", self.plan)
+        with mock.patch.object(atlas_maps, "COAST_NAMES", {}):
+            with self.assertRaises(atlas_maps.Unnamed):
+                atlas_maps.source(self.atlas, "made_up_4", self.plan)
+
+    def test_edge_nodes_are_not_written_yet(self):
+        beside = atlas_maps.plan(self.atlas, HOME, {HOME, NEIGHBOUR}, {SQUARE: "settlement"})
+        with self.assertRaises(atlas_maps.NotYetBuilt):
+            atlas_maps.source(self.atlas, "made_up_4", beside)
+
+    def test_a_value_the_module_cannot_hold_raises(self):
+        with self.assertRaises(TypeError):
+            atlas_maps._literal(1.5)
+
+
+class TestTheCommittedModules(unittest.TestCase):
+    """LSD2: the committed modules are what the generator writes, to the byte."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.atlas = atlas_maps.load(atlas_import.read(atlas_maps.EXTRACTION))
+
+    def test_every_open_map_is_committed_as_the_generator_writes_it(self):
+        for name in atlas_maps.OPEN:
+            with self.subTest(map=name):
+                self.assertFalse(atlas_maps.drifted(self.atlas, name, atlas_maps.module_path(name)))
+
+    def test_a_changed_copy_is_seen_and_left_as_it_was(self):
+        committed = atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8")
+        changed = committed.replace('("height", 22, None, "")', '("height", 23, None, "")')
+        self.assertNotEqual(changed, committed)
+        with tempfile.TemporaryDirectory() as into:
+            copy = Path(into) / "knagoz_4115.py"
+            copy.write_text(changed, encoding="utf-8")
+            self.assertTrue(atlas_maps.drifted(self.atlas, "knagoz_4115", copy))
+            self.assertEqual(copy.read_text(encoding="utf-8"), changed)
+
+    def test_4115s_module(self):
+        data = module_data(atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8"))
+        rooms, _, _ = read_map(data["MAP"])
+        own = {here: p for here, p in data["PROTOTYPES"].items() if here != ("*", "*")}
+        self.assertEqual(len(rooms), 404)
+        self.assertEqual(len(own), 81)
+        self.assertEqual(sum(p.get("key") == "Shore" for p in own.values()), 25)
+        self.assertEqual({a[0]: a[1] for a in data["ROOM"]["attrs"]
+                          if a[0] in ("biome", "atlas_cell", "height")},
+                         {"biome": "forest", "atlas_cell": 4115, "height": 22})
+
+    def test_main_writes_the_module_where_it_is_told(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as into, contextlib.redirect_stdout(out):
+            self.assertEqual(atlas_maps.main(["--write", "--into", into, "knagoz_4115"]), 0)
+            written = (Path(into) / "knagoz_4115.py").read_bytes()
+        self.assertEqual(written, atlas_maps.module_path("knagoz_4115").read_bytes())
+        self.assertEqual(out.getvalue(), f"knagoz_4115: wrote knagoz_4115.py, {len(written)} bytes\n")
 
 
 if __name__ == "__main__":

@@ -51,6 +51,10 @@ WHAT IS WORTH TESTING HERE
    `south` comes back, each laid once and kept by a second seed and a second
    spawn, and both are the project's `Exit`; with the test map spawned
    first, which also has a room at (1, 0), the join is still The Stile.
+   `alpha_north` stands in `GRID_MAPS` alone in these tests and in the
+   idempotency test, since a generated map is not spawned here (Large
+   Surfaces LS-T4); `TestSeedData` reads the real table, each map's zcoord
+   its module's.
    Without the map the seed returns, counts one unspawned map, names both
    commands in one warning and leaves the nine rooms whole; a seed after the
    spawn then lays the two. A spawned map without its join raises before
@@ -99,6 +103,7 @@ from evennia.prototypes.prototypes import search_prototype
 from evennia.server.models import ServerConfig
 from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
+from evennia.utils.utils import variable_from_module
 
 from commands.crafting_commands import CmdLearn
 from tests.test_activity_log import ActivityLogMixin
@@ -128,6 +133,19 @@ def seeded_objects():
     return list(ObjectDB.objects.get_by_tag(category=SEED_CATEGORY))
 
 
+# The first map alone, as the grid pass's tests and the idempotency test
+# count it: the generated maps in `GRID_MAPS` are not spawned in a test, and
+# would each be counted unspawned (Large Surfaces LS-T4).
+FIRST_MAP_ALONE = {alpha_north.XYMAP_DATA["zcoord"]: alpha_north.__name__}
+
+
+def first_map_alone(test):
+    """Stand `alpha_north` in GRID_MAPS alone for the rest of `test`."""
+    patcher = mock.patch.object(seed_data, "GRID_MAPS", FIRST_MAP_ALONE)
+    patcher.start()
+    test.addCleanup(patcher.stop)
+
+
 class SeedingBase(EvenniaTest):
     """room1 stands in for Limbo; char1 is the forager in test 3."""
 
@@ -138,6 +156,10 @@ class SeedingBase(EvenniaTest):
 
 
 class TestIdempotency(SeedingBase):
+    def setUp(self):
+        super().setUp()
+        first_map_alone(self)
+
     def test_second_run_creates_nothing(self):
         first = self.seed()
         self.assertEqual(first, {
@@ -267,9 +289,14 @@ class TestSeedData(SeedingBase):
                 self.assertEqual(coordinates, [join])
                 self.assertEqual(len(seed_ids), 1)
                 self.assertIn(seed_ids[0], room_ids)
+
+    def test_each_grid_map_is_named_by_its_modules_zcoord(self):
         self.assertEqual(
-            seed_data.GRID_MAPS, {alpha_north.XYMAP_DATA["zcoord"]: alpha_north.__name__}
+            seed_data.GRID_MAPS[alpha_north.XYMAP_DATA["zcoord"]], alpha_north.__name__
         )
+        for zcoord, module in seed_data.GRID_MAPS.items():
+            with self.subTest(map=zcoord):
+                self.assertEqual(variable_from_module(module, "XYMAP_DATA")["zcoord"], zcoord)
 
     def test_a_grid_nodes_seed_id_carries_its_coordinate(self):
         self.assertTrue(seed_data.GRID_NODES)  # vacuity guard
@@ -742,6 +769,7 @@ class _GridSeedBase(SeedingBase):
 
     def setUp(self):
         super().setUp()
+        first_map_alone(self)
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
         patcher = mock.patch.object(xymap, "_CACHE_DIR", cache.name)

@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """
-The large surfaces' generator, its first half: what a cell of the frozen
-extraction is as rooms (Large Surfaces Decomposition LS-T2; LSD3-LSD8,
-LSD10, LSD12, LSD13, LSD16).
+The large surfaces' generator: what a cell of the frozen extraction is as
+rooms, and the map module that says so (Large Surfaces Decomposition LS-T2,
+LS-T4; LSD2-LSD8, LSD10-LSD13, LSD16).
 
-    python3 -m tools.atlas_maps                  # the open maps, from the repository root
-    python3 -m tools.atlas_maps knagoz_4116      # a map by its name, with the open cells as they stand
+    python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
+    python3 -m tools.atlas_maps knagoz_4116           # a map by its name, with the open cells as they stand
+    python3 -m tools.atlas_maps --write               # write the open maps' modules into world/maps/
+    python3 -m tools.atlas_maps --write knagoz_4115   # one map's module
 
 It reads `world/atlas/knagoz.json` with `tools.atlas_import.read` and, for
 one cell, says which world rooms are its own, which of them are coast, what
 each room refuses and why, where the cell's edge nodes stand, and the map's
-origin. The second half, which writes a map module into `world/maps/`, is
-LS-T4's; until then the command prints the plan of each map it is given.
+origin. With `--write` it writes the map's module, plain data as
+`world/maps/alpha_north.py` is, and the module is committed (LSD2): the
+grid reads it at every load and works nothing out, and a test holds it
+equal to what this writes, so the two cannot drift.
 
 THE RULES
 ---------
@@ -43,8 +47,30 @@ THE RULES
   name finds its cell by the point, and `cell_for` raises when the point
   finds none.
 
+THE MODULE (LS-T4)
+------------------
+`MAP`, then `ROOM`, the wildcard, then `PROTOTYPES`, then `XYMAP_DATA`,
+with no import and no function. `ROOM` states every field of
+`world.maps.ROOM_OWN_DATA` (`DEFAULTS` here, in its order; a test holds the
+two the same), the cell's own facts among them -- `biome`, `atlas_cell` and
+`height`, alike throughout the cell (LSD6) -- and `"desc": ""`, so the
+fragment library's base stands where a room's own words would (Biome
+Fragments BFD3). Only a room that differs has a prototype of its own, one
+line naming `ROOM` as its parent and stating what differs: a coast room's
+`coast` and name, and a room's `refused`, the plan's `{direction: kind}`
+unchanged (LSD7). Every literal is written by `_literal` in one fixed form
+and the rooms are sorted, so the same extraction gives the same bytes. The
+map string is labelled 0-9 and again, as `alpha_north`'s is. There are no
+`options` until the edge nodes (LSD9, LS-T8), and a plan that has edge
+nodes is refused until then.
+
+A room's name is its biome's (`NAMES`), or the name a fact gives it before
+the biome: a coast room is a shore (`COAST_NAMES`; Adam, LS-T4's STOPP 0).
+A river's name comes with the river (LSD8). A biome with no name raises
+`Unnamed`.
+
 Pure functions over an `Atlas` that `load` builds once: nothing here reads
-a file but `main`, and nothing writes one yet. It imports nothing of the
+a file but `drifted` and `main`, and nothing writes one but `main`. It imports nothing of the
 game, Evennia or Django; it needs SciPy, which the grid needs already
 (`cKDTree`). Run it as a module from the repository root, so that
 `tools.atlas_import` is found; the extraction is the repository's own
@@ -54,6 +80,7 @@ file, so `-I` is not needed here as it is for a third party's export.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -64,6 +91,7 @@ from tools import atlas_import
 
 ROOT = Path(__file__).resolve().parent.parent
 EXTRACTION = ROOT / "world" / "atlas" / "knagoz.json"
+MAPS_DIR = ROOT / "world" / "maps"
 
 ROOM_KM = 0.5
 DIRECTIONS = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)}
@@ -84,13 +112,44 @@ OPEN = ("knagoz_4115",)
 # neighbours state toward it. The settlement's square, at cell 4115's point.
 LEFT_OUT = {(2249, 989): "settlement"}
 
+# A generated room's name, by its cell's biome; and the name a coast gives
+# it before the biome (Adam, LS-T4's STOPP 0). A river's comes with the
+# river (LSD8).
+NAMES = {"forest": "Forest"}
+COAST_NAMES = {"forest": "Shore"}
+
+# `world.maps.ROOM_OWN_DATA`, in its order, each field at the value the
+# wildcard states. The cell's facts are filled in from the extraction.
+DEFAULTS = (
+    ("is_indoor", False),
+    ("is_haven", False),
+    ("thermal_regime", None),
+    ("start_distance", None),
+    ("spawn_creatures", None),
+    ("spawn_wait", None),
+    ("desc_spring", ""),
+    ("desc_summer", ""),
+    ("desc_autumn", ""),
+    ("desc_winter", ""),
+    ("biome", None),
+    ("atlas_cell", None),
+    ("height", None),
+    ("coast", False),
+    ("river", None),
+    ("refused", None),
+)
+
 
 class NotYetBuilt(Exception):
-    """A cell the generator cannot write yet: a river, or a lake's shore (LSD8)."""
+    """A cell the generator cannot write yet: a river, a lake's shore (LSD8), an edge node (LS-T8)."""
 
 
 class UnknownMap(Exception):
     """A map's point finds no land cell in the extraction (LSD13)."""
+
+
+class Unnamed(Exception):
+    """A cell whose biome has no room name in `NAMES`, or no shore's in `COAST_NAMES`."""
 
 
 class OffTheAtlas(Exception):
@@ -257,10 +316,140 @@ def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None) -> CellPlan
                 LEFT_OUT if left_out is None else left_out)
 
 
+def _literal(value) -> str:
+    """A value in the one form a module is written in."""
+    if value is None or isinstance(value, bool):
+        return repr(value)
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{_literal(k)}: {_literal(v)}" for k, v in value.items()) + "}"
+    raise TypeError(f"a map module holds no {type(value).__name__}: {value!r}")
+
+
+def _attr(key: str, value) -> str:
+    return f'({_literal(key)}, {_literal(value)}, None, "")'
+
+
+def _labels(count: int) -> str:
+    return " ".join(str(i % 10) for i in range(count))
+
+
+def map_string(rooms) -> str:
+    """The map string of a map's rooms, in its own X and Y, linked by four directions."""
+    rooms = set(rooms)
+    max_x = max(x for x, _ in rooms)
+    max_y = max(y for _, y in rooms)
+    grid = [[" "] * (2 * max_x + 1) for _ in range(2 * max_y + 1)]
+    for x, y in rooms:
+        grid[2 * y][2 * x] = "#"
+        if (x + 1, y) in rooms:
+            grid[2 * y][2 * x + 1] = "-"
+        if (x, y + 1) in rooms:
+            grid[2 * y + 1][2 * x] = "|"
+    edge = " + " + _labels(max_x + 1)
+    lines = [edge, ""]
+    for row in range(2 * max_y, -1, -1):
+        label = str(row // 2 % 10) if row % 2 == 0 else " "
+        lines.append(f" {label} {''.join(grid[row])}".rstrip())
+    return "\n".join(lines + ["", edge])
+
+
+def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
+    """A map's module, as text: the plan of one cell written as plain data (LSD2)."""
+    if cell_plan.edges:
+        raise NotYetBuilt(f"{name} has {len(cell_plan.edges)} edge nodes: they are written "
+                          "with the edge node's class (LSD9, LS-T8)")
+    row = atlas.land[cell_plan.cell]
+    biome = row["biome"]
+    if biome not in NAMES or (cell_plan.coast and biome not in COAST_NAMES):
+        raise Unnamed(f"cell {cell_plan.cell}'s biome {biome!r} has no room name "
+                      f"in NAMES{' or COAST_NAMES' if cell_plan.coast else ''}")
+    cell = {"biome": biome, "atlas_cell": cell_plan.cell, "height": row["h"]}
+    ox, oy = cell_plan.origin
+    local = {(x - ox, y - oy): (x, y) for x, y in cell_plan.rooms}
+    lines = [
+        '"""',
+        f"{name} -- cell {cell_plan.cell} of the frozen extraction as a grid map (Large",
+        "Surfaces Decomposition LS-T4; LSD2, LSD6, LSD13).",
+        "",
+        f"Written by `python3 -m tools.atlas_maps --write {name}` from",
+        "`world/atlas/knagoz.json`. Do not edit it by hand: write it again. A test",
+        "holds it equal to what the generator writes (`tests/test_atlas_maps.py`).",
+        "",
+        f"The map's (0, 0) is the world's {cell_plan.origin} (LSD3, LSD10). {len(cell_plan.rooms)} "
+        f"rooms, {len(cell_plan.coast)} of",
+        f"them coast and {len(cell_plan.refused)} refusing a step; {len(cell_plan.edges)} edge nodes.",
+        '"""',
+        "",
+        f'MAP = r"""\n{map_string(local)}\n"""',
+        "",
+        "ROOM = {",
+        '    "prototype_parent": "xyz_room",',
+        f'    "key": {_literal(NAMES[biome])},',
+        '    "desc": "",',
+        '    "attrs": [',
+        *(f"        {_attr(key, cell.get(key, default))}," for key, default in DEFAULTS),
+        "    ],",
+        "}",
+        "",
+        "PROTOTYPES = {",
+        '    ("*", "*"): ROOM,',
+    ]
+    for here in sorted(local):
+        room = local[here]
+        if room not in cell_plan.coast and room not in cell_plan.refused:
+            continue
+        fields = ['"prototype_parent": ROOM']
+        attrs = []
+        if room in cell_plan.coast:
+            fields.append(f'"key": {_literal(COAST_NAMES[biome])}')
+            attrs.append(_attr("coast", True))
+        if room in cell_plan.refused:
+            attrs.append(_attr("refused", cell_plan.refused[room]))
+        fields.append(f'"attrs": [{", ".join(attrs)}]')
+        lines.append(f"    ({here[0]}, {here[1]}): {{{', '.join(fields)}}},")
+    lines += [
+        "}",
+        "",
+        "XYMAP_DATA = {",
+        f'    "zcoord": {_literal(name)},',
+        '    "map": MAP,',
+        '    "prototypes": PROTOTYPES,',
+        "}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def map_source(atlas: Atlas, name: str) -> str:
+    """A map's module by its name, with the open maps and the squares left out as they stand."""
+    return source(atlas, name, plan_map(atlas, name))
+
+
+def module_path(name: str, into: Path = MAPS_DIR) -> Path:
+    return into / f"{name}.py"
+
+
+def drifted(atlas: Atlas, name: str, path: Path) -> bool:
+    """Whether the module at `path` is not what the generator writes for `name` now.
+
+    It reads the file and writes nothing: a check that wrote the module
+    first would always find it equal (LSM14).
+    """
+    return path.read_text(encoding="utf-8") != map_source(atlas, name)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("maps", nargs="*", help=f"maps by name (default: {', '.join(OPEN)})")
     parser.add_argument("--extraction", type=Path, default=EXTRACTION)
+    parser.add_argument("--write", action="store_true",
+                        help="write each map's module rather than print its plan")
+    parser.add_argument("--into", type=Path, default=MAPS_DIR,
+                        help="where --write puts the modules (default: world/maps/)")
     args = parser.parse_args(argv)
     unknown = [n for n in args.maps if n not in MAPS]
     if unknown:
@@ -270,12 +459,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         atlas = load(atlas_import.read(args.extraction))
         for name in args.maps or OPEN:
+            if args.write:
+                path = module_path(name, args.into)
+                text = map_source(atlas, name)
+                path.write_text(text, encoding="utf-8")
+                print(f"{name}: wrote {path.name}, {len(text.encode())} bytes")
+                continue
             p = plan_map(atlas, name)
             kinds = sorted({k for ways in p.refused.values() for k in ways.values()})
             print(f"{name}: cell {p.cell}, {len(p.rooms)} rooms, {len(p.coast)} coast, "
                   f"{len(p.refused)} refusing ({', '.join(kinds) or 'none'}), "
                   f"{len(p.edges)} edge nodes, origin {p.origin}")
-    except (atlas_import.BadExtraction, NotYetBuilt, UnknownMap, OffTheAtlas) as err:
+    except (atlas_import.BadExtraction, NotYetBuilt, UnknownMap, OffTheAtlas, Unnamed) as err:
         print(f"atlas_maps: {err}", file=sys.stderr)
         return 1
     return 0

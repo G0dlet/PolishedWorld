@@ -325,9 +325,13 @@ EXITS = (
 # adds or spawns a map (XG4: spawn is a deploy step with a backup first); it
 # names the module in its log line when a map has no rooms (XGD7). Each map
 # here is passed even with no row below: once spawned, its rooms lose what
-# their prototypes no longer state (XG-T7).
+# their prototypes no longer state (XG-T7). A `knagoz_<cell>` map is written
+# by `tools/atlas_maps.py` from the frozen extraction (Large Surfaces LSD2,
+# LS-T4); its modules are the ones `tests/test_atlas_maps.py` holds equal
+# to the generator, and a map named in `tools.atlas_maps.OPEN` stands here.
 GRID_MAPS = {
     "alpha_north": "world.maps.alpha_north",
+    "knagoz_4115": "world.maps.knagoz_4115",
 }
 
 # Exits with a grid room at one end. That end is a coordinate (x, y, zcoord),

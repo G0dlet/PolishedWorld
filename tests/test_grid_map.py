@@ -22,7 +22,10 @@ WHAT EACH CLASS PRESSURES
 - TestTheMapParses -- the contrib can read the module at all: it finds
   `XYMAP_DATA`, the map string parses, and the Z coordinate is the one XGD5
   names.
-- TestTheMapIsSmall -- XG5: a map holds at most 25 x 25 rooms (XGM11).
+- TestTheMapIsSmall -- XG5, as World Grid Design Rev 12 counts it: every
+  map in `GRID_MAPS` holds at most 625 rooms (Large Surfaces LSD11, LS-T4;
+  XGM11, LSM12). Counted, not measured on a side: the peninsula's largest
+  cell is 579 rooms spanning 29 x 33, and 4115 spans 27 x 22.
 - TestPrototypesMatchNodes -- every node has a prototype of its own and every
   prototype stands on a node. A room keyed to a coordinate that is not on the
   map loses its text without an error, and a node with none is spawned from
@@ -52,6 +55,12 @@ WHAT EACH CLASS PRESSURES
   room has a winter of its own, no room spawns creatures, and no name holds
   `(`, `)` and `,` together (lesson candidate 6: the contrib's `teleport`
   reads such a name as a coordinate).
+- TestTheGeneratedMaps -- Large Surfaces LSD2, LSD13 (LS-T4): every map
+  the generator opens (`tools.atlas_maps.OPEN`) stands in `GRID_MAPS` under
+  its name; a generated room is a `GridRoom`, never indoors, states its
+  cell's `biome`, `atlas_cell` and `height`, and is named by its biome or,
+  on the coast, a shore (`NAMES`, `COAST_NAMES`). That the module is what
+  the generator writes is `tests/test_atlas_maps.py`'s.
 - TestEveryMapsCreatures -- OQ-XG12: on every map in
   `world.seed_data.GRID_MAPS`, and on `tests.grid_creature_map`, whose Warren
   spawns, a room carries the `creature_spawn` flag exactly when it states
@@ -72,12 +81,13 @@ from evennia.utils.utils import variable_from_module
 from evennia.prototypes.prototypes import search_prototype
 
 from tests import grid_fragment_map
+from tools import atlas_maps
 from world.maps import ROOM_OWN_DATA
 from world.seed_data import GRID_MAPS
 
 MAP_MODULE = "world.maps.alpha_north"
 ZCOORD = "alpha_north"
-MAX_SIDE = 25
+MAX_ROOMS = 625
 
 # The `room_flag` tag the creatures' spawner reads (world/seeding.py
 # SPAWN_TAG). Name a coordinate here to let one room carry it.
@@ -157,10 +167,14 @@ class TestTheMapParses(GridMapTestCase):
         self.assertEqual(XYMAP_DATA["zcoord"], ZCOORD)
 
 
-class TestTheMapIsSmall(GridMapTestCase):
-    def test_at_most_25_by_25(self):
-        self.assertLessEqual(self.xymap.max_X + 1, MAX_SIDE)
-        self.assertLessEqual(self.xymap.max_Y + 1, MAX_SIDE)
+class TestTheMapIsSmall(SimpleTestCase):
+    databases = {"default"}
+
+    def test_at_most_625_rooms_on_every_map(self):
+        for zcoord, module in GRID_MAPS.items():
+            with self.subTest(map=zcoord):
+                xymap = parsed_map(module, zcoord)
+                self.assertLessEqual(len(xymap.node_index_map), MAX_ROOMS)
 
 
 class TestPrototypesMatchNodes(GridMapTestCase):
@@ -242,6 +256,39 @@ class TestRoomText(GridMapTestCase):
             with self.subTest(coord=coord):
                 key = node.prototype.get("key", "")
                 self.assertFalse(all(char in key for char in "(),"), key)
+
+
+class TestTheGeneratedMaps(SimpleTestCase):
+    databases = {"default"}
+
+    def test_every_open_map_stands_in_grid_maps(self):
+        for name in atlas_maps.OPEN:
+            with self.subTest(map=name):
+                self.assertEqual(GRID_MAPS.get(name), f"world.maps.{name}")
+
+    def test_a_generated_room_is_an_outdoor_grid_room_named_by_its_place(self):
+        rooms = 0
+        for zcoord, module in GRID_MAPS.items():
+            if zcoord not in atlas_maps.MAPS:
+                continue
+            cell = {}
+            for node in parsed_map(module, zcoord).node_index_map.values():
+                rooms += 1
+                prototype = node.prototype
+                biome = attr_value(prototype, "biome")
+                names = (atlas_maps.COAST_NAMES if attr_value(prototype, "coast")
+                         else atlas_maps.NAMES)
+                with self.subTest(map=zcoord, coord=(node.X, node.Y)):
+                    self.assertEqual(prototype.get("typeclass"), "typeclasses.gridrooms.GridRoom")
+                    self.assertIs(attr_value(prototype, "is_indoor"), False)
+                    self.assertEqual(prototype.get("key"), names[biome])
+                    cell.setdefault((biome, attr_value(prototype, "atlas_cell"),
+                                     attr_value(prototype, "height")), 0)
+            with self.subTest(map=zcoord):
+                # LSD6: one cell, alike throughout, and stated.
+                self.assertEqual(len(cell), 1)
+                self.assertNotIn(None, next(iter(cell)))
+        self.assertTrue(rooms)   # vacuity guard: a generated map was read
 
 
 class TestEveryMapsCreatures(SimpleTestCase):
