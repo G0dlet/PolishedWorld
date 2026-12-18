@@ -1,5 +1,6 @@
 # PolishedWorld — Biome Fragments Decomposition (the fragment library built: the words' module, the composition, the hook on `Room`: BF-T)
 
+> **Rev 5 · 2026-12-18** — docs only, on `main`, with README Rev 185: the status line, BF-T4's *Shipped* line, Appendix D (the composition trial, verbatim) and two lesson candidates (9, 10). BF-T4 is on `feature/biome-fragments` as `2859478`, not merged. **Choices at BF-T4's STOPP 0** (Adam, 2026-12-18, each as recommended): the fact line kept when a room has both a coast and a river, what the function gives and how it is joined, its signature, and the order the lines give way in under the cap — each in the *Shipped* line, tried in the sandbox before it was put to him. Two things were built otherwise than §7 wrote, and the *Shipped* line says why: the function is given the key's words, not the key; and the room's own words and own season come as the texts the room shows, not as whether it has them. BF-T5 is next.
 > **Rev 4 · 2026-12-18** — docs only, on `main`, with README Rev 184: the status line, BF-T3's *Shipped* line, Appendix C (the key trial, verbatim) and one lesson candidate (8). BF-T3 is on `feature/biome-fragments` as `caf294d`, not merged. **Choices at BF-T3's STOPP 0** (Adam, 2026-12-18, each as recommended): the function's signature, the place of a room with no map, and how the score's key is built — each in the *Shipped* line, tried in the sandbox before it was put to him. Nothing was built otherwise than §7 wrote. BF-T4 is next.
 > **Rev 3 · 2026-12-18** — docs only, on `main`, with README Rev 183: the status line, BF-T2's *Shipped* line, Appendix B (the pair reading, verbatim) and two lesson candidates (6, 7). BF-T2 is on `feature/biome-fragments` as `0a05acc`, not merged. **Choices at BF-T2's STOPP 0** (Adam, 2026-12-18): five variants in every layer, Adam's number after the recommendation had moved from four base variants and two a state to four in every layer; the 95 lines as drafted; and their layout in the file — each in the *Shipped* line. Nothing was built otherwise than §6 wrote. BF-T3 is next.
 > **Rev 2 · 2026-12-18** — docs only, on `main`, with README Rev 182: the status line, BF-T1's *Shipped* line and one lesson candidate (5). BF-T1 is on `feature/biome-fragments` as `f378a3a`, not merged. **Choices at BF-T1's STOPP 0** (Adam, 2026-12-18, each as recommended): the module's names, `facts` one level deep with `river`'s grades as its states, the seasons read from `Room.seasons_per_year`, and what one sentence is — each in the *Shipped* line. Two things were built otherwise than §6 wrote, and the *Shipped* line says why: the test that reads the maps reads the database, read only; and BFM1–BFM3 write a key into the module, which ships with none. No other choice is changed. BF-T2 is next.
@@ -7,7 +8,7 @@
 > **Canonical:** `docs/PolishedWorld_Biome_Fragments_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` BF1–BF11 and OQ-BF1, OQ-BF5, OQ-BF7 and OQ-BF8; `docs/PolishedWorld_World_Grid_Design.md` XG4, XG6 and XG10; `docs/PolishedWorld_Evennia_Reference.md` §2.7 and §14.15; `docs/PolishedWorld_Tone_Guide.md` §5.
-**Status:** **IN PROGRESS** (Rev 4). BFD1–BFD9 are locked. BF-T1, BF-T2 and BF-T3 are on `feature/biome-fragments`, at `caf294d`, not merged; BF-T4 is next.
+**Status:** **IN PROGRESS** (Rev 5). BFD1–BFD9 are locked. BF-T1, BF-T2, BF-T3 and BF-T4 are on `feature/biome-fragments`, at `2859478`, not merged; BF-T5 is next.
 **Feature branch:** `feature/biome-fragments` — one branch, one merge. Create it with `git switch -c feature/biome-fragments --no-track origin/main`, when BF-T1 writes code. BF-T8's documents go on `main`.
 **Rough scope:** eight tasks, of which six write code or words (BF-T1–BF-T6), one is played in the game (BF-T7) and one is the suite, the merge and the documents (BF-T8). About eight to ten hours: two sessions at 5 h/week. Two new modules under `world/`, one method on `Room`, three fields in `world.maps.ROOM_OWN_DATA`; no stored field changes on a room that exists, no migration, and no spawn on the alpha's box (BFD5).
 **Philosophy:** skynda långsamt — one key's words, read in the game in one room, before any generator writes a fact for 2,372 of them.
@@ -148,6 +149,7 @@ FL4  T7 ─> T8
 - **Mutations (BFM9–BFM13):** two layers changed about; the base laid beside a room's own words; a weather line indoors; the season line laid beside a room's own season; the cap taken away.
 - **In-game check:** none.
 - **Commit:** `feat(fragments): the layers laid in order (BF6)`
+- **Shipped (Rev 5):** `2859478` on `feature/biome-fragments`, tree `51300c3`, parent `caf294d`; a `git am` on a fresh clone gave the same tree, and so did one on the home clone with its uncommitted `settings.py` line stashed around it (Adam, 2026-12-18). **Found before the choices:** the cap bites on every hand-built room with words of its own, not now and then. Each of `alpha_north`'s twelve rooms has three sentences in its `desc` and three in its `desc_winter`, so with a fact line and three state lines it would read seven; a generated room, whose base is one sentence, never reads more than five over every state and fact (Appendix D, sections 1 and 2, and the recount). So the order the lines give way in after the season was put as a fourth choice. **The choices at STOPP 0** (Adam, 2026-12-18, each as recommended, each tried in the sandbox first; Appendix D). (a) **The fact line** of a room with both a coast and a river is the river's: the river runs through the room and is followed from room to room, and the coast's lines speak mostly of a shore nearby. *Rejected:* the coast's — the river would vanish where it meets the sea. *Rejected:* both — six sentences with the base, and Appendix B never read a coast line beside a river line. *Rejected:* chosen by the place — a river seen in every other room of its course. (b) **What it gives:** a tuple of lines, which BF-T6 joins to the contrib's text with one space, in one paragraph, as Tone Guide §5 writes a room and as `alpha_north`'s own words stand. *Rejected:* a line break between them — five facts read as a list, and a room with words of its own read as two texts. *Rejected:* a string — the tests would split it into sentences again. (c) **The signature:** `lines_for(place, words, *, coast, river, season, time, weather, indoors, own_words="", own_season="")`, all after `words` keyword-only, since five of them are strings and a mix-up between them would not show. `words` is the key's words, `FRAGMENTS.get(biome)`, `None` for a key with none, so the module still owns no words and its tests read made-up tables as BF-T3's do. `own_words` and `own_season` are the texts the room shows, `""` or `None` for none, since the cap must count their sentences; a blank text is no words (taken while building, not at the STOPP). A sentence ends at `.`, `!` or `?` before a space or the end, and a run of them is one end: 3, 2 and 2 on the Tone Guide's examples, 3 on each of `alpha_north`'s rooms. *Rejected:* whether the room has own words, as booleans with a count of sentences beside them — two arguments that can disagree. (d) **The cap:** `MAX_SENTENCES = 5`; the room's own words are never cut; the lines give way in `GIVE_WAY`'s order, season, facts, time, weather. With own words of two sentences the season goes, of three the fact too, of four the time too, and of five or more every line (Appendix D, section 4). The weather goes last, since it changes most and is what a player needs to know; the fact goes early, since where the cap bites the room's own words already tell its place, and in a generated room the cap never bites. *Rejected:* the fact last — the one line about the place, but where the cap bites the place is told already. The base is not in `GIVE_WAY`: it is laid only when the room has no words of its own, and is then one sentence. **Built otherwise than the approach wrote.** The function is given the key's words, not the key (c); and the room's own words and own season as texts, not as whether it has them, since a room with three sentences of its own would otherwise be counted as one and read seven (c, d). **Tests:** `tests/test_room_layers.py`, 38, of them 24 new, no database, on made-up words of one line a state, named after it, so a text reads as the layers it laid; `clear` has a line in them, which no written key may have, so that the rule against it is pressed on: `TestTheOrder` (2: the order, and each line the variant its place chooses in its own layer and state), `TestTheFactLine` (4), `TestOwnWords` (2: in the base's place; empty, blank and `None` are no words), `TestOwnSeason` (2), `TestIndoors` (1), `TestTheWeather` (2: `clear` and none), `TestTheCap` (5: the constants, a base of one sentence laying all five, own words of two to six sentences, own season's sentences counted, never more than five but own words never cut), `TestCountingSentences` (3) and `TestNoWords` (3: no words, a missing layer, a state or a grade with no line). **Red before green:** without the function the test module failed to import. While building, a constant of the new tests, `FOUR` (own words of four sentences), took the name of BF-T3's four variants and failed its tests; the new ones are `OWN_TWO`, `OWN_THREE` and `OWN_FOUR`. With `tests.test_room_fragments` as neighbour, 64 OK in the sandbox, on the fresh clone and on the home machine (Adam, 2026-12-18); `tests.test_room_layers` alone the same with `PYTHONHASHSEED` 1 and 2. **Mutations:** `tools/mutants/bf_t4.toml`, in the code commit: BFM9 (the facts and the season changed about) 7, BFM10 (the base beside own words) 4, BFM11 (a weather line indoors) 1, BFM12 (the season line beside own season) 2 and BFM13 (the cap taken away) 3, all killed; each run reported no tests in parallel and was run again serially, as the harness does. BFM10 killed one test more than predicted: the base is not in `GIVE_WAY`, so laid beside own words of six sentences it makes seven that the cap cannot take back, and never more than five fails too; the prediction stands in the file with the run beside it. **In-game check:** none. **Carried to BF-T6:** the own texts are passed as the room shows them, so a `$state()` in a room's words is counted as it reads; and a room with an empty `desc` and a description for the season of its own shows that description in the chain's answer, with the base laid after it, so its season stands before its base — which rung of the chain answered is that task's STOPP 0. **Carried to BF-T7:** whether the order the lines give way in reads well in a hand-built room; and the count reads an ellipsis inside a sentence as two sentences (Appendix D, section 3), which no room's words in `world/maps/` hold today.
 
 ---
 
@@ -197,7 +199,7 @@ FL4  T7 ─> T8
 
 **Open questions** are in `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` §4. OQ-BF1 is answered there at Rev 2 (§4 above). OQ-BF7 is BF-T7's. OQ-BF8 and OQ-BF5 stay open, with their triggers.
 
-**Lesson candidates,** written into the register at BF-T8 (5 at BF-T1; 6 and 7 at BF-T2; 8 at BF-T3):
+**Lesson candidates,** written into the register at BF-T8 (5 at BF-T1; 6 and 7 at BF-T2; 8 at BF-T3; 9 and 10 at BF-T4):
 1. A default may have two writers: the project's hook wrote one default description and the contrib's parent prototype wrote another over it, and only the trial found the second (§4).
 2. A test that reads a list which is empty today passes and tests nothing; give it a made-up row that it must fail on (BFD9).
 3. Where a thing will be seen is read before it is promised: the library was to be seen on `alpha_north`, whose rooms' own words stand in the base's place (BFD6).
@@ -206,6 +208,8 @@ FL4  T7 ─> T8
 6. Lines chosen apart from each other are read in pairs, not in products: five variants to a layer make 900,375 texts of `forest`, but a clash is between two lines, and the 3,300 pairs that can stand in one text were read by a script for a shared word and then by hand for meaning (BF-T2, Appendix B).
 7. How many variants a layer needs is weighed by what repeats on a walk: the season, the time and the weather are the same in every room a player walks through, so a state line repeats as often as its variants are few, and the recommendation of four base variants and two a state had it the wrong way round (BF-T2).
 8. A key is chosen by the differences that must not count as much as by those that must: JSON keeps `("a|b", "c")` from `("a", "b|c")` but also `1` from `"1"`, and a coordinate read from its tag as a string would have moved a room; the length before each part keeps the first apart and lets the second be one (BF-T3, Appendix C).
+9. A cap is tried on the texts it will meet, not only on those it was made for: BF-T4's handoff weighed the cap in thought on `forest`'s base of one sentence and put it as biting only on own words of two sentences or more, as an edge; every hand-built room on a map today has three, so the order the lines give way in after the season became a choice of its own (BF-T4, Appendix D).
+10. A test module's names are one namespace: a constant appended for new classes can take an older class's name and fail its tests, as BF-T4's `FOUR` did BF-T3's (BF-T4).
 
 **Carried to the large surfaces' decomposition,** which follows in a chat of its own:
 - **The `.map` does not hold the packed cells' points.** Read from `world/atlas/knagoz.map` on 2026-12-18, each of its 57 lines counted but the SVG's, the lines numbered from 0: the grid's 9,975 points are there (line 6, with five lines of 9,975 values), the packed cells have fifteen lines of 8,082 single values (biome among them, line 16), and no line holds a pair for each of the 8,082. How the generator makes the packed points again at a load was **not read**. So the frozen extraction (Atlas QP2) is made from the Full export, which is Adam's to hand over, or by `tools/atlas_probe.py --write-extraction` on his machine (Atlas QQ6's Rev 7 note).
@@ -519,4 +523,192 @@ Its output:
 5. picks: Holly crowds between the ash trunks, sti | Ivy wraps the ash trunks in hairy cables
 6. five layers of five variants: 53 µs a look
 7. ['A wood pigeo', 'The dark thi', 'A robin sing']
+```
+
+---
+
+## Appendix D — The composition trial (Rev 5)
+
+Run at BF-T4's STOPP 0 in the sandbox, before the choices were put to Adam (lesson 812), as `python3 -I trial.py <clone>`, on `feature/biome-fragments` at `caf294d`, with the draft of the function beside it as `draft.py`; it imports `variant_for`, `forest`'s words, `RIVER_GRADES` and `WEATHER_STATES`, and nothing that needs the database. The draft is the trial's, written before the function. The module's own, built after it, gave the same lines as the draft in each of 774,144 cases, compared once after the commit: 36 rooms on `forest`'s words, every fact, season, time and weather, indoors and out, own words of none, one, two, three, four and six sentences, and an own season of one sentence or none. It differs in that it holds a blank own text as none, which the comparison did not try. **The figures.** Section 1: over every fact, season, time, weather and indoors, on forty rooms, a generated room — no own words, a base of one sentence — lays at most five lines. Section 2 counts the `desc` texts in `world/maps/alpha_north.py`: thirteen, the wildcard's one sentence and twelve rooms' three each; `recount.py`, run while the module's docstring was checked against the source (lesson 5), counts `desc_winter` apart, and its twelve rooms have three too, the wildcard's none. Section 3 is the count on the Tone Guide's examples and on two made-up texts: *Rain falls... the oaks drip.* counts two, one more than a reader would. Section 4 is what the cap keeps with a river, summer, dusk and rain, as own words grow from one sentence to five. Section 5: a coast and a brook lay the brook's line. Section 6: no words, and words with every layer empty, give no lines and do not raise. Section 7 is a text joined with one space, with no own words and with `alpha_north`'s second `desc`, cut at 60 characters in the print. Both runs gave the same output at the STOPP and again at `caf294d` for this appendix.
+
+`draft.py`:
+
+```python
+"""Draft of BF-T4's function, for the STOPP 0 trial. Not the repo's code."""
+import re
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from world.room_layers import variant_for  # noqa: E402
+
+MAX_SENTENCES = 5
+GIVE_WAY = ("season", "facts", "time", "weather")
+_END = re.compile(r"[.!?]+(?=\s|$)")
+
+
+def sentences(text):
+    return len(_END.findall((text or "").strip()))
+
+
+def lines_for(place, words, *, coast, river, season, time, weather,
+              indoors, own_words="", own_season=""):
+    if not words:
+        return ()
+    laid = {}
+    if not own_words:
+        laid["base"] = variant_for(place, "base", None, words.get("base"))
+    fact = river or ("coast" if coast else None)
+    if fact:
+        laid["facts"] = variant_for(place, "facts", fact, words["facts"].get(fact))
+    if not own_season and season:
+        laid["season"] = variant_for(place, "season", season, words["season"].get(season))
+    if not indoors:
+        if time:
+            laid["time"] = variant_for(place, "time", time, words["time"].get(time))
+        if weather and weather != "clear":
+            laid["weather"] = variant_for(place, "weather", weather, words["weather"].get(weather))
+    laid = {k: v for k, v in laid.items() if v}
+    room = sentences(own_season or own_words)
+    for layer in GIVE_WAY:
+        if room + len(laid) <= MAX_SENTENCES:
+            break
+        laid.pop(layer, None)
+    return tuple(laid[k] for k in ("base", "facts", "season", "time", "weather") if k in laid)
+```
+
+`trial.py`:
+
+```python
+"""BF-T4 STOPP 0 trial: lengths over forest's states, the sentence count on
+real own words, and what the cap keeps. Run: python3 -I trial.py <clone>"""
+import ast
+import itertools
+import sys
+
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from draft import lines_for, sentences  # noqa: E402
+from world.room_fragments import FRAGMENTS, RIVER_GRADES  # noqa: E402
+from world.weather import WEATHER_STATES  # noqa: E402
+
+W = FRAGMENTS["forest"]
+SEASONS = tuple(W["season"])
+TIMES = tuple(W["time"])
+ROOMS = [(x, y, "cell_a") for x in range(24) for y in range(24)]
+
+# 1. A generated room (empty desc): the longest text over every state and fact.
+longest = 0
+for coast, river, s, t, w, ind in itertools.product(
+        (False, True), (None,) + RIVER_GRADES, SEASONS, TIMES, WEATHER_STATES, (False, True)):
+    for r in ROOMS[:40]:
+        n = len(lines_for(r, W, coast=coast, river=river, season=s, time=t,
+                          weather=w, indoors=ind))
+        longest = max(longest, n)
+print("1. generated room, most lines:", longest)
+
+# 2. The sentence count on alpha_north's own words (desc and desc_winter).
+src = open(sys.argv[1] + "/world/maps/alpha_north.py").read()
+texts = []
+for node in ast.walk(ast.parse(src)):
+    if isinstance(node, ast.Dict):
+        for k, v in zip(node.keys, node.values):
+            if isinstance(k, ast.Constant) and k.value in ("desc", "desc_winter"):
+                try:
+                    texts.append((k.value, ast.literal_eval(v)))
+                except ValueError:
+                    pass
+by_hand = {}
+for kind, text in texts:
+    by_hand.setdefault(sentences(text), []).append(kind)
+print("2. alpha_north own texts by sentence count:",
+      {n: len(v) for n, v in sorted(by_hand.items())}, "of", len(texts))
+print("   shortest:", min(texts, key=lambda kt: len(kt[1]))[1][:80])
+
+# 3. Tone Guide examples, counted as the cap would count them.
+tone = [
+    "Wind pushes snow through the gaps in the shutters. The hearth holds only grey ash and the smell of old smoke. Frost has crept along the inside of the door.",
+    "Steam rises from a row of drying boots by the fire. Someone laughs, low, over a dice game.",
+    "The pines stand too close together. Something has stripped the bark from one trunk, high up.",
+    "Rain falls... the oaks drip.",
+    "Is it raining? No!",
+]
+print("3. tone examples:", [sentences(t) for t in tone])
+
+# 4. What the cap keeps: own words of 1..5 sentences, river, summer, dusk, raining.
+one = "Oaks stand here."
+for n in range(1, 6):
+    own = " ".join([one] * n)
+    got = lines_for(ROOMS[0], W, coast=True, river="stream", season="summer",
+                    time="dusk", weather="raining", indoors=False, own_words=own)
+    kept = [k for k, layer in (("fact", "facts"), ("season", "season"), ("time", "time"), ("weather", "weather"))
+            if any(v in got for v in (W[layer].get({"facts": "stream", "season": "summer", "time": "dusk", "weather": "raining"}[layer]) or ()))]
+    print(f"4. own words {n}: {n + len(got)} sentences, kept {kept}")
+
+# 5. The fact kept with both a coast and a river: the river's line, never the coast's.
+both = lines_for(ROOMS[0], W, coast=True, river="brook", season=None, time=None,
+                 weather=None, indoors=False)
+print("5. coast and brook:", both[1] in W["facts"]["brook"], both[1] in W["facts"]["coast"])
+
+# 6. No words, a state with no line: no raise.
+print("6.", lines_for(ROOMS[0], None, coast=False, river=None, season="winter", time="dusk",
+                      weather="raining", indoors=False),
+      lines_for(ROOMS[0], {"base": (), "facts": {}, "season": {}, "time": {}, "weather": {}},
+                coast=True, river="river", season="winter", time="dusk", weather="raining",
+                indoors=False))
+
+# 7. Joined to a generated room's empty text and to own words.
+g = lines_for(ROOMS[5], W, coast=False, river=None, season="winter", time="night",
+              weather="foggy", indoors=False)
+print("7a. space:", " ".join(g))
+print("7b. own words + space:", texts[1][1][:60] + "... " + " ".join(
+    lines_for(ROOMS[5], W, coast=False, river=None, season="winter", time="night",
+              weather="foggy", indoors=False, own_words=texts[1][1])))
+```
+
+Its output:
+
+```
+1. generated room, most lines: 5
+2. alpha_north own texts by sentence count: {1: 1, 3: 12} of 13
+   shortest: Open upland climbs under the wind.
+3. tone examples: [3, 2, 2, 2, 2]
+4. own words 1: 5 sentences, kept ['fact', 'season', 'time', 'weather']
+4. own words 2: 5 sentences, kept ['fact', 'time', 'weather']
+4. own words 3: 5 sentences, kept ['time', 'weather']
+4. own words 4: 5 sentences, kept ['weather']
+4. own words 5: 5 sentences, kept []
+5. coast and brook: True False
+6. () ()
+7a. space: A toppled trunk sprawls sunk in moss, its heart rotted to red powder. The air is bitter, and every breath smokes in it. A fox barks once, somewhere off in the dark. Fog drips from the branches and dulls each noise to a murmur.
+7b. own words + space: A dry-stone wall runs across the slope, its top stones furre... A fox barks once, somewhere off in the dark. Fog drips from the branches and dulls each noise to a murmur.
+```
+
+`recount.py`:
+
+```python
+"""BF-T4, lesson 5's check of the module's docstring: sentences in alpha_north's
+own words, `desc` and `desc_winter` apart. Run: python3 -I recount.py <clone>"""
+import ast
+import collections
+import re
+import sys
+
+src = open(sys.argv[1] + "/world/maps/alpha_north.py").read()
+end = re.compile(r"[.!?]+(?=\s|$)")
+c = collections.defaultdict(collections.Counter)
+for n in ast.walk(ast.parse(src)):
+    if isinstance(n, ast.Dict):
+        for k, v in zip(n.keys, n.values):
+            if isinstance(k, ast.Constant) and k.value == "desc":
+                c["desc"][len(end.findall(ast.literal_eval(v)))] += 1
+    if (isinstance(n, ast.Call) and n.args and isinstance(n.args[0], ast.Constant)
+            and n.args[0].value == "desc_winter"):
+        c["desc_winter"][len(end.findall(ast.literal_eval(n.args[1])))] += 1
+print(dict(c))
+```
+
+Its output:
+
+```
+{'desc': Counter({3: 12, 1: 1}), 'desc_winter': Counter({3: 12, 0: 1})}
 ```
