@@ -1,5 +1,6 @@
 # PolishedWorld — World Grid Design (Stage 6: the three contribs read together, the grid measured, and the decisions the decomposition is built on)
 
+> **Rev 12 · 2026-12-18** — **OQ-XG1 is answered**, docs only, on `main`, with the Atlas note Rev 5, Evennia Reference Rev 53, roadmap Rev 121, BACKLOG Rev 180, Lessons Rev 41 (810–812), `docs/system_designs/HANDOFF.md` Rev 46 and README Rev 179. Stage 6's fourth sub-step was held as a design session from a handoff, one STOPP at a time, each taken by Adam as recommended. **A new lock, XG10:** the large surfaces are grid maps generated from the atlas, one to an open cell, in one world frame, a cell's border crossed anywhere by an edge node — tried in the sandbox (Appendix A). **XG5 is changed:** its ceiling is 625 rooms to a map whatever the map's shape, since what a map costs follows its rooms and not its extent. OQ-XG7 and OQ-XG8 are closed, since no second kind of room is chosen; OQ-XG11, the *Home* line, §1, §3, §6 and §7 gain notes. The room size has a leaning and a trigger, not a lock (Atlas QQ2b). Read against `e455a66` (tree `3de4756`) and Evennia `v6.1.0`.
 > **Rev 11 · 2026-12-18** — dated notes, docs only, on `main`, with the Atlas note Rev 4, roadmap Rev 120, BACKLOG Rev 179, `docs/system_designs/HANDOFF.md` Rev 45 and README Rev 177. OQ-XG2 is answered for the scale — 1 km a pixel on Adam's world, Knagoz (Atlas QQ2a) — and its other half, the room size and so the rooms to a cell, moves into OQ-XG1 (Atlas QQ2b). XG2's sub-step 3 is done. No lock is changed.
 > **Rev 10 · 2026-12-18** — a dated note, docs only, on `main`, with the Atlas note Rev 3, BACKLOG Rev 178, `docs/system_designs/HANDOFF.md` Rev 44 and README Rev 176. OQ-XG2: the atlas spike's generic half is run in Claude's sandbox, by `tools/atlas_probe.py` (merged as `223eece`, PR #49); the scale stays open and waits for Adam's export. No lock or question is changed.
 > **Rev 9 · 2026-12-17** — two dated notes, docs only, on `main`, with the Alpha Runbook Rev 29, Launch Minimum Rev 5, `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 14, roadmap Rev 119, BACKLOG Rev 177, `docs/system_designs/HANDOFF.md` Rev 43 and README Rev 174. `feature/oq-xg12` is merged — `de0419c` (PR #48, tree `5d1ceee`, parents `e046528` and `bce85b8`) — so OQ-XG12's note and §6 no longer say it waits; no new tag, since nothing the game runs changed after `alpha-20261217`. Adam chose L6.1, which was run the same evening on that tag. No lock is changed.
@@ -14,7 +15,7 @@
 > **Canonical:** `docs/PolishedWorld_World_Grid_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Altitude:** design (a stage, before its decomposition), as `docs/PolishedWorld_Combat_Design.md` is for Stage 5.
-**Home:** roadmap *Stage 6 — Wilderness / XYZ grid + dynamic world scaling* and the decision log's *[OPEN] Stage 6 world architecture*.
+**Home:** roadmap *Stage 6 — Wilderness / XYZ grid + dynamic world scaling* and the decision log's *[OPEN] Stage 6 world architecture* (*[RESOLVED]* since roadmap Rev 121).
 **When to read:** when Stage 6's foundation is decomposed (§6, sub-step 2); when the atlas's scale is decided (Atlas QQ2; OQ-XG2); when the large surfaces are decided (OQ-XG1); when the Hunting note is sounded after this stage (roadmap *Hunting, after this stage*); before anyone proposes the wilderness contrib again (§2.4).
 **Source of the earlier reading:** `docs/PolishedWorld_Evennia_Reference.md` §14, read 2026-08-14, before Stage 5. This note does not repeat it; §14.9–§14.11 there hold what this session added.
 
@@ -25,7 +26,7 @@
 1. **The three contribs work together unevenly.** Extended Room and XYZGrid go together by inheritance, and a grid room is a real room that is moved into with `move_to`, so every hook Stage 5 hangs on a room and on a move runs (§2.1). Extended Room and Wilderness share a hook but not a storage (§2.2). XYZGrid and Wilderness have no bridge (§2.3).
 2. **The wilderness contrib walks past Stage 5.** Its step is not a `traverse`, it sets the location with no hook, it recycles a room that holds no account, it keeps a room's data on a shell that serves other coordinates, and it writes its own lines from `key` (§2.4). Each can be mended with classes of the project's own on the map provider; together that is most of the contrib written again.
 3. **The grid's limit is the build and the reload, not the step.** A step costs 2–3 ms whatever the map's size. A map of 2,500 rooms takes over eight minutes to spawn, four to spawn again unchanged, ten seconds to parse after a reload, and a pathfinding matrix of 75 MB that grows with the square of the rooms (§3).
-4. **So the shape is decided in two parts.** The grid, for what is drawn by hand, is decided and built first (XG1, XG2). What carries the large surfaces is not decided and waits for two things that can be measured: this session's figures and the atlas's scale (OQ-XG1, OQ-XG2).
+4. **So the shape is decided in two parts.** The grid, for what is drawn by hand, is decided and built first (XG1, XG2). What carries the large surfaces is not decided and waits for two things that can be measured: this session's figures and the atlas's scale (OQ-XG1, OQ-XG2). *(2026-12-18, Rev 12: decided — grid maps generated from the atlas, XG10.)*
 
 ---
 
@@ -86,7 +87,7 @@ Evennia Reference §14.4–§14.6 were written before Stage 5. Read now against 
 
 *(Dated note, 2026-12-17, Rev 5 — from World Grid Foundation XG-T8.)* Two lines of this section do not hold on a running server. **The last bullet:** the grid is not loaded at a reload; it is loaded the first time something in the server asks for it (OQ-XG9). **The parse column, for 625 rooms:** in the sandbox the same shape of map — 25 × 25, every room linked to its four neighbours — parsed in 28–46 ms and built its matrix in 32–46 ms, inside the running server and in `evennia shell`, against 2.4 s here; about 0.05 ms a room against *about 4 ms*. With `tracemalloc` running the parse took 0.34 s and peaked at 15 MB, so profiling memory slows it but explains neither the 2.4 s nor the 134 MB. The cause is not known; the scripts that measured this table are outside git, and their machine is not named. The 50 × 50 and 70 × 70 rows were not measured again. The matrix on disk agrees: 4.7 MB for 625.
 
-**What it means.** Hundreds of rooms, and a few thousand over several maps, are within reach. The atlas's own example — 2,500 coordinates to a cell (Atlas QP6) — would make each open cell a map at the table's third row, and a frontier of ten cells some 25,000 rooms and 98,000 exits, with the reload and the build to match. The grid as the contrib stands is not what carries that.
+**What it means.** Hundreds of rooms, and a few thousand over several maps, are within reach. The atlas's own example — 2,500 coordinates to a cell (Atlas QP6) — would make each open cell a map at the table's third row, and a frontier of ten cells some 25,000 rooms and 98,000 exits, with the reload and the build to match. The grid as the contrib stands is not what carries that. *(Dated note, 2026-12-18, Rev 12.)* The atlas's example was a cell of 2,500 coordinates. Knagoz's cells at rooms of 500 m are 404–576 rooms on the peninsula (Atlas QQ4, QQ2b), within one map (XG5, changed), so the grid carries them (XG10). What this section says of 2,500 rooms to a map stands.
 
 ---
 
@@ -119,10 +120,11 @@ Old Temple to The Den are `typeclasses.rooms.Room`, laid by the versioned seed w
 A grid area is a map module with its prototypes, under version control, built with `evennia xyzgrid spawn` outside the game. A grid room is never built or described with `dig` or `desc`: `spawn` writes over everything the prototype defines (`xymap_legend.py:346`, `exact=False`) and deletes a room that is no longer on the map. A spawn is a deploy step, with a backup before it, and the Alpha Runbook says so when the first map ships.
 *Rejected:* building in the game, or prototypes in the database (`XYZGRID_USE_DB_PROTOTYPES`). The first is undone by the next spawn; the second takes the map's words out of git.
 
-### XG5 — A map holds at most 25 × 25 rooms (question 3)
+### XG5 — A map holds at most 625 rooms, whatever its shape (question 3) *(until Rev 12: A map holds at most 25 × 25 rooms)*
 
 The ceiling is §3's second row: 81 s to spawn, 2.4 s to parse, 4.7 MB of matrix. A larger area is several maps joined by transition nodes (Evennia Reference §14.3). It is a ceiling on a map, not on the grid: parsing and the database grow with the rooms however they are cut, and only the matrix is saved by cutting.
 *Rejected:* one map to an area. At 2,500 rooms it is eight minutes to build and 75 MB.
+*(Dated note, 2026-12-18, Rev 12 — changed at OQ-XG1.)* The ceiling is a count of rooms, 625, not a side of 25. §3's maps were square, so their count and their extent were the same number; read at `v6.1.0` they are not the same cost. What grows with the rooms is all that costs: the matrix is `nnodes × nnodes` (`xymap.py:632`), the spawn makes a room for each node and then its exits (`spawn_nodes` and `spawn_links` walk `node_index_map`, `xymap.py:683`, `:692`, `:720`), and the grid parses every map and builds its matrix at its load (`xyzgrid.py:172–174`). What grows with the extent is cheap: the parse's loop over the map's characters, where an empty one is a `continue` (`xymap.py:453`), and `display_map`, a list of spaces (`:509`). So a cell whose rooms fill an irregular shape — cell 4114 of the peninsula, 576 rooms spanning 30 × 34 at 500 m (Atlas QQ4) — is within the ceiling. **What still holds the old wording:** `tests/test_grid_map.py:123–124` asserts each map's side against `MAX_SIDE = 25` (`:69`); the hand-drawn maps pass it either way, and it is changed to count rooms when the first generated map is built (§6). *Rejected:* keeping the side as a second ceiling; nothing it would bound is not bounded by the count.
 
 ### XG6 — What is not the map (question 3)
 
@@ -145,28 +147,34 @@ One class, named in `XYZROOM_PROTOTYPE_OVERRIDE`. A test locks the order: `retur
 A `ResourceNode` in a grid room is an object in the room, as today, and `CmdForage` finds it through `location.contents` as today. A grid room is still there when it is left, so Evennia Reference §14.6 does not apply to it. Resources as coordinate data are a question of the large surfaces alone (OQ-XG8). The interim placement rule of roadmap Rev 27 is narrowed with this: nodes may be placed in grid rooms, by the seed (XG6); *never in rooms this stage may recycle* stands.
 *Rejected:* coordinate data everywhere now, for one system. `CmdForage` and the nodes would be written again before the large surfaces have a shape.
 
+### XG10 — The large surfaces are grid maps generated from the atlas (OQ-XG1)
+
+*Taken by Adam on 2026-12-18, as recommended.* Each open cell of the atlas is a grid map of its own: a map module generated from the frozen atlas and kept in the repository like any other (XG4), spawned when the cell is opened (Atlas QP23) as the Alpha Runbook §7 deploys a map. All the cells' maps stand in one world frame: a map's X and Y are the world's less the map's origin, which its `options` name. A cell's border is crossed anywhere. Where a room's neighbour belongs to another cell, the map has an edge node at the neighbour's coordinate — a subclass of `MapTransitionNode` that finds its target from the map's `options` (the neighbour's map and origin) and that lifts the contrib's one-link check, so that two or three rooms on a stepped border step into the same neighbour (Evennia Reference §14.14). A room on the large surfaces is a `GridRoom`, stored and never recycled: Stage 5's hooks run on its step and in it as they do on `alpha_north`, so §2.4 does not arise; a resource in it is an object (XG9); a creature's home is a room. Fine detail inside a cell is still a function of place (Atlas QP7), worked out when the map is generated and written into its prototypes, never rolled. At rooms of 500 m, Atlas QQ2b's leaning, each of the peninsula's five cells is one map of 404–576 rooms, 2,372 in all — about 13 MB at §3's 5.6 kB a room.
+*Tried* (Appendix A): two cells as two maps with a stepped border, in a bare game on Evennia 6.1.0 — 24 rooms and 76 exits, each of the 14 crossings leading to the room at the right world coordinate, a character walked across and back, and a second spawn that changed nothing. Not tried: a real cell's size, the project's `GridRoom` and hooks, the time a spawn takes.
+*Rejected:* the wilderness contrib with §2.4 mended. Of the contrib only its script and its coordinate table would stay; resources, creatures and houses would become coordinate data (OQ-XG7, OQ-XG8, Housing BQ3); and a step costs O(n) in the wilderness's objects (Evennia Reference §14.6). What it buys is finer rooms cheaply, which is the room size's question (Atlas QQ2b), not the carrier's. *Rejected:* a carrier of the project's own — stored rooms made by coordinate at a first visit: new code with no contrib behind it, doing what the grid already does at the size the peninsula needs.
+
 ---
 
 ## 5. Open questions
 
-- **OQ-XG1 — What carries the large surfaces.** Grid maps generated from the atlas, the wilderness contrib with §2.4 mended, or a third way. §3 says what the first costs per room and §2.4 what the second costs in code. *Decided at sub-step 4.* *(2026-12-18, Rev 11: it carries the room size too, and so the rooms to a cell (Atlas QQ2b). At 1 km a pixel a median land cell of Knagoz is 183 km², about 13.5 km across, and the largest 379 km². A cell fits one map of XG5's 25 × 25 with rooms of about 540 m for the median and 780 m for the largest; finer rooms need a cell cut into several maps, or another carrier. The first open land is five cells, 593 km² (Atlas QQ4).)*
+- **OQ-XG1 — What carries the large surfaces.** Grid maps generated from the atlas, the wilderness contrib with §2.4 mended, or a third way. §3 says what the first costs per room and §2.4 what the second costs in code. *Decided at sub-step 4.* *(2026-12-18, Rev 11: it carries the room size too, and so the rooms to a cell (Atlas QQ2b). At 1 km a pixel a median land cell of Knagoz is 183 km², about 13.5 km across, and the largest 379 km². A cell fits one map of XG5's 25 × 25 with rooms of about 540 m for the median and 780 m for the largest; finer rooms need a cell cut into several maps, or another carrier. The first open land is five cells, 593 km² (Atlas QQ4).)* *(2026-12-18, Rev 12: **answered** — XG10 (Adam, as recommended). The fit above is read again: a map's ceiling is a count, 625 rooms (XG5, changed), so at 500 m each of the peninsula's cells is one map though their rooms span up to 30 × 34. The room size is not locked: it leans to 500 m, with a trigger (Atlas QQ2b), after a survey of other MUDs' room sizes made at Adam's suggestion; towns and houses keep rooms of their own size on hand-drawn maps.)*
 - **OQ-XG2 — The scale** (Atlas QQ2): how many rooms make a cell. The session did not decide it — there was no export to read. *Decided at sub-step 3, after the spike, against Legend's walking day (Atlas QP-L2) and §3's cost per room.* *(2026-12-18, Rev 10: the spike's generic half is run on maps generated in Claude's sandbox (Atlas Rev 3, §16 step 1): the fields and units read again at v1.162.0, the containment rule answered (Atlas QQ5: the nearest cell point, no polygons), and QP2's extraction measured — 372 kB for 3,251 land cells, 1.55 MB for 15,792, parsed in 6–30 ms. The scale is not decided: it waits for Adam's Full export, read by the same `tools/atlas_probe.py`. Two findings bear on it: the distance scale can be set after a world is chosen without changing its geography, and a cell's size follows the map's pixels, point count and scale together (Atlas QQ2's Rev 3 note).)* *(2026-12-18, Rev 11: **answered for the scale** — 1 km a pixel on Adam's world, Knagoz (Atlas QQ2a), which leaves both answers to OQ-XG1 open. The room size moves into OQ-XG1 (Atlas QQ2b).)*
 - **OQ-XG3 — Does a second spawn write a prototype's tags and attributes as XG6 assumes,** and does it leave alone what the seed laid in the room? *Tried in the foundation, before the first map ships.* *(2026-12-16, Rev 2: **answered** — it writes and changes, it leaves the seed's objects, and it does not remove what the prototype no longer states (XGD2). Held by a test at XG-T7.)* *(2026-12-17, Rev 6: held — XG-T7 is merged at `alpha-20261217`.)*
 - **OQ-XG4 — The minimap** (XG8): on or off, its range, and a pane in the webclient. *After Adam has seen it.*
 - **OQ-XG5 — Whether and how the alpha's nine rooms move into the grid** (XG3).
 - **OQ-XG6 — The pathfinding.** The matrix is what a large map pays most for, and it serves the contrib's `goto` and `path` commands and the path drawn on the map. Whether the project wants them, and whether `XYZGridCmdSet` is added to the character's cmdset at all, is for the foundation's decomposition. *(2026-12-16, Rev 2: **closed** by XGD3 — a cmdset of the project's own with the contrib's `teleport`, `open` and `map`, for builders; `goto` and `path` are left out (OQ-XG11). The matrix is built at every load of the grid whether or not the commands exist (`xyzgrid.py:174`), so leaving them out saves nothing.)*
-- **OQ-XG7 — The shared room base** (question 1, the other half): only if a second kind of room is chosen at OQ-XG1.
-- **OQ-XG8 — Resources and creatures on the large surfaces** (question 2, the other half): coordinate data made into an object at harvest, and where a creature's home and a spawn count live when a place is not a stored room. Only at OQ-XG1.
+- **OQ-XG7 — The shared room base** (question 1, the other half): only if a second kind of room is chosen at OQ-XG1. *(2026-12-18, Rev 12: **closed** — none is chosen (XG10); the base stays `GridRoom`.)*
+- **OQ-XG8 — Resources and creatures on the large surfaces** (question 2, the other half): coordinate data made into an object at harvest, and where a creature's home and a spawn count live when a place is not a stored room. Only at OQ-XG1. *(2026-12-18, Rev 12: **closed** — every place on the large surfaces is a stored grid room (XG10), so a resource there is an object as in any grid room (XG9), and a creature's home and a room's spawn count stay where they are.)*
 - **OQ-XG9 — The grid's loading on a running server.** Whether parsing holds the reactor, and when after a reload it happens (§3, *not measured*). *(2026-12-17, Rev 5: **answered**, measured in the sandbox on `feature/world-grid-foundation` at `74cf70d` with a started server and a telnet client that sent a command every 0.2 s. **When:** not at a reload or a start — no line of the grid's appeared in `server.log` at either. The grid is loaded the first time something in the server asks for it: the first `look` in a grid room (`XYZRoom.return_appearance` fetches the map before it asks whether to draw it, `xyzroom.py:451`, so the minimap being off (XG8) does not spare it), the seed, `teleport` or `map`; each goes through `get_xyzgrid` or the `grid` property (`xyzgrid.py:304`, `:44`). The docstring's *done on a server reload* (`xyzgrid.py:138`) describes no caller. **Whether it holds the reactor:** yes — it runs in the command that asked, and every player waits. With `alpha_north` and a test map of 25 × 25 (625 nodes, a matrix of 4.7 MB, added and not spawned) the first `look` after a reload took 53 ms, and 106 ms when the test map's matrix had been deleted from `server/.cache/` and was built again; inside the server, the test map's parse took 38–46 ms, its matrix 46 ms built and 3 ms from the cache. **A spawn beside the running server** did not slow it (3–7 ms a command across it, 3–5 ms before), but the server kept the rooms it held in memory until a reload: a description the spawn changed read as before, and a room the spawn deleted stayed for the character standing in it, who looked and walked out of it, while the database had moved them to their `home`; after the reload they stood in the Old Temple, told nothing. So the Alpha Runbook §7 (Rev 27) has the server stopped while a map is spawned (XG-T8's STOPP 0, Adam, as recommended). See §3's note for the figures that disagree with this one.)* *(2026-12-17, Rev 6: seen on the home machine too, at XG-T9's protocol: after `evennia reload` no grid line in `server.log` until the first `look` in Old Field.)*
 - **OQ-XG10 — The design notes that name Stage 6.** Sixteen notes under `docs/system_designs/` name the stage — Atlas, Housing, Hunting, Projectile, Water, Farming, Fishing, Foraging, Forest, Light, Pottery, Rendering, Rest, Storage, Homunculus and the series handoff — and the Housing note asks to be read at this session (*where plots stand*, its §6). Only the Atlas note was read before the locks (§7). *Read at the foundation's decomposition, each at the lines that name the stage, as Stage 5's close-out read its nineteen (CO-T4).* *(2026-12-16, Rev 2: **closed** — read before the foundation was cut, the Housing note's §6 whole; none asks anything of the foundation (`docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` §3). Eleven keep fixtures out of the wilderness because a shell is recycled, which does not reach a grid room (XG9); their own dated lines are XG-T10's.)*
-- **OQ-XG11 — `goto` and `path` for players.** The contrib walks a character to a named room, a step every two seconds, through the ordinary exits. Whether this game walks for its player, and what a walk costs a body that tires, is a design question (XGD3; BACKLOG *The grid's `goto` and `path` are not given to players*). *After Adam has walked a grid map.*
+- **OQ-XG11 — `goto` and `path` for players.** The contrib walks a character to a named room, a step every two seconds, through the ordinary exits. Whether this game walks for its player, and what a walk costs a body that tires, is a design question (XGD3; BACKLOG *The grid's `goto` and `path` are not given to players*). *After Adam has walked a grid map.* *(2026-12-18, Rev 12: the contrib's pathfinder does not understand a transition (`xymap_legend.py:462`), so a walk it makes stops at a cell's edge node; the large surfaces make walks longer than one map, the BACKLOG entry's trigger, when their first cells are spawned.)*
 - **OQ-XG12 — A dict or a list in a map's prototype.** XG6 has a room's own data stand in the map's prototypes, and a room that spawns creatures states `spawn_creatures`, a dict. A dict or a list there reaches the room empty: the grid keeps its maps in an Attribute, so the value comes back a `_SaverDict` or `_SaverList`, and the spawner's `value_to_obj` (`prototypes.py:1235`) rebuilds either without its contents (Evennia 6.1.0; read in the sandbox at XG-T7's STOPP 0, `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` XG-T7). How such a value reaches a grid room — a mend in `GridRoom`, a form that survives the Attribute, the seed writing it by coordinate, or a word to Evennia — is open. *Before any map states creatures in a room (the large areas at the latest); `world/maps/__init__.py` says no map may until then.* *(2026-12-16, Rev 4: added.)* *(2026-12-17, Rev 7: **narrowed by a trial**, in the sandbox on `main` at `f02739e` (Evennia 6.1.0): a map module whose room states `spawn_creatures` `{"rabbit": 2}` and a list, added with `evennia xyzgrid add` and spawned from the shell with the server stopped, as the Alpha Runbook §7 deploys a map, reached the room whole — the dict and the list — and a second spawn with the dict changed to `{"rabbit": 3, "wolf": 1}` wrote the new value whole. The grid stores its maps as a `_SaverDict` but reads a module's map from the module again at every load (`xyzgrid.py:160`), so what the spawner gets is the module's own plain dict. The fault XG-T7 found is a map **added as a dict** — the tests' maps — not a map added from a module. What is left open: a test that holds this for the deploy path, and whether `world/maps/__init__.py`'s prohibition is lifted for module maps. Next on the roadmap (Adam, 2026-12-17).)* *(2026-12-17, Rev 8: **closed** (Adam, 2026-12-17, as recommended). `tests/test_grid_creatures.py` holds the deploy path: the Warren of `tests/grid_creature_map.py`, added from its module and spawned as a new `evennia xyzgrid` process finds the grid (nothing in `ndb`), has its dict and its list whole, `CreatureSpawnScript` fills it from the dict, and a second spawn after the module's value changed writes the new value whole. It also holds the same map added as a dict losing both — Evennia 6.1.0's behaviour, kept so that an upgrade that changes it is seen. With Evennia's `reload` changed by hand to parse the stored value for a module map too, the four deploy-path tests failed. `world/maps/__init__.py` lifts the prohibition for maps added from their module and names the form — a plain dict, `{creature prototype key: count}`, with the `creature_spawn` flag in `room_flag` beside it — which `tests/test_grid_map.py` reads on every map in `GRID_MAPS` and on the Warren's. *Rejected:* a mend in `GridRoom` that rebuilds the value, code for a path the deploy never takes; keeping the prohibition until a second map needs it. One commit on `feature/oq-xg12`, `bce85b8`, tree `bafe311`; mutants XGM24–XGM25 (`tools/mutants/oq_xg12.toml`) killed as predicted; 984 tests green in the neighbour run, 16 in the two files on the home machine.)* *(2026-12-17, Rev 9: merged — `de0419c` (PR #48, tree `5d1ceee`, parents `e046528` and `bce85b8`); the whole suite gave 4947 OK at home. No tag: what changed after `alpha-20261217` is tests and docs, nothing the game runs.)*
 
 ---
 
 ## 6. What comes next
 
-Roadmap *Next*: the decomposition of the foundation (XG2, sub-step 2) — `GridRoom` and its test (XG7), the installation (the launcher command, the prototype modules, the override), one small hand-drawn map with its prototypes (XG4–XG6) beside the alpha's rooms (XG3), the minimap off (XG8), OQ-XG3 tried, and the Alpha Runbook's deploy step. Code on a feature branch, docs on `main`. *(2026-12-16, Rev 2: decomposed — `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md`, ten tasks in four components on `feature/world-grid-foundation`, not started.)* *(2026-12-17, Rev 6: built — merged as `3f3fb7c`, PR #47, tagged `alpha-20261217`, which L6.1 deploys; the deploy step is the Alpha Runbook §7's *A grid map* (Rev 27). Next in the stage is sub-step 3, the atlas spike (XG2, OQ-XG2), which waits on a Full export.)* *(2026-12-18, Rev 11: sub-step 3 is done — the scale is set and the frontier placed (Atlas Rev 4). Next in the stage is sub-step 4, the large surfaces (OQ-XG1, now with the room size); roadmap *Next* (Rev 120) still names L6.2 and L6.3 first.)*
+Roadmap *Next*: the decomposition of the foundation (XG2, sub-step 2) — `GridRoom` and its test (XG7), the installation (the launcher command, the prototype modules, the override), one small hand-drawn map with its prototypes (XG4–XG6) beside the alpha's rooms (XG3), the minimap off (XG8), OQ-XG3 tried, and the Alpha Runbook's deploy step. Code on a feature branch, docs on `main`. *(2026-12-16, Rev 2: decomposed — `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md`, ten tasks in four components on `feature/world-grid-foundation`, not started.)* *(2026-12-17, Rev 6: built — merged as `3f3fb7c`, PR #47, tagged `alpha-20261217`, which L6.1 deploys; the deploy step is the Alpha Runbook §7's *A grid map* (Rev 27). Next in the stage is sub-step 3, the atlas spike (XG2, OQ-XG2), which waits on a Full export.)* *(2026-12-18, Rev 11: sub-step 3 is done — the scale is set and the frontier placed (Atlas Rev 4). Next in the stage is sub-step 4, the large surfaces (OQ-XG1, now with the room size); roadmap *Next* (Rev 120) still names L6.2 and L6.3 first.)* *(2026-12-18, Rev 12: sub-step 4's design is held — XG10. Next in the stage is the large surfaces' decomposition: the generator of a cell's map from the atlas, the edge node, `tests/test_grid_map.py`'s ceiling read as a count (XG5), and the first cell. BACKLOG *Biome fragment library*'s trigger is reached by it. Roadmap *Next* (Rev 121) names L6.2's second half and L6.3 first.)*
 
 The Hunting note's sounding still follows this stage (roadmap *Hunting, after this stage*), and its coordinates are now the grid's until OQ-XG1 says otherwise. *(2026-12-17, Rev 7: the atlas spike waits — Adam's choice; OQ-XG12 comes first, then a second hand-drawn map with creatures or the alpha's deploy, L6.1 (roadmap *Next*, Rev 117).)* *(2026-12-17, Rev 8: OQ-XG12 is closed; `feature/oq-xg12` waits for its merge, and then Adam chooses between a second hand-drawn map with creatures and L6.1 (roadmap *Next*, Rev 118).)* *(2026-12-17, Rev 9: the branch is merged as `de0419c`, PR #48; Adam chose L6.1, run that evening on `alpha-20261217` (Alpha Runbook Rev 29); the second hand-drawn map with creatures waits for the instance (roadmap *Next*, Rev 119).)*
 
@@ -177,6 +185,136 @@ The Hunting note's sounding still follows this stage (roadmap *Hunting, after th
 - Evennia `main` against `v6.1.0` for the three contribs. Evennia Reference §14 found them identical on 2026-08-14; that was not done again.
 - The Atlas note beyond QP6, QP22–QP23, QP-L2, QQ2 and §16 step 1.
 - The other design notes that name Stage 6 (OQ-XG10). The Housing note's eleven lines that name the stage were read after the locks were taken, and none is opened by them: its BP4 — a plot is an authored room and a house that room's state, kept in attributes the map's prototype does not define — agrees with XG4 and XG6, and its BQ3, no house on a recycled shell, with XG1. Where plots stand is not decided here. *(2026-12-16, Rev 2: read at the foundation's decomposition, OQ-XG10 closed.)*
-- `XYZGridCmdSet`'s commands, the launcher's `spawn` beyond what `XYZGrid.spawn` calls, and `MapTransitionNode` in use. *(2026-12-16, Rev 2: the commands and the launcher's `spawn` are read (Evennia Reference §14.12); `MapTransitionNode` is still not.)*
+- `XYZGridCmdSet`'s commands, the launcher's `spawn` beyond what `XYZGrid.spawn` calls, and `MapTransitionNode` in use. *(2026-12-16, Rev 2: the commands and the launcher's `spawn` are read (Evennia Reference §14.12); `MapTransitionNode` is still not.)* *(2026-12-18, Rev 12: read and tried — XG10, Appendix A, Evennia Reference §14.14.)*
 - The webclient's handling of a message type it does not know (§2.1). *(2026-12-16, Rev 2: read — `pw_text.js:64` shows every type but `room_contents` in the text area, so the map would be printed as text.)*
-- *Legend* was not opened: nothing here is a rule of the book's.
+- *Legend* was not opened: nothing here is a rule of the book's. *(2026-12-18, Rev 12: its walking day, p. 68, was read through Atlas QP-L2 for the room size.)*
+
+---
+
+## Appendix A — The edge-node trial (Rev 12)
+
+Run on 2026-12-18 in Claude's sandbox, so that a figure here can be had again (lesson 812). A bare game (`evennia --init`) on Evennia 6.1.0 with SciPy 1.17.0, Python 3.13.18 and SQLite; `EXTRA_LAUNCHER_COMMANDS["xyzgrid"]` and the contrib's prototypes in `PROTOTYPE_MODULES` (Evennia Reference §14.12); one start with the superuser from the environment, to make Limbo, and the server stopped. The module below was saved as `world/cellmaps.py` and the check as `world/check_trial.py`; then `evennia xyzgrid init`, `evennia xyzgrid add world.cellmaps`, `evennia xyzgrid spawn` and `echo "import world.check_trial" | evennia shell`.
+
+**What it gave.** `rooms: 24  crossings expected 14, ok 14, any-exit faults 0`; the walk went (0,1,cell_a) → (1,1,cell_a) → (1,1,cell_b) → (2,2,cell_a) → (2,2,cell_b) → (3,3,cell_a) and back, each map's local coordinate being the world's less its origin; a second `spawn` left 24 rooms and 76 exits as they were. The first `add` stopped at the module's own assert: cell B's origin had been set at its first room, and its edge nodes to the west lay at −1 — a map's origin is the least of its rooms *and* its edge nodes. **Not measured:** the time a spawn takes, a map the size of a real cell, the project's `GridRoom` and hooks (the trial used the contrib's own room and exit).
+
+`world/cellmaps.py`:
+
+```python
+"""Trial: two atlas cells as two grid maps, crossed anywhere on a staircase border.
+
+Each map has its own local origin in a shared world frame. An `E` node stands
+where the neighbouring cell's room is, and resolves to that room's coordinate
+on the neighbour's map from the map's own options.
+"""
+from evennia.contrib.grid.xyzgrid.xymap_legend import MapNode, MapTransitionNode
+
+# World frame: which cell owns each world coordinate (rows y = 0..3).
+CELL_ROWS = {          # y: (first x of cell B); A is x < that, B is x >= that, up to x = 5
+    0: 3,
+    1: 2,
+    2: 3,
+    3: 4,
+}
+WIDTH = 6
+ORIGINS = {"cell_a": (0, 0), "cell_b": (1, 0)}
+
+
+def owner(wx, wy):
+    if wy not in CELL_ROWS or not 0 <= wx < WIDTH:
+        return None
+    return "cell_a" if wx < CELL_ROWS[wy] else "cell_b"
+
+
+class EdgeNode(MapTransitionNode):
+    """A crossing into the neighbouring cell's map; several rooms may step into it."""
+
+    symbol = "E"
+
+    def get_spawn_xyz(self):
+        ox, oy = self.xymap.options["origin"]
+        wx, wy = self.X + ox, self.Y + oy
+        z = self.xymap.options["edges"][f"{wx},{wy}"]
+        nx, ny = ORIGINS[z]
+        return (wx - nx, wy - ny, z)
+
+    def build_links(self):
+        # MapNode's scan, without TransitionMapNode's one-link check
+        MapNode.build_links(self)
+
+
+def build(z):
+    ox, oy = ORIGINS[z]
+    cells = {}   # local (X, Y) -> '#' or 'E'
+    edges = {}
+    for wy in CELL_ROWS:
+        for wx in range(WIDTH):
+            if owner(wx, wy) != z:
+                continue
+            cells[(wx - ox, wy - oy)] = "#"
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = owner(wx + dx, wy + dy)
+                if n and n != z:
+                    cells[(wx + dx - ox, wy + dy - oy)] = "E"
+                    edges[f"{wx + dx},{wy + dy}"] = n
+    assert min(x for x, _ in cells) >= 0 and min(y for _, y in cells) >= 0
+    mx = max(x for x, _ in cells)
+    my = max(y for _, y in cells)
+    grid = [[" "] * (2 * mx + 1) for _ in range(2 * my + 1)]
+    for (X, Y), ch in cells.items():
+        grid[2 * Y][2 * X] = ch
+    for (X, Y), ch in cells.items():
+        if ch != "#":
+            continue
+        for dx, dy, link in ((1, 0, "-"), (0, 1, "|"), (-1, 0, "-"), (0, -1, "|")):
+            if (X + dx, Y + dy) in cells:
+                grid[2 * Y + dy][2 * X + dx] = link
+    rows = ["   " + "".join(r).rstrip() for r in reversed(grid)]
+    mapstr = "\n".join([" +", ""] + rows + ["", " +"])
+    return {
+        "zcoord": z,
+        "map": mapstr,
+        "legend": {"E": EdgeNode},
+        "prototypes": {},
+        "options": {"origin": [ox, oy], "edges": edges, "map_display": False},
+    }
+
+
+XYMAP_DATA_LIST = [build("cell_a"), build("cell_b")]
+```
+
+`world/check_trial.py`:
+
+```python
+from evennia.contrib.grid.xyzgrid.xyzroom import XYZRoom
+from evennia import create_object, DefaultCharacter
+from world.cellmaps import owner, ORIGINS, CELL_ROWS, WIDTH
+DIRS = {(1, 0): "east", (-1, 0): "west", (0, 1): "north", (0, -1): "south"}
+def room_at(wx, wy):
+    z = owner(wx, wy); ox, oy = ORIGINS[z]
+    return XYZRoom.objects.get_xyz(xyz=(wx - ox, wy - oy, z))
+expected = ok = bad = 0
+for wy in CELL_ROWS:
+    for wx in range(WIDTH):
+        for (dx, dy), d in DIRS.items():
+            n = owner(wx + dx, wy + dy)
+            if not n:
+                continue
+            here = room_at(wx, wy); there = room_at(wx + dx, wy + dy)
+            ex = [e for e in here.exits if e.key == d]
+            cross = n != owner(wx, wy)
+            expected += cross
+            if len(ex) == 1 and ex[0].destination == there:
+                ok += cross
+            else:
+                bad += 1
+                print("BAD", (wx, wy), d, [(e.key, e.destination) for e in ex])
+print(f"rooms: {XYZRoom.objects.count()}  crossings expected {expected}, ok {ok}, any-exit faults {bad}")
+# walk across the staircase: world (0,1) -> east (1,1) -> east (2,1)=B -> north (2,2)=A -> east (3,2)=B -> north (3,3)=A
+ch = create_object(DefaultCharacter, key="walker", location=room_at(0, 1))
+path = ["east", "east", "north", "east", "north", "south", "west", "south", "west", "west"]
+for d in path:
+    ex = [e for e in ch.location.exits if e.key == d][0]
+    ex.at_traverse(ch, ex.destination)
+    print(d, "->", ch.location.xyz)
+ch.delete()
+```

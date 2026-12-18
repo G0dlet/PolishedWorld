@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 53 · 2026-12-18** — **what a grid map costs, and a border crossed anywhere** (docs only, on `main`, with World Grid Design Rev 12 and README Rev 179). A new §14.14, read at `v6.1.0` and tried in a bare game at Stage 6's fourth sub-step (World Grid Design XG5, XG10, Appendix A).
 > **Rev 52 · 2026-12-18** — **what the alpha box read** (docs only, on `main`, with Lessons Rev 40 and README Rev 178). A new §33: how `evennia start` daemonizes and why the box's unit is `Type=forking`, read at `v6.1.0`. A dated note at §19.1: `WEBSOCKET_CLIENT_URL` may carry a path, which the settings comment does not say. Both from L6.1 (Alpha Runbook Rev 29, §7 and §11).
 > **Rev 51 · 2026-12-17** — **a dict in a grid map's prototype, settled** (World Grid Design Rev 8, OQ-XG12 closed; docs only, on `main`). §14.13's ⚠️ bullet gains a dated note: the value is emptied only on a map added as a dict; a map added from its module, as the game adds one, keeps it whole (`tests/test_grid_creatures.py`, on `feature/oq-xg12`). Nothing else changes.
 > **Rev 50 · 2026-12-17** — **XYZGrid in the game: what Stage 6's foundation found** (`docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11, XG-T10a; docs only, on `main`, after the foundation's merge `3f3fb7c`, PR #47, tagged `alpha-20261217`). §14's status line gains a dated note (XYZGrid is in use), and §14 gains **§14.13**: what XG-T3–XG-T8 read while the first map was built, walked and deployed — a room's own prototype replaces the wildcard, the grid passes a dict, a dict map embeds no parent, a dict or a list in a prototype reaches the room empty (OQ-XG12), the dbref shown twice, `teleport`'s family query, the path matrix's folder, exits a spawn leaves, home, a spawn that never takes a tag away, when the grid is loaded (OQ-XG9), a spawn beside a running server, and the launcher's answers.
@@ -2197,6 +2198,17 @@ Read at `v6.1.0` while the first map was built, walked and deployed (`docs/Polis
 - **The launcher's answers:** `init` → *The grid is initalized as the Script 'XYZGrid'(#4)*; `add` →
   *Loaded and linked 1 map(s).* and *Added (or readded) 1 XYMaps to grid.*; `list` draws each map with
   its size and node count; `spawn` asks *Do you want to continue? [Y]/N?* (`launchcmd.py:330`).
+
+### 14.14 What a grid map costs, and a border crossed anywhere
+
+Read at `v6.1.0` and tried in a bare game at Stage 6's fourth sub-step (World Grid Design Rev 12, XG5, XG10 and Appendix A, which holds the trial's module).
+
+- **A map costs by its rooms, not its extent.** The matrix is `nnodes × nnodes` (`xymap.py:632`); `spawn_nodes` and `spawn_links` walk `node_index_map` (`:683`, `:692`, `:720`); the grid parses each map and builds its matrix at its load (`xyzgrid.py:172–174`). The extent costs the parse's loop over characters, where an empty one is a `continue` (`xymap.py:453`), and `display_map`, a list of spaces (`:509`).
+- **`MapTransitionNode` names one target.** `target_map_xyz` is a class attribute (`xymap_legend.py:1178`), a legend key is one character (`xymap.py:341`), and `build_links` raises when a second link reaches the node (`xymap_legend.py:503`). A border crossed at every room would need a class and a symbol for each crossing.
+- **A subclass can find its target.** The exit toward a node is built to its `get_spawn_xyz` (`:487`). A subclass that reads `self.xymap.options` — a map's `options` may hold keys of the project's beside the contrib's (`xymap.py:359`; the room reads only its `map_*` keys, `xyzroom.py:453`) — and returns the neighbour's coordinate serves every crossing with one symbol. Overriding `build_links` to call `MapNode.build_links` alone lets two or three rooms on a stepped border step into one edge node; each reaches the same room, so nothing is ambiguous.
+- **Every map's rooms before any map's exits.** `XYZGrid.spawn` builds the nodes of every map, then the links of every map (`xyzgrid.py:269`, `:274`), so an exit into another map finds its room whichever map comes first.
+- **A map's origin is the least of its rooms and its edge nodes.** An edge node lies outside its cell, and a map's coordinates start at 0; the trial's first run stopped on an edge node at −1.
+- **The pathfinder does not cross a transition** (`xymap_legend.py:462`), so `goto` and `path` stop at a map's edge.
 
 ---
 

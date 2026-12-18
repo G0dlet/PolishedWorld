@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 180 · 2026-12-18** — **one entry added and seven annotated**, docs only, with World Grid Design Rev 12, the Atlas note Rev 5 and roadmap Rev 121. BACKLOG was searched for OQ-XG1, *large surface*, *wilderness contrib*, *coordinate data*, *keyed by coordinate*, *recycl*, QQ2, QQ2b, *rooms to a cell*, *rooms per cell*, XG5 and *25 × 25* before anything was written (lesson 699): seven entries matched, and none named the room size's trigger. **Added:** *Room size on the large surfaces (QQ2b) — 500 m, a leaning*, after *World atlas*. **Annotated:** *Decay for an item that lies*, *`CoinPile` vs the corpse's atomic content delete*, *⛔ Regional weather* (its status names one blocker now), *Seasonal supply & population memory*, *Biome fragment library* (its trigger is reached by XG10), *World atlas* and *The grid's `goto` and `path` are not given to players*. No entry closed; 211 → 212 entries.
 > **Rev 179 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 4, World Grid Design Rev 11 and roadmap Rev 120: *World atlas — Azgaar's Fantasy Map Generator as the source* — Adam's world, Knagoz, is chosen and its source frozen; the scale is set (QQ2a), the room size goes to OQ-XG1 (QQ2b), and the frontier is placed (QQ4). BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ2, QQ4, QQ6, OQ-XG1, OQ-XG2, *frontier*, `world/atlas`, *Knagoz* and *rooms per cell* or *rooms to a cell* on word boundaries before anything was written (lesson 699): five entries matched. *Biome fragment library for dynamic room descriptions*, *⛔ Regional weather*, *Decay for an item that lies* and *The grid's `goto` and `path` are not given to players* were read at the lines that matched — the biome keys, the coordinate model, a grid room's floor and the large surfaces — and none's trigger is reached, since what carries the large surfaces is still open. No entry added or closed; 211 entries.
 > **Rev 178 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 3 and World Grid Design Rev 10: *World atlas — Azgaar's Fantasy Map Generator as the source* — the spike's generic half is run in the sandbox, its *Verified* line's anchors are 1.157.0's, and QQ2 waits for Adam's export. BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ5, QQ2, OQ-XG2 and `atlas_probe` on word boundaries before anything was written (lesson 699): three entries matched. *Biome fragment library for dynamic room descriptions* and *⛔ Regional weather* were read at the lines that matched — the biome keys and the climate offset — and neither's trigger is reached. No entry added or closed; 211 entries.
 > **Rev 177 · 2026-12-17** — **one entry annotated**, docs only, with the Alpha Runbook Rev 29 and Launch Minimum Rev 5: *Persistent alpha instance* — L6.1 is run, and its status names L6.2 and L6.3. No entry added or closed; 211 entries.
@@ -1672,6 +1673,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** DL is merged (`8a00fdd`), so from `alpha-20261204-2` a floor only gathers. At DL-T6 a crumbled body left its pile and a ring on Limbo's floor, for anyone. The Projectile note counted on the old sink for arrows left in a body (Projectile Design Rev 2), and they land here too. The System Map's *Known gaps* and the Source/Sink Ledger's Pillar-1 audit now name this as the gap.
 - **Annotation (2026-12-08, Combat Design Rev 30, PJ9):** PJ adds nothing to a floor: a clay bullet is spent by every shot, hit or miss, partly so that it would not. A projectile that survives its shot — an arrow, a fired bullet — is named as waiting for this entry (BACKLOG *Arrows: a feather, a bird, a fletcher*).
 - **Annotation (2026-12-17, World Grid Foundation Decomposition Rev 11, XG-T10a):** the grid that Stage 6 built does not reset a floor. A grid room is a stored room that stays when it is left (World Grid Design XG9), and what lies on it stays as in the nine rooms — the first map's birch and stone outcrop since `alpha-20261217`. *Stage 6's room recycling* is the wilderness contrib's, which is not taken up (XG1); whether the large surfaces recycle is OQ-XG1's. This entry's question is unchanged.
+- **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** the large surfaces are grid maps too, so no room of Stage 6 is recycled and nothing resets a floor anywhere in the world: what lies stays, on the large surfaces as in the nine rooms. This entry's question is unchanged, and it is now the only answer to a floor that fills.
 - **Status:** OPEN
 
 ### ⚠️ `CoinPile` vs the corpse's atomic content delete
@@ -1754,6 +1756,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   coin laid down by hand (DL3) — *Coin laid down by hand, coin in a container,
   and what coin weighs*, under *Currency*.
 - **Annotation (2026-12-04, Coin Decomposition Rev 9, DL-T7b):** **built.** The pile is `typeclasses/coin.py` (DL-T1, `0084eca`); its own `at_object_delete` hands the coin to the Treasury and writes a `sweep` line before any deletion, and refuses the deletion with no Treasury (DL-T2, `127f54d`); a death fills it in the body (DL-T4, `dd36146`); `Corpse.crumble()` moves what a body held, pile and items, to its room, and with no room deletes each, the pile through its guard (DL-T5, `026f2d8`). The eight prose sites say what is true — the *Trigger*'s three, the crumble line, `help death`'s *is lost*, `at_character_death()`'s docstring, `wallet`'s help, and an eighth found at DL-T5, a comment in `commands/hunting_commands.py`. In play: DL-T6's protocol, `@economy audit` *OK (delta 0)*.
+- **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** the wilderness room recycling this entry's rule names *above all* is not taken up — the large surfaces are stored grid rooms. The rule stands for every other cleanup.
 - **Status:** DONE (Coin DL-T1–DL-T5; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`)
 
 ### ⚠️ Corpse expiry fires only on direct interaction — and its two writers disagree
@@ -3450,7 +3453,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   temperature can shift how the season reads there (QP16, QQ14). The atlas gives
   the inputs; the split is this entry's. Blocked as before.
 - **Annotation (2026-12-17, World Grid Foundation Decomposition Rev 11, XG-T10a):** half of *Stage 6's coordinate model* is decided and built: XYZGrid's coordinates are the base (World Grid Design XG1), and its first map is merged at `alpha-20261217`. The large surfaces, where a region's weather would be read, are OQ-XG1's, at the stage's fourth sub-step. Blocked as before.
-- **Status:** BLOCKED (biome layer + Stage 6 world architecture)
+- **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** *Stage 6's coordinate model* is decided whole — the large surfaces are grid maps of the atlas's cells, one to a cell, so a room's cell is its map. Half of the trigger is met; the biome layer is not. Blocked as before.
+- **Status:** BLOCKED (biome layer; Stage 6 world architecture decided, Rev 180)
 
 ---
 
@@ -3602,6 +3606,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   this is built, key the write on the death, or read the creature's
   `damage_source` in `at_death`, before it is deleted. Nothing else changes.
 - **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** the log already does what the line above asks: `at_death` writes a `slay` line on every road, with `how` (`blow`, `wounds`, `hunt`) and `by` from `damage_source` when the striker has left (Combat Design DR13; DRD10 (3); `typeclasses/creatures.py`, `_record_slay`). A stock written from the log counts each death once, whoever stood in the room. Nothing else changes.
+- **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** part (2)'s *coordinate data rather than on a persistent room object* is not needed for Stage 6: every room of the stage is a stored room that survives being left, the large surfaces' included, so spawning's assumption holds there and the record may be keyed by room. Keying it by coordinate stays possible.
 - **Status:** BLOCKED (economy milestone + two game-months of activity-log data);
   part (1) OPEN on a light week. Rough size 3–5 commits, lazy, additive.
 
@@ -3835,6 +3840,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   in the extraction has a key (`docs/system_designs/PolishedWorld_Atlas_Design.md`
   QP12); whether height overrides biome is its QQ13. The library's vocabulary
   wins; the atlas only supplies which key a wilderness coordinate reads.
+- **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** the trigger is reached in prospect. The large surfaces are grid maps generated from the atlas, and the first generated cell — 404–576 rooms at Atlas QQ2b's leaning — is a building pass larger than the test world. A generated room's prototype carries its description, and this library is where its words come from, so this entry's design session comes before the first cell is generated, in or before the large surfaces' decomposition (roadmap Stage 6, Rev 121).
 - **Status:** OPEN (requires its own design session)
 
 ---
@@ -3896,7 +3902,17 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   for *Biome fragment library*'s keys.)*
 - **Origin:** World atlas design chat (2026-11-10), from Adam's question about
   using Azgaar's generator for PolishedWorld's world.
+- **Annotation (2026-12-18, Atlas Rev 5; World Grid Design Rev 12):** World Grid Design OQ-XG1 is answered — the large surfaces are grid maps generated from this atlas, one to an open cell (XG10), so QQ12 is answered as leaned. QQ2b has a leaning, 500 m, and a trigger (*Room size on the large surfaces (QQ2b)*, below). Next for the atlas is the large surfaces' decomposition, whose generator reads the frozen source through QP2's extraction.
 - **Status:** OPEN
+
+---
+
+### Room size on the large surfaces (QQ2b) — 500 m, a leaning
+- **What:** The size of a room on the large surfaces, and so the rooms to a cell. The leaning is 500 m — two rooms to a kilometre at the atlas's 1 km a pixel (Atlas QQ2a): the peninsula's five cells are 404–576 rooms each, one grid map apiece (World Grid Design XG5, XG10), 2,372 rooms in all, and Legend's walking day of 30 km is 60 steps. Towns and houses keep rooms of their own size on hand-drawn maps.
+- **Why deferred:** It is a question of feel, which players walking a generated cell answer; the cost side is measured (World Grid Design §3, XG5). The rejected sizes, and a survey of other MUDs', are in Atlas QQ2b's note.
+- **Trigger:** once the alpha's first players have walked a generated cell — and decided at the latest before the bog (Atlas QQ4's first milestone) opens: after that a change of room size is a migration of every place stored by coordinate, as a change of scale is (QQ2a).
+- **Origin:** World Grid Design OQ-XG1, 2026-12-18 (Adam, as recommended; Atlas QQ2b, Rev 5).
+- **Status:** BLOCKED (a generated cell, walked by the alpha's players)
 
 ---
 
@@ -4873,6 +4889,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** after Adam has walked a grid map in the game (Stage 6's foundation, XG-T4); or the first player who asks for it.
 - **Origin:** Stage 6's foundation decomposed, 2026-12-16 (`docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` XGD3; World Grid Design OQ-XG11).
 - **Annotation (2026-12-16, World Grid Foundation Decomposition Rev 5, XG-T4):** the first trigger was reached and the entry is not taken (Adam, as recommended): `alpha_north` is twelve rooms and the longest walk in it is six steps, so nothing there asks for a walk made for the player. **The trigger is now** Stage 6's fourth sub-step, the large areas (World Grid Design OQ-XG1), when a walk is longer than one map; or the first player who asks for it.
+- **Annotation (2026-12-18, World Grid Design Rev 12, XG10, OQ-XG11):** the large surfaces are decided, and a walk across them is longer than one map, so the trigger is reached when their first cells are spawned, not before. An edge node is not understood by the contrib's pathfinder (`xymap_legend.py:462`, Evennia 6.1.0), so `goto` would stop at a cell's border; and other MUDs give a large wilderness a move of many rooms at once rather than a walk (Discworld's *journey*; Atlas QQ2b's note). Not taken now.
 - **Status:** OPEN
 
 ## Tooling & Process
