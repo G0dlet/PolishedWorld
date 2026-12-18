@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 181 · 2026-12-18** — **three entries added and five annotated**, docs only, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 1, World Grid Design Rev 13, the Atlas note Rev 6 and roadmap Rev 122. BACKLOG was searched for *fragment*, *biome*, QQ13, QP12, QP8, *zone level*, `$state`, *mountain*, `room_fragments`, *variant*, `desc_`, *time-of-day*, `get_display_desc` and `hash(` before anything was written (lesson 699): thirteen entries matched. **Added**, after *Room size on the large surfaces (QQ2b)*: *A `mountain` key from height (Atlas QQ13)*, *A zone level between a room and its biome* and *A room's own line for one layer, beside a biome key*. **Annotated:** *Biome fragment library for dynamic room descriptions* (designed; its status is SCHEDULED), *World atlas* (the keys are fixed), *⛔ Regional weather* (the biome layer is designed, not built), *Builder QoL for dynamic rooms* ((3)'s convention and the library) and *Light & darkness* (the same hook). The other eight were read at the lines that matched, and none's trigger is reached: *Tanning upgrade* and *⚠️ `harvest` treats a player's body as a rabbit* say *variant* of other things; *Season-dependent day length* moves the periods' bounds, which the library does not read; and *Suppress "is wearing nothing" on a bare garment*, *Per-recipe `min_skill` / detail on book & scroll `look`/`evaluate`*, *`look <scroll>` collapses the recipe block's column padding*, *What a looker reads of a dressed and armed body* and *`inventory` hides why two garments are two rows* name `get_display_desc` on a garment, a scroll, a character or an item, not on a room. No entry closed; 212 → 215 entries.
 > **Rev 180 · 2026-12-18** — **one entry added and seven annotated**, docs only, with World Grid Design Rev 12, the Atlas note Rev 5 and roadmap Rev 121. BACKLOG was searched for OQ-XG1, *large surface*, *wilderness contrib*, *coordinate data*, *keyed by coordinate*, *recycl*, QQ2, QQ2b, *rooms to a cell*, *rooms per cell*, XG5 and *25 × 25* before anything was written (lesson 699): seven entries matched, and none named the room size's trigger. **Added:** *Room size on the large surfaces (QQ2b) — 500 m, a leaning*, after *World atlas*. **Annotated:** *Decay for an item that lies*, *`CoinPile` vs the corpse's atomic content delete*, *⛔ Regional weather* (its status names one blocker now), *Seasonal supply & population memory*, *Biome fragment library* (its trigger is reached by XG10), *World atlas* and *The grid's `goto` and `path` are not given to players*. No entry closed; 211 → 212 entries.
 > **Rev 179 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 4, World Grid Design Rev 11 and roadmap Rev 120: *World atlas — Azgaar's Fantasy Map Generator as the source* — Adam's world, Knagoz, is chosen and its source frozen; the scale is set (QQ2a), the room size goes to OQ-XG1 (QQ2b), and the frontier is placed (QQ4). BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ2, QQ4, QQ6, OQ-XG1, OQ-XG2, *frontier*, `world/atlas`, *Knagoz* and *rooms per cell* or *rooms to a cell* on word boundaries before anything was written (lesson 699): five entries matched. *Biome fragment library for dynamic room descriptions*, *⛔ Regional weather*, *Decay for an item that lies* and *The grid's `goto` and `path` are not given to players* were read at the lines that matched — the biome keys, the coordinate model, a grid room's floor and the large surfaces — and none's trigger is reached, since what carries the large surfaces is still open. No entry added or closed; 211 entries.
 > **Rev 178 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 3 and World Grid Design Rev 10: *World atlas — Azgaar's Fantasy Map Generator as the source* — the spike's generic half is run in the sandbox, its *Verified* line's anchors are 1.157.0's, and QQ2 waits for Adam's export. BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ5, QQ2, OQ-XG2 and `atlas_probe` on word boundaries before anything was written (lesson 699): three entries matched. *Biome fragment library for dynamic room descriptions* and *⛔ Regional weather* were read at the lines that matched — the biome keys and the climate offset — and neither's trigger is reached. No entry added or closed; 211 entries.
@@ -3421,6 +3422,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   fired a night in a pit under a heap of wood gives a fireproof pot (PP1–PP4,
   PP10). The candle's chain therefore waits on the deer, the fire and the pit
   firing, not on a station. Nothing decided.
+- **Annotation (2026-12-18, Biome Fragments Design Rev 1):** the fragment library's hook is `Room.get_display_desc` (BF6), the seam this entry names for what a dark room shows. Which of the two speaks first on that method — whether a dark room shows the library's lines at all — is decided when a slice here makes a room dark; the library is designed without it.
 - **Status:** OPEN
 
 ---
@@ -3454,7 +3456,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the inputs; the split is this entry's. Blocked as before.
 - **Annotation (2026-12-17, World Grid Foundation Decomposition Rev 11, XG-T10a):** half of *Stage 6's coordinate model* is decided and built: XYZGrid's coordinates are the base (World Grid Design XG1), and its first map is merged at `alpha-20261217`. The large surfaces, where a region's weather would be read, are OQ-XG1's, at the stage's fourth sub-step. Blocked as before.
 - **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** *Stage 6's coordinate model* is decided whole — the large surfaces are grid maps of the atlas's cells, one to a cell, so a room's cell is its map. Half of the trigger is met; the biome layer is not. Blocked as before.
-- **Status:** BLOCKED (biome layer; Stage 6 world architecture decided, Rev 180)
+- **Annotation (2026-12-18, Biome Fragments Design Rev 1):** the biome layer is designed — a generated room states a `biome` and its `atlas_cell` (BF9) — and not built. The fragment library reads the weather as a room state, whatever put it there (BF6), so weather by place asks no change of it. Blocked as before, on the layer being built.
+- **Status:** BLOCKED (biome layer — designed, not built, Rev 181; Stage 6 world architecture decided, Rev 180)
 
 ---
 
@@ -3766,6 +3769,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   haven is written warm — a clear light source, natural materials, mundane
   objects at human scale, signs of plenty, never opulence — the Old Temple
   first (EP19).
+- **Annotation (2026-12-18, Biome Fragments Design Rev 1):** (3)'s convention — one base description and short overlay lines — is what the fragment library gives a room with a `biome`: the room's own `desc` is the base, and the season, time and weather lines come from the library (BF6). For a room with no key the convention is as before, `$state()` fragments in the room's own text. One fact for whoever writes it down: `$timeofday()` is not a function at Evennia 6.1.0 — a description that uses it shows the markup — though the Evennia Reference named it until its Rev 54 (§2.7).
 - **Status:** OPEN
 
 ---
@@ -3841,7 +3845,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   QP12); whether height overrides biome is its QQ13. The library's vocabulary
   wins; the atlas only supplies which key a wilderness coordinate reads.
 - **Annotation (2026-12-18, World Grid Design Rev 12, XG10):** the trigger is reached in prospect. The large surfaces are grid maps generated from the atlas, and the first generated cell — 404–576 rooms at Atlas QQ2b's leaning — is a building pass larger than the test world. A generated room's prototype carries its description, and this library is where its words come from, so this entry's design session comes before the first cell is generated, in or before the large surfaces' decomposition (roadmap Stage 6, Rev 121).
-- **Status:** OPEN (requires its own design session)
+- **Annotation (2026-12-18, Biome Fragments Design Rev 1):** the design session is held — `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md`, BF1–BF11, each taken by Adam as recommended. This entry's four open questions are answered. The storage is a module of plain data, `world/room_fragments.py` (BF5). The library's lines are laid after the base by one hook on `Room.get_display_desc` — not built as `$state()` markup and not in the text's place — and a room with no key reads as it does today (BF6). No zone level is built now (BF10; *A zone level between a room and its biome*, below). The key is the resource tables' key too, and they have a module of their own (BF11). *What*'s example keys give way to ten (BF2), and its *a generated room carries only a biome key* stands with four more facts beside the key (BF9): a room's facts are in its prototype, and its words are looked up when it is looked at (BF1). Not built. It is built with the large surfaces (roadmap Stage 6).
+- **Status:** SCHEDULED (roadmap Stage 6, with the large surfaces' decomposition; designed, Biome Fragments Design Rev 1)
 
 ---
 
@@ -3903,6 +3908,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** World atlas design chat (2026-11-10), from Adam's question about
   using Azgaar's generator for PolishedWorld's world.
 - **Annotation (2026-12-18, Atlas Rev 5; World Grid Design Rev 12):** World Grid Design OQ-XG1 is answered — the large surfaces are grid maps generated from this atlas, one to an open cell (XG10), so QQ12 is answered as leaned. QQ2b has a leaning, 500 m, and a trigger (*Room size on the large surfaces (QQ2b)*, below). Next for the atlas is the large surfaces' decomposition, whose generator reads the frozen source through QP2's extraction.
+- **Annotation (2026-12-18, Atlas Rev 6; Biome Fragments Design Rev 1):** the biome keys are fixed — ten for the generator's twelve land biomes (BF2) — so the importer and the extraction (Atlas §16 step 2) wait for nothing more. QQ13 is not decided (*A `mountain` key from height (Atlas QQ13)*, below).
 - **Status:** OPEN
 
 ---
@@ -3913,6 +3919,33 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** once the alpha's first players have walked a generated cell — and decided at the latest before the bog (Atlas QQ4's first milestone) opens: after that a change of room size is a migration of every place stored by coordinate, as a change of scale is (QQ2a).
 - **Origin:** World Grid Design OQ-XG1, 2026-12-18 (Adam, as recommended; Atlas QQ2b, Rev 5).
 - **Status:** BLOCKED (a generated cell, walked by the alpha's players)
+
+---
+
+### A `mountain` key from height (Atlas QQ13)
+- **What:** Whether a room that lies high enough reads as mountain whatever its biome — a key of its own, `mountain`, chosen from the room's height before the generator's biome is asked. Every generated room stores the generator's raw height (Biome Fragments Design BF9), so nothing a later answer needs is missing from the rooms.
+- **Why deferred:** No cell that is open or next to be opened is high: the peninsula lies at height 22–35, and the height bands are not fixed (Atlas QP2). A threshold with no cell to try it on would be a guess (Biome Fragments Design BF4).
+- **Trigger:** the first cell to be opened that is high enough to raise the question — decided before its map is generated, the band and the key's words together.
+- **Origin:** the fragment library's design session, 2026-12-18 (Adam, as recommended; Atlas QQ13, Rev 6; Biome Fragments Design OQ-BF3).
+- **Status:** BLOCKED (a high cell to be opened)
+
+---
+
+### A zone level between a room and its biome
+- **What:** A level in the fragment library's chain between a room's own words and its biome's — room → zone → biome — so that two places with one key read differently: the peninsula's forest and the mainland's. A zone would be keyed by the atlas cell a room states (`atlas_cell`, Biome Fragments Design BF9), so it can be added by a `reload`, with no spawn.
+- **Why deferred:** There is no second place: the first open land is five cells of one key (Biome Fragments Design BF10).
+- **Trigger:** the second place with a key already in use that is to read differently from the first.
+- **Origin:** the fragment library's design session, 2026-12-18 (Adam, as recommended) — the third open question of *Biome fragment library for dynamic room descriptions*; Biome Fragments Design OQ-BF4.
+- **Status:** BLOCKED (a second place with the same key)
+
+---
+
+### A room's own line for one layer, beside a biome key
+- **What:** A room with a `biome` takes its time-of-day, weather and fact lines from the biome; only its base and its season's description can be its own (Biome Fragments Design BF6). A room that needs a rain line of its own beside a key cannot state one, and a keyed room that wrote `$state(raining, …)` in its own text would show two rain lines.
+- **Why deferred:** No room needs it: a generated room has no words of its own, and no hand-drawn room has a key yet.
+- **Trigger:** the first room that needs a weather or a time line of its own together with a key.
+- **Origin:** the fragment library's design session, 2026-12-18 (Adam, as recommended; Biome Fragments Design OQ-BF5).
+- **Status:** BLOCKED (a room that needs it)
 
 ---
 

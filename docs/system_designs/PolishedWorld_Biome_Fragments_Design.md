@@ -1,0 +1,284 @@
+# PolishedWorld — Biome Fragments Design (the library a room's words come from: ten biome keys, facts in the prototype and words at the look, layers for season, time of day and weather)
+
+> **Rev 1 · 2026-12-18** — first version, docs only, on `main`, with `docs/PolishedWorld_World_Grid_Design.md` Rev 13, the Atlas note Rev 6, Evennia Reference Rev 54, roadmap Rev 122, BACKLOG Rev 181, Lessons Rev 42 (813–815), `docs/system_designs/HANDOFF.md` Rev 47 and README Rev 180. Written from the design session BACKLOG *Biome fragment library for dynamic room descriptions* asks for, held on 2026-12-18 from the handoff for the large surfaces' decomposition, before that decomposition and at Adam's choice, one STOPP at a time, each taken by Adam as recommended. Eleven locks, BF1–BF11, and eight open questions, OQ-BF1–OQ-BF8. Two things the chat told Adam were found otherwise while this note was written and are written here as found: the choice of a variant uses `hashlib.blake2b` and not `zlib.crc32` (BF7, Appendix A), and a comma in `$state()` text is kept, with only the space after it made regular (§2.3). Read against `8c75135` (tree `3d10d1d`) and Evennia `v6.1.0`. No code is written.
+> **Canonical:** `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
+
+**Altitude:** design (one feature, before its decomposition).
+**Home:** `docs/BACKLOG.md`, World & Rooms, *Biome fragment library for dynamic room descriptions* — the entry's four open questions are answered here (the storage format, BF5; how the fragments meet Extended Room's chain and `$state()`, BF6; a zone level, BF10; how far the key reaches into resources, BF11).
+**When to read:** when the large surfaces are decomposed (roadmap Stage 6; World Grid Design XG10) — the generator writes BF9's facts, and the library is a component or a neighbour of that decomposition; when the atlas's importer is written (Atlas §16 step 2; BF2's table); before any words are written for a key (BF3, BF8, OQ-BF8; `docs/PolishedWorld_Tone_Guide.md` §5); when the queue's *biomes & regional resources\** is designed (BF11); when a hand-drawn room is given a `biome` (BF6); when the bog opens (`wetland`'s words, OQ-BF6).
+**Labels:** locks are BF1–BF11, open questions OQ-BF1–OQ-BF8. `BF` had no hit in `docs/`, `AGENTS.md`, `typeclasses/`, `server/`, `world/`, `commands/`, `tests/` or `tools/` on 2026-12-18.
+
+---
+
+## 1. The idea in one paragraph
+
+A room states a few facts about its place — a biome key, and whether it lies on a coast or a river — and a library turns them into words each time someone looks. The words are layers: a base sentence for the biome, then a line for the season, the time of day and the weather. So the same forest room reads otherwise on a foggy winter evening than on a summer morning, and nobody wrote that room. A room that has words of its own keeps them. A room with no key reads exactly as it does today.
+
+---
+
+## 2. Source reading
+
+Evennia `v6.1.0`, `evennia/contrib/grid/extended_room/extended_room.py`; the project at `8c75135`.
+
+### 2.1 Extended Room shows one description
+
+`ExtendedRoom.get_display_desc` (`:462`) is three calls: `get_stateful_desc` (`:475`), the legacy `<morning>` markup, and the funcparser (`:479`). `get_stateful_desc` (`:356`) answers with one text:
+
+1. the first room state, in alphabetical order, that is not a season and has a `desc_<state>` (`:392`);
+2. else a season pinned as a room state;
+3. else the current season's `desc_<season>` (`:412–413`);
+4. else `desc`, and `"You see nothing special."` when there is none (`:417`, `:145`).
+
+Two things follow. **A description for a state replaces the whole text**: a `desc_raining` hides the season's description, and of `desc_foggy` and `desc_night` the first in the alphabet wins. Whole descriptions per state do not add up; only lines laid beside a base do. And **the chain reads the database** (`:386–390`, a query on the room's stored Attributes), so a text that lives in a module is not seen by it unless the project's code puts it there.
+
+### 2.2 What the project's room adds
+
+`class Room(ObjectParent, ExtendedRoom, DefaultRoom)` (`typeclasses/rooms.py:59`) overrides `room_states` (`:203`). Besides the room's own state tags it answers with the current time of day, the current season and the global weather, each unless one of its kind is pinned by hand (`:231–257`); `clear` is never put in (`:251–255`). The times of day are seven — `night`, `dawn`, `morning`, `day`, `afternoon`, `evening`, `dusk` (`:158`; `world/gametime_utils.py:46`) — the seasons four, and the weather states `raining`, `snowing` and `foggy` beside `clear` (`world/weather.py:23`).
+
+**Nothing reads the weather into a description today.** No room in the seed's data or in a map states a `$state(` or a description for a weather state or a time of day; the only `$state(` under `world/`, `typeclasses/`, `commands/` and `server/` are the examples in `Room`'s docstring (`typeclasses/rooms.py:96–105`). `world/maps/alpha_north.py` states a `desc` and a `desc_winter` for each of its twelve rooms and nothing more. The library is the weather's first reader in a room's text.
+
+### 2.3 `$state()`
+
+`$state(x, text)` is the only overlay the contrib has: the text is shown when `x` is among the room's states or is the current time of day (`:103`). It is the one function the room's funcparser knows (`_get_funcparser`, `:191–196`).
+
+*Tried* in a bare interpreter on Evennia 6.1.0, with the stock `FuncParser` and a stand-in callable that joins its arguments as `func_state` does (`:97`):
+
+| In the description | Shown |
+|---|---|
+| `$state(raining, Rain drips, slow and cold, from the oaks.)` | `Rain drips, slow and cold, from the oaks.` |
+| `$state(raining, Rain drips,slow)` | `Rain drips, slow` |
+| `$state(night, The owl (unseen) calls.)` | `The owl (unseen) calls.` |
+| `A. $timeofday(night, Lanterns flicker.) B.` | `A. $timeofday(night, Lanterns flicker.) B.` |
+
+A comma splits the text into arguments and `", "` joins them again, so prose with a comma and a space is kept as written, and only the space after a comma is made regular. **`$timeofday()` is not a function at `v6.1.0`**: the source names it in a comment (`:169`) and registers only `state`, so a description that uses it shows the markup to the player. Evennia Reference §2.1 and §2.4 named it as working and are corrected at its Rev 54; a comment in `typeclasses/rooms.py` (`:187`) names it too, and is mended when the hook is built.
+
+### 2.4 A grid room's own data
+
+A grid room's own data is what `world/maps/__init__.py` lists in `ROOM_OWN_DATA` (`:61–72`): every map's wildcard prototype states each field, a spawn writes them, and the seed's grid pass takes away one a prototype no longer states (World Grid Design XG6). `desc` is in neither list, since every prototype states it. A string in a prototype reaches the room as written; a dict or a list does when the map is added from its module (World Grid Design OQ-XG12, closed).
+
+### 2.5 The land the first words are for
+
+Read from `world/atlas/knagoz.map` (the packed cells' biome, 8,082 cells, 5,975 of them land):
+
+| Generator's biome | Land cells | Share |
+|---|---|---|
+| Taiga | 1,086 | 18.2 % |
+| Tropical seasonal forest | 1,074 | 18.0 % |
+| Temperate deciduous forest | 773 | 12.9 % |
+| Savanna | 739 | 12.4 % |
+| Grassland | 719 | 12.0 % |
+| Temperate rainforest | 389 | 6.5 % |
+| Tropical rainforest | 354 | 5.9 % |
+| Wetland | 326 | 5.5 % |
+| Tundra | 267 | 4.5 % |
+| Glacier | 150 | 2.5 % |
+| Hot desert | 67 | 1.1 % |
+| Cold desert | 31 | 0.5 % |
+
+All twelve of the generator's land biomes are on the map; the thirteenth, Marine, is the sea. The open land at the start is a peninsula of five cells of temperate deciduous and temperate rain forest at height 22–35, and behind it four cells of wetland (Atlas QQ4).
+
+---
+
+## 3. Decisions
+
+Each was put to Adam at a STOPP on 2026-12-18 and taken as recommended.
+
+### BF1 — A room's facts are in its prototype; its words are looked up at the look
+
+The generator of a cell's map writes what is true of each room's place into the room's prototype (BF9). The library turns those facts into words when someone looks, and stores nothing. World Grid Design XG10 says fine detail is *worked out when the map is generated and written into its prototypes*; that detail is the place's facts, not its sentences, and XG10 carries a note saying so (its Rev 13). BACKLOG *Biome fragment library* says a generated room *carries only a biome key and the library does the rest*; that stands, with the facts beside the key.
+
+- **A changed word is a `reload`.** With the words in the prototypes a changed word is a new generation and a spawn of 2,372 rooms with the server stopped (Alpha Runbook §7).
+- **The map modules stay small and can be diffed** (World Grid Design XG4).
+- **The alpha's nine rooms and a hand-drawn map get the same layers**, which is what the BACKLOG entry was written for.
+- **Many players at once cost nothing more.** The lookup is a function of the room's facts and states; it shares no state and writes nothing. The contrib already makes one query for each look (§2.1).
+
+*Rejected:* everything written into the prototypes — each changed word is a deploy, a cell's module grows toward a megabyte, and a room outside a generated map gets nothing. *Rejected:* the base sentence in the prototype and the layers looked up — the words would have two writers, and *why does this room read so* two answers.
+
+### BF2 — Ten keys
+
+| Generator's biome | Key |
+|---|---|
+| Temperate deciduous forest, Temperate rainforest | `forest` |
+| Tropical seasonal forest, Tropical rainforest | `jungle` |
+| Taiga | `taiga` |
+| Grassland | `grassland` |
+| Savanna | `savanna` |
+| Wetland | `wetland` |
+| Tundra | `tundra` |
+| Glacier | `ice` |
+| Hot desert | `desert` |
+| Cold desert | `barrens` |
+
+The table covers all twelve land biomes now, since Atlas QP12's test asks a key of every biome in the extraction and Knagoz has all twelve (§2.5). The table lives with the importer (QP12). A hand-drawn room may need a key the atlas never gives — `meadow` is the first candidate — and it is added to the library when a map needs it, not before.
+
+**A cost, said plainly:** the peninsula's deciduous cells and its rain-forest cells read as one forest. What tells one room from the next is the coast, a river and the variant its place chooses (BF7, BF9). If players who have walked there find it monotonous, the key is split, which is a new generation and a spawn (OQ-BF8).
+
+*Rejected:* twelve keys, one to a biome — twice the writing for forest and for jungle, with no difference a player would read that the facts do not already give. *Rejected:* four coarse keys (forest, open, cold, wet) — taiga and jungle would read alike.
+
+### BF3 — Words are written when the land opens, and a test keeps a cell from opening mute
+
+Words are written for `forest` now, for the peninsula, and for `wetland` before the bog opens (Atlas QP23). The other eight keys have a row in BF2's table and no words until land of their kind is to be opened.
+
+A test holds that every key stated by a room of a map in `world.seed_data.GRID_MAPS` has words: at least one base variant, and a line for each season, each time of day and each weather state but `clear`, the states read from the modules that define them (§2.2) so that a new weather state fails the test until it has a line; and a line for every fact a room of the map states (BF9).
+
+### BF4 — Coast, river and height are facts beside the key, and height does not make a key now
+
+A forest by the sea is `forest` with a coast line, not a key of its own; keys that folded such facts in would multiply. Atlas QQ13 — does height make a mountain whatever the climate — **is not decided here**. The peninsula lies at height 22–35, far from any mountain, and a threshold with no cell to try it on is a guess. The room's raw height is stored (BF9), so nothing is lost by waiting. The trigger is the first cell to be opened that is high enough to raise the question (OQ-BF3; BACKLOG *A `mountain` key from height*).
+
+*Rejected:* `mountain` locked now, at a band — the bands are not fixed (Atlas QP2).
+
+### BF5 — The library is a module of plain data: `world/room_fragments.py`
+
+The same shape as `world/material_registry.py`: one module owns the vocabulary, and generators read it and never write it. For each key:
+
+- `base` — the base text, in several variants;
+- `season` — lines by season;
+- `time` — lines by time of day;
+- `weather` — lines by weather state;
+- `facts` — lines by fact (`coast`; `river` by its grade).
+
+Every layer may hold several variants for a state (BF7). The module can be diffed, tested and loaded again by a `reload`. It owns words and nothing else (BF11).
+
+*Rejected:* YAML or JSON — one more parser and nothing gained, since the module is data already. *Rejected:* the fragments in the database — they could not be diffed and would not be in the repository.
+
+### BF6 — The layers are laid after the base, by one hook on `Room`
+
+`Room.get_display_desc` first asks the contrib's chain as today, and then lays the library's lines after it. The hook is on `Room`, not on `GridRoom`, so that every room can use it.
+
+- **A room with no `biome` reads exactly as today.** The alpha's nine rooms and `alpha_north` do not change until someone gives them a key. A test holds it.
+- **A room's own words win, layer by layer.** A room that states a `desc` of its own shows it in place of the biome's base. A room that states a description for the current season shows that, and the biome's season line is left out. The time, the weather and the facts come from the biome (OQ-BF5).
+- **The order is fixed:** base, facts, season, time, weather.
+- **Indoors the library gives no weather line and no time line.** `is_indoor` is on every room (`ROOM_OWN_DATA`). An indoor room's own `$state(raining, …)` works as before, since it is the room's text and the contrib parses it (Comfort EP16; Tone Guide §5).
+- **The library's words do not go through the funcparser.** They are plain strings chosen in Python; nothing in them is markup, so there is nothing to parse and no markup of a player's or a builder's making can reach a line. A room's own `$state()` is untouched.
+
+*Rejected:* a whole description for each state — §2.1; they do not add up. *Rejected:* the library building `$state()` markup for the contrib to parse — a detour through a parser for text that needs none.
+
+### BF7 — The variant is chosen by the place, and a new variant moves only its share
+
+For each layer the room reads the variant with the highest score, the score being `hashlib.blake2b` over the map's name, the room's coordinate, the layer and its state, and the variant's own text. A room with no coordinate uses its dbref in the coordinate's place. The same room reads the same in the same state, at every look and after every restart (Atlas QP7), and nothing is stored.
+
+*Tried* (Appendix A), 576 rooms, four variants and then a fifth:
+
+| Chosen by | Rooms that changed text | Of them to the new variant |
+|---|---|---|
+| hash modulo the count | 450 | 116 |
+| highest score, `zlib.crc32` | 63 | 63 |
+| highest score, `hashlib.blake2b` | 120 | 120 |
+
+A choice by modulo moves four rooms in five when one variant is added: the whole forest would read otherwise after an update. The highest score moves only the rooms the new variant wins, about one in five of them here. `zlib.crc32` is not used for the score: it is linear, and the scores of two variants in one room are tied to each other — its spread over four variants came out in pairs (142, 142, 146, 146) and its new variant won 63 rooms where a fair share is 115.
+
+Python's own `hash()` is not used for anything here: it is salted anew for each process, so a room would read otherwise after every restart.
+
+**A consequence:** a variant's text is part of its score, so mending a typo in a variant is, to the choice, one variant taken away and one added. The rooms that read it may read another afterwards.
+
+### BF8 — Two rules for whoever writes the words
+
+- **A time-of-day line never names the sun, the moon, the stars or the sky.** The layers are chosen apart from each other, so a night line with stars would shine through the fog. The time line speaks of light and of sound; the weather line owns the sky.
+- **A line is one sentence.** `docs/PolishedWorld_Tone_Guide.md` §5 holds for every line as for any description: what a cold, tired person would notice, concrete things, few adjectives. How many sentences the layers may add up to is OQ-BF7.
+
+### BF9 — Five facts in a generated room's prototype
+
+| Attribute | Value | Read by |
+|---|---|---|
+| `biome` | one of BF2's keys | the library; the resource tables (BF11) |
+| `atlas_cell` | the cell's id in the extraction | the *what is here* helper (Atlas QP13); a zone level, if one comes (BF10) |
+| `height` | the generator's raw height | Atlas QQ13, later (BF4) |
+| `coast` | true or false | the coast line; Water (Atlas QP14) |
+| `river` | `None`, `brook`, `stream` or `river` | the river line; Fishing (Atlas QP14) |
+
+All five join `ROOM_OWN_DATA` when they are built, so that a spawn writes them and the seed's grid pass clears them like a room's other own data (§2.4). The height is stored raw, since a band can always be worked out from it and the other way cannot. Where the flux divides `brook` from `stream` from `river` is the generator's, in the decomposition (OQ-BF2).
+
+*Rejected:* a height band in place of the raw height — it locks a threshold QQ13 has not set.
+
+### BF10 — No zone level now
+
+The chain stays room → biome → nothing. A level between them is needed when two places with one key are to read differently — the peninsula's forest and the mainland's — and there is no second place yet. A room's `atlas_cell` (BF9) is what a zone would be keyed by, so the level can be added later by a `reload`, with no spawn (OQ-BF4; BACKLOG *A zone level between a room and its biome*).
+
+### BF11 — Resources are keyed by the same ten keys, in a module of their own
+
+What grows, swims and lies where (Atlas QP15) is keyed by `biome`, so that words and resources never have a vocabulary each. The tables are not in `world/room_fragments.py`, which owns words alone: two owners in one file are two reasons to change it. What the tables hold, and how nodes are laid in a generated cell, is not decided here — it is the queue's *biomes & regional resources\** and the large surfaces' decomposition. World Grid Design XG9 stands: a resource is an object.
+
+---
+
+## 4. Open questions
+
+- **OQ-BF1 — The default description at a spawn.** `Room.at_object_creation` writes `"You see nothing special."` when a room has no `desc` (`typeclasses/rooms.py:374–375`), and BF6 reads a room's `desc` as its own words. Whether that hook runs before or after a prototype's `desc` is applied at `evennia xyzgrid spawn`, and so how a generated room is kept free of the default, was **read and not tried**. *Trigger:* a task of its own, with a trial in a bare game, in the decomposition.
+- **OQ-BF2 — Where `brook`, `stream` and `river` divide.** The generator's flux is the measure (Atlas QP14); the thresholds are set against Knagoz's rivers in the decomposition.
+- **OQ-BF3 — A `mountain` key from height (Atlas QQ13).** Not decided (BF4). *Trigger:* the first cell to be opened that is high enough to raise it. BACKLOG *A `mountain` key from height*.
+- **OQ-BF4 — A zone level.** Not built (BF10). *Trigger:* the second place with a key already in use that is to read differently from the first. BACKLOG *A zone level between a room and its biome*.
+- **OQ-BF5 — A room's own line for one layer.** A room with a key takes its time, weather and fact lines from the biome; it cannot yet state one of its own for a single layer, and a keyed room that wrote `$state(raining, …)` in its own text would show two rain lines. No room needs it today. *Trigger:* the first room that needs a weather or a time line of its own together with a key. BACKLOG *A room's own line for one layer, beside a biome key*.
+- **OQ-BF6 — Borders that blend (Atlas QP8).** A line borrowed from a neighbouring biome — *the trees thin toward open heath*. The peninsula's only such border is the bog's. *Trigger:* written with `wetland`'s words, before the bog opens.
+- **OQ-BF7 — How long a composed description may be.** Tone Guide §5 says three to five sentences for a room. A base of two sentences with a coast line, a river line and all three state lines is seven. *Leaning:* a base of one or two sentences, at most one fact line, and the season line gives way first when the text would pass five, since it is the layer a player has read longest. *Trigger:* decided when `forest`'s words are written and read in the game, in telnet and in the webclient.
+- **OQ-BF8 — How many variants, and whether `forest` is one key.** How many base variants keep 2,372 rooms of one key from reading alike is a question for players who have walked them, as the room size is (Atlas QQ2b). *Trigger:* with QQ2b's, once the alpha's first players have walked a generated cell.
+
+**Not this note's:** echoes chosen by a room's states (Comfort EP18 names the library as their condition; BACKLOG *⚠️ Room echoes cannot start* comes first), and weather that differs by place (BACKLOG *⛔ Regional weather*, blocked on the biome layer being built, not designed).
+
+---
+
+## 5. What comes next
+
+The large surfaces' decomposition (roadmap Stage 6; World Grid Design §6). The library is small enough to be a component of it or a short decomposition beside it — the module and its form test (BF5, BF3), the hook and its tests (BF6, BF7, OQ-BF1), and `forest`'s words (BF8, OQ-BF7) — and which of the two is that session's first question. The generator writes BF9's five facts; the importer carries BF2's table.
+
+---
+
+## 6. Not read, not tried
+
+- The order of `at_object_creation` and a prototype's `desc` at a spawn (OQ-BF1).
+- The library's hook on a running server: nothing was built. §2.3's table and Appendix A are trials of the parser and of a choice, not of the game.
+- How long a composed description reads in the webclient's room pane.
+- The generator's flux figures for Knagoz's rivers (OQ-BF2).
+
+---
+
+## Appendix A — The variant trial (Rev 1)
+
+Run with `python3 -I variant_trial.py`, Python 3.13, nothing of the game imported. The script, verbatim:
+
+```python
+"""Which variant a room reads, and what adding one variant moves.
+
+576 rooms (24 x 24) on one map, four variants of a layer, then a fifth.
+Three ways of choosing are compared; nothing here imports the game.
+"""
+import collections
+import hashlib
+import zlib
+
+ROOMS = [("cell_a", x, y) for x in range(24) for y in range(24)]
+FOUR = [f"Variant text number {i}, with oaks." for i in range(4)]
+FIVE = FOUR + ["A newly written variant under the beeches."]
+
+
+def place(room, layer):
+    return f"{room[0]}|{room[1]}|{room[2]}|{layer}"
+
+
+def by_modulo(room, variants, layer="base"):
+    return variants[zlib.crc32(place(room, layer).encode()) % len(variants)]
+
+
+def highest_crc32(room, variants, layer="base"):
+    return max(variants, key=lambda v: zlib.crc32(f"{place(room, layer)}|{v}".encode()))
+
+
+def highest_blake2b(room, variants, layer="base"):
+    def score(v):
+        return hashlib.blake2b(f"{place(room, layer)}|{v}".encode(), digest_size=8).digest()
+    return max(variants, key=score)
+
+
+for choose in (by_modulo, highest_crc32, highest_blake2b):
+    moved = sum(choose(r, FOUR) != choose(r, FIVE) for r in ROOMS)
+    to_new = sum(choose(r, FIVE) == FIVE[-1] for r in ROOMS)
+    spread = sorted(collections.Counter(choose(r, FOUR) for r in ROOMS).values())
+    print(f"{choose.__name__}: rooms {len(ROOMS)}, moved {moved}, to the new one {to_new}, "
+          f"spread over four {spread}")
+```
+
+Its output, the same on two runs and with `PYTHONHASHSEED` set otherwise:
+
+```
+by_modulo: rooms 576, moved 450, to the new one 116, spread over four [144, 144, 144, 144]
+highest_crc32: rooms 576, moved 63, to the new one 63, spread over four [142, 142, 146, 146]
+highest_blake2b: rooms 576, moved 120, to the new one 120, spread over four [122, 137, 157, 160]
+```

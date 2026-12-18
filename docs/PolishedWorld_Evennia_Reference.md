@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 54 · 2026-12-18** — **Extended Room's description chain, and `$timeofday()` is not a function** (docs only, on `main`, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 1 and README Rev 180). A new §2.7, read at `v6.1.0` and its parser tried in a bare interpreter, for the fragment library's design session: the chain shows one description, it reads the database, `$state()` is the only overlay, and a comma in its text is kept. §2.1 and §2.4 named `$timeofday()` as a working funcparser tag; at `v6.1.0` it is not registered, and both carry a dated note.
 > **Rev 53 · 2026-12-18** — **what a grid map costs, and a border crossed anywhere** (docs only, on `main`, with World Grid Design Rev 12 and README Rev 179). A new §14.14, read at `v6.1.0` and tried in a bare game at Stage 6's fourth sub-step (World Grid Design XG5, XG10, Appendix A).
 > **Rev 52 · 2026-12-18** — **what the alpha box read** (docs only, on `main`, with Lessons Rev 40 and README Rev 178). A new §33: how `evennia start` daemonizes and why the box's unit is `Type=forking`, read at `v6.1.0`. A dated note at §19.1: `WEBSOCKET_CLIENT_URL` may carry a path, which the settings comment does not say. Both from L6.1 (Alpha Runbook Rev 29, §7 and §11).
 > **Rev 51 · 2026-12-17** — **a dict in a grid map's prototype, settled** (World Grid Design Rev 8, OQ-XG12 closed; docs only, on `main`). §14.13's ⚠️ bullet gains a dated note: the value is emptied only on a map added as a dict; a map added from its module, as the game adds one, keeps it whole (`tests/test_grid_creatures.py`, on `feature/oq-xg12`). Nothing else changes.
@@ -204,7 +205,7 @@ class Room(ExtendedRoom):
 `ExtendedRoom` extends `DefaultRoom` and adds:
  
 - **Seasonal descriptions** via `desc_spring`, `desc_summer`, `desc_autumn`, `desc_winter` Attributes
-- **Time-of-day embedded text** via `$state(roomstate, txt)` and `$timeofday(morning, txt)` funcparser tags
+- **Time-of-day embedded text** via `$state(roomstate, txt)` and `$timeofday(morning, txt)` funcparser tags *(Rev 54, 2026-12-18: only `$state()`. `$timeofday()` is not registered at `v6.1.0` — §2.7.)*
 - **Room states** as Tags with category `"room_state"` (e.g., `on_fire`, `flooded`)
 - **Details** — look-targets without database objects (e.g., `look mural`)
 - **Random room broadcast messages** at a configurable rate
@@ -281,6 +282,8 @@ The marketplace is bustling. $state(on_fire, Smoke chokes the air.) $timeofday(n
 ```
  
 These resolve at look-time per viewer — no extra plumbing needed.
+
+⚠️ **`$timeofday()` does not resolve at `v6.1.0` (Rev 54).** The example above shows `$timeofday(night, Lanterns flicker overhead.)` to the player as written: the room's funcparser knows one function, `state` (§2.7). Write `$state(night, …)`; a time of day is a room state in this project (`typeclasses/rooms.py:203`).
  
 ### 2.5 Random room broadcast
  
@@ -304,6 +307,18 @@ class TavernRoom(Room):
 - `detail` — add/remove look-targets
 - `roomstate` — toggle room states
 - `gametime` — show in-game time/season
+
+### 2.7 The description chain, read at `v6.1.0` (Rev 54)
+
+Read for the fragment library's design session (`docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` §2), `evennia/contrib/grid/extended_room/extended_room.py`.
+
+- **`get_display_desc` is three calls** (`:462`): `get_stateful_desc` (`:475`), the legacy `<morning>…</morning>` markup, and the funcparser (`:479`).
+- **`get_stateful_desc` answers with one text** (`:356`): the first room state in alphabetical order that is not a season and has a `desc_<state>` (`:392`); else a season pinned as a state; else the current season's `desc_<season>` (`:412–413`); else `desc`, and `fallback_desc`, `"You see nothing special."`, when there is none (`:417`, `:145`). So a `desc_raining` replaces the whole text, the season's description included, and of `desc_foggy` and `desc_night` the first in the alphabet wins. Whole descriptions per state do not add up.
+- **It reads the database.** The descriptions come from a query on the room's stored Attributes (`:386–390`), one for each look. A text in a module is not seen unless the project's code puts it there.
+- **`$state(x, text)` is the only overlay.** The text is shown when `x` is among `room.room_states` or is the current time of day (`:103`). `_get_funcparser` registers `state` and nothing else (`:191–196`); `$timeofday` is named in a comment (`:169`) and is not a function.
+- **A comma in the text is kept.** `func_state` joins its arguments with `", "` (`:97`). *Tried* in a bare interpreter on 6.1.0, with the stock `FuncParser` and a stand-in callable that joins as `func_state` does: `$state(raining, Rain drips, slow and cold, from the oaks.)` gives `Rain drips, slow and cold, from the oaks.`; `Rain drips,slow` gives `Rain drips, slow`; brackets in the text are kept; and an unknown `$timeofday(night, Lanterns flicker.)` is left in the text as written.
+- **The project's `room_states`** (`typeclasses/rooms.py:203–257`) adds the time of day, the season and the global weather but `clear` to the room's own state tags, each unless one of its kind is pinned by hand. No room in the seed's data or in a map uses `$state()` or a description for a weather state today (read at `8c75135`).
+
 ---
  
 ## 3. TraitHandler (already in use)
