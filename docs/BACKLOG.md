@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 178 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 3 and World Grid Design Rev 10: *World atlas — Azgaar's Fantasy Map Generator as the source* — the spike's generic half is run in the sandbox, its *Verified* line's anchors are 1.157.0's, and QQ2 waits for Adam's export. BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ5, QQ2, OQ-XG2 and `atlas_probe` on word boundaries before anything was written (lesson 699): three entries matched. *Biome fragment library for dynamic room descriptions* and *⛔ Regional weather* were read at the lines that matched — the biome keys and the climate offset — and neither's trigger is reached. No entry added or closed; 211 entries.
 > **Rev 177 · 2026-12-17** — **one entry annotated**, docs only, with the Alpha Runbook Rev 29 and Launch Minimum Rev 5: *Persistent alpha instance* — L6.1 is run, and its status names L6.2 and L6.3. No entry added or closed; 211 entries.
 > **Rev 176 · 2026-12-17** — **one entry annotated**, docs only, with roadmap Rev 117 and World Grid Design Rev 7: *World atlas — Azgaar's Fantasy Map Generator as the source* — Adam puts the spike off, and OQ-XG12 comes first. No entry added or closed; 211 entries.
 > **Rev 175 · 2026-12-17** — **three entries annotated**, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`). BACKLOG was searched for *Stage 6*, *wilderness*, *recycl*, *grid*, `xyzgrid`, *minimap*, `goto`, *atlas* and `hunting_commands` before anything was written (lesson 699). **Annotated:** *World atlas — Azgaar's Fantasy Map Generator as the source* (the spike is the next sub-step; §3's parse figure not reproduced), *Decay for an item that lies* (a grid room does not reset a floor) and *Regional weather* (half of its Stage 6 condition is met; blocked as before). *Webclient: the grid's minimap has no pane*, *The grid's `goto` and `path` are not given to players* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back* were read: none's trigger is reached by the merge. No entry added or closed; 211 entries.
@@ -3879,6 +3880,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   Design Rev 5, §3's dated note).)*
   *(Rev 176, 2026-12-17: Adam puts the spike off; OQ-XG12 and then a second map or L6.1 come first
   (roadmap Rev 117). The trigger stands: the spike, once there is an export and Adam takes it up.)*
+  *(Rev 178, 2026-12-18: Adam had the spike's generic half run in Claude's sandbox on maps generated
+  there — the generator at v1.162.0 (`65c74ff`), read by `tools/atlas_probe.py` (merged as `223eece`,
+  PR #49). QQ5 is answered: the nearest cell point, with no polygons (Atlas Rev 3). The
+  *Verified* line's anchors are 1.157.0's; at v1.162.0 the export kinds are `export-json.ts:11–18`,
+  the packed cells `:130–189`, grid `temp` and `prec` `:224–225`, `goods`, `markets` and `deals`
+  `:204–208`, and the biomes `biomes-generator.ts:25–146` (Atlas §2.2's Rev 3 note). What is left
+  is QQ2, on Adam's own Full export, with the same file.)*
 - **Origin:** World atlas design chat (2026-11-10), from Adam's question about
   using Azgaar's generator for PolishedWorld's world.
 - **Status:** OPEN

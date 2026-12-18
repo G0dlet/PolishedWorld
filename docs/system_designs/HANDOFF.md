@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 44 · 2026-12-18** — one series note changed, docs only, with World Grid Design Rev 10, BACKLOG Rev 178 and README Rev 176: the Atlas note Rev 3 — dated notes from the atlas spike's generic half (§2.2 read again at v1.162.0, QP2 measured, §16 step 1, QQ2 not decided, QQ5 answered, QQ6). The loop is 80/0, unchanged. No series note is added.
 > **Rev 43 · 2026-12-17** — one dated note, docs only, with roadmap Rev 119: *The roadmap's next step is not a series note* says OQ-XG12's branch is merged and L6.1 is run. The loop is 80/0, unchanged. No series note is added or changed.
 > **Rev 42 · 2026-12-17** — one dated note, docs only, with roadmap Rev 118: *The roadmap's next step is not a series note* says OQ-XG12 is closed and its branch's merge comes next. The loop is 80/0, unchanged. No series note is added or changed.
 > **Rev 41 · 2026-12-17** — one dated note, docs only, with roadmap Rev 117: *The roadmap's next step is not a series note* says the atlas spike waits and OQ-XG12 comes first. The loop is 80/0, unchanged. No series note is added or changed.
@@ -101,7 +102,8 @@ nothing locked. One docs patch for `main` per session.
   *Biome fragment library* and *⛔ Regional weather*), README Rev 47 and this
   file Rev 10. Code read at `main` `f157bc0`; the generator at 1.157.0
   (`4b34afc`). Confirm with a fresh clone that Adam pushed it; the tree is the
-  receipt.
+  receipt. *(Rev 44, 2026-12-18: the note is at Rev 3 — the spike's generic half,
+  the generator read again at v1.162.0, `65c74ff`.)*
 - Twentieth: Projectiles (bows, slings and thrown weapons; ammunition in
   counted bundles; distance per encounter; the shot spent at release; breakage,
   loss and recovery) as `docs/system_designs/PolishedWorld_Projectile_Design.md`
