@@ -90,3 +90,27 @@ The standard library alone, importing nothing of the game and nothing of
 constants they share are copied, and the tests hold the copies equal.
 Status 0 when the file is written, 1 when it is not. Its tests are
 `tests/test_atlas_extraction.py`.
+
+## `atlas_maps.py` — a cell of the extraction as rooms
+
+    python3 -m tools.atlas_maps                   # the open maps, from the repository root
+    python3 -m tools.atlas_maps knagoz_4116       # a map by name, beside the open cells
+
+The large surfaces' generator (Large Surfaces Decomposition LS-T2; LSD3–LSD8,
+LSD10, LSD12, LSD13, LSD16). It reads `world/atlas/knagoz.json` through
+`atlas_import.read()` and, for a cell, works out its world rooms in one
+frame of 500 m rooms, X east and Y north, a room's centre deciding its cell;
+which rooms are coast (a step into the sea); what each room refuses and
+why — `sea`, a closed land cell's biome key, or the kind of a square left
+out; where its edge nodes stand, toward the open cells only; and the map's
+origin, its least room less one step. A cell with a river or beside a lake
+raises, naming the BACKLOG entry. Today it prints each map's plan in a
+line; writing the map module into `world/maps/` is LS-T4's.
+
+A map's name, its cell's point, the open maps and the square left out are
+written once at the top of the file (`MAPS`, `OPEN`, `LEFT_OUT`). It
+imports `tools.atlas_import`, so it runs as a module from the repository
+root; it needs SciPy, as the grid does. The extraction is the repository's
+own file, so `-I` is not needed as it is for an export. Status 0 when every
+plan is printed, 1 when a name is unknown or a cell cannot be planned. Its
+tests are `tests/test_atlas_maps.py`.

@@ -1,0 +1,102 @@
+# LS-T2 -- the rasterisation: a cell of the extraction as rooms (Large
+# Surfaces Decomposition §7; LSD3-LSD8, LSD10).
+# Run: python3 tools/mutate.py tools/mutants/ls_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# made-up atlas's rules are read against an oracle that asks every room's
+# nearest cell by arithmetic; the committed extraction's against the
+# decomposition's figures. For LSM4 and LSM6 the facts that decide were
+# worked out with the mutated rule beside the tests, not by running them:
+# the corner rule gives 62 rooms of the made-up frame another cell, and on
+# the peninsula 581, 404, 437, 541 and 418 rooms (2,380 with the square
+# out), 4115 alone 403 rooms with its origin at (2236, 982), and 4114 31
+# edge nodes; 4115 has 3 rooms whose only sea is a diagonal away.
+#   LSM4  13 -- the room's corner deciding in place of its centre. The
+#          frame: the centre, every room's owner and a cell's rooms (3).
+#          The cell: the square's absence, the coast, the refusals and the
+#          edge nodes, each read against the oracle (4); the square's
+#          neighbours, the origin's two tests, the edge back and the two
+#          raises read the plan against itself and pass. The committed
+#          file: each cell's rooms, 4115's 404, the peninsula, 4115 alone's
+#          origin, the five's edge nodes and `main`'s line (6).
+#   LSM5  11 -- Y not turned. The frame: the centre, north up, every
+#          room's owner, a cell's rooms, and the wetland past the frame's
+#          edge (its ring, from the true room of its point, finds nothing
+#          within three rings and returns no rooms) (5). The cell: the
+#          mirrored cell is whole and its own plan agrees with itself, so
+#          the origin's two tests, the edge back, the raises and the cell
+#          alone (its HOME-owned rooms still refuse `forest`) pass; the
+#          square's absence, the coast, the refusals, the square's
+#          neighbours and the edge nodes fail (5). The committed class's
+#          `setUpClass`: the ring finds no room of a cell mirrored 170 rows
+#          away, and the plan raises UnknownMap (1).
+#   LSM6  3 -- the diagonals counted for `coast`. The made-up coast test
+#          (one room's only sea is diagonal), the peninsula's 152, and
+#          `main`'s line (4115's 25 becomes 28).
+#   LSM7  3 -- the origin taken from the edge nodes (World Grid Design
+#          Appendix A's rule: the least of the rooms and the nodes, no
+#          margin). The made-up origin test (a cell alone has no node, so
+#          its origin is its least room), 4115 alone's origin, and `main`'s
+#          line. The origin standing still passes on the made-up atlas: the
+#          neighbour's edge nodes lie east of the cell and no lower than its
+#          least room, so the two origins agree; the peninsula's would not.
+#   LSM8  1 -- a river cell let through: the made-up river cell plans
+#          without raising (it borders no lake).
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): LSM4 13, LSM5 11, LSM6 3, LSM7 3, LSM8 1; all killed, every count
+# as predicted, and LSM4's and LSM5's failing tests read by name against the
+# prediction. Baseline 28 OK in 3 s. Red before green: `tools.atlas_maps`
+# did not exist, and the test module failed to import.
+
+modules = ["tests.test_atlas_maps"]
+
+[[mutant]]
+id = "LSM4"
+file = "tools/atlas_maps.py"
+old = '''    return ((wx + 0.5) * ROOM_KM, (atlas.rows - wy - 0.5) * ROOM_KM)
+'''
+new = '''    return (wx * ROOM_KM, (atlas.rows - wy) * ROOM_KM)
+'''
+expect = ["test_a_rooms_centre", "test_each_cells_rooms"]
+
+[[mutant]]
+id = "LSM5"
+file = "tools/atlas_maps.py"
+old = '''    return ((wx + 0.5) * ROOM_KM, (atlas.rows - wy - 0.5) * ROOM_KM)
+'''
+new = '''    return ((wx + 0.5) * ROOM_KM, (wy + 0.5) * ROOM_KM)
+'''
+expect = ["test_a_rooms_centre", "test_north_is_up"]
+
+[[mutant]]
+id = "LSM6"
+file = "tools/atlas_maps.py"
+old = '''    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+'''
+new = '''    for x, y in own:
+        if any(owner(atlas, (x + dx, y + dy)) in atlas.sea for dx in (-1, 1) for dy in (-1, 1)):
+            coast.add((x, y))
+    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+'''
+expect = "test_coast_is_a_step_into_the_sea_and_not_a_diagonal"
+
+[[mutant]]
+id = "LSM7"
+file = "tools/atlas_maps.py"
+old = '''    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+'''
+new = '''    origin = (min(x for x, _ in [*own, *edges]), min(y for _, y in [*own, *edges]))
+'''
+expect = ["test_the_origin", "test_4115_alone"]
+
+[[mutant]]
+id = "LSM8"
+file = "tools/atlas_maps.py"
+old = '''    if row["r"]:
+        raise NotYetBuilt(f"cell {cell} holds river {row['r']}: not built yet "
+                          f"(BACKLOG: {BACKLOG_RIVERS})")
+'''
+new = ''''''
+expect = "test_a_river_cell_raises_naming_the_backlog_entry"
