@@ -1,0 +1,66 @@
+# BF-T3 -- the variant a place reads (Biome Fragments Decomposition §7;
+# BF7, Biome Fragments Design Appendix A; lessons 813, 814).
+# Run: python3 tools/mutate.py tools/mutants/bf_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   BFM5  3 -- the choice by modulo of the first digest. The picks written
+#          out; every room that changes changes to the new variant (most
+#          move between the old ones); and the variants' order (reversed,
+#          the same index is another text). The new variant still wins
+#          about a fifth by modulo, and two layers still read two keys.
+#   BFM6  1 -- Python's `hash()` in place of `blake2b`: the picks written
+#          out. In one process `hash()` is fixed, so the property, the order
+#          and the layers hold; it is another set of picks in every process.
+#   BFM7  5 -- the text left out of the score: every variant scores alike
+#          and the first wins. The picks; no room moves, so the count of
+#          those that changed is 0; the new variant wins none; the reversed
+#          order reads its own first; two layers choose alike everywhere.
+#   BFM8  2 -- the layer left out of the score: the picks, and two layers
+#          with one state and one set choose alike in every room.
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): BFM5 3, BFM6 1, BFM7 5, BFM8 2; all killed, as predicted.
+# Baseline 14 OK in 3 s. Red before green: `world.room_layers` did not
+# exist, and the test module failed to import.
+
+modules = ["tests.test_room_layers"]
+
+[[mutant]]
+id = "BFM5"
+file = "world/room_layers.py"
+old = '''    return max(variants, key=lambda text: _score(head, text))
+'''
+new = '''    return variants[int.from_bytes(_score(head, "")) % len(variants)]
+'''
+expect = ["test_each_place_reads_its_written_out_variant",
+          "test_every_room_that_changes_changes_to_the_new_variant",
+          "test_the_variants_order_moves_no_room"]
+
+[[mutant]]
+id = "BFM6"
+file = "world/room_layers.py"
+old = '''    return hashlib.blake2b(_key((*head, text)), digest_size=DIGEST_SIZE).digest()
+'''
+new = '''    return hash(_key((*head, text)))
+'''
+expect = "test_each_place_reads_its_written_out_variant"
+
+[[mutant]]
+id = "BFM7"
+file = "world/room_layers.py"
+old = '''    return max(variants, key=lambda text: _score(head, text))
+'''
+new = '''    return max(variants, key=lambda text: _score(head, ""))
+'''
+expect = ["test_every_room_that_changes_changes_to_the_new_variant",
+          "test_the_new_variant_wins_a_fair_share"]
+
+[[mutant]]
+id = "BFM8"
+file = "world/room_layers.py"
+old = '''    head = (*place, layer, state)
+'''
+new = '''    head = (*place, state)
+'''
+expect = "test_two_layers_with_one_state_and_one_set_choose_alike_in_a_fifth"
