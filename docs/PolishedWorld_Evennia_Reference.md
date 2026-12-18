@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 56 · 2026-12-18** — **a direction with no exit, and a map spawned without its neighbour** (docs only, on `main`, with `docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 1 and README Rev 190). A new §14.16, read at `v6.1.0` and tried on the project's `GridRoom` in the test database, before the large surfaces were cut into tasks: a character's command for a direction gives way to an exit of that name and answers where there is none, but only as one command to a direction; and a map with transition nodes, spawned alone before its neighbour, raises and is left with no exits.
 > **Rev 55 · 2026-12-18** — **a spawned grid room's description has two defaults** (docs only, on `main`, with `docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 1 and README Rev 181). A new §14.15, read at `v6.1.0` and tried on the project's `GridRoom` in the test database, before the fragment library was cut into tasks (Biome Fragments Design OQ-BF1).
 > **Rev 54 · 2026-12-18** — **Extended Room's description chain, and `$timeofday()` is not a function** (docs only, on `main`, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 1 and README Rev 180). A new §2.7, read at `v6.1.0` and its parser tried in a bare interpreter, for the fragment library's design session: the chain shows one description, it reads the database, `$state()` is the only overlay, and a comma in its text is kept. §2.1 and §2.4 named `$timeofday()` as a working funcparser tag; at `v6.1.0` it is not registered, and both carry a dated note.
 > **Rev 53 · 2026-12-18** — **what a grid map costs, and a border crossed anywhere** (docs only, on `main`, with World Grid Design Rev 12 and README Rev 179). A new §14.14, read at `v6.1.0` and tried in a bare game at Stage 6's fourth sub-step (World Grid Design XG5, XG10, Appendix A).
@@ -2243,6 +2244,29 @@ Read at `v6.1.0` and tried on the project's `GridRoom`, in the test database, on
 | `"desc": "Oaks."` | `'Oaks.'` | `Oaks.` |
 
 **For the project:** code that asks whether a grid room has words of its own asks whether its `desc` is empty, and a map that wants a room to have none states the empty string (Biome Fragments Decomposition BFD3). **Not tried:** `evennia xyzgrid spawn` as its own process against a game's database.
+
+---
+
+### 14.16 A direction with no exit, and a map spawned without its neighbour (Rev 56)
+
+Read at `v6.1.0` and tried in the project's test database on 2026-12-18, before the large surfaces were cut into tasks (`docs/PolishedWorld_Large_Surfaces_Decomposition.md` §4, Appendices C and E).
+
+**A command named as an exit is.** An exit's command set has priority 101 (`objects/objects.py:3536`), and two commands are the same command to a merge when a key or an alias of one is a key or an alias of the other (`commands/command.py:249–264`). So a character's command keyed `north` with the alias `n` gives way to a room's exit `north`, by either word, and answers where the room has no such exit — which is how a direction with no exit can say something other than *Command 'north' is not available*. **But one command keyed `north` with `south`, `east` and `west` as its aliases is replaced whole by a room's single exit `north`,** and `west` in that room is then no command at all. A direction that is to answer where there is no exit is a command of its own.
+
+**`spawn` for one map needs that map's neighbours.** `evennia xyzgrid spawn "(*,*,<map>)"` spawns one map (`launchcmd.py:294`, `xyzgrid.py:239`). A map with transition nodes toward a map whose rooms are not spawned raised `DoesNotExist` when its links were spawned, after its rooms were made, and left them with no exits. Spawned again once the neighbour stood, it was whole, and the neighbour's own exits across the border had come at the neighbour's spawn. A spawn makes the rooms of every map it is given before the exits of any (`xyzgrid.py:269–277`), so a spawn with no coordinate has every neighbour's rooms to link to.
+
+| Step, on two maps of 405 and 436 rooms with 23 transition nodes each | Time, in the sandbox | Rooms, exits, exits across the border |
+|---|---|---|
+| Both at once, first | 134.5 s | 841, 3,226, 58 |
+| Both at once, unchanged | 47.7 s | the same |
+| The first alone, its neighbour not spawned | 14.8 s | 405, 0, 0 — raised |
+| The second alone | 61.9 s | 841, 1,671, 29 |
+| The first alone, again | 53.1 s | 841, 3,226, 58 |
+| The second alone, unchanged | 21.0 s | the same |
+
+The rooms were the project's `GridRoom` and the exits its `GridExit`; the two maps' add and load, parse and matrix together, took 0.7 s, and a step across the border with the project's hooks on 14 ms.
+
+**For the project:** maps that border each other are added and spawned together, with no coordinate; a single map is spawned alone only when its neighbours stand (Large Surfaces LSD16). **Not tried:** the alpha's box; `evennia xyzgrid spawn` as its own process against a game's database.
 
 ---
 

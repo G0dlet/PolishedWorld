@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 184 · 2026-12-18** — **four entries added and one annotated**, docs only, with `docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 1 (the large surfaces decomposed, LSD1–LSD17), World Grid Design Rev 15, the Atlas note Rev 8, Biome Fragments Design Rev 4 and roadmap Rev 125. BACKLOG was searched for *river*, *lake*, *swim*, *boat*, *sea*, *sail*, *fish* and *spawn* in its entries' names, and for *swim* and *running server* in its text, before anything was written (lesson 699): no entry owned any of the four. **Added,** after *A `mountain` key from height*: *Rivers and lake shores on a generated map* (LSD8), *The sea as rooms, with boats* and *Swimming* (LSD7; Adam's question), and *Spawning a grid map while the server runs* (LSD16; Adam's remark). **Annotated:** *Room size on the large surfaces (QQ2b)* — its room counts were areas. 220 entries.
 > **Rev 183 · 2026-12-18** — **one entry added, one closed and three annotated**, docs only, in the commit that closes the fragment library (Biome Fragments Decomposition BF-T8, Rev 9; merged as `29ca4da`, PR #50, tagged `alpha-20261218`). BACKLOG was searched for `roomstate`, `room_layers`, `room_fragments`, `fragment_lines`, *indoor* and *EP18* before anything was written (lesson 699). **Closed:** *Biome fragment library for dynamic room descriptions* — DONE. **Annotated,** each read and none taken: *Light & darkness*, *⛔ Regional weather* (both halves of its trigger met in code, blocked on the first room with a `biome`) and *⚠️ Room echoes cannot start*. **Added,** after *A room's own line for one layer*: *`@roomstate` cannot pin the state the clock gives* (BF-T7's finding, not mended). 216 entries.
 > **Rev 182 · 2026-12-18** — **one entry annotated**, docs only, with `docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 1 (the fragment library decomposed, BFD1–BFD9), Biome Fragments Design Rev 2 and roadmap Rev 123. BACKLOG was searched for *An empty room*, *nothing special*, *default description*, `room_layers` and `room_fragments` before anything was written (lesson 699): no entry names any of them but *Biome fragment library* itself. **Annotated:** *Biome fragment library for dynamic room descriptions* — decomposed by itself, before the large surfaces. No entry added or closed; 215 entries.
 > **Rev 181 · 2026-12-18** — **three entries added and five annotated**, docs only, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 1, World Grid Design Rev 13, the Atlas note Rev 6 and roadmap Rev 122. BACKLOG was searched for *fragment*, *biome*, QQ13, QP12, QP8, *zone level*, `$state`, *mountain*, `room_fragments`, *variant*, `desc_`, *time-of-day*, `get_display_desc` and `hash(` before anything was written (lesson 699): thirteen entries matched. **Added**, after *Room size on the large surfaces (QQ2b)*: *A `mountain` key from height (Atlas QQ13)*, *A zone level between a room and its biome* and *A room's own line for one layer, beside a biome key*. **Annotated:** *Biome fragment library for dynamic room descriptions* (designed; its status is SCHEDULED), *World atlas* (the keys are fixed), *⛔ Regional weather* (the biome layer is designed, not built), *Builder QoL for dynamic rooms* ((3)'s convention and the library) and *Light & darkness* (the same hook). The other eight were read at the lines that matched, and none's trigger is reached: *Tanning upgrade* and *⚠️ `harvest` treats a player's body as a rabbit* say *variant* of other things; *Season-dependent day length* moves the periods' bounds, which the library does not read; and *Suppress "is wearing nothing" on a bare garment*, *Per-recipe `min_skill` / detail on book & scroll `look`/`evaluate`*, *`look <scroll>` collapses the recipe block's column padding*, *What a looker reads of a dressed and armed body* and *`inventory` hides why two garments are two rows* name `get_display_desc` on a garment, a scroll, a character or an item, not on a room. No entry closed; 212 → 215 entries.
@@ -3921,7 +3922,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 ---
 
 ### Room size on the large surfaces (QQ2b) — 500 m, a leaning
-- **What:** The size of a room on the large surfaces, and so the rooms to a cell. The leaning is 500 m — two rooms to a kilometre at the atlas's 1 km a pixel (Atlas QQ2a): the peninsula's five cells are 404–576 rooms each, one grid map apiece (World Grid Design XG5, XG10), 2,372 rooms in all, and Legend's walking day of 30 km is 60 steps. Towns and houses keep rooms of their own size on hand-drawn maps.
+- **What:** The size of a room on the large surfaces, and so the rooms to a cell. The leaning is 500 m — two rooms to a kilometre at the atlas's 1 km a pixel (Atlas QQ2a): the peninsula's five cells are 404–576 rooms each, one grid map apiece (World Grid Design XG5, XG10), 2,372 rooms in all, and Legend's walking day of 30 km is 60 steps. Towns and houses keep rooms of their own size on hand-drawn maps. *(Rev 184, 2026-12-18: *404–576 rooms each* and *2,372 rooms in all* are the cells' areas times four. Rasterised, the five cells are 405–579 rooms and 2,377 in all, 2,376 with the settlement's square left out (Large Surfaces Decomposition §4). The first walk of a generated cell is that decomposition's LS-T5, on the home machine; the trigger still waits for the alpha's players.)*
 - **Why deferred:** It is a question of feel, which players walking a generated cell answer; the cost side is measured (World Grid Design §3, XG5). The rejected sizes, and a survey of other MUDs', are in Atlas QQ2b's note.
 - **Trigger:** once the alpha's first players have walked a generated cell — and decided at the latest before the bog (Atlas QQ4's first milestone) opens: after that a change of room size is a migration of every place stored by coordinate, as a change of scale is (QQ2a).
 - **Origin:** World Grid Design OQ-XG1, 2026-12-18 (Adam, as recommended; Atlas QQ2b, Rev 5).
@@ -3935,6 +3936,42 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the first cell to be opened that is high enough to raise the question — decided before its map is generated, the band and the key's words together.
 - **Origin:** the fragment library's design session, 2026-12-18 (Adam, as recommended; Atlas QQ13, Rev 6; Biome Fragments Design OQ-BF3).
 - **Status:** BLOCKED (a high cell to be opened)
+
+---
+
+### Rivers and lake shores on a generated map
+- **What:** A generated room's `river` — `brook`, `stream` or `river`, by the generator's flux — and a room on a lake's shore. Every generated room states `river: None` today, and the generator refuses a cell that holds a river or borders a lake (Large Surfaces Decomposition LSD8). To build: the thresholds (Biome Fragments Design OQ-BF2); a course laid at 500 m from a river's list of cells, with its three edge cases — rooms that fall in water cells, rooms in a land cell that is neither end of a segment, and diagonal steps along the line; whether a lake's shore is a fact of its own, since `forest`'s coast lines speak of the sea; and what the water is to `drink`, `refill` and fishing (Atlas QP14; Water Design VP8).
+- **Why deferred:** No river cell lies within 40 km of the peninsula, in its five cells or the bog's four, and Knagoz's five lakes are no nearer; nothing built could be read in the game. The figures are kept: 308 rivers over 1,231 land cells, a river cell's flux 30–900 with a median of 74; thresholds at 75 and 200 would give 624, 448 and 159 cells (Large Surfaces Decomposition §4, Appendix D).
+- **Trigger:** the first cell with a river, or beside a lake, that is to be opened — decided before its map is generated. The generator's refusal names this entry.
+- **Origin:** the large surfaces' decomposition, 2026-12-18 (Adam, as recommended; LSD8).
+- **Status:** BLOCKED (a cell with a river or a lake shore, to be opened)
+
+---
+
+### The sea as rooms, with boats
+- **What:** Water cells generated as grid maps, so that a coast room's refused step into the sea (Large Surfaces Decomposition LSD7) becomes an edge node, and a boat to cross them in. The frozen extraction keeps every water cell's id and point for this (LSD1), and an opened cell's rooms stand still when a neighbour is opened (LSD10). To decide: what a sea room is and reads as, who may enter one and in what, the room size at sea, and the words — none of the ten biome keys is the sea.
+- **Why deferred:** Hundreds of rooms with nothing to do in them until there are boats, and boats are Fishing Design's fourth slice, after Stage 6, with the boat recipes. Fishing from the shore needs none of it: a coast room states `coast`.
+- **Trigger:** the first boat recipe, or Fishing Design's slice 4, whichever is designed first. Adam, 2026-12-18: players are meant to go by boat, swim and fish.
+- **Origin:** the large surfaces' decomposition, 2026-12-18 (Adam's question at its STOPP 0; LSD7).
+- **Status:** BLOCKED (boats)
+
+---
+
+### Swimming
+- **What:** A character in water without a boat — across a river, off a shore. No design note owns it. Legend has a Swim skill (Arms of Legend's fins give a bonus to it, `docs/reference/arms_of_legend.md:242`), and the game has none; what a swim costs in fatigue, what is carried, and what cold water does to a body (Temperature Design) are all undecided.
+- **Why deferred:** There is no water to be in: the first generated cells have no river, and the sea is not rooms.
+- **Trigger:** with *The sea as rooms, with boats* or *Rivers and lake shores on a generated map*, whichever comes first — a design note of its own before either builds water a character can enter.
+- **Origin:** the large surfaces' decomposition, 2026-12-18 (Adam's question at its STOPP 0; LSD7).
+- **Status:** BLOCKED (water a character can enter)
+
+---
+
+### Spawning a grid map while the server runs
+- **What:** Opening a cell without stopping the server. Today a map is spawned from the shell with the server stopped (Alpha Runbook §7; World Grid Design OQ-XG9; Large Surfaces Decomposition LSD16). To look at: `evennia xyzgrid spawn` beside a running server and what the running process then holds stale, a spawn from inside the game in pieces so the reactor is not held, and what a player standing at a border sees meanwhile.
+- **Why deferred:** The stop is cheap. Reckoned from the sandbox, the peninsula's five cells and 2,376 rooms are somewhat over six minutes with the server down; Adam, 2026-12-18: a cheap price, to be looked at again if it becomes a problem.
+- **Trigger:** a stop for a new cell that players complain of, or a milestone that opens more cells than one stop should hold.
+- **Origin:** the large surfaces' decomposition, 2026-12-18 (Adam, at its STOPP 0's point 9; LSD16).
+- **Status:** OPEN
 
 ---
 

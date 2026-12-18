@@ -1,0 +1,804 @@
+# PolishedWorld — Large Surfaces Decomposition (the peninsula generated from the atlas: the extraction, the generator, a cell's edge, the home cell, what stands in the rooms, the five cells out to players: LS-T)
+
+> **Rev 1 · 2026-12-18** — first version, docs only, on `main`, with `docs/PolishedWorld_World_Grid_Design.md` Rev 15, the Atlas note Rev 8, `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 4, Evennia Reference Rev 56, roadmap Rev 125, BACKLOG Rev 184, `docs/system_designs/HANDOFF.md` Rev 50 and README Rev 190. Decomposes Stage 6's fourth sub-step, the large surfaces (World Grid Design XG2, XG10), after the fragment library was built (Biome Fragments Decomposition Rev 9). Seventeen choices (LSD1–LSD17; Adam, 2026-12-18, each as recommended, at nine STOPPs) and twelve tasks (LS-T1–LS-T12) in six components. **In short:** the game reads a frozen extraction of the atlas that also holds the water cells' points; a tool writes one map module to an open cell and the modules are committed; a room is a 500 m square in one world frame; where the neighbour is sea or closed land there is no exit and the room says why; rivers and lake shores are not built; the home cell is 4115, and the hand-drawn rooms stand in one square of it; nodes are laid one to a block; the peninsula's five cells go to the alpha's box in one deploy. Every choice was tried in the sandbox before it was put (§4, Appendices A–F). No code is written by this document.
+> **Canonical:** `docs/PolishedWorld_Large_Surfaces_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
+
+**Design source:** `docs/PolishedWorld_World_Grid_Design.md` XG4–XG6, XG9, XG10 and Appendix A; `docs/system_designs/PolishedWorld_Atlas_Design.md` QP1–QP8, QP12–QP15, QP22–QP24, QQ2, QQ4–QQ6 and §16 steps 2–4; `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` BF2, BF4, BF9, BF11 and OQ-BF2; `docs/PolishedWorld_Biome_Fragments_Decomposition.md` §10, BFD3 and BFD5; `docs/PolishedWorld_Evennia_Reference.md` §14.2, §14.3 and §14.12–§14.16; `docs/PolishedWorld_Alpha_Runbook.md` §7.
+**Status:** **DECOMPOSED** (Rev 1). LSD1–LSD17 are locked. LS-T1–LS-T12 are not started. LS-T1 is next, in a chat of its own.
+**Feature branch:** `feature/large-surfaces` — one branch, one merge. Create it with `git switch -c feature/large-surfaces --no-track origin/main`, when LS-T1 writes code. Each task's *Shipped* line, and LS-T10's and LS-T12's documents, go on `main`.
+**Rough scope:** twelve tasks, of which eight write code or data (LS-T1–LS-T4, LS-T6–LS-T9), one is a join played in the game (LS-T5), one is a measurement on the alpha's box (LS-T10), one is the suite, the merge and the deploy (LS-T11) and one is the documents (LS-T12). About fourteen to eighteen hours: three to four sessions at 5 h/week. Two new tools under `tools/`, one data file under `world/atlas/`, five map modules and a legend module under `world/maps/`, two modules under `world/`, four commands, and three fields in `world.maps.ROOM_OWN_DATA`. The alpha's box is spawned once, at LS-T11, with the server stopped (LSD16).
+**Philosophy:** skynda långsamt — one cell walked on the home machine before five are generated, and the box measured before a stop is promised.
+**Labels:** LSD (this document's choices, §2), LS-T (tasks), LSM (mutations). The components are LS1–LS6. Open questions stay in their notes' series: OQ-XG, QQ and OQ-BF. A `grep -rnE` for `LSD[0-9]`, `LS-T`, `LSM[0-9]` and `\bLS[0-9]` over `docs/`, `AGENTS.md`, `typeclasses/`, `server/`, `world/`, `commands/`, `tests/` and `tools/` gave no hit at `d4b38f2`, before they were used.
+
+---
+
+## 1. What the large surfaces are
+
+The smallest thing that lets a player walk out of the hand-drawn rooms into land the atlas describes: the peninsula of five cells (Atlas QQ4) as five grid maps of 500 m rooms (QQ2b's leaning), every room a `GridRoom` that reads `forest`'s words from the fragment library, with the sea and the bog refusing a step in words, springs to drink from, and the borders between the cells crossed anywhere.
+
+What it is not: rivers and lake shores (LSD8), the sea as rooms, boats and swimming (LSD7), a spawn beside a running server (LSD16), `goto` and `path` for players (OQ-XG11), a zone level (BF10), `mountain` from height (QQ13), a border that blends in words (QP8, OQ-BF6), words for any key but `forest` (BF3), the climate offset (QP16–QP17), the lore pass (QP19–QP21), or the bog — the first milestone, which is opened later by generating its four cells.
+
+---
+
+## 2. The source, and seventeen choices this document makes
+
+Adam, 2026-12-18, at the home machine, from the handoff for the large surfaces' decomposition, each as recommended. LSD1 at STOPP 0's point 1, LSD2 at point 2, LSD3–LSD7 at point 3, LSD8 at point 4, LSD9–LSD10 at point 5, LSD11–LSD13 at points 6 and 7, LSD14–LSD15 at point 8, LSD16 at point 9, LSD17 at STOPP 1. Each was tried in the sandbox before it was put (§4).
+
+- **LSD1 — The generator reads a frozen extraction, `world/atlas/knagoz.json`, and nothing else.** It is written by a new `tools/atlas_import.py` from the Full export, and holds Atlas QP2's fields for the 5,975 land cells, **and the id and point of each of the 2,107 water cells**, with the rivers, lakes, routes, burgs and markers `tools/atlas_probe.py` keeps. The biome is the project's key by BF2's table, which lives in the importer (QP12); the height is raw (BF4). JSON with sorted keys and compact separators, so the same export gives the same bytes. Its provenance is the generator's version, the seed, the `.map`'s sha256 and the export's sha256; the map's id is written down and keyed on by nothing (QP3). A test holds the schema and that no struck field (QP10) is present. **Why the water cells:** a room's cell is the nearest cell point (QQ5), and with the land cells' points alone a coast cell swells into the sea — 5,986 rooms on the peninsula against 2,377 (§4, Appendix A). The 1,325 water cells that touch land gave the same answer as all of them on 480,000 points round the peninsula and 518,400 over the map; all are kept, for 18 kB, so that the file does not rest on that argument. *Rejected:* the generator reading the Full export — 12 MB of third-party data outside the repository, so neither a test nor a fresh clone could work a map out again (Atlas QG3). *Rejected:* the probe's extraction as it stands — land cells only.
+- **LSD2 — The generator is a tool, `tools/atlas_maps.py`, that writes map modules into `world/maps/`, and the modules are committed.** A module is plain data, as `alpha_north.py` is; the grid reads it at every load and works nothing out. A change to the generator or to the extraction is a diff in a map before a deploy (XG4). A test runs the generator on the extraction and holds its output equal to the committed modules, so the two cannot drift. The server needs neither the extraction nor the generator. A module is small because `biome`, `atlas_cell` and `height` are the cell's and stand in the map's wildcard; only a room that differs — a coast room, a room at the cell's edge — has a prototype of its own (Appendix B: five modules, 21.7 kB). *Rejected:* a module that works the map out at import. The grid compares a map's data with what it stored at every load and builds the path matrix again when they differ (`xyzgrid.py:168`), so a rounding difference or a new SciPy could change a map on the box with no commit behind it; every load would pay SciPy's import, the extraction's parse and each cell's build; and there would be no diff to read.
+- **LSD3 — One world frame, its origin at the atlas's south-west corner; a room is a 500 m square and its centre decides its cell.** X grows east and Y north. At 1 km a pixel (QQ2a) and rooms of 500 m (QQ2b) Knagoz is 3,840 × 2,160 coordinates, none negative: world room (wx, wy) covers the atlas's x from wx × 0.5 km and its y down from (2,160 − wy) × 0.5 km, since the generator's y grows south. The peninsula lies at X 2209–2287 and Y 961–1007. A map's X and Y are the world's less the map's origin (XG10; LSD10). *Rejected:* the frame's origin at the atlas's own top-left corner with Y negative northward — it works, and every coordinate a builder reads would carry a sign for no gain.
+- **LSD4 — Four directions.** A generated room links north, south, east and west, as `alpha_north` does. The five cells' rooms hang together so: one component to a cell and one for the peninsula (§4). *Rejected:* eight — nearly twice the exits, and the exits are what a spawn pays for (World Grid Design §3).
+- **LSD5 — `coast` is a step into the sea.** A room states `coast` when a neighbour in one of the four directions lies in a water cell of the ocean: 152 rooms on the peninsula (211 if the diagonals counted). It is then the same room that refuses the step, so the line about the shore and the refusal agree. **Only the sea counts:** `forest`'s coast lines speak of salt, kelp and the wash of the sea (`world/room_fragments.py`), so a lake's shore may not read them (LSD8).
+- **LSD6 — `atlas_cell` and `height` are the cell's.** Every room of a map states the cell's id in the extraction and its raw height (BF9, BF4), alike throughout the cell (Atlas QP7's leaning); no interpolation. The id is trusted within one extraction (QP4): a re-import generates the maps again, and a spawn writes the field again. Both join `ROOM_OWN_DATA` at LS-T4 (BFD5).
+- **LSD7 — Where the neighbour is sea or closed land there is no exit, and the room says why (Atlas QP22).** No link is drawn. The room states a field of its own data — direction to the kind of thing in the way, as `{"west": "wetland", "south": "sea"}`: `sea`, or the neighbouring cell's biome key. Four direction commands on the character, **one to a direction**, answer with the kind's words when no exit of that name is there; the words are looked up at the step, as a fragment is at a look, so a changed word is a `reload` and no spawn. Tried in the test database (§4, Appendix C): an exit wins over the command by `north` and by `n`; `west` with no exit gave the room's reason; `south` with none gave a plain line. One command with the four directions as aliases was replaced whole by the room's single exit, so that form is not used. The field's name, the words' module and the commands' home are LS-T3's STOPP 0. **The sea is not rooms in this slice.** The extraction keeps every water cell's id and point (LSD1), so a sea cell can later be generated as a map like a land cell, and the coast room's refusal becomes an edge node — with boats (Fishing Design's slice 4); swimming has no note that owns it, and both are BACKLOG entries (Rev 184). *Rejected:* no exit and nothing more — Evennia's *Command 'west' is not available*, the invisible wall QP22 forbids. *Rejected:* an exit that always refuses — the grid's link must lead to a node, so every refused step would need a room or a node in the sea or the bog. *Rejected:* the sea as rooms now — hundreds of rooms with nothing to do in them until there are boats.
+- **LSD8 — `river` is not built now; the generator refuses a cell it cannot yet write.** Every generated room states `river: None`. The generator raises, naming the BACKLOG entry, for a cell that holds a river (`r` not 0) and for one that borders a lake. No river cell lies within 40 km of the peninsula either way in x and y — neither in its five cells nor in the bog's four — so no generated cell could show a river line for a long while, the thresholds (OQ-BF2) would be set with no river room read, and the rasterisation's three edge cases would be tested on maps that are never spawned (lessons 817 and 266). OQ-BF2 stays open, with the figures of §4 and Appendix D; the trigger is the first cell with a river or a lake shore that is to be opened. `forest`'s fifteen river lines stay in the library. *Rejected:* building it now with thresholds at a flux of 75 and 200 — 624 cells `brook`, 448 `stream` and 159 `river` over the map, and every generated map whole from the start, for one or two tasks whose result is first seen after the bog.
+- **LSD9 — The edge node is `EdgeNode(MapTransitionNode)`, and its target is data in the map's `options`.** The class lifts the contrib's check that a transition node has one link (`xymap_legend.py:506–507`), as Appendix A of World Grid Design tried. The map's `options` name, for each edge node's own coordinate, the neighbour's map and the room's coordinate on it; the generator works it out, and the node looks nothing up on the neighbour at a spawn. A form test on every generated map, with no database, holds that each edge node's target is a room on the neighbour's map and that the neighbour has a node back. Tried on two real cells with the project's `GridRoom` and `GridExit` (§4, Appendix E): 841 rooms, 58 of 58 crossings. *Rejected:* the target worked out from the neighbour's origin at the spawn (Appendix A's way) — it needs the neighbour's map loaded or a shared table, and a fault is seen at a spawn and not in the form test.
+- **LSD10 — A map's origin is its cell's least room, less one step in X and in Y — always.** World Grid Design's Appendix A found that a map's origin is the least of its rooms *and* its edge nodes. Held as a rule, that moves the origin when a neighbour is opened later; every room of the map then changes coordinate, and the next spawn deletes the rooms and makes new ones, with all that stands in them. An edge node lies at most one step outside a room, so a margin of one, kept whether or not a node stands there, is enough, and an opened cell's rooms stand still when the bog or the sea is opened beside it. *Rejected:* Appendix A's rule.
+- **LSD11 — The map size test counts rooms.** `MAX_SIDE = 25` (`tests/test_grid_map.py:80`, asserted at `:162–163`) becomes a ceiling of 625 rooms on a map's nodes, as XG5 was changed to at World Grid Design Rev 12. The peninsula's largest cell is 579 rooms spanning 29 × 33. Changed at LS-T4, with the first generated map.
+- **LSD12 — The home cell is 4115, and the hand-drawn rooms stand in one square of it.** Old Temple and the hand-drawn rooms have their place in cell 4115 (Atlas QP24), which is the climate's baseline (QP16): it lies in the middle of the peninsula and borders the other four, it has the harbour (the burg Maidwick) for boats to come, and it is the smallest, 405 rooms. One 500 m square of it is left with no generated room, and that square is the settlement — the nine rooms and `alpha_north`; towns and houses keep rooms of their own size (Adam, Atlas QQ2b). The square is the one at the cell's point, world (2249, 989); every room within three steps of it, the diagonals too, is the cell's. **The join goes north first:** the square's north neighbour, world (2249, 990), has its `south` into `alpha_north`'s top row, and that room its `north` back; the square's other three sides state a reason (LSD7) until a join is drawn there. Whether the join is an edge node or a seed row with a grid room at both ends — `GRID_EXITS` takes one today (`world/seed_data.py`) — is LS-T5's STOPP 0. *Rejected:* 4114 (the burg Oldhome) — the name suits the temple, but the cell is the largest and lies against the bog, so a newcomer would start at the frontier's edge and farthest from the peninsula's east. *Rejected:* a named exit (`path`) from a generated room into the hand-drawn rooms, with no square left out — the way back has no direction that is true, and the rest of the world walks by direction alone.
+- **LSD13 — One cell first, then four; a map's name is written once.** The whole chain is built for 4115 — extraction, generator, map, a spawn on the home machine's development database and a walk — and the other four cells are then a task that generates data (LS-T9). QQ4 stands: all five are open when the peninsula goes to players. The maps are `knagoz_4114`, `knagoz_4115`, `knagoz_4116`, `knagoz_4117` and `knagoz_4257`; a cell's id holds within one extraction only (QP4), so the name is not changed at a re-import: the generator keeps a table from a map's name to its cell's point, and a test fails when the point no longer finds the cell. *Rejected:* all five in the first task — 841 rooms took 134 s to spawn in the sandbox, and a fault in the generator is found more cheaply on 405 rooms than on 2,376.
+- **LSD14 — Resources: a table by biome key, one node to a block, laid by the seed.** `world/room_resources.py` (BF11) holds, for a key, a node prototype and a block's side; only `forest` is filled now. The world frame is cut into blocks of that side, and in each block the place's hash picks one room, as `variant_for` picks a variant (`world/room_layers.py:108`): a guarantee where a share of rooms is an average, and nothing moves when a neighbouring cell is opened, since the blocks are the world frame's. The generator writes the nodes into the map module as plain rows, and the seed's grid pass lays them as it lays `GRID_NODES` today (`world/seeding.py:273`): a node that exists is skipped, a stranded one reported. A seed id is built on the world coordinate. **Springs are one to a block of 8 × 8:** 51 on the peninsula and never more than ten steps to water (§4, Appendix F). The peninsula has no river and no lake; its cells' flux is 11–16, under the generator's river threshold of 30, which suits springs. `forest`'s other rows use only the nine node prototypes that exist, so each source has its sinks already (pillar 1); their numbers are content and are LS-T6's STOPP 0. *Rejected:* a free scatter — one room in 36 gave up to sixteen steps between waters and twice as many springs in one cell as in another. *Rejected:* water as terrain and not an object (Water Design VP8) — written for recycled wilderness rooms; a grid room is stored and a resource in it is an object (XG9), so `drink` and `refill` work with no new code. *Rejected:* `GRID_NODES` rows written by hand.
+- **LSD15 — Creatures in a generated cell are a task of their own.** They stand in a map's prototypes already (`spawn_creatures`, OQ-XG12); where rabbits and wolves belong in a generated cell, and how many, is LS-T7's STOPP 0.
+- **LSD16 — Maps that border each other are released and spawned together, with the server stopped.** Tried (§4, Appendix E): a map with edge nodes spawned alone, its neighbour not spawned, raised `DoesNotExist` and left 405 rooms with no exits; spawned again once both stood, it was whole. So (a) the Alpha Runbook §7 holds as it stands — a backup, the server stopped, `add` for each new module, a `spawn` with no coordinate, the start, and the seed lays the nodes; (b) a map has edge nodes only toward cells in the same commit — the generator holds the list of open cells, so 4115 built alone has none, and they come when the other four are added, its rooms standing still by LSD10; (c) a form test holds that every edge node's neighbour map is in `GRID_MAPS`; (d) the box is measured before a stop is promised — LS-T10 spawns 4115 on a restored copy in a scratch directory on the box, as L6.2's rehearsal does, and times the spawn and a `look`, the live database untouched; (e) the peninsula goes to the box in one deploy, all five cells; only the home machine's database has 4115 alone; (f) a later change to one map is spawned alone, `evennia xyzgrid spawn "(*,*,<map>)"` — 21–53 s in the trial. Reckoned from the sandbox and not the box: 841 rooms took 134.5 s the first time, so the peninsula's 2,376 are somewhat over six minutes with the server down, and an unchanged spawn of everything somewhat over two. Adam: six minutes for five cells is a cheap price, and adding cells while the server runs can be looked at if it becomes a problem (BACKLOG, Rev 184). *Rejected:* one cell at a time to the box — players would meet a refusal by the sea in the middle of the forest, and each cell would cost a stop. *Rejected:* a spawn beside the running server — rejected at XG-T8, and nothing here changes its reasons.
+- **LSD17 — Six components, twelve tasks, one decomposition.** §5. The reasons (LS-T3) come before the first map, since every room of 4115 that faces the sea or a cell not yet generated needs the field, and the map would otherwise be written twice. `EdgeNode` comes at LS-T8: a cell alone has no edge nodes (LSD16), and the class is tried twice already. The resources come after Adam has walked the cell, so their numbers are put against something seen. *Rejected:* two decompositions, the first cell and the peninsula — the choices are shared, and the second document would mostly point at the first. *Rejected:* the generator as one task — the rasterisation, the module writer and the first map do not fit in ninety minutes.
+
+---
+
+## 3. Verified source anchors (read 2026-12-18, `main` at `d4b38f2`, tree `4c8d439`; Evennia `v6.1.0` as installed by pip)
+
+- `evennia/contrib/grid/xyzgrid/xyzgrid.py`: `maps_from_module` `:111`; `reload` `:136`, which reads each map from its module again and compares it with the stored data at `:168`; `spawn` `:239`, taking `xyz` with `*` as a wildcard, which makes the rooms of every map it is given (`:270–272`) before the exits of any (`:275–277`).
+- `evennia/contrib/grid/xyzgrid/launchcmd.py` `_option_spawn` `:294`: `evennia xyzgrid spawn` with no argument spawns every map, and with `(X,Y,Z)` the coordinates named, `*` a wildcard and Z the map's name.
+- `evennia/contrib/grid/xyzgrid/xymap_legend.py`: `TransitionMapNode` `:457`, its `get_spawn_xyz` `:487` and its `build_links` `:503`, which raises at `:506–507` when the node has more than one link; `MapTransitionNode` `:1178`.
+- `evennia/objects/objects.py:3536`: an exit's command set has priority 101, so an exit's command wins over a character's command of the same key or alias; two commands are the same to a merge when their keys and aliases share a word (`evennia/commands/command.py:249–264`).
+- `world/maps/__init__.py:75` `ROOM_OWN_DATA`, thirteen fields, the last three `biome`, `coast` and `river`.
+- `world/seed_data.py:329` `GRID_MAPS`; `GRID_EXITS` and `GRID_NODES` below it, each row with a coordinate `(x, y, zcoord)` at one end. `world/seeding.py:273` `_seed_grid`.
+- `tests/test_grid_map.py:80` `MAX_SIDE = 25`, asserted at `:162–163`.
+- `world/room_layers.py:108` `variant_for`, `:129` `lines_for`; `typeclasses/rooms.py:317` `fragment_lines`.
+- `world/survival_ticker.py:24` `BASE_RATES = {"hunger": 1, "thirst": 2}`, a tick every 600 s (`server/conf/at_server_startstop.py:29`); `world/water.py:16` `DRAUGHT = 15`, `:20` `SOURCE_DRAUGHTS = 3`; the waterskin's `max_charges` 5 (`world/prototypes.py:267`). A full gauge of 100 lasts 500 real minutes; a drink at a source restores 45.
+- `typeclasses/resources.py:48` `is_water_source`; a `ResourceNode` regrows when it is read (`_update_regen`) and has no script.
+- `world/atlas/README.md`: the Full export of 2026-12-18, 12,131,262 bytes, sha256 `229567246fcbb052d2928bb48018850b4b9285bd3a16d5bcd078eea81cc36d73`. The copy read here hashed the same.
+
+**Not read:** how the generator makes the packed cells' points again from a `.map` at a load (Biome Fragments Decomposition §10); the alpha's box; `evennia xyzgrid delete`.
+
+---
+
+## 4. What was run
+
+All on 2026-12-18 in Claude's sandbox: a clone of `main` at `d4b38f2`, `pip install --break-system-packages evennia==6.1.0 scipy==1.17.0`, Python 3.13, two cores, SQLite; the Full export staged from Adam's machine and hashed. The scripts are the appendices, verbatim; none is in the repository. A time is the sandbox's and varies by run.
+
+**The export, read by `tools/atlas_probe.py`.** 8,082 packed cells, 5,975 of them land, so 2,107 water; 1 km a pixel; the containment rule (QQ5) with no mismatch on 96,984 points.
+
+**The rasterisation (Appendix A).** The five cells are 4114, 4115, 4116, 4117 and 4257.
+
+| Cell points used | Rooms on the peninsula, a room's centre deciding | The same, its corner deciding |
+|---|---|---|
+| All 8,082 | 2,377 (579, 405, 436, 540, 417) | 2,381 |
+| The land cells' only | 5,986 | 5,942 |
+
+The documents' 2,372 (Atlas QQ4, QQ2b; World Grid Design XG10) is the cells' area times four — 593 km² — and not a rasterisation; with the settlement's square left out (LSD12) the peninsula is 2,376 rooms. The extraction, written with sorted keys and compact separators: 654,328 bytes with the land cells alone, 701,284 with every water cell's id and point, 683,582 with those beside land; two runs gave the same sha256 each.
+
+**The modules (Appendix B).** One module to a cell, written by a draft generator — the map string, the origin, the edge nodes and the coast rooms; its frame is the draft's, with Y negative, from before LSD3.
+
+| Cell | Rooms | Span with its edge nodes | Coast rooms | Edge nodes | Module |
+|---|---|---|---|---|---|
+| 4114 | 579 | 29 × 33 | 25 | 32 | 4,984 bytes |
+| 4115 | 405 | 28 × 22 | 25 | 56 | 4,266 |
+| 4116 | 436 | 30 × 24 | 23 | 55 | 4,330 |
+| 4117 | 540 | 28 × 29 | 42 | 34 | 4,310 |
+| 4257 | 417 | 26 × 24 | 37 | 36 | 3,803 |
+
+21,693 bytes in all, about a hundred lines each; a cell was built in about 90 ms; a second run with `PYTHONHASHSEED=7` gave the same five sha256. At an import, SciPy took about 190 ms and the extraction's parse about 100 ms.
+
+**The frame, the coast and the edge (Appendix C).** In LSD3's frame the peninsula's rooms lie at X 2209–2287 and Y 961–1007. Over four directions the 2,377 rooms are one component, and each cell's rooms one. 152 rooms have a step into a water cell (211 with the diagonals), every such cell of the ocean *Windy*. 31 rooms have a step into closed land, all in 4114, toward the wetland cells 4113 and 3967. In the test database, with one command to a direction on the character: `north` and `n` with an exit there moved the character; `west` and `w` with none gave the room's reason; `south` gave the plain line. With one command keyed `north` and the other directions as its aliases, a room's one exit `north` replaced the whole command, and `west` gave *Command 'west' is not available*.
+
+**The rivers (Appendix D).** 308 rivers over 1,231 land cells. A river cell's flux: least 30, quartile 47, median 74, upper quartile 129, 90th percentile 233, most 900; a land cell with no river has at most 98. The peninsula's five cells have no river and a flux of 11–16. No river cell lies within 40 km of (1115, 575) in x and in y. A course is a list of cells; the line between the cells' points, laid at 500 m, gave 49,084 river rooms, 4–99 to a river cell (median 35), with three edge cases: 4,160 in water cells, 2,266 in a land cell that is neither end of the line's segment, and 1,210 diagonal steps along a line; nine cell references in the rivers' lists lie outside the packed cells. Thresholds of 75 and 200 would make 624 cells `brook`, 448 `stream` and 159 `river`. The extraction names five lakes.
+
+**Two real cells as two maps (Appendix E).** Cells 4115 and 4116, the project's `GridRoom` and `GridExit`, in the test database.
+
+| | |
+|---|---|
+| Rooms and exits | 841 of 841, 3,226 exits |
+| Crossings between the cells | 58 of 58 to the right room; 23 edge nodes a map |
+| Add and load (parse and matrix) | 0.7 s |
+| First spawn | 134.5 s |
+| Second spawn, unchanged | 47.7 s |
+| A step across the border, the project's hooks on | 14 ms |
+
+A character walked across and back by `south` and `north`, and a `look` in a generated room gave `forest`'s lines. Then one map at a time:
+
+| Step | Time | What it gave |
+|---|---|---|
+| 4115 alone, its neighbour not spawned | 14.8 s | raised `DoesNotExist`; 405 rooms, no exits |
+| 4116 alone | 61.9 s | 841 rooms, 1,671 exits, 29 of 58 crossings |
+| 4115 alone, again | 53.1 s | 3,226 exits, 58 of 58 |
+| 4116 alone, again, unchanged | 21.0 s | nothing changed |
+
+**The home square and the springs (Appendix F).** Cell 4115's point is world room (2249, 989), with every room within three steps of it in the cell; its burg, Maidwick, lies at (2248, 1000). On the peninsula's 2,376 rooms:
+
+| Rule | Springs | Steps to the nearest: median, 90th percentile, most | A cell holds |
+|---|---|---|---|
+| A free scatter, one room in 36 | 53 | 4, 8, 16 | 7–15 |
+| One to a block of 6 × 6 | 85 | 3, 5, 8 | 12–25 |
+| A free scatter, one room in 64 | 38 | 5, 9, 16 | 5–12 |
+| One to a block of 8 × 8 | 51 | 4, 7, 10 | 5–15 |
+
+**Not run:** a spawn on the alpha's box or on the home machine; a `look` timed on either; a map with the reason field; the seed laying nodes from a map module; the whole peninsula spawned at once.
+
+---
+
+## 5. Dependency graph
+
+```
+LS1  T1
+LS2  T1 ─> T2 ─> T4;  T3 ─> T4
+LS3  T4 ─> T5
+LS4  T5 ─> T6 ─> T7
+LS5  T4 ─> T8 ─> T9;  T7 ─> T9
+LS6  T9 ─> T10 ─> T11 ─> T12
+```
+
+**The order the tasks are taken in is their number.**
+
+**The mutants are given out here in blocks** (lesson 498): LS-T1 LSM1–LSM3, LS-T2 LSM4–LSM8, LS-T3 LSM9–LSM11, LS-T4 LSM12–LSM14, LS-T5 LSM15–LSM16, LS-T6 LSM17–LSM19, LS-T7 LSM20–LSM21, LS-T8 LSM22–LSM25. LS-T9 writes data and is pressed by LS-T4's and LS-T8's tests; LS-T10–LS-T12 have none. The runs are made in the cloud sandbox (Adam, 2026-11-24). Every `old` in every spec is counted after every task that touches its file (lesson 500).
+
+**Nothing is merged before LS-T11.** A task's *Shipped* line is written in the task's own turn.
+
+**The names and the lines below are proposals.** Each is taken at its task's STOPP 0.
+
+---
+
+## 6. Component LS1 — The extraction
+
+### Task LS-T1 — The importer and the frozen extraction
+- **Goal:** `world/atlas/knagoz.json` is in the repository, written by `tools/atlas_import.py` from the Full export, and a test holds its form (LSD1; Atlas QP1–QP3, QP10, QP12, §16 step 2).
+- **Dependencies:** none. The Full export is Adam's (`~/Downloads/Knagoz Full 2026-12-18-11-23.json`); it is staged, hashed against `world/atlas/README.md` and read with `python3 -I`.
+- **Approach:** new `tools/atlas_import.py`, the standard library only, importing nothing of the game: it reads the export, maps the generator's biome to the project's key by BF2's table — a row for each of the twelve land biomes, so a biome with no row fails — and writes the land cells' columns, the water cells' ids and points, the rivers, lakes, routes, burgs and markers, and the provenance, with sorted keys and compact separators. It takes the `.map`'s path for the hash. STOPP 0 takes the columns' names, whether the extraction's reader is a function in `world/atlas/` or the tools' own, and what of `tools/atlas_probe.py`'s `extraction` is shared and what is left as the probe's measure. `world/atlas/README.md` gains the file's row.
+- **Testing:** new `tests/test_atlas_extraction.py`, no database, on the committed file and on a small made-up export in the test: the schema; 5,975 land cells and 2,107 water cells; every land cell's biome is one of `BIOME_KEYS`; none of QP10's struck fields or tables is present; the provenance names the seed and the two hashes, and the `.map`'s hash is that of `world/atlas/knagoz.map`; writing the made-up export twice gives the same bytes.
+- **Red before green:** neither the tool nor the file exists.
+- **Mutations (LSM1–LSM3):** a struck field let through; the water cells left out; a biome with no row mapped to a default.
+- **In-game check:** none; nothing in the game reads the file.
+- **Commit:** `feat(atlas): the importer and the frozen extraction (LSD1, QP2)`
+
+---
+
+## 7. Component LS2 — The generator
+
+### Task LS-T2 — The rasterisation
+- **Goal:** pure functions say, for a cell of the extraction, which world rooms are its own, which of them are coast, what each room's refused directions are and why, and where its edge nodes stand (LSD3–LSD8, LSD10).
+- **Dependencies:** LS-T1.
+- **Approach:** new `tools/atlas_maps.py`, its first half: the world frame, the nearest cell point with SciPy's `cKDTree`, a cell's rooms, a room's neighbours by kind — its own cell, an open cell, a closed land cell, the sea — and a map's origin. It takes the list of open cells and the squares left out (LSD12). It raises for a cell with a river or beside a lake (LSD8), naming the BACKLOG entry. STOPP 0 takes the functions' names and how the open cells and the map names' table (LSD13) are stated.
+- **Testing:** new `tests/test_atlas_maps.py`, no database, on a small made-up extraction — a few cells with a coast, a closed neighbour and an open one: each rule of the goal; the origin stands still when a neighbour is opened; a square left out has no room and its neighbours state a reason toward it; a river cell and a lake's neighbour raise. On the committed extraction: cell 4115 has 405 rooms, 404 with its square left out, and the five cells 2,376.
+- **Red before green:** the module does not exist.
+- **Mutations (LSM4–LSM8):** the room's corner deciding in place of its centre; Y not turned; the diagonals counted for `coast`; the origin taken from the edge nodes; a river cell let through.
+- **In-game check:** none.
+- **Commit:** `feat(atlas): a cell's rooms, coast and edges from the extraction (LSD3-LSD8, LSD10)`
+
+### Task LS-T3 — A refused step says why
+- **Goal:** a direction with no exit answers with the room's reason, and the field is a room's own data (LSD7; Atlas QP22).
+- **Dependencies:** none of this document's; it is taken after LS-T2 so that the kinds are the generator's.
+- **Approach:** the field joins `ROOM_OWN_DATA`, and `alpha_north`'s wildcard states it at its default; a module of words for the kinds, `sea` and `wetland` written now, plain data as `world/room_fragments.py` is; four commands, one to a direction, in the character's command set, which answer with the kind's words, or with a plain line where the room states none. STOPP 0 takes the field's name, the module, the commands' home and the plain line, what a body that cannot walk is told, and puts the words to Adam against the Tone Guide.
+- **Testing:** in the test database: an exit wins by its key and by its alias; a stated reason is said; no reason gives the plain line; a kind with no words gives the plain line and does not raise; a collapsed body is told what STOPP 0 chose. The form test on every map holds that a stated kind has words.
+- **Red before green:** `west` with no exit gives *Command 'west' is not available*.
+- **Mutations (LSM9–LSM11):** the four directions as one command's aliases; the reason said although an exit is there; a kind with no words raising.
+- **In-game check:** in a scratch room on the home machine, a direction with a reason and one without.
+- **Commit:** `feat(rooms): a step with no exit says why (LSD7, QP22)`
+
+### Task LS-T4 — The module writer and the first map
+- **Goal:** `world/maps/knagoz_4115.py` is in the repository, written by the tool, in `GRID_MAPS`, and a test holds it equal to what the generator writes (LSD2, LSD6, LSD11, LSD13).
+- **Dependencies:** LS-T2, LS-T3.
+- **Approach:** the tool's second half writes a module: the map string, the wildcard prototype stating every field of `ROOM_OWN_DATA` — `biome`, `atlas_cell`, `height`, `"desc": ""` (BFD3) — and a prototype for each room that differs. `atlas_cell` and `height` join `ROOM_OWN_DATA`, and `alpha_north`'s wildcard states them. 4115 is generated alone, so it has no edge node and every side that faces another cell states a reason; its square is left out. `MAX_SIDE` becomes a count. STOPP 0 takes the module's layout, the room's key and the map's `options`.
+- **Testing:** the drift test — the generator run on the committed extraction gives the committed module to the byte; `tests/test_grid_map.py` on the new map, with the ceiling as a count; `tests/test_room_fragments.py` holds that `forest` has its words; no generated room is indoors.
+- **Red before green:** the map is not in `GRID_MAPS`.
+- **Mutations (LSM12–LSM14):** the ceiling counting a side; the wildcard without `"desc": ""`; the drift test reading the module it has just written.
+- **In-game check:** none yet; LS-T5 spawns it.
+- **Commit:** `feat(maps): knagoz_4115, the first generated cell (LSD2, LSD11, LSD13)`
+
+---
+
+## 8. Component LS3 — The home cell
+
+### Task LS-T5 — The join, and the cell walked
+- **Goal:** a character walks north out of `alpha_north` into the generated cell and back, on the home machine's development database (LSD12).
+- **Dependencies:** LS-T4.
+- **Approach:** STOPP 0 takes how the join is made — an edge node on both maps, or a seed row with a grid room at both ends — which room of `alpha_north`'s top row it leaves from, and the reasons the square's other three sides state. Then a backup of the home database, `evennia xyzgrid add world.maps.knagoz_4115`, a spawn with the server stopped, the start and the seed, by the Alpha Runbook §7.
+- **Testing:** the join in the test database, both ways; the seed's summary counts it; a second seed lays nothing.
+- **Red before green:** `north` from `alpha_north`'s top row has no exit.
+- **Mutations (LSM15–LSM16):** the way back left out; the join laid where the map is not spawned.
+- **In-game check:** the protocol — out of the temple, through `alpha_north`, into the cell; a `look` in several rooms at two times of day; a step into the sea refused in words; round the square; back. The spawn is timed. Adam says what the rooms read like, which OQ-BF8 and QQ2b wait for.
+- **Commit:** `feat(maps): the hand-drawn rooms joined to their cell (LSD12)`
+
+---
+
+## 9. Component LS4 — What stands in the rooms
+
+### Task LS-T6 — Nodes by block
+- **Goal:** a generated cell has springs and `forest`'s other nodes, laid by the seed from the map module (LSD14; BF11).
+- **Dependencies:** LS-T5.
+- **Approach:** new `world/room_resources.py`, plain data; the block rule as a pure function beside the generator's; the generator writes the rows into the module; the seed's grid pass reads a map's rows as it reads `GRID_NODES`. STOPP 0 takes `forest`'s table — each of the nine prototypes and its block's side, with what a cell then holds — the rows' form and the seed id.
+- **Testing:** the rule with no database: one node to a block that holds a room of the key, the same room at every run, none in a square left out, nothing moved by a neighbour opened; at most one node of a prototype to a room; in the test database the seed lays a map's rows, skips them the second time and reports a stranded one; `drink` and `refill` at a generated room's spring.
+- **Red before green:** a generated room has nothing in it.
+- **Mutations (LSM17–LSM19):** the block cut from the map's frame and not the world's; a share of rooms in place of one to a block; the seed id built on the map's coordinate.
+- **In-game check:** the seed's summary on the home machine; a walk to the nearest spring from three rooms, counted.
+- **Commit:** `feat(resources): a biome's nodes, one to a block (LSD14, BF11)`
+
+### Task LS-T7 — Creatures in a generated cell
+- **Goal:** a generated cell has game to hunt and something to fear, stated in its map's prototypes (LSD15).
+- **Dependencies:** LS-T6.
+- **Approach:** STOPP 0 takes which creatures `forest` holds, where and how many — by the block rule or by rooms chosen otherwise — and the range a creature keeps to, against the Hunting and Dangerous Rooms decompositions and what Adam saw at LS-T5. The generator writes `spawn_creatures` and the flag as a hand-drawn map states them (OQ-XG12).
+- **Testing:** `tests/test_grid_map.py`'s form on the new map; `tests/test_grid_creatures.py`'s deploy path on a generated room.
+- **Red before green:** no generated room spawns a creature.
+- **Mutations (LSM20–LSM21):** given at the task's STOPP 0, when the rule is chosen.
+- **In-game check:** a hunt in the cell on the home machine.
+- **Commit:** `feat(maps): creatures in a generated cell (LSD15)`
+
+---
+
+## 10. Component LS5 — The peninsula
+
+### Task LS-T8 — The edge node
+- **Goal:** `EdgeNode` is in the repository with its tests, and the generator writes edge nodes toward open cells (LSD9, LSD16).
+- **Dependencies:** LS-T4.
+- **Approach:** new `world/maps/legend.py` — STOPP 0 takes its home and the form of the map's `options` — with the class of Appendix E; the generator's edge rows; a test map of two small cells with a stepped border.
+- **Testing:** in the test database, on the test map: each crossing leads to the room at the right world coordinate; two rooms step into one node; a target missing from `options` fails at the add. With no database, on every map in `GRID_MAPS`: an edge node's target is a room on the neighbour's map, the neighbour has a node back, and the neighbour's map is in `GRID_MAPS`.
+- **Red before green:** the class does not exist.
+- **Mutations (LSM22–LSM25):** the one-link check put back; X and Y changed over; the neighbour's map misnamed; the form test not asking for the node back.
+- **In-game check:** none; LS-T9 walks the borders.
+- **Commit:** `feat(maps): the edge node between two cells (LSD9, XG10)`
+
+### Task LS-T9 — The other four cells
+- **Goal:** the five maps of the peninsula are in the repository and spawned on the home machine, every border crossed (LSD13; Atlas QQ4).
+- **Dependencies:** LS-T7, LS-T8.
+- **Approach:** the list of open cells gains 4114, 4116, 4117 and 4257; the generator writes four modules and writes 4115 again, with edge nodes where it stated reasons. 4114's rooms toward the bog state `wetland`. A backup, the four modules added, a spawn with no coordinate, the server stopped.
+- **Testing:** the drift test and the form tests on all five; 4115's rooms keep their coordinates — the origin's test, on the real module; 2,376 rooms over the five.
+- **Red before green:** four maps are not in `GRID_MAPS`.
+- **In-game check:** a walk across each of the seven borders and back; a step into the bog refused in words; the spawn timed.
+- **Commit:** `feat(maps): the peninsula's five cells (LSD13, QQ4)`
+
+---
+
+## 11. Component LS6 — Out to players
+
+### Task LS-T10 — The box measured
+- **Goal:** how long a spawn and a `look` take on the alpha's box is known and written down, the live database untouched (LSD16).
+- **Dependencies:** LS-T9, pushed.
+- **Approach:** an operations task, taken slowly, each command with where it runs and what it should print: a restored copy of the box's database in a scratch directory, as L6.2's rehearsal makes one; the branch checked out there; the five maps added and spawned, timed; a `look` in a generated room timed as BF-T6 timed one; the directory removed. STOPP 0 takes the commands.
+- **Testing:** none; it is a measurement.
+- **In-game check:** none on the live game.
+- **Commit:** `docs: the box's spawn and look, measured (LS-T10)`, on `main`: the Alpha Runbook §7 and World Grid Design §3.
+
+### Task LS-T11 — The suite, the merge and the deploy
+- **Goal:** the branch is merged and tagged, and the peninsula is on the box (LSD16).
+- **Dependencies:** LS-T10.
+- **Approach:** the whole suite on the home machine, counted first; every mutant spec run once more, every `old` counted; the protocol played whole; the merge as a pull request with a merge commit, its tree worked out first; an annotated tag; the deploy by the Alpha Runbook §7 with a backup first and the server stopped. STOPP 0 takes the tag and the hour of the stop.
+- **In-game check:** the protocol's walk, on the box.
+- **Commit:** the merge commit; the tag.
+
+### Task LS-T12 — The close
+- **Goal:** the documents say what was built (lesson 5).
+- **Dependencies:** LS-T11.
+- **Approach:** the lesson candidates sorted with Adam and written into the register; World Grid Design, the Atlas note, Biome Fragments Design, the System Map, Testing Reference, the Alpha Runbook, roadmap, BACKLOG, the series handoff and README; this document's status. The prose is checked against the source before the commit.
+- **Commit:** `docs: close out the large surfaces (LS-T12)`
+
+---
+
+## 12. Carried
+
+**Open questions** stay in their notes. OQ-BF2 (where `brook`, `stream` and `river` divide) is open, with §4's figures; OQ-BF8 and Atlas QQ2b wait for LS-T5's walk and the alpha's first players; OQ-XG11 (`goto` and `path`), BF10 (a zone level), QQ13 (`mountain`) and QP8 with OQ-BF6 (a border that blends) are not taken here.
+
+**BACKLOG entries added with this document (Rev 184):** rivers and lake shores on a generated map (LSD8); the sea as rooms, with boats (LSD7); swimming (LSD7); a spawn while the server runs (LSD16).
+
+**Lesson candidates,** to be sorted at LS-T12:
+1. A figure in a design note is asked where it came from before a tool is held to it: the peninsula's 2,372 rooms were an area times four, and a rasterisation gives 2,377 (§4).
+2. A lookup by the nearest point needs the points it must lose to: an extraction of the land cells alone made every coast cell two and a half times its size (LSD1).
+3. A rule found in a trial of two maps is asked what a third does to it: an origin at the least of rooms and edge nodes moves every room when a neighbour is opened (LSD10).
+4. Two commands that share a key or an alias are one command to a merge: an exit named `north` replaced a command keyed `north` with three other directions as its aliases, and took those with it (LSD7).
+5. A spawn of one map is tried with its neighbour missing before a deploy order is written: it raised and left rooms with no exits (LSD16).
+6. A feature is weighed against the land it would first be seen on: no river cell lies near the peninsula, so the river's code would have been tested on maps that are never spawned (LSD8).
+
+---
+
+## Appendix A — The rasterisation and the water cells (Rev 1)
+
+Run as `python3 -I A1_raster.py <Full.json>` and `python3 -I A2_water_cells.py <Full.json> <the probe's extraction>`, the second after `python3 -I tools/atlas_probe.py <Full.json> --write-extraction <file>`. The first lays a lattice of 500 m over the peninsula and asks the nearest cell point, once with every packed cell's point and once with the land cells' only, with the room's corner (`off 0.0`) and its centre (`off 0.25`) deciding; it prints the five cells' rivers, of which there are none, and the flux of the map's river cells. The second asks whether the water cells beside land answer as all of them do, and measures the extraction three ways.
+
+`A1_raster.py`:
+
+```python
+import json,sys,math
+from scipy.spatial import cKDTree
+f=json.load(open(sys.argv[1])); cells=f['pack']['cells']
+pts=[c['p'] for c in cells]
+want=[(1112.6,586.0),(1124.7,585.0),(1123.5,590.0),(1136.9,583.9),(1134.4,594.0)]
+allT=cKDTree(pts)
+ids=[int(allT.query(w)[1]) for w in want]; print('ids',ids)
+for i in ids:
+    c=cells[i]; print(i,c['p'],'h',c['h'],'biome',c['biome'],'area',c['area'],'t',c.get('t'),'r',c['r'],'fl',c['fl'],'haven',c['haven'],'burg',c['burg'],'nbrs',[(n,cells[n]['h']>=20,cells[n]['biome']) for n in c['c']])
+land=[c for c in cells if c['h']>=20]; landT=cKDTree([c['p'] for c in land])
+def ras(tree,idmap,off):
+    cnt={i:0 for i in ids}; box={}
+    for gx in range(2180,2300):
+        for gy in range(1130,1220):
+            x=gx*0.5+off; y=gy*0.5+off
+            j=idmap(int(tree.query((x,y))[1]))
+            if j in cnt:
+                cnt[j]+=1; b=box.setdefault(j,[gx,gx,gy,gy]); b[0]=min(b[0],gx);b[1]=max(b[1],gx);b[2]=min(b[2],gy);b[3]=max(b[3],gy)
+    return cnt,{k:(v[1]-v[0]+1,v[3]-v[2]+1) for k,v in box.items()}
+for off in (0.0,0.25):
+    a=ras(allT,lambda k:k,off); print('all cells off',off,a[0],sum(a[0].values()),a[1])
+    b=ras(landT,lambda k:land[k]['i'],off); print('land only off',off,b[0],sum(b[0].values()),b[1])
+# rivers touching
+rv={r['i']:r for r in f['pack']['rivers']}
+for i in ids:
+    if cells[i]['r']: print('river',i,rv[cells[i]['r']]['name'],rv[cells[i]['r']].get('discharge'), [k for k in rv[cells[i]['r']] ])
+print('river keys',list(f['pack']['rivers'][0].keys()))
+fl=sorted(c['fl'] for c in land if c['r']); print('flux of river cells: n',len(fl),'p10',fl[len(fl)//10],'med',fl[len(fl)//2],'p90',fl[9*len(fl)//10],'max',fl[-1])
+print('biomes',[(b) for b in f['pack']['biomes']['name']] if isinstance(f['pack']['biomes'],dict) else str(f['pack']['biomes'])[:300])
+```
+
+`A2_water_cells.py`:
+
+```python
+import json,sys,gzip,hashlib
+from scipy.spatial import cKDTree
+f=json.load(open(sys.argv[1])); cells=f['pack']['cells']
+land={c['i'] for c in cells if c['h']>=20}
+shore={n for c in cells if c['i'] in land for n in c['c'] if n not in land}
+print('land',len(land),'water',len(cells)-len(land),'water beside land',len(shore))
+A=cKDTree([c['p'] for c in cells])
+sub=[c for c in cells if c['i'] in land or c['i'] in shore]; S=cKDTree([c['p'] for c in sub])
+# every 500 m point over a 400x300 km window round the peninsula, and a coarse 2 km lattice over the map
+def cmp(pts):
+    a=A.query(pts)[1]; s=S.query(pts)[1]; d=0; dl=0
+    for p,i,j in zip(pts,a,s):
+        ci=cells[i]['i']; cj=sub[j]['i']
+        la= ci in land; lb= cj in land
+        if (ci if la else -1)!=(cj if lb else -1): d+=1
+    return d
+w=[(x*0.5,y*0.5) for x in range(1900,2700) for y in range(900,1500)]
+print('window 400x300 km at 500 m:',len(w),'points, land-cell answers that differ:',cmp(w))
+m=[(x*2.0,y*2.0) for x in range(960) for y in range(540)]
+print('whole map at 2 km:',len(m),'points, differ:',cmp(m))
+ext=json.load(open(sys.argv[2]))
+water=[[c['i'],c['p']] for c in cells if c['i'] not in land]
+ws=[[c['i'],c['p']] for c in cells if c['i'] in shore]
+for name,extra in (('land only (probe)',None),('+ every water cell',water),('+ water beside land',ws)):
+    e=dict(ext); 
+    if extra is not None: e['water']=extra
+    b=json.dumps(e,separators=(',',':'),sort_keys=True,ensure_ascii=False).encode()
+    print(f'{name:22} {len(b):>8,} bytes  gz {len(gzip.compress(b,mtime=0)):>7,}  sha {hashlib.sha256(b).hexdigest()[:12]}')
+```
+
+---
+
+## Appendix B — The modules (Rev 1)
+
+Run as `python3 -I B_modules.py <Full.json>`, and again with `PYTHONHASHSEED=7`. A draft of the generator: it writes `out_<cell>.py` for each of the five cells. Its frame has Y negative northward, from before LSD3, and its origin is Appendix A of World Grid Design's, from before LSD10.
+
+`B_modules.py`:
+
+```python
+"""Trial for STOPP 0 point 2: one cell as a written module, against a module that works the map out at import."""
+import json, sys, time, hashlib, pprint
+from scipy.spatial import cKDTree
+OPEN = (4114, 4115, 4116, 4117, 4257)
+ROOM_KM = 0.5
+def load(path):
+    f = json.load(open(path)); return f["pack"]["cells"]
+def owner_fn(cells):
+    tree = cKDTree([c["p"] for c in cells])
+    def owner(gx, gy):            # world room (gx, gy), y growing north
+        return int(tree.query(((gx + 0.5) * ROOM_KM, (-gy - 0.5) * ROOM_KM))[1])
+    return owner
+def build(cells, cell):
+    owner = owner_fn(cells); land = {c["i"] for c in cells if c["h"] >= 20}
+    px, py = cells[cell]["p"]; gx0, gy0 = int(px / ROOM_KM), int(-py / ROOM_KM)
+    rooms = {}; edges = {}; coast = set()
+    R = 45
+    for gx in range(gx0 - R, gx0 + R):
+        for gy in range(gy0 - R, gy0 + R):
+            if owner(gx, gy) != cell: continue
+            rooms[(gx, gy)] = "#"
+            for dx, dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                n = owner(gx+dx, gy+dy)
+                if n == cell: continue
+                if n in OPEN: edges[(gx+dx, gy+dy)] = n
+                elif n not in land: coast.add((gx, gy))
+    allc = set(rooms) | set(edges)
+    ox, oy = min(x for x,_ in allc), min(y for _,y in allc)
+    loc = {(x-ox, y-oy): "#" for x,y in rooms}; loc.update({(x-ox, y-oy): "E" for x,y in edges})
+    mx, my = max(x for x,_ in loc), max(y for _,y in loc)
+    grid = [[" "]*(2*mx+1) for _ in range(2*my+1)]
+    for (X,Y),ch in loc.items(): grid[2*Y][2*X] = ch
+    for (X,Y),ch in loc.items():
+        if ch != "#": continue
+        for dx,dy,l in ((1,0,"-"),(0,1,"|"),(-1,0,"-"),(0,-1,"|")):
+            if (X+dx,Y+dy) in loc: grid[2*Y+dy][2*X+dx] = l
+    rows = ["   " + "".join(r).rstrip() for r in reversed(grid)]
+    mapstr = "\n".join([" +", ""] + rows + ["", " +"])
+    protos = {(x-ox, y-oy): {"prototype_parent": "ROOM", "attrs": [("coast", True, None, "")]} for x,y in sorted(coast)}
+    return {"zcoord": f"knagoz_{cell}", "map": mapstr, "origin": [ox, oy],
+            "edges": {f"{x},{y}": f"knagoz_{n}" for (x,y),n in sorted(edges.items())},
+            "prototypes": protos, "nrooms": len(rooms), "span": (mx+1, my+1), "ncoast": len(coast), "nedge": len(edges)}
+if __name__ == "__main__":
+    t=time.perf_counter(); cells = load(sys.argv[1]); t1=time.perf_counter()-t
+    tot=0
+    for cell in OPEN:
+        t=time.perf_counter(); d = build(cells, cell); dt=time.perf_counter()-t
+        src = ("ZCOORD = %r\nORIGIN = %r\nMAP = r'''\n%s\n'''\nEDGES = %s\nCOAST = %s\n" %
+               (d["zcoord"], d["origin"], d["map"], pprint.pformat(d["edges"], width=100), pprint.pformat(sorted(d["prototypes"]), width=100, compact=True)))
+        open(f"out_{cell}.py","w").write(src); tot+=d["nrooms"]
+        print(f"{cell}: rooms {d['nrooms']:4} span {d['span']} coast rooms {d['ncoast']:3} edge nodes {d['nedge']:3}  module {len(src):6,} bytes, {src.count(chr(10)):4} lines  sha {hashlib.sha256(src.encode()).hexdigest()[:10]}  built in {dt*1000:.0f} ms")
+    print("rooms in all:", tot, f" export parsed in {t1*1000:.0f} ms")
+```
+
+---
+
+## Appendix C — The frame, the coast, the edge and the refused step (Rev 1)
+
+`python3 -I C1_frame_coast_edge.py <Full.json>` lays the peninsula in LSD3's frame and counts its components, its coast rooms and its rooms beside closed land. `C2_test_trial_edge.py` was saved as `tests/test_trial_edge.py` in the clone, run with `evennia test --settings settings.py tests.test_trial_edge` and removed; a first form of it, with one command keyed `north` and the aliases `n`, `south`, `s`, `east`, `e`, `west` and `w`, gave the result §4 names.
+
+`C1_frame_coast_edge.py`:
+
+```python
+import json,sys,collections
+from scipy.spatial import cKDTree
+f=json.load(open(sys.argv[1])); cells=f['pack']['cells']
+OPEN=(4114,4115,4116,4117,4257); land={c['i'] for c in cells if c['h']>=20}
+T=cKDTree([c['p'] for c in cells]); H=1080*2
+def owner(wx,wy): return int(T.query(((wx+0.5)*0.5,(H-1-wy+0.5)*0.5))[1])
+rooms={}
+for wx in range(2180,2300):
+    for wy in range(H-1-1230,H-1-1120):
+        o=owner(wx,wy)
+        if o in OPEN: rooms[(wx,wy)]=o
+print('rooms',len(rooms),collections.Counter(rooms.values()))
+print('world x',min(x for x,_ in rooms),max(x for x,_ in rooms),'y',min(y for _,y in rooms),max(y for _,y in rooms))
+D4=((1,0),(-1,0),(0,1),(0,-1)); D8=D4+((1,1),(1,-1),(-1,1),(-1,-1))
+# connectivity over 4 directions, whole peninsula and each cell alone
+def comps(S):
+    seen=set(); out=[]
+    for s in S:
+        if s in seen: continue
+        st=[s]; seen.add(s); n=0
+        while st:
+            x,y=st.pop(); n+=1
+            for dx,dy in D4:
+                q=(x+dx,y+dy)
+                if q in S and q not in seen: seen.add(q); st.append(q)
+        out.append(n)
+    return sorted(out,reverse=True)
+print('peninsula components',comps(set(rooms)))
+for c in OPEN: print(' cell',c,comps({k for k,v in rooms.items() if v==c}))
+kinds=collections.Counter(); closed=collections.Counter(); c4=set(); c8=set(); shut=set()
+for (x,y),o in rooms.items():
+    for d in D8:
+        n=owner(x+d[0],y+d[1])
+        if n in OPEN: continue
+        if n in land:
+            if d in D4: shut.add((x,y)); closed[(o,n,cells[n]['biome'])]+=1
+        else:
+            c8.add((x,y))
+            if d in D4: c4.add((x,y))
+print('coast rooms by 4 neighbours',len(c4),' by 8',len(c8))
+print('rooms with a step into closed land',len(shut),dict(closed))
+print('biome names',{i:n for i,n in enumerate(f['pack']['biomes']['name'])} if isinstance(f['pack']['biomes'],dict) else [b['name'] for b in f['pack']['biomes']])
+print('features of water nbrs',{cells[n]['f']:(f['pack']['features'][cells[n]['f']]['type'],f['pack']['features'][cells[n]['f']].get('name')) for c in OPEN for n in cells[c]['c'] if n not in land})
+```
+
+`C2_test_trial_edge.py`:
+
+```python
+from unittest import mock
+from evennia import CmdSet, Command, create_object
+from evennia.utils.test_resources import EvenniaTest
+from typeclasses.exits import Exit
+
+def make(direction, short):
+    class CmdNoWay(Command):
+        key = direction
+        aliases = [short]
+        locks = "cmd:all()"
+        def func(self):
+            why = (self.caller.location.db.no_way or {}).get(direction)
+            self.caller.msg(why or "You cannot go that way.")
+    return CmdNoWay
+
+class NoWaySet(CmdSet):
+    key = "noway"
+    def at_cmdset_creation(self):
+        for d, s in (("north", "n"), ("south", "s"), ("east", "e"), ("west", "w")):
+            self.add(make(d, s)())
+
+class T(EvenniaTest):
+    def test_trial(self):
+        self.char1.cmdset.add(NoWaySet, persistent=False)
+        self.room1.db.no_way = {"west": "The ground gives way to black water and sedge; there is no path into the bog."}
+        create_object(Exit, key="north", aliases=["n"], location=self.room1, destination=self.room2)
+        for word in ("north", "n", "west", "w", "south"):
+            self.char1.location = self.room1
+            with mock.patch.object(self.char1, "msg") as m:
+                self.char1.execute_cmd(word)
+            said = [str(c.args[0] if c.args else c.kwargs.get("text"))[:70] for c in m.call_args_list]
+            print(f"\n{word:6} -> in {self.char1.location.key}; told: {said[-1] if said else None}")
+```
+
+---
+
+## Appendix D — The rivers (Rev 1)
+
+Run as `python3 -I D_rivers.py <Full.json>`.
+
+`D_rivers.py`:
+
+```python
+import json,sys,collections,math
+from scipy.spatial import cKDTree
+f=json.load(open(sys.argv[1])); P=f['pack']; cells=P['cells']; land={c['i'] for c in cells if c['h']>=20}
+T=cKDTree([c['p'] for c in cells])
+rv=P['rivers']
+print('rivers',len(rv),'types',collections.Counter(r['type'] for r in rv))
+print('cells entries <0 or not in pack:',sum(1 for r in rv for c in r['cells'] if not 0<=c<len(cells)), ' last cell is water:',sum(1 for r in rv if 0<=r['cells'][-1]<len(cells) and r['cells'][-1] not in land),'of',len(rv))
+rc=[c for c in cells if c['i'] in land and c['r']]
+fl=sorted(c['fl'] for c in rc); q=lambda p: fl[int(p*(len(fl)-1))]
+print('land river cells',len(rc),'flux min',fl[0],'p25',q(.25),'p33',q(.33),'p50',q(.5),'p67',q(.67),'p75',q(.75),'p90',q(.9),'max',fl[-1])
+nr=sorted(c['fl'] for c in cells if c['i'] in land and not c['r']); print('land cells with no river: flux max',nr[-1],'p90',nr[int(.9*len(nr))])
+# each river: flux at source cell and at last land cell, by type
+byt=collections.defaultdict(list)
+for r in rv:
+    lc=[c for c in r['cells'] if 0<=c<len(cells) and c in land]
+    if lc: byt[r['type']].append((cells[lc[0]]['fl'],cells[lc[-1]]['fl'],len(lc),r['discharge'],r['width']))
+for t,v in byt.items():
+    m=sorted(x[1] for x in v); print(f"  {t:8} n {len(v):3} cells med {sorted(x[2] for x in v)[len(v)//2]:2}  flux at mouth min {m[0]} med {m[len(m)//2]} max {m[-1]}  width km max {max(x[4] for x in v)}")
+for lo,hi in ((60,150),(50,150),(75,200),(100,300)):
+    c=collections.Counter('brook' if x<lo else 'stream' if x<hi else 'river' for x in fl); print(f'thresholds {lo}/{hi}:',dict(c))
+# rasterise every river at 500 m: segment between consecutive cell points, rooms whose square the line passes
+H=2160
+def room(x,y): return (int(x/0.5), H-1-int(y/0.5))
+def owner(w): return int(T.query(((w[0]+0.5)*0.5,(H-1-w[1]+0.5)*0.5))[1])
+tot=0; foreign=0; seaR=0; per=collections.Counter(); gaps=0
+for r in rv:
+    cs=[c for c in r['cells'] if 0<=c<len(cells)]
+    prev=None
+    for a,b in zip(cs,cs[1:]):
+        (x0,y0),(x1,y1)=cells[a]['p'],cells[b]['p']; n=int(math.hypot(x1-x0,y1-y0)/0.05)+1
+        seen=[]
+        for k in range(n+1):
+            w=room(x0+(x1-x0)*k/n,y0+(y1-y0)*k/n)
+            if not seen or seen[-1]!=w: seen.append(w)
+        for u,v in zip(seen,seen[1:]):
+            if abs(u[0]-v[0])+abs(u[1]-v[1])>1: gaps+=1
+        for w in seen:
+            o=owner(w); tot+=1
+            if o not in land: seaR+=1
+            elif o not in (a,b): foreign+=1
+            else: per[o]+=1
+print('river rooms laid',tot,' in water cells',seaR,' in a land cell that is neither end of the segment',foreign,' diagonal steps along the line',gaps)
+v=sorted(per.values()); print('river rooms in a river cell: min',v[0],'med',v[len(v)//2],'max',v[-1],' cells',len(v))
+near=[c for c in rc if abs(c['p'][0]-1115)<40 and abs(c['p'][1]-575)<40]
+print('river cells within 40 km of the peninsula:',[(c['i'],c['p'],c['fl'],c['biome'],next(r['name'] for r in rv if r['i']==c['r'])) for c in near][:8])
+```
+
+---
+
+## Appendix E — Two real cells as two maps (Rev 1)
+
+`E1_trial_cells.py` was saved as `tests/trial_cells.py`, and `E2_test_trial_cells.py` and then `E3_test_trial_one.py` as `tests/test_trial_cells.py`, each run with `evennia test --settings settings.py tests.test_trial_cells` in the background and removed. The map module reads the Full export from the path written in it. Its origin is the least of a cell's rooms and edge nodes, from before LSD10, and its edge node reads its target from the map's `options` (LSD9).
+
+`E1_trial_cells.py`:
+
+```python
+"""Trial (not committed): two real cells of the peninsula as two maps, crossed by edge nodes."""
+import json
+from scipy.spatial import cKDTree
+from evennia.contrib.grid.xyzgrid.xymap_legend import MapNode, MapTransitionNode
+
+OPEN = (4115, 4116)
+H = 2160
+_cells = json.load(open("/home/claude/atlas_in/full.json"))["pack"]["cells"]
+_T = cKDTree([c["p"] for c in _cells])
+_land = {c["i"] for c in _cells if c["h"] >= 20}
+
+def owner(wx, wy):
+    return int(_T.query(((wx + 0.5) * 0.5, (H - 1 - wy + 0.5) * 0.5))[1])
+
+class EdgeNode(MapTransitionNode):
+    symbol = "E"
+    def get_spawn_xyz(self):
+        return tuple(self.xymap.options["edges"][f"{self.X},{self.Y}"])
+    def build_links(self):
+        MapNode.build_links(self)
+
+def _attr(k, v):
+    return (k, v, None, "")
+
+def cell_rooms(cell):
+    px, py = _cells[cell]["p"]; cx, cy = int(px / 0.5), H - 1 - int(py / 0.5)
+    return {(x, y) for x in range(cx - 45, cx + 45) for y in range(cy - 45, cy + 45) if owner(x, y) == cell}
+
+ROOMS = {c: cell_rooms(c) for c in OPEN}
+def frame(cell):
+    edge = {}
+    for (x, y) in ROOMS[cell]:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            for n in OPEN:
+                if n != cell and (x + dx, y + dy) in ROOMS[n]:
+                    edge[(x + dx, y + dy)] = n
+    allc = ROOMS[cell] | set(edge)
+    return edge, (min(x for x, _ in allc), min(y for _, y in allc))
+FRAMES = {c: frame(c) for c in OPEN}
+
+def build(cell):
+    edge, (ox, oy) = FRAMES[cell]
+    loc = {(x - ox, y - oy): "#" for x, y in ROOMS[cell]}
+    edges = {}
+    for (x, y), n in edge.items():
+        loc[(x - ox, y - oy)] = "E"
+        nx, ny = FRAMES[n][1]
+        edges[f"{x - ox},{y - oy}"] = [x - nx, y - ny, f"trial_{n}"]
+    mx, my = max(x for x, _ in loc), max(y for _, y in loc)
+    grid = [[" "] * (2 * mx + 1) for _ in range(2 * my + 1)]
+    for (X, Y), ch in loc.items():
+        grid[2 * Y][2 * X] = ch
+    for (X, Y), ch in loc.items():
+        if ch == "#":
+            for dx, dy, l in ((1, 0, "-"), (0, 1, "|"), (-1, 0, "-"), (0, -1, "|")):
+                if (X + dx, Y + dy) in loc:
+                    grid[2 * Y + dy][2 * X + dx] = l
+    rows = ["   " + "".join(r).rstrip() for r in reversed(grid)]
+    room = {"prototype_parent": "xyz_room", "key": "Forest", "desc": "",
+            "attrs": [_attr("is_indoor", False), _attr("is_haven", False), _attr("thermal_regime", None),
+                      _attr("start_distance", None), _attr("spawn_creatures", None), _attr("spawn_wait", None),
+                      _attr("desc_spring", ""), _attr("desc_summer", ""), _attr("desc_autumn", ""),
+                      _attr("desc_winter", ""), _attr("biome", "forest"), _attr("coast", False), _attr("river", None)]}
+    return {"zcoord": f"trial_{cell}", "map": "\n".join([" +", ""] + rows + ["", " +"]),
+            "legend": {"E": EdgeNode}, "prototypes": {("*", "*"): room},
+            "options": {"origin": [ox, oy], "edges": edges}}
+
+XYMAP_DATA_LIST = [build(c) for c in OPEN]
+```
+
+`E2_test_trial_cells.py`:
+
+```python
+import tempfile, time
+from unittest import mock
+from evennia.contrib.grid.xyzgrid import xymap
+from evennia.contrib.grid.xyzgrid.xyzgrid import XYZGrid, get_xyzgrid
+from evennia.utils.test_resources import EvenniaTest
+from tests import trial_cells as M
+from typeclasses.gridrooms import GridRoom, GridExit
+
+def launcher():
+    for grid in XYZGrid.objects.all():
+        grid.ndb.grid = None; grid.ndb.loaded = False
+    return get_xyzgrid()
+
+DIRS = {(1, 0): "east", (-1, 0): "west", (0, 1): "north", (0, -1): "south"}
+class T(EvenniaTest):
+    def setUp(self):
+        super().setUp()
+        cache = tempfile.TemporaryDirectory(); self.addCleanup(cache.cleanup)
+        p = mock.patch.object(xymap, "_CACHE_DIR", cache.name); p.start(); self.addCleanup(p.stop)
+    def tearDown(self):
+        for grid in XYZGrid.objects.all(): grid.delete()
+        super().tearDown()
+    def room(self, w):
+        for c in M.OPEN:
+            if w in M.ROOMS[c]:
+                ox, oy = M.FRAMES[c][1]
+                return GridRoom.objects.get_xyz(xyz=(w[0] - ox, w[1] - oy, f"trial_{c}"))
+    def test_trial(self):
+        t = time.perf_counter(); g = launcher(); g.add_maps(*g.maps_from_module("tests.trial_cells")); g.reload()
+        print(f"\nadd and load (parse, matrix): {time.perf_counter() - t:.1f} s")
+        t = time.perf_counter(); launcher().spawn(); print(f"first spawn: {time.perf_counter() - t:.1f} s")
+        nr = GridRoom.objects.count(); ne = GridExit.objects.count()
+        print("rooms", nr, "expected", sum(len(v) for v in M.ROOMS.values()), "exits", ne)
+        exp = ok = bad = 0
+        allr = set().union(*M.ROOMS.values())
+        for c in M.OPEN:
+            for w in M.ROOMS[c]:
+                here = None
+                for (dx, dy), d in DIRS.items():
+                    n = (w[0] + dx, w[1] + dy)
+                    if n not in allr or n in M.ROOMS[c]: continue
+                    here = here or self.room(w); exp += 1
+                    ex = [e for e in here.exits if e.key == d]
+                    if len(ex) == 1 and ex[0].destination == self.room(n): ok += 1
+                    else: bad += 1
+        print(f"crossings expected {exp}, ok {ok}, faults {bad}; edge nodes {[len(f[0]) for f in M.FRAMES.values()]}")
+        # walk across and back with the project's character
+        c0 = M.OPEN[0]; w = next(w for w in sorted(M.ROOMS[c0]) if any((w[0]+dx, w[1]+dy) in M.ROOMS[M.OPEN[1]] for dx, dy in DIRS))
+        d = next(d for (dx, dy), d in DIRS.items() if (w[0]+dx, w[1]+dy) in M.ROOMS[M.OPEN[1]])
+        back = {"east": "west", "west": "east", "north": "south", "south": "north"}[d]
+        self.char1.location = self.room(w); a = self.char1.location.xyz
+        t = time.perf_counter(); self.char1.execute_cmd(d); dt = time.perf_counter() - t; b = self.char1.location.xyz
+        self.char1.execute_cmd(back); print("walk", a, d, "->", b, back, "->", self.char1.location.xyz, f"step {dt*1000:.0f} ms")
+        print("look:", self.char1.location.get_display_desc(self.char1)[:160])
+        t = time.perf_counter(); launcher().spawn(); print(f"second spawn: {time.perf_counter() - t:.1f} s; rooms {GridRoom.objects.count()} exits {GridExit.objects.count()}")
+```
+
+`E3_test_trial_one.py`:
+
+```python
+import tempfile, time
+from unittest import mock
+from evennia.contrib.grid.xyzgrid import xymap
+from evennia.contrib.grid.xyzgrid.xyzgrid import XYZGrid, get_xyzgrid
+from evennia.utils.test_resources import EvenniaTest
+from tests import trial_cells as M
+from typeclasses.gridrooms import GridRoom, GridExit
+
+def launcher():
+    for grid in XYZGrid.objects.all():
+        grid.ndb.grid = None; grid.ndb.loaded = False
+    return get_xyzgrid()
+
+class T(EvenniaTest):
+    def setUp(self):
+        super().setUp()
+        cache = tempfile.TemporaryDirectory(); self.addCleanup(cache.cleanup)
+        p = mock.patch.object(xymap, "_CACHE_DIR", cache.name); p.start(); self.addCleanup(p.stop)
+    def tearDown(self):
+        for grid in XYZGrid.objects.all(): grid.delete()
+        super().tearDown()
+    def cross(self):
+        return sum(1 for e in GridExit.objects.all() if e.destination and e.location.xyz[2] != e.destination.xyz[2])
+    def step(self, label, xyz):
+        t = time.perf_counter()
+        try:
+            launcher().spawn(xyz=xyz); err = ""
+        except Exception as e:
+            err = f" RAISED {type(e).__name__}: {str(e)[:120]}"
+        print(f"{label}: {time.perf_counter() - t:.1f} s; rooms {GridRoom.objects.count()} exits {GridExit.objects.count()} crossing exits {self.cross()}{err}")
+    def test_trial(self):
+        g = launcher(); g.add_maps(*g.maps_from_module("tests.trial_cells")); g.reload()
+        print()
+        self.step("spawn only trial_4115", ("*", "*", "trial_4115"))
+        self.step("spawn only trial_4116", ("*", "*", "trial_4116"))
+        self.step("spawn only trial_4115 again", ("*", "*", "trial_4115"))
+        self.step("spawn only trial_4116 again", ("*", "*", "trial_4116"))
+```
+
+---
+
+## Appendix F — The springs (Rev 1)
+
+Run as `python3 -I F_springs.py`; it reads the Full export from the path written in it and leaves the settlement's square out. The free scatter takes a hash modulo a count, which lesson 814 warns against for a choice among variants; it is the rejected rule. The home square's figures in §4 came from a few lines run at the prompt and not kept: each cell's point as a world room, and the widest square round it whose rooms are all the cell's.
+
+`F_springs.py`:
+
+```python
+import json,hashlib,collections
+from scipy.spatial import cKDTree
+f=json.load(open('/home/claude/atlas_in/full.json')); cells=f['pack']['cells']; T=cKDTree([c['p'] for c in cells]); H=2160
+OPEN=(4114,4115,4116,4117,4257)
+rooms={}
+for x in range(2200,2295):
+    for y in range(955,1012):
+        o=int(T.query(((x+.5)*.5,(H-1-y+.5)*.5))[1])
+        if o in OPEN: rooms[(x,y)]=o
+rooms.pop((2249,989))
+def h(*parts):
+    b=b"".join(b"%d:"%len(str(p).encode())+str(p).encode() for p in parts)
+    return int.from_bytes(hashlib.blake2b(b,digest_size=8).digest(),"big")
+def scatter(proto,n): return {r for r in rooms if h(r[0],r[1],proto)%n==0}
+def blocks(proto,side):
+    best={}
+    for r in rooms:
+        k=((r[0]+h(proto,'x')%side)//side,(r[1]+h(proto,'y')%side)//side)
+        s=h(r[0],r[1],proto)
+        if k not in best or s>best[k][0]: best[k]=(s,r)
+    return {r for _,r in best.values()}
+def far(S):
+    d={s:0 for s in S}; q=collections.deque(S)
+    while q:
+        x,y=q.popleft()
+        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+            n=(x+dx,y+dy)
+            if n in rooms and n not in d: d[n]=d[(x,y)]+1; q.append(n)
+    v=sorted(d.values()); return len(S),v[len(v)//2],v[int(.9*len(v))],v[-1],len(rooms)-len(d)
+print('rooms',len(rooms))
+for name,S in (('scatter 1 in 36',scatter('spring',36)),('one a block of 6x6',blocks('spring',6)),('scatter 1 in 64',scatter('spring',64)),('one a block of 8x8',blocks('spring',8))):
+    n,med,p90,mx,un=far(S); per=collections.Counter(rooms[s] for s in S)
+    print(f'{name:20} springs {n:3}  steps to the nearest: median {med}, p90 {p90}, most {mx}; a cell holds {min(per[c] for c in OPEN)}-{max(per.values())}')
+```
