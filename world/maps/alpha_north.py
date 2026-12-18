@@ -87,6 +87,9 @@ ROOM = {
         _attr("desc_summer", ""),
         _attr("desc_autumn", ""),
         _attr("desc_winter", ""),
+        _attr("biome", None),
+        _attr("coast", False),
+        _attr("river", None),
     ],
 }
 

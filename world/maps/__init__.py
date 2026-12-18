@@ -17,9 +17,14 @@ THE ROOM'S OWN DATA
 -------------------
 `ROOM_OWN_DATA` names the attributes that are a grid room's own: the ones
 the seed writes on the alpha's nine rooms (`world/seeding.py`
-`_seed_rooms`) and the seasonal descriptions Extended Room reads. Every
-map's wildcard prototype states each of them at its default, so a second
-spawn writes all of them and none is left behind from an earlier map.
+`_seed_rooms`), the seasonal descriptions Extended Room reads, and the three
+facts of a room's place the biome fragment library reads (Biome Fragments
+Design BF9; Decomposition BFD5): `biome`, `None` or one of
+`world.room_fragments.BIOME_KEYS`; `coast`, true or false; and `river`,
+`None` or one of `RIVER_GRADES` there, as `world.room_layers.lines_for`
+takes them. Every map's wildcard prototype states each of them at its
+default, so a second spawn writes all of them and none is left behind from
+an earlier map.
 
 Two readers hold this one list, so it stands here and nowhere else:
 
@@ -56,6 +61,15 @@ here may remove what a house, a fight or a sweep wrote.
 falls back to it when a season's description is empty (`extended_room.py`
 `get_stateful_desc` reads `desc_<season>` with `or`), so an empty
 `desc_spring` is the same as none.
+
+An empty `desc` is a room with no words of its own: a room that states a
+`biome` may state `"desc": ""`, and the library's base stands where its words
+would (Biome Fragments Design BF6; Decomposition BFD3). The room must still
+state it. A prototype that states no `desc` is flattened with the contrib's
+*An empty room.* from `xyz_room`, which every spawn writes over the room, and
+nothing tells that text from words of the room's own (Biome Fragments
+Decomposition §4). `tests/test_grid_map.py` holds that every room states a
+`desc`, and that it is empty only where the room states a `biome`.
 """
 
 ROOM_OWN_DATA = (
@@ -69,6 +83,9 @@ ROOM_OWN_DATA = (
     "desc_summer",
     "desc_autumn",
     "desc_winter",
+    "biome",
+    "coast",
+    "river",
 )
 
 # By name: (tag, category).

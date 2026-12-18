@@ -1,0 +1,43 @@
+# BF-T5 -- the facts in a room's own data (Biome Fragments Decomposition
+# §8; BF9, BFD3, BFD5).
+# Run: python3 tools/mutate.py tools/mutants/bf_t5.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   BFM14  3 -- Glade's `"desc": ""` left out of the fragment map. The words'
+#          rule finds a second breach beside Bare; and the room holds the
+#          contrib's text after a first spawn and after a second. The facts'
+#          tests read no `desc`.
+#   BFM15  2 -- `coast` left out of `ROOM_OWN_DATA`. The seed's grid pass no
+#          longer removes it: the Lair keeps it, and the pass's log line does
+#          not name it. `test_grid_map`'s fields test reads the list itself,
+#          so one field fewer is still all of them; a second seed removes
+#          nothing either way.
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): BFM14 3, BFM15 2; both killed, as predicted. Baseline 95 OK in
+# 75 s. Red before green: with the three fields in the list and
+# `alpha_north`'s wildcard not stating them, every room of the map failed
+# `test_every_room_states_every_field` (12 fails).
+
+modules = ["tests.test_grid_map", "tests.test_grid_fragments", "tests.test_seeding"]
+
+[[mutant]]
+id = "BFM14"
+file = "tests/grid_fragment_map.py"
+old = '''    GLADE: room("Glade", desc=""),
+'''
+new = '''    GLADE: room("Glade"),
+'''
+expect = ["test_on_the_fragment_map_only_bare_breaks_it",
+          "test_an_empty_desc_is_empty_after_a_first_spawn",
+          "test_an_empty_desc_is_empty_after_a_second_spawn"]
+
+[[mutant]]
+id = "BFM15"
+file = "world/maps/__init__.py"
+old = '''    "coast",
+'''
+new = ''''''
+expect = ["test_a_room_that_lost_its_facts_has_lost_them",
+          "test_the_pass_says_what_it_removed"]
