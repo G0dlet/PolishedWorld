@@ -70,3 +70,23 @@ The standard library alone, importing nothing of the game. Run it with
 is printed, whatever it found; 1 when the file is not a Full export. What
 it takes from the generator, read at v1.162.0, stands in its docstring with
 file and line. Its tests are `tests/test_atlas_probe.py`.
+
+## `atlas_import.py` — the frozen extraction, written
+
+    python3 -I tools/atlas_import.py path/to/Full.json world/atlas/knagoz.map
+    python3 -I tools/atlas_import.py path/to/Full.json world/atlas/knagoz.map --out other.json
+
+The atlas's importer (Atlas Design §16 step 2; Large Surfaces Decomposition
+LSD1, LS-T1). It reads a Full export and the `.map` it was made from, and
+writes `world/atlas/knagoz.json`: the land cells' rows with the biome as
+the project's key, the water cells' ids and points, the lakes with their
+cells, the named lore, and the provenance with both files' sha256. A land
+biome with no row in its table stops it; nothing QP10 strikes is written;
+the same export gives the same bytes. Its `read()` gives the extraction
+back and refuses a file out of form, for the generator and the tests.
+
+The standard library alone, importing nothing of the game and nothing of
+`atlas_probe.py`: under `python3 -I` one tool cannot import another, so the
+constants they share are copied, and the tests hold the copies equal.
+Status 0 when the file is written, 1 when it is not. Its tests are
+`tests/test_atlas_extraction.py`.
