@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 178 · 2026-12-18** — one row changed, docs only, in the commit that appends lessons 804–809 (Lessons Rev 40) and adds Evennia Reference §33 (Rev 52): the Lessons row's range reads 1–809. The Evennia Reference row names no version and still describes the document. No document added; the directory-vs-list loop was run (80/0).
 > **Rev 177 · 2026-12-18** — no row changed, docs only, in the commit that records Adam's world for the atlas (the Atlas note Rev 4), with World Grid Design Rev 11, roadmap Rev 120, BACKLOG Rev 179 and `docs/system_designs/HANDOFF.md` Rev 45. The Atlas and World Grid rows name no version and still describe their notes; `world/atlas/` and `.gitattributes` are outside `docs/` and so outside this index. No document added; the directory-vs-list loop was run (80/0).
 > **Rev 176 · 2026-12-18** — no row changed, docs only, in the commit that records the atlas spike's generic half (the Atlas note Rev 3), with World Grid Design Rev 10, BACKLOG Rev 178 and `docs/system_designs/HANDOFF.md` Rev 44. The Atlas row names no version and still describes the note; `tools/atlas_probe.py` is outside `docs/` and so outside this index. No document added; the directory-vs-list loop was run (80/0).
 > **Rev 175 · 2026-12-18** — no row changed, docs only, in the commit that records L6.2's first half (Alpha Runbook Rev 30, §6; Launch Minimum Rev 6). The runbook's and the launch minimum's rows name no Rev and still describe them. No document added; the directory-vs-list loop was run (80/0).
@@ -229,7 +230,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Testing reference | reference (`@py` idioms & gotchas) | `docs/PolishedWorld_Testing_Reference.md` |
 | Art style guide | reference (pixel art palette & production rules) | `docs/PolishedWorld_Art_Style_Guide.md` |
 | Tone guide (hard roads, warm hearths — writing and review rules) | reference (tone and writing) | `docs/PolishedWorld_Tone_Guide.md` |
-| Lessons register | reference (numbered working lessons, 1–803) | `docs/PolishedWorld_Lessons.md` |
+| Lessons register | reference (numbered working lessons, 1–809) | `docs/PolishedWorld_Lessons.md` |
 | Consolidated backlog | tactical (deferrals — canonical home) | `docs/BACKLOG.md` |
 | Recipe knowledge decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Knowledge_Decomposition.md` |
 | Hunting decomposition | tactical (feature tasks) | `docs/PolishedWorld_Hunting_Decomposition.md` |
