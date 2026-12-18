@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 45 · 2026-12-18** — one series note changed, docs only, with World Grid Design Rev 11, roadmap Rev 120, BACKLOG Rev 179 and README Rev 177: the Atlas note Rev 4 — Adam's world, Knagoz, chosen and its source frozen in `world/atlas/`; QQ2 split (the scale set, the room size to OQ-XG1), QQ4 answered (a peninsula of five cells behind a bog), QQ6, and notes at §2.2, QP3, §16 and QQ9. The loop is 80/0, unchanged. No series note is added.
 > **Rev 44 · 2026-12-18** — one series note changed, docs only, with World Grid Design Rev 10, BACKLOG Rev 178 and README Rev 176: the Atlas note Rev 3 — dated notes from the atlas spike's generic half (§2.2 read again at v1.162.0, QP2 measured, §16 step 1, QQ2 not decided, QQ5 answered, QQ6). The loop is 80/0, unchanged. No series note is added.
 > **Rev 43 · 2026-12-17** — one dated note, docs only, with roadmap Rev 119: *The roadmap's next step is not a series note* says OQ-XG12's branch is merged and L6.1 is run. The loop is 80/0, unchanged. No series note is added or changed.
 > **Rev 42 · 2026-12-17** — one dated note, docs only, with roadmap Rev 118: *The roadmap's next step is not a series note* says OQ-XG12 is closed and its branch's merge comes next. The loop is 80/0, unchanged. No series note is added or changed.
@@ -103,7 +104,8 @@ nothing locked. One docs patch for `main` per session.
   file Rev 10. Code read at `main` `f157bc0`; the generator at 1.157.0
   (`4b34afc`). Confirm with a fresh clone that Adam pushed it; the tree is the
   receipt. *(Rev 44, 2026-12-18: the note is at Rev 3 — the spike's generic half,
-  the generator read again at v1.162.0, `65c74ff`.)*
+  the generator read again at v1.162.0, `65c74ff`.)* *(Rev 45, 2026-12-18: the note
+  is at Rev 4 — Adam's world, Knagoz, its scale and its frontier.)*
 - Twentieth: Projectiles (bows, slings and thrown weapons; ammunition in
   counted bundles; distance per encounter; the shot spent at release; breakage,
   loss and recovery) as `docs/system_designs/PolishedWorld_Projectile_Design.md`

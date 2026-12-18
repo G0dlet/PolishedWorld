@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 179 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 4, World Grid Design Rev 11 and roadmap Rev 120: *World atlas — Azgaar's Fantasy Map Generator as the source* — Adam's world, Knagoz, is chosen and its source frozen; the scale is set (QQ2a), the room size goes to OQ-XG1 (QQ2b), and the frontier is placed (QQ4). BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ2, QQ4, QQ6, OQ-XG1, OQ-XG2, *frontier*, `world/atlas`, *Knagoz* and *rooms per cell* or *rooms to a cell* on word boundaries before anything was written (lesson 699): five entries matched. *Biome fragment library for dynamic room descriptions*, *⛔ Regional weather*, *Decay for an item that lies* and *The grid's `goto` and `path` are not given to players* were read at the lines that matched — the biome keys, the coordinate model, a grid room's floor and the large surfaces — and none's trigger is reached, since what carries the large surfaces is still open. No entry added or closed; 211 entries.
 > **Rev 178 · 2026-12-18** — **one entry annotated**, docs only, with the Atlas note Rev 3 and World Grid Design Rev 10: *World atlas — Azgaar's Fantasy Map Generator as the source* — the spike's generic half is run in the sandbox, its *Verified* line's anchors are 1.157.0's, and QQ2 waits for Adam's export. BACKLOG was searched for *atlas*, *Azgaar*, *Fantasy Map*, QQ5, QQ2, OQ-XG2 and `atlas_probe` on word boundaries before anything was written (lesson 699): three entries matched. *Biome fragment library for dynamic room descriptions* and *⛔ Regional weather* were read at the lines that matched — the biome keys and the climate offset — and neither's trigger is reached. No entry added or closed; 211 entries.
 > **Rev 177 · 2026-12-17** — **one entry annotated**, docs only, with the Alpha Runbook Rev 29 and Launch Minimum Rev 5: *Persistent alpha instance* — L6.1 is run, and its status names L6.2 and L6.3. No entry added or closed; 211 entries.
 > **Rev 176 · 2026-12-17** — **one entry annotated**, docs only, with roadmap Rev 117 and World Grid Design Rev 7: *World atlas — Azgaar's Fantasy Map Generator as the source* — Adam puts the spike off, and OQ-XG12 comes first. No entry added or closed; 211 entries.
@@ -3887,6 +3888,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   the packed cells `:130–189`, grid `temp` and `prec` `:224–225`, `goods`, `markets` and `deals`
   `:204–208`, and the biomes `biomes-generator.ts:25–146` (Atlas §2.2's Rev 3 note). What is left
   is QQ2, on Adam's own Full export, with the same file.)*
+  *(Rev 179, 2026-12-18: Adam's world is chosen — **Knagoz**, v1.162.0, seed `39274634`, template
+  Old World, 10K points — and its `.map` is frozen as `world/atlas/knagoz.map` (Atlas QQ6). Read by
+  the same file, QQ2 is split: the scale is 1 km a pixel (QQ2a), and the room size, so the rooms to
+  a cell, goes to World Grid Design OQ-XG1 (QQ2b). The frontier is a peninsula of five cells behind
+  a bog (QQ4). What is left here is the importer and the extraction (Atlas §16 step 2), which wait
+  for *Biome fragment library*'s keys.)*
 - **Origin:** World atlas design chat (2026-11-10), from Adam's question about
   using Azgaar's generator for PolishedWorld's world.
 - **Status:** OPEN
