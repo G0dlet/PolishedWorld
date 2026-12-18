@@ -52,15 +52,27 @@ WHAT IS WORTH TESTING HERE
    spawn, and both are the project's `Exit`; with the test map spawned
    first, which also has a room at (1, 0), the join is still The Stile.
    `alpha_north` stands in `GRID_MAPS` alone in these tests and in the
-   idempotency test, since a generated map is not spawned here (Large
-   Surfaces LS-T4); `TestSeedData` reads the real table, each map's zcoord
-   its module's.
+   idempotency test, and `GRID_EXITS` holds its own rows alone, since a
+   generated map is not spawned here (Large Surfaces LS-T4, LS-T5);
+   `TestSeedData` reads the real tables, each map's zcoord its module's.
    Without the map the seed returns, counts one unspawned map, names both
    commands in one warning and leaves the nine rooms whole; a seed after the
    spawn then lays the two. A spawned map without its join raises before
    either exit is laid. Mutants (XGM12-XGM15): the lookup with the map's Z
    as a wildcard; the unspawned map raising; the missing node passed over
    in silence; the exits made as `GridExit`.
+   **The join to the cell** (Large Surfaces LS-T5; LSD12): with
+   `alpha_north` spawned beside a made-up stand-in for `knagoz_4115` -- two
+   rooms at (14, 9) and (14, 10), so the spawn takes no minute -- and the
+   real tables, Open Heath's `north` reaches the cell's room at (14, 9) and
+   its `south` comes back, the summary counts both and the two maps, a
+   second seed lays nothing and a second spawn keeps them, and a character
+   walks north and back (the red before green). Every row has its way
+   back, and the two-ended rows join `CELL_JOIN` to the cell. Without the
+   cell the seed does not raise: the Meadow's two are laid, the heath's
+   `north` is held with a warning naming it and the map, and a seed after
+   the cell's spawn lays the two. Mutants (LSM15-LSM16): the way back left
+   out; the join laid where the map is not spawned.
 10. **Nodes in grid rooms** (World Grid Foundation XG-T6; XG6, XG9). With
    `alpha_north` spawned, the Birch Stand's tree (a birch by its row's own
    desc, the tree prototype otherwise) and the Cairn's outcrop stand in
@@ -108,6 +120,7 @@ from evennia.utils.utils import variable_from_module
 from commands.crafting_commands import CmdLearn
 from tests.test_activity_log import ActivityLogMixin
 from tests.test_grid_walk import MAP_MODULE, WALK_MAP, spawn_grid
+from tools.atlas_maps import map_string
 from typeclasses.exits import Exit
 from typeclasses.gridrooms import GridExit, GridRoom
 from typeclasses.scripts import CreatureSpawnScript
@@ -137,13 +150,40 @@ def seeded_objects():
 # count it: the generated maps in `GRID_MAPS` are not spawned in a test, and
 # would each be counted unspawned (Large Surfaces LS-T4).
 FIRST_MAP_ALONE = {alpha_north.XYMAP_DATA["zcoord"]: alpha_north.__name__}
+# And its rows alone: a row to a generated map would be held, with a
+# warning, and the map at its far end counted unspawned (LS-T5).
+FIRST_MAP_ROWS = tuple(
+    spec for spec in seed_data.GRID_EXITS
+    if all(end[2] in FIRST_MAP_ALONE for end in (spec["from"], spec["to"])
+           if isinstance(end, tuple))
+)
+
+
+# The cell's room beside the settlement's joined side, written by hand
+# (lesson 74), and a made-up stand-in for its map: the real one's 404 rooms
+# take most of a minute to spawn. Two rooms, (14, 9) and the one north of
+# it, so the room has a grid exit of its own besides the seed's `south`.
+CELL_ROOM = (14, 9, "knagoz_4115")
+CELL_STANDIN = {
+    "zcoord": "knagoz_4115",
+    "map": f"\n{map_string({(14, 9), (14, 10)})}\n",
+    "prototypes": {
+        ("*", "*"): {
+            "prototype_parent": "xyz_room",
+            "key": "Forest",
+            "attrs": [("refused", None, None, "")],
+        },
+    },
+}
 
 
 def first_map_alone(test):
-    """Stand `alpha_north` in GRID_MAPS alone for the rest of `test`."""
-    patcher = mock.patch.object(seed_data, "GRID_MAPS", FIRST_MAP_ALONE)
-    patcher.start()
-    test.addCleanup(patcher.stop)
+    """Stand `alpha_north` in GRID_MAPS alone, with its own GRID_EXITS rows,
+    for the rest of `test`."""
+    for name, value in (("GRID_MAPS", FIRST_MAP_ALONE), ("GRID_EXITS", FIRST_MAP_ROWS)):
+        patcher = mock.patch.object(seed_data, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
 
 
 class SeedingBase(EvenniaTest):
@@ -281,7 +321,10 @@ class TestSeedData(SeedingBase):
     def test_the_grid_exits_join_a_room_to_the_maps_join(self):
         join = (*alpha_north.JOIN, alpha_north.XYMAP_DATA["zcoord"])
         room_ids = {room["seed_id"] for room in seed_data.ROOMS}
-        for spec in seed_data.GRID_EXITS:
+        one_ended = [spec for spec in seed_data.GRID_EXITS
+                     if not all(isinstance(end, tuple) for end in (spec["from"], spec["to"]))]
+        self.assertEqual(len(one_ended), 2)
+        for spec in one_ended:
             with self.subTest(exit=spec["seed_id"]):
                 ends = (spec["from"], spec["to"])
                 coordinates = [end for end in ends if isinstance(end, tuple)]
@@ -289,6 +332,20 @@ class TestSeedData(SeedingBase):
                 self.assertEqual(coordinates, [join])
                 self.assertEqual(len(seed_ids), 1)
                 self.assertIn(seed_ids[0], room_ids)
+
+    def test_the_two_ended_rows_join_the_heath_to_the_cell(self):
+        # The cell's end is held against the generator in tests/test_atlas_maps.py.
+        heath = (*alpha_north.CELL_JOIN, alpha_north.XYMAP_DATA["zcoord"])
+        two_ended = [(spec["from"], spec["to"]) for spec in seed_data.GRID_EXITS
+                     if all(isinstance(end, tuple) for end in (spec["from"], spec["to"]))]
+        self.assertEqual(two_ended, [(heath, CELL_ROOM), (CELL_ROOM, heath)])
+
+    def test_every_grid_exit_has_its_way_back(self):
+        back = {"north": "south", "south": "north", "east": "west", "west": "east"}
+        rows = {(spec["key"], spec["from"], spec["to"]) for spec in seed_data.GRID_EXITS}
+        for key, start, end in sorted(rows, key=repr):
+            with self.subTest(exit=(key, start)):
+                self.assertIn((back[key], end, start), rows)
 
     def test_each_grid_map_is_named_by_its_modules_zcoord(self):
         self.assertEqual(
@@ -763,13 +820,16 @@ class TestScrollSeed(EvenniaCommandTest):
 
 
 class _GridSeedBase(SeedingBase):
-    """The maps in MAPS spawned before each test; none if MAPS is empty."""
+    """The maps in MAPS spawned before each test; none if MAPS is empty.
+    With ALONE, `alpha_north` and its rows stand in the tables alone."""
 
     MAPS = (MAP_MODULE,)
+    ALONE = True
 
     def setUp(self):
         super().setUp()
-        first_map_alone(self)
+        if self.ALONE:
+            first_map_alone(self)
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
         patcher = mock.patch.object(xymap, "_CACHE_DIR", cache.name)
@@ -850,6 +910,113 @@ class TestTheGridPassJoinsTheMap(_GridSeedBase):
 
         self.assertEqual(at_the_stile, self.stile())
         self.assertEqual(self.char1.location, meadow)
+
+
+def walk(char, *words):
+    """Run each word as char1's command; return where char stood after each."""
+    stood = []
+    with mock.patch.object(client_state, "push_room_soon"), \
+            mock.patch.object(creature_turn, "came_in"), \
+            mock.patch.object(creature_turn, "look_about_soon"), \
+            mock.patch.object(creature_turn, "left"):
+        for word in words:
+            char.execute_cmd(word)
+            stood.append(char.location)
+    return stood
+
+
+class _TheCellBase(_GridSeedBase):
+    """The real tables; `alpha_north` and the cell's stand-in spawned."""
+
+    MAPS = (MAP_MODULE, CELL_STANDIN)
+    ALONE = False
+    JOIN = ("alpha.exit.heath.north", "alpha.exit.knagoz_4115.14.9.south")
+
+    def heath(self):
+        return GridRoom.objects.get_xyz(xyz=(*alpha_north.CELL_JOIN, "alpha_north"))
+
+    def cell_room(self):
+        return GridRoom.objects.get_xyz(xyz=CELL_ROOM)
+
+
+class TestTheGridPassJoinsTheCell(_TheCellBase):
+    def test_open_heath_leads_north_into_the_cell_and_back(self):
+        self.seed()
+        heath, room = self.heath(), self.cell_room()
+        north, south = (find_seeded(seed_id) for seed_id in self.JOIN)
+
+        self.assertEqual(heath.key, "Open Heath")
+        self.assertEqual((north.key, north.location, north.destination), ("north", heath, room))
+        self.assertEqual((south.key, south.location, south.destination), ("south", room, heath))
+        self.assertEqual(sorted(e.key for e in heath.exits), ["east", "north", "west"])
+        self.assertEqual(sorted(e.key for e in room.exits), ["north", "south"])
+
+    def test_the_summary_counts_the_join_and_both_maps(self):
+        summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 21, "skipped": 0})
+        self.assertEqual(summary["maps"], {"joined": 2, "unspawned": 0, "cleared": 0, "stranded": 0})
+
+    def test_a_second_seed_lays_nothing_on_the_cells_side(self):
+        self.seed()
+        summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 0, "skipped": 21})
+        for seed_id in self.JOIN:
+            with self.subTest(exit=seed_id):
+                self.assertEqual(len(search_tag(seed_id, category=SEED_CATEGORY)), 1)
+
+    def test_a_second_spawn_keeps_the_join(self):
+        self.seed()
+        before = [find_seeded(seed_id).id for seed_id in self.JOIN]
+
+        self.grid.spawn()
+
+        after = [find_seeded(seed_id) for seed_id in self.JOIN]
+        self.assertEqual([found.id for found in after if found], before)
+        self.assertEqual(after[1].location, self.cell_room())
+
+    def test_a_character_walks_north_into_the_cell_and_back(self):
+        # Red before green: before LS-T5 Open Heath has no exit north.
+        self.seed()
+        self.char1.move_to(self.heath(), quiet=True, move_hooks=False)
+
+        self.assertEqual(walk(self.char1, "north", "south"), [self.cell_room(), self.heath()])
+
+
+class TestTheGridPassHoldsTheJoinWithoutTheCell(_TheCellBase):
+    MAPS = (MAP_MODULE,)
+
+    def test_the_seed_lays_the_meadows_two_and_holds_the_heaths_north(self):
+        with mock.patch.object(seeding.logger, "log_warn") as warn:
+            summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 19, "skipped": 0})
+        self.assertEqual(summary["maps"], {"joined": 1, "unspawned": 1, "cleared": 0, "stranded": 0})
+        self.assertIsNotNone(find_seeded("alpha.exit.meadow.north"))
+        self.assertIsNotNone(find_seeded("alpha.exit.stile.south"))
+        for seed_id in self.JOIN:
+            with self.subTest(exit=seed_id):
+                self.assertIsNone(find_seeded(seed_id))
+        lines = [c.args[0] for c in warn.call_args_list]
+        held = [line for line in lines if "alpha.exit.heath.north" in line]
+        self.assertEqual(len(held), 1)
+        self.assertIn("map 'knagoz_4115' at its other end has no rooms", held[0])
+        self.assertIn("seed_world() again", held[0])
+        self.assertTrue(any("map 'knagoz_4115' has no rooms, so its 1 exits" in line
+                            for line in lines))
+
+    def test_a_seed_after_the_cells_spawn_lays_the_two(self):
+        self.seed()
+        # As `evennia xyzgrid add` adds it (launchcmd.py:285-287), then the spawn.
+        self.grid.add_maps(dict(CELL_STANDIN))
+        self.grid.reload()
+        self.grid.spawn()
+
+        summary = self.seed()
+
+        self.assertEqual(summary["exits"], {"created": 2, "skipped": 19})
+        self.assertEqual(find_seeded("alpha.exit.heath.north").destination, self.cell_room())
 
 
 class TestTheGridPassFindsTheJoinOnItsOwnMap(_GridSeedBase):

@@ -15,6 +15,11 @@ leave Y as the generator's (south), to count a diagonal step into the sea as
 coast, to take the origin from the edge nodes (it then moves when a
 neighbour is opened), and to let a river cell through.
 
+A joined side of a square left out (LS-T5; LSD12) states no reason, and its
+room is named in the plan's `joins`; the committed join is held against
+the seed's rows (`world.seed_data.GRID_EXITS`) and `alpha_north`'s
+`CELL_JOIN`, so the generator and the seed name the same two rooms.
+
 The second half writes a map module (LS-T4; LSD2, LSD6, LSD13). Its form
 is read on the made-up atlas -- the wildcard, the rooms that differ, the
 names, the map string read back by a reader written here -- and on the
@@ -40,7 +45,8 @@ from pathlib import Path
 from unittest import mock
 
 from tools import atlas_import, atlas_maps
-from world.maps import ROOM_OWN_DATA
+from world import seed_data
+from world.maps import ROOM_OWN_DATA, alpha_north
 
 # The made-up atlas: 12 x 12 km, so 24 x 24 rooms; points in the
 # generator's frame, y growing south.
@@ -189,6 +195,26 @@ class TestTheCell(unittest.TestCase):
             {(x, y + 1): {"south": "settlement"}, (x, y - 1): {"north": "settlement"},
              (x + 1, y): {"west": "settlement"}, (x - 1, y): {"east": "settlement"}})
 
+    def test_a_joined_side_states_no_reason_and_names_its_room(self):
+        x, y = SQUARE
+        joined = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"},
+                                 {(SQUARE, "north")})
+        self.assertEqual(joined.joins, {(x, y + 1): "south"})
+        self.assertEqual(
+            {r: ways for r, ways in joined.refused.items() if "settlement" in ways.values()},
+            {(x, y - 1): {"north": "settlement"},
+             (x + 1, y): {"west": "settlement"}, (x - 1, y): {"east": "settlement"}})
+        self.assertNotIn("south", joined.refused.get((x, y + 1), {}))
+        self.assertEqual((joined.rooms, joined.coast, joined.origin),
+                         (self.alone.rooms, self.alone.coast, self.alone.origin))
+
+    def test_no_join_names_no_room(self):
+        self.assertEqual(self.alone.joins, {})
+
+    def test_a_join_on_a_square_not_left_out_raises(self):
+        with self.assertRaises(ValueError):
+            atlas_maps.plan(self.atlas, HOME, {HOME}, {}, {(SQUARE, "north")})
+
     def test_a_cell_alone_has_no_edge_node(self):
         self.assertEqual(self.alone.edges, {})
         self.assertIn("forest", {k for r, ways in self.alone.refused.items()
@@ -295,6 +321,7 @@ class TestTheCommittedExtraction(unittest.TestCase):
     def test_4115_alone(self):
         alone = atlas_maps.plan_map(self.atlas, "knagoz_4115")
         self.assertEqual(alone.edges, {})
+        self.assertEqual(alone.joins, {(2249, 990): "south"})
         self.assertEqual(alone.origin, (2235, 981))
         self.assertEqual(self.five["knagoz_4115"].origin, alone.origin)
         kinds = {k for ways in alone.refused.values() for k in ways.values()}
@@ -313,7 +340,7 @@ class TestTheCommittedExtraction(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(atlas_maps.main([]), 0)
         self.assertEqual(out.getvalue().splitlines(), [
-            "knagoz_4115: cell 4115, 404 rooms, 25 coast, 81 refusing (forest, sea, settlement),"
+            "knagoz_4115: cell 4115, 404 rooms, 25 coast, 80 refusing (forest, sea, settlement),"
             " 0 edge nodes, origin (2235, 981)"])
 
 
@@ -460,11 +487,31 @@ class TestTheCommittedModules(unittest.TestCase):
         rooms, _, _ = read_map(data["MAP"])
         own = {here: p for here, p in data["PROTOTYPES"].items() if here != ("*", "*")}
         self.assertEqual(len(rooms), 404)
-        self.assertEqual(len(own), 81)
+        self.assertEqual(len(own), 80)
+        self.assertNotIn((14, 9), own)
         self.assertEqual(sum(p.get("key") == "Shore" for p in own.values()), 25)
         self.assertEqual({a[0]: a[1] for a in data["ROOM"]["attrs"]
                           if a[0] in ("biome", "atlas_cell", "height")},
                          {"biome": "forest", "atlas_cell": 4115, "height": 22})
+
+    def test_each_joined_side_has_the_seeds_two_rows(self):
+        rows = {(spec["key"], spec["from"], spec["to"]) for spec in seed_data.GRID_EXITS}
+        heath = (*alpha_north.CELL_JOIN, alpha_north.XYMAP_DATA["zcoord"])
+        self.assertEqual(len(atlas_maps.JOINED), 1)
+        for square, side in atlas_maps.JOINED:
+            with self.subTest(side=(square, side)):
+                dx, dy = atlas_maps.DIRECTIONS[side]
+                room = (square[0] + dx, square[1] + dy)
+                found = [(name, p) for name in atlas_maps.OPEN
+                         if room in (p := atlas_maps.plan_map(self.atlas, name)).joins]
+                self.assertEqual(len(found), 1)
+                name, cell_plan = found[0]
+                back = atlas_maps.OPPOSITE[side]
+                self.assertEqual(cell_plan.joins[room], back)
+                local = (room[0] - cell_plan.origin[0], room[1] - cell_plan.origin[1], name)
+                self.assertEqual(local, (14, 9, "knagoz_4115"))
+                self.assertIn((back, local, heath), rows)
+                self.assertIn((side, heath, local), rows)
 
     def test_main_writes_the_module_where_it_is_told(self):
         out = io.StringIO()

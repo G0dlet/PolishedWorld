@@ -32,7 +32,9 @@ THE RULES
   a room of the same cell (a link), a room of another open cell (an edge
   node, standing on that room's own world coordinate), or nowhere, and then
   the room states why: `SEA`, the closed land cell's biome key (LSD7), or
-  the kind of a square left out (LSD12). Which open cells there are is the
+  the kind of a square left out (LSD12) -- unless a join is drawn on that
+  side of the square (`JOINED`, LS-T5), where the seed lays the exit and
+  the room states nothing. Which open cells there are is the
   caller's: a map has edge nodes only toward cells in the same commit
   (LSD16 b).
 - **Coast (LSD5)** is a step into a cell of the sea. A lake is not the
@@ -95,6 +97,7 @@ MAPS_DIR = ROOT / "world" / "maps"
 
 ROOM_KM = 0.5
 DIRECTIONS = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)}
+OPPOSITE = {"north": "south", "east": "west", "south": "north", "west": "east"}
 SEA = "sea"
 BACKLOG_RIVERS = "Rivers and lake shores on a generated map"
 
@@ -111,6 +114,12 @@ OPEN = ("knagoz_4115",)
 # LSD12: a world room left with no generated room, to the kind its
 # neighbours state toward it. The settlement's square, at cell 4115's point.
 LEFT_OUT = {(2249, 989): "settlement"}
+# LSD12, LS-T5: the sides of a square left out where a join is drawn, as
+# (square, the side's direction from it). The join is two rows of
+# `world.seed_data.GRID_EXITS`, the room beside the side and a room of the
+# hand-drawn map; the room states no reason that way, and
+# `tests/test_atlas_maps.py` holds that each side here has its two rows.
+JOINED = frozenset({((2249, 989), "north")})
 
 # A generated room's name, by its cell's biome; and the name a coast gives
 # it before the biome (Adam, LS-T4's STOPP 0). A river's comes with the
@@ -174,6 +183,7 @@ class CellPlan(NamedTuple):
     refused: dict              # a room to {direction: kind}
     edges: dict                # an edge node's (wx, wy) to the open cell it leads into
     origin: tuple              # (wx, wy) of the map's (0, 0)
+    joins: dict                # a room beside a joined side to its step into the square
 
 
 def load(extraction: dict) -> Atlas:
@@ -275,9 +285,14 @@ def refuse_unbuilt(atlas: Atlas, cell: int) -> None:
                           f"(BACKLOG: {BACKLOG_RIVERS})")
 
 
-def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None) -> CellPlan:
-    """A cell as rooms: its own, its coast, its refusals, its edge nodes, its origin."""
+def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=()) -> CellPlan:
+    """A cell as rooms: its own, its coast, its refusals, its edge nodes, its
+    origin, and the rooms beside a joined side of a square left out."""
     left_out = dict(left_out or {})
+    joined = frozenset(joined)
+    stray = sorted(square for square, _ in joined if square not in left_out)
+    if stray:
+        raise ValueError(f"a join is drawn on the square {stray[0]}, which is not left out")
     refuse_unbuilt(atlas, cell)
     own = rooms(atlas, cell, left_out)
     if not own:
@@ -287,8 +302,11 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None) -> CellPlan:
              if (x + dx, y + dy) not in own]
     beyond = [q for _, _, q in steps if q not in left_out]
     owner_of = dict(zip(beyond, owners(atlas, beyond)))
-    coast, refused, edges = set(), {}, {}
+    coast, refused, edges, joins = set(), {}, {}, {}
     for room, direction, there in steps:
+        if (there, OPPOSITE[direction]) in joined:
+            joins[room] = direction
+            continue
         if there in left_out:
             refused.setdefault(room, {})[direction] = left_out[there]
             continue
@@ -306,14 +324,15 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None) -> CellPlan:
             refused.setdefault(room, {})[direction] = SEA
             coast.add(room)
     origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
-    return CellPlan(cell, own, frozenset(coast), refused, edges, origin)
+    return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins)
 
 
-def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None) -> CellPlan:
+def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None, joined=None) -> CellPlan:
     """A map's plan by its name, with the maps open beside it."""
     open_cells = {cell_for(atlas, MAPS[n]) for n in open_maps}
     return plan(atlas, cell_for(atlas, MAPS[name]), open_cells,
-                LEFT_OUT if left_out is None else left_out)
+                LEFT_OUT if left_out is None else left_out,
+                JOINED if joined is None else joined)
 
 
 def _literal(value) -> str:

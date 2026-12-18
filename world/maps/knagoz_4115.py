@@ -7,7 +7,7 @@ Written by `python3 -m tools.atlas_maps --write knagoz_4115` from
 holds it equal to what the generator writes (`tests/test_atlas_maps.py`).
 
 The map's (0, 0) is the world's (2235, 981) (LSD3, LSD10). 404 rooms, 25 of
-them coast and 81 refusing a step; 0 edge nodes.
+them coast and 80 refusing a step; 0 edge nodes.
 """
 
 MAP = r"""
@@ -127,7 +127,6 @@ PROTOTYPES = {
     (13, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (14, 4): {"prototype_parent": ROOM, "attrs": [("refused", {"south": "forest"}, None, "")]},
     (14, 7): {"prototype_parent": ROOM, "attrs": [("refused", {"north": "settlement"}, None, "")]},
-    (14, 9): {"prototype_parent": ROOM, "attrs": [("refused", {"south": "settlement"}, None, "")]},
     (14, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (15, 3): {"prototype_parent": ROOM, "attrs": [("refused", {"south": "forest", "west": "forest"}, None, "")]},
     (15, 8): {"prototype_parent": ROOM, "attrs": [("refused", {"west": "settlement"}, None, "")]},

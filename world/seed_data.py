@@ -334,19 +334,30 @@ GRID_MAPS = {
     "knagoz_4115": "world.maps.knagoz_4115",
 }
 
-# Exits with a grid room at one end. That end is a coordinate (x, y, zcoord),
-# which `world/seeding.py`'s grid pass resolves once the map is spawned; the
-# other end is a seed_id. Kept apart from EXITS, which are laid on every
-# database: these are laid only where the map's rooms exist. The coordinate
-# is `world.maps.alpha_north.JOIN`, written out because this module imports
-# nothing; a test holds the two equal. The map draws no link south from the
-# join, so this `south` is the only one there.
+# Exits with a grid room at one end or both. A grid end is a coordinate
+# (x, y, zcoord), which `world/seeding.py`'s grid pass resolves once the map
+# is spawned; any other end is a seed_id. Kept apart from EXITS, which are
+# laid on every database: these are laid only where the maps' rooms exist,
+# and a row is held, with a warning, while the map at its other end has
+# none. The coordinates are `world.maps.alpha_north`'s `JOIN` and
+# `CELL_JOIN`, and the cell's room beside the joined side of the
+# settlement's square (`tools.atlas_maps.JOINED`), written out because this
+# module imports nothing; tests hold them equal. Neither map draws a link
+# where these lead, so each is the only exit of its name in its room.
+#
+# The Meadow and the Stile (XG-T5); Open Heath and the cell's room at
+# world (2249, 990), north of the settlement (Large Surfaces LSD12, LS-T5).
 GRID_EXITS = (
     {"seed_id": "alpha.exit.meadow.north", "key": "north", "aliases": ["n"],
      "from": "alpha.room.meadow", "to": (1, 0, "alpha_north")},
     {"seed_id": "alpha.exit.stile.south", "key": "south", "aliases": ["s"],
      "from": (1, 0, "alpha_north"), "to": "alpha.room.meadow"},
+    {"seed_id": "alpha.exit.heath.north", "key": "north", "aliases": ["n"],
+     "from": (1, 3, "alpha_north"), "to": (14, 9, "knagoz_4115")},
+    {"seed_id": "alpha.exit.knagoz_4115.14.9.south", "key": "south", "aliases": ["s"],
+     "from": (14, 9, "knagoz_4115"), "to": (1, 3, "alpha_north")},
 )
+
 
 # One node of each of the nine node prototypes. The stone axe's three inputs
 # (flint, stick, fiber for twine) sit in three different rooms and the tree it

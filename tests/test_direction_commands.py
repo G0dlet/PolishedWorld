@@ -31,6 +31,12 @@ WHAT EACH CLASS PRESSURES
 - TestNoReason -- a direction the room states nothing for, a room with no
   field (the hand-drawn rooms) and a kind with no words each give
   `PLAIN`, and none raises. Mutant LSM11 (a kind with no words raising).
+- TestTheSettlementsHedge -- the map's own `refused` (LS-T5; LSD12):
+  `north` from Cairn and from Shepherd's Lee, the top row's two rooms off
+  the join, answers with the settlement's blackthorn, the hedge the cell's
+  rooms state from outside, and the body stays; Open Heath states nothing
+  north, since its way north is the seed's exit (`tests/test_seeding.py`).
+  Red before green: both answered `PLAIN` before.
 - TestABodyThatCannotWalk -- the body is asked before the land, as a
   step through an exit asks it (`Character.at_pre_move`): a collapsed body
   is told `CANNOT_MOVE`, one a wound keeps out `OUT_COLD`, one that lies on
@@ -148,6 +154,31 @@ class TestNoReason(_AtTheStile):
     def test_a_field_that_is_not_a_mapping(self):
         self.stile.db.refused = "west"
         self.assertEqual(self.step("west"), (self.stile, self.plain("west")))
+
+
+class TestTheSettlementsHedge(_GridWalkBase):
+
+    def step_north_from(self, x, y):
+        room = self.room(x, y)
+        self.char1.move_to(room, quiet=True, move_hooks=False)
+        with mock.patch.object(self.char1, "msg") as msg:
+            self.char1.execute_cmd("north")
+        return room, self.char1.location, _said(msg)
+
+    def test_the_top_rows_two_rooms_off_the_join_answer_with_the_hedge(self):
+        for x, key in ((0, "Cairn"), (2, "Shepherd's Lee")):
+            with self.subTest(room=key):
+                room, where, said = self.step_north_from(x, 3)
+                self.assertEqual(room.key, key)
+                hedge = room_layers.variant_for(
+                    room.xyz, "refused", "north", room_refusals.WORDS["settlement"])
+                self.assertEqual((where, said), (room, [hedge]))
+
+    def test_open_heath_states_nothing_north(self):
+        room, where, said = self.step_north_from(1, 3)
+        self.assertEqual(room.key, "Open Heath")
+        self.assertIsNone(room.db.refused)
+        self.assertEqual((where, said), (room, [room_refusals.PLAIN.format(direction="north")]))
 
 
 class TestABodyThatCannotWalk(_AtTheStile):
