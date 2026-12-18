@@ -22,9 +22,12 @@ facts of a room's place the biome fragment library reads (Biome Fragments
 Design BF9; Decomposition BFD5): `biome`, `None` or one of
 `world.room_fragments.BIOME_KEYS`; `coast`, true or false; and `river`,
 `None` or one of `RIVER_GRADES` there, as `world.room_layers.lines_for`
-takes them. Every map's wildcard prototype states each of them at its
-default, so a second spawn writes all of them and none is left behind from
-an earlier map.
+takes them; and `refused`, `None` or `{direction: kind}`, what a step
+where the room has no exit is told (Large Surfaces LSD7, LS-T3; the kinds'
+words are `world.room_refusals.WORDS`, the commands
+`commands/direction_commands.py`). Every map's wildcard prototype states
+each of them at its default, so a second spawn writes all of them and
+none is left behind from an earlier map.
 
 Two readers hold this one list, so it stands here and nowhere else:
 
@@ -86,6 +89,7 @@ ROOM_OWN_DATA = (
     "biome",
     "coast",
     "river",
+    "refused",
 )
 
 # By name: (tag, category).

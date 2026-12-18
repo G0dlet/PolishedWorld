@@ -90,6 +90,7 @@ ROOM = {
         _attr("biome", None),
         _attr("coast", False),
         _attr("river", None),
+        _attr("refused", None),
     ],
 }
 

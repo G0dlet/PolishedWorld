@@ -21,6 +21,7 @@ from commands import character_commands
 from commands.admin_commands import CmdAppearance, CmdWeather
 from commands.world_commands import CmdRoomLook, CmdTime
 from commands.grid_commands import GridCmdSet
+from commands.direction_commands import DirectionCmdSet
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdRest
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
@@ -85,6 +86,12 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         # `teleport` and `open` keep the defaults' keys and replace them, so
         # they are added after super(); `map` is new; `goto` is left out.
         self.add(GridCmdSet)
+        # A step with no exit says why (LSD7, QP22; Large Surfaces LS-T3):
+        # one command to a direction, each answering only where the room has
+        # no exit of its name, since an exit's set has priority 101. Keys and
+        # aliases verified free in this set, the Account's and the Session's,
+        # and barter's runtime set.
+        self.add(DirectionCmdSet)
         self.add(character_commands.CmdStatus())
         self.add(character_commands.CmdStats())
         self.add(character_commands.CmdSkills())

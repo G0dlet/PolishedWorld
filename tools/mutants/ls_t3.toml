@@ -1,0 +1,66 @@
+# LS-T3 -- a step with no exit says why (Large Surfaces Decomposition §7;
+# LSD7; Atlas QP22).
+# Run: python3 tools/mutate.py tools/mutants/ls_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. Every
+# step in `tests.test_direction_commands` is taken at The Stile, whose one
+# exit is the grid's `north` (alias `n`); the hand-drawn room the tests use
+# is EvenniaTest's `room1`, whose one exit is `out`.
+#   LSM9  17 -- the four directions as one command's aliases. At the Stile
+#          the exit `north` replaces that command whole, so every other
+#          direction is *Command '...' is not available*: the reason by
+#          key, by alias and for south, the words being the kind's, the
+#          never-not-available test (5; the same words at every step pass,
+#          two equal refusals); all five of TestNoReason (in `room1` the
+#          one command is whole, and `south` answers as `north`) (5); all
+#          four of the body that cannot walk, which is never asked (4); the
+#          set's four commands and the character's `west` (2); and
+#          `test_room_refusals`'s directions against the generator's (1).
+#          The exit's two tests pass: the exit is taken either way.
+#   LSM10  2 -- the reason said although an exit is there: the project's
+#          exits merged below the character's set (priority -1, under its
+#          0). The exit's key and alias at the Stile, which state `sea` for
+#          north (2). No other step has an exit of its name.
+#   LSM11  1 -- a kind with no words raising: `WORDS[kind]` for a stated
+#          kind. Only `lava` has no words (1); a field that is not a
+#          mapping gives no kind and passes.
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): LSM9 17, LSM10 2, LSM11 1; all killed, every count as predicted.
+# Baseline 31 OK in 26 s. Red before green: with the commands written and
+# not in the character's set, `west` at the Stile gave *Command 'west' is
+# not available*, and 17 tests failed.
+
+modules = ["tests.test_direction_commands", "tests.test_room_refusals"]
+
+[[mutant]]
+id = "LSM9"
+file = "commands/direction_commands.py"
+old = '''        for command in (CmdNorth, CmdSouth, CmdEast, CmdWest):
+            self.add(command())
+'''
+new = '''        one = CmdNorth()
+        one.set_aliases(["n", "south", "s", "east", "e", "west", "w"])
+        self.add(one)
+'''
+expect = ["test_never_command_not_available", "test_four_commands_one_to_a_direction"]
+
+[[mutant]]
+id = "LSM10"
+file = "typeclasses/exits.py"
+old = '''class Exit(ObjectParent, DefaultExit):
+'''
+new = '''class Exit(ObjectParent, DefaultExit):
+    priority = -1
+'''
+expect = ["test_the_exit_by_its_key", "test_the_exit_by_its_alias"]
+
+[[mutant]]
+id = "LSM11"
+file = "commands/direction_commands.py"
+old = '''            room_refusals.WORDS.get(kind))
+'''
+new = '''            room_refusals.WORDS[kind] if kind else None)
+'''
+expect = "test_a_kind_with_no_words"
