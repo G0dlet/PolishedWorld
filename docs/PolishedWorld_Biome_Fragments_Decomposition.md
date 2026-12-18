@@ -1,12 +1,13 @@
 # PolishedWorld — Biome Fragments Decomposition (the fragment library built: the words' module, the composition, the hook on `Room`: BF-T)
 
+> **Rev 4 · 2026-12-18** — docs only, on `main`, with README Rev 184: the status line, BF-T3's *Shipped* line, Appendix C (the key trial, verbatim) and one lesson candidate (8). BF-T3 is on `feature/biome-fragments` as `caf294d`, not merged. **Choices at BF-T3's STOPP 0** (Adam, 2026-12-18, each as recommended): the function's signature, the place of a room with no map, and how the score's key is built — each in the *Shipped* line, tried in the sandbox before it was put to him. Nothing was built otherwise than §7 wrote. BF-T4 is next.
 > **Rev 3 · 2026-12-18** — docs only, on `main`, with README Rev 183: the status line, BF-T2's *Shipped* line, Appendix B (the pair reading, verbatim) and two lesson candidates (6, 7). BF-T2 is on `feature/biome-fragments` as `0a05acc`, not merged. **Choices at BF-T2's STOPP 0** (Adam, 2026-12-18): five variants in every layer, Adam's number after the recommendation had moved from four base variants and two a state to four in every layer; the 95 lines as drafted; and their layout in the file — each in the *Shipped* line. Nothing was built otherwise than §6 wrote. BF-T3 is next.
 > **Rev 2 · 2026-12-18** — docs only, on `main`, with README Rev 182: the status line, BF-T1's *Shipped* line and one lesson candidate (5). BF-T1 is on `feature/biome-fragments` as `f378a3a`, not merged. **Choices at BF-T1's STOPP 0** (Adam, 2026-12-18, each as recommended): the module's names, `facts` one level deep with `river`'s grades as its states, the seasons read from `Room.seasons_per_year`, and what one sentence is — each in the *Shipped* line. Two things were built otherwise than §6 wrote, and the *Shipped* line says why: the test that reads the maps reads the database, read only; and BFM1–BFM3 write a key into the module, which ships with none. No other choice is changed. BF-T2 is next.
 > **Rev 1 · 2026-12-18** — first version, docs only, on `main`, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 2, World Grid Design Rev 14, the Atlas note Rev 7, Evennia Reference Rev 55, roadmap Rev 123, BACKLOG Rev 182, `docs/system_designs/HANDOFF.md` Rev 48 and README Rev 181. Decomposes the biome fragment library, which Biome Fragments Design §5 left as the large surfaces' decomposition's first question. Nine choices (BFD1–BFD9; Adam, 2026-12-18, each as recommended at three STOPPs) and eight tasks (BF-T1–BF-T8) in four components. **In short:** the library has a decomposition of its own, before the large surfaces' (BFD1); OQ-BF1 was tried before the cut and found a second default text, the contrib's *An empty room.* (BFD2, §4); so a generated room states an empty `desc`, and a room's own words are a `desc` that is not empty (BFD3); three of the five facts join a room's own data now (BFD5); the words come before the hook (BFD7). No code is written by this document.
 > **Canonical:** `docs/PolishedWorld_Biome_Fragments_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` BF1–BF11 and OQ-BF1, OQ-BF5, OQ-BF7 and OQ-BF8; `docs/PolishedWorld_World_Grid_Design.md` XG4, XG6 and XG10; `docs/PolishedWorld_Evennia_Reference.md` §2.7 and §14.15; `docs/PolishedWorld_Tone_Guide.md` §5.
-**Status:** **IN PROGRESS** (Rev 3). BFD1–BFD9 are locked. BF-T1 and BF-T2 are on `feature/biome-fragments`, at `0a05acc`, not merged; BF-T3 is next.
+**Status:** **IN PROGRESS** (Rev 4). BFD1–BFD9 are locked. BF-T1, BF-T2 and BF-T3 are on `feature/biome-fragments`, at `caf294d`, not merged; BF-T4 is next.
 **Feature branch:** `feature/biome-fragments` — one branch, one merge. Create it with `git switch -c feature/biome-fragments --no-track origin/main`, when BF-T1 writes code. BF-T8's documents go on `main`.
 **Rough scope:** eight tasks, of which six write code or words (BF-T1–BF-T6), one is played in the game (BF-T7) and one is the suite, the merge and the documents (BF-T8). About eight to ten hours: two sessions at 5 h/week. Two new modules under `world/`, one method on `Room`, three fields in `world.maps.ROOM_OWN_DATA`; no stored field changes on a room that exists, no migration, and no spawn on the alpha's box (BFD5).
 **Philosophy:** skynda långsamt — one key's words, read in the game in one room, before any generator writes a fact for 2,372 of them.
@@ -136,6 +137,7 @@ FL4  T7 ─> T8
 - **Mutations (BFM5–BFM8):** the choice by modulo; `hash()` in place of `blake2b`; the variant's text left out of the score; the layer left out of the score.
 - **In-game check:** none.
 - **Commit:** `feat(fragments): the variant a place reads (BF7)`
+- **Shipped (Rev 4):** `caf294d` on `feature/biome-fragments`, tree `5ebeea0`, parent `0a05acc`; a `git am` on a fresh clone gave the same tree, and so did one on the home clone with its uncommitted `settings.py` line stashed around it (Adam, 2026-12-18). **The choices at STOPP 0** (Adam, 2026-12-18, each as recommended, each tried in the sandbox first; Appendix C). (a) **The signature:** `variant_for(place, layer, state, variants)` gives a `str`, or `None` when `variants` is empty or `None`, and never raises for it. `place` is a tuple: a grid room's `xyz` as Evennia gives it, `(x, y, map's name)` — the map's name is the grid's Z, so the tuple holds both — and BF-T6 passes it untouched, with no reordering to get wrong; BF-T4 carries one argument through five layers. `state` is `None` for `base`, which has no states: `"base"` stands in the key as the layer, and as a state it would say the same thing twice and read as a state the form does not have (Adam's question). BF7 names the key's parts, not their order; the order is the place, the layer, the state and the text. *Rejected:* the map's name and the coordinate as arguments of their own — a room with no map would pass `""` and a dbref as a coordinate. *Rejected:* the function taking the room — its test would need the database (BFD8). (b) **A room with no map** is its dbref alone, `("#123",)`: nothing stands for a map's name. It never gives a grid room's key, since it has one part where a grid room has three and a coordinate holds no `#`. A known edge: a room dug by hand and given a `biome` reads otherwise in the home machine's database and on the alpha's box, where its dbref differs; a grid room reads alike in both. *Rejected:* the room's name — a renamed room would change text, and two rooms of one name would read alike. (c) **The key:** each part as `str(part)` in UTF-8 with its length before it, `<length>:<bytes>`, `None` an empty part; `hashlib.blake2b` with `digest_size=8` (`DIGEST_SIZE`), the highest digest compared as bytes. `1` and `"1"` give one key, so a place read as strings moves no room. *Rejected:* parts joined by `|`, as Appendix A of the design note joins them — `("a|b", "c")` and `("a", "b|c")` give one key. *Rejected:* JSON — no collision, but it tells `1` from `"1"`, and Evennia reads a coordinate's tag as an int. *Rejected:* NUL between the parts — it holds only while no part holds a NUL, and nothing tests a map's name or a dbref for one. Digest sizes 16 and 64 moved 109 and 114 rooms where 8 moved 122, each near a fair share of 115. **Tests:** `tests/test_room_layers.py`, 14, no database, on variants made up in the test so that a mended word in `world/room_fragments.py` moves no test: `TestTheKeysBytes` (5: the key written out as bytes, the dbref alone, a border in a part, `1` and `"1"`, `None`), `TestPicksWrittenOut` (1: five places, three layers, fifteen picks written out from the first run, the same with `PYTHONHASHSEED` 1 and 2), `TestAddingAVariant` (2: the design note's Appendix A rooms and variants — every room that changes changes to the fifth, 122 of 576, and the fifth wins a fair share), `TestOneVariantAlways` (3: one of the variants, the same at a second call, a single variant read, and the variants' order moves no room), `TestNoVariants` (2) and `TestLayersDoNotFollowEachOther` (1: two layers with one state and one set choose alike in 107 rooms of 576). A fair share is held as 86–144 of 576, three standard deviations about 115.2; the function is not random, so a count inside it today is inside at every run. **Red before green:** without the module the test module failed to import. With `tests.test_room_fragments` as neighbour, 40 OK in the sandbox, on the fresh clone and on the home machine (Adam, 2026-12-18). **Mutations:** `tools/mutants/bf_t3.toml`, in the code commit: BFM5 (modulo) 3, BFM6 (`hash()`) 1, BFM7 (the text out of the score) 5 and BFM8 (the layer out of the score) 2, killed as predicted; each run reported no tests in parallel and was run again serially, as the harness does. BFM6 is killed by the fifteen picks alone: a salted `hash()` matches all of them by chance once in 5¹⁵. **Measured:** a look's five layers of five variants cost about 50 µs in the sandbox (Appendix C, line 6). **In-game check:** none.
 
 ### Task BF-T4 — The layers in order
 - **Goal:** a function turns a room's facts and states into its lines: base, facts, season, time, weather (BF6), within the length the Tone Guide allows (OQ-BF7's leaning).
@@ -195,7 +197,7 @@ FL4  T7 ─> T8
 
 **Open questions** are in `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` §4. OQ-BF1 is answered there at Rev 2 (§4 above). OQ-BF7 is BF-T7's. OQ-BF8 and OQ-BF5 stay open, with their triggers.
 
-**Lesson candidates,** written into the register at BF-T8 (5 at BF-T1; 6 and 7 at BF-T2):
+**Lesson candidates,** written into the register at BF-T8 (5 at BF-T1; 6 and 7 at BF-T2; 8 at BF-T3):
 1. A default may have two writers: the project's hook wrote one default description and the contrib's parent prototype wrote another over it, and only the trial found the second (§4).
 2. A test that reads a list which is empty today passes and tests nothing; give it a made-up row that it must fail on (BFD9).
 3. Where a thing will be seen is read before it is promised: the library was to be seen on `alpha_north`, whose rooms' own words stand in the base's place (BFD6).
@@ -203,6 +205,7 @@ FL4  T7 ─> T8
 5. A module of data that ships empty is mutated by writing into it, not by taking from it: BFM1 as §6 first wrote it took a line from a key that did not exist yet, so the mutant writes a key that is whole but for one mistake (BF-T1, Rev 2).
 6. Lines chosen apart from each other are read in pairs, not in products: five variants to a layer make 900,375 texts of `forest`, but a clash is between two lines, and the 3,300 pairs that can stand in one text were read by a script for a shared word and then by hand for meaning (BF-T2, Appendix B).
 7. How many variants a layer needs is weighed by what repeats on a walk: the season, the time and the weather are the same in every room a player walks through, so a state line repeats as often as its variants are few, and the recommendation of four base variants and two a state had it the wrong way round (BF-T2).
+8. A key is chosen by the differences that must not count as much as by those that must: JSON keeps `("a|b", "c")` from `("a", "b|c")` but also `1` from `"1"`, and a coordinate read from its tag as a string would have moved a room; the length before each part keeps the first apart and lets the second be one (BF-T3, Appendix C).
 
 **Carried to the large surfaces' decomposition,** which follows in a chat of its own:
 - **The `.map` does not hold the packed cells' points.** Read from `world/atlas/knagoz.map` on 2026-12-18, each of its 57 lines counted but the SVG's, the lines numbered from 0: the grid's 9,975 points are there (line 6, with five lines of 9,975 values), the packed cells have fifteen lines of 8,082 single values (biome among them, line 16), and no line holds a pair for each of the 8,082. How the generator makes the packed points again at a load was **not read**. So the frozen extraction (Atlas QP2) is made from the Full export, which is Adam's to hand over, or by `tools/atlas_probe.py --write-extraction` on his machine (Atlas QQ6's Rev 7 note).
@@ -389,4 +392,131 @@ for (la, a), (lb, b) in sorted(pairs):
 print("pairs that can meet:", len(pairs), " clashes:", len(hits))
 for c, la, a, lb, b in hits:
     print(c, f"\n   {la}: {a}\n   {lb}: {b}")
+```
+
+---
+
+## Appendix C — The key trial (Rev 4)
+
+Run at BF-T3's STOPP 0 in the sandbox, before the key was put to Adam (lessons 812, 814), as `python3 -I key_trial.py <clone>/world/room_fragments.py`, on `feature/biome-fragments` at `0a05acc`; nothing of the game is imported. Its `variant_for` is the trial's, written before the module; the module's own, built after it, gives the same 122 rooms on the same rooms and variants (`TestAddingAVariant`). **The figures.** Section 1 asks of four pairs of keys whether they give the same bytes: `("a|b", "c")` against `("a", "b|c")`; `base` with the state `None` against `""`; a dbref alone against an empty map name and the dbref; and `(1, 0, "x")` against `("1", "0", "x")`. The length prefix keeps the first and the third apart and gives the second and the fourth one key, which is what (c) asks; `|` gives the first one key as well. Sections 2–4: the design note's Appendix A rooms and variants, with each way of building the key and each digest size; `forest`'s five base variants and a made-up sixth; two layers given one state and one set. Section 6 is a time and varies by run: 52 µs at STOPP 0, 53 µs on the run below. Section 7 was the same with `PYTHONHASHSEED` unset, 1 and 99.
+
+```python
+"""BF-T3 STOPP 0: how the score's key is built, tried before it is proposed.
+
+Nothing here imports the game. Run: python3 -I key_trial.py <path to world/room_fragments.py>
+"""
+import collections
+import hashlib
+import importlib.util
+import json
+import sys
+import timeit
+
+spec = importlib.util.spec_from_file_location("room_fragments", sys.argv[1])
+rf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rf)
+FOREST = rf.FRAGMENTS["forest"]
+
+
+# --- three ways to turn the key's parts into bytes -------------------------
+def by_bar(parts):  # Appendix A's way
+    return "|".join("" if p is None else str(p) for p in parts).encode()
+
+
+def by_json(parts):
+    return json.dumps(list(parts), ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def by_length(parts):  # each part as <length>:<utf-8 bytes>
+    out = b""
+    for p in parts:
+        b = ("" if p is None else str(p)).encode("utf-8")
+        out += b"%d:" % len(b) + b
+    return out
+
+
+def variant_for(place, layer, state, variants, encode=by_length, size=8):
+    if not variants:
+        return None
+    head = (*place, layer, state)
+    return max(variants, key=lambda v: hashlib.blake2b(encode((*head, v)), digest_size=size).digest())
+
+
+# 1. Collisions: two different keys that give the same bytes
+pairs = [
+    (("a|b", "c"), ("a", "b|c")),
+    ((("alpha_north", 1, 0), "base", None), (("alpha_north", 1, 0), "base", "")),
+    ((("#12",), "base", None), (("", "#12"), "base", None)),
+    (((1, 0, "x"), "time", "dawn"), (("1", "0", "x"), "time", "dawn")),
+]
+print("1. collisions (same bytes for different parts?)")
+for name, enc in (("bar", by_bar), ("json", by_json), ("length", by_length)):
+    hits = []
+    for a, b in pairs:
+        pa = (*a[0], *a[1:]) if isinstance(a[0], tuple) else a
+        pb = (*b[0], *b[1:]) if isinstance(b[0], tuple) else b
+        hits.append(enc(pa) == enc(pb))
+    print(f"   {name:6} {hits}")
+
+# 2. Appendix A's property on 576 rooms, with the proposed key
+ROOMS = [(x, y, "cell_a") for x in range(24) for y in range(24)]
+FOUR = [f"Variant text number {i}, with oaks." for i in range(4)]
+FIVE = FOUR + ["A newly written variant under the beeches."]
+print("2. 576 rooms, four variants then a fifth (moved / to the new one / spread over four)")
+for name, enc in (("bar", by_bar), ("json", by_json), ("length", by_length)):
+    for size in (8, 16, 64):
+        if name != "length" and size != 8:
+            continue
+        f = lambda r, vs: variant_for(r, "base", None, vs, enc, size)
+        moved = sum(f(r, FOUR) != f(r, FIVE) for r in ROOMS)
+        new = sum(f(r, FIVE) == FIVE[-1] for r in ROOMS)
+        spread = sorted(collections.Counter(f(r, FOUR) for r in ROOMS).values())
+        print(f"   {name:6} size {size:2}: moved {moved}, to new {new}, spread {spread}")
+
+# 3. forest's real base, and a sixth variant
+base = FOREST["base"]
+six = base + ("A made-up sixth variant under the alders.",)
+f = lambda r, vs: variant_for(r, "base", None, vs)
+moved = sum(f(r, base) != f(r, six) for r in ROOMS)
+new = sum(f(r, six) == six[-1] for r in ROOMS)
+spread = sorted(collections.Counter(f(r, base) for r in ROOMS).values())
+print(f"3. forest base: spread over five {spread}; a sixth: moved {moved}, to new {new}")
+
+# 4. Two layers with the same state and the same variants: how often the same pick
+same = sum(variant_for(r, "season", "x", FIVE) == variant_for(r, "weather", "x", FIVE) for r in ROOMS)
+print(f"4. two layers, same state and variants: same pick in {same} of 576 (a fair share is ~115)")
+
+# 5. A room with no map, by dbref; and the grid room beside it
+print("5. picks:", variant_for(("#123",), "base", None, base)[:40], "|",
+      variant_for((1, 0, "alpha_north"), "base", None, base)[:40])
+
+# 6. A look: five layers, five variants each
+t = timeit.timeit(lambda: [variant_for((3, 4, "cell_a"), l, s, base) for l, s in
+                           (("base", None), ("facts", "coast"), ("season", "winter"),
+                            ("time", "dawn"), ("weather", "raining"))], number=2000) / 2000
+print(f"6. five layers of five variants: {t * 1e6:.0f} µs a look")
+
+# 7. Picks written out, for the stability check across processes
+print("7.", [variant_for((x, y, "alpha_north"), "time", "dawn", FOREST["time"]["dawn"])[:12]
+             for x, y in ((0, 0), (1, 0), (2, 3))])
+```
+
+Its output:
+
+```
+1. collisions (same bytes for different parts?)
+   bar    [True, True, False, True]
+   json   [False, False, False, False]
+   length [False, True, False, True]
+2. 576 rooms, four variants then a fifth (moved / to the new one / spread over four)
+   bar    size  8: moved 111, to new 111, spread [128, 138, 153, 157]
+   json   size  8: moved 117, to new 117, spread [139, 140, 144, 153]
+   length size  8: moved 122, to new 122, spread [137, 137, 145, 157]
+   length size 16: moved 109, to new 109, spread [130, 135, 153, 158]
+   length size 64: moved 114, to new 114, spread [138, 143, 144, 151]
+3. forest base: spread over five [114, 114, 115, 116, 117]; a sixth: moved 98, to new 98
+4. two layers, same state and variants: same pick in 107 of 576 (a fair share is ~115)
+5. picks: Holly crowds between the ash trunks, sti | Ivy wraps the ash trunks in hairy cables
+6. five layers of five variants: 53 µs a look
+7. ['A wood pigeo', 'The dark thi', 'A robin sing']
 ```
