@@ -5,7 +5,7 @@ imports anything here, and no census reads this folder. `tools/sim/` has
 a README of its own; `mutate.py` and the specs in `mutants/` are described
 in `mutate.py`'s docstring.
 
-The two tools below read `docs/PolishedWorld_System_Map.md` against
+The first two tools below read `docs/PolishedWorld_System_Map.md` against
 something real: its seam table against the code, its diagram against
 Mermaid's parser (Combat Close-out Decomposition COD6). Both report and
 never gate: nothing in the game or the suite runs them, and a row of the
@@ -47,3 +47,26 @@ The parser's "line N" counts the block without its `%%` comment lines,
 which Mermaid removes before it parses; the stretch of text it quotes is
 what finds the place. To move a version, change it in the script, in a
 commit of its own, and run the map through it.
+
+## `atlas_probe.py` — a map generator's Full export, measured
+
+    python3 -I tools/atlas_probe.py path/to/Full.json             # the report
+    python3 -I tools/atlas_probe.py path/to/Full.json --json      # the same, as JSON
+    python3 -I tools/atlas_probe.py path/to/Full.json --room-m 100
+
+The atlas spike's reader (Atlas Design §16 step 1; World Grid Design
+OQ-XG2). It reads one *Export → JSON → Full* file from Azgaar's Fantasy Map
+Generator and prints its provenance; whether the fields Atlas QP2 reads are
+present, and which QP10 strikes; the units and kilometres to a pixel; the
+land cells' areas; whether the generator's own lookup — the nearest packed
+cell point — lands in the polygon a point lies in (Atlas QQ5), over the
+whole map and close to every cell's edges; and the size and parse time of
+QP2's slim extraction, built in memory. It decides nothing: Atlas QQ2,
+how many rooms a cell holds, is read off Adam's own world, and `--room-m`
+only prints what a room size would give on the map read.
+
+The standard library alone, importing nothing of the game. Run it with
+`python3 -I`: an export is somebody else's file. Status 0 when the report
+is printed, whatever it found; 1 when the file is not a Full export. What
+it takes from the generator, read at v1.162.0, stands in its docstring with
+file and line. Its tests are `tests/test_atlas_probe.py`.
