@@ -23,6 +23,9 @@
 # does): BFM5 3, BFM6 1, BFM7 5, BFM8 2; all killed, as predicted.
 # Baseline 14 OK in 3 s. Red before green: `world.room_layers` did not
 # exist, and the test module failed to import.
+# Run again at BF-T8 (2026-12-18, sandbox, this spec, --parallel 2,
+# serially as above): BFM5 3, BFM6 1, BFM7 5, BFM8 2; all killed, as
+# predicted. Baseline 38 OK in 2 s: the module holds BF-T4's tests too.
 
 modules = ["tests.test_room_layers"]
 

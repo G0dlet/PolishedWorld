@@ -15,6 +15,8 @@
 # does): BFM21 2; killed, as predicted. Baseline 45 OK in 14 s. Red before
 # green: with BF-T6's `lines_for`, the indoor test of the hook, the map's
 # Hut and the five cases of `test_indoors_lays_no_lines` failed.
+# Run again at BF-T8 (2026-12-18, sandbox, this spec, --parallel 2,
+# serially as above): BFM21 2; killed, as predicted. Baseline 45 OK in 14 s.
 
 modules = ["tests.test_room_fragments_hook", "tests.test_grid_room"]
 

@@ -19,6 +19,9 @@
 # 75 s. Red before green: with the three fields in the list and
 # `alpha_north`'s wildcard not stating them, every room of the map failed
 # `test_every_room_states_every_field` (12 fails).
+# Run again at BF-T8 (2026-12-18, sandbox, this spec, --parallel 2,
+# serially as above): BFM14 3, BFM15 2; both killed, as predicted. Baseline
+# 95 OK in 71 s.
 
 modules = ["tests.test_grid_map", "tests.test_grid_fragments", "tests.test_seeding"]
 

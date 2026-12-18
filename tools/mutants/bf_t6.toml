@@ -40,6 +40,9 @@
 # Run again at BF-T7 (2026-12-18, sandbox, this spec as changed there,
 # --parallel 2, serially as above): BFM16 13, BFM17 5, BFM18 2, BFM19 1,
 # BFM20 2; all killed, as predicted. Baseline 45 OK in 14 s.
+# Run again at BF-T8 (2026-12-18, sandbox, this spec, --parallel 2,
+# serially as above): BFM16 13, BFM17 5, BFM18 2, BFM19 1, BFM20 2; all
+# killed, as predicted. Baseline 45 OK in 14 s.
 
 modules = ["tests.test_room_fragments_hook", "tests.test_grid_room"]
 
