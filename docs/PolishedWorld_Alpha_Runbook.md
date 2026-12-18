@@ -1,5 +1,6 @@
 # PolishedWorld — Alpha Runbook
 
+> **Rev 30 · 2026-12-18** — **L6.2's first half is built** (Launch Minimum Rev 6), from the home machine with Adam at the keyboard: §6 gains *The nightly backup on the box* and *The off-box copy: the home machine pulls*, each with its files as written and its receipts. The box runs `/usr/local/sbin/pw-backup` from a `systemd` timer at 03:30 Stockholm time — `.backup`, `integrity_check` on the copy, `secret_settings.py` and the logs beside it — into `/var/backups/pw/YYYY-MM-DD/`, keeping seven nights; the home machine pulls them at 05:00 with a key that `authorized_keys` locks to `rrsync -ro`, keeping fourteen dates. **Changed, and saying so:** a night is a directory, and the database in it is `evennia.db3`, not `evennia-YYYY-MM-DD.db3`; `activity.jsonl` is copied only when it exists, since the log is made at the first economic event; `sqlite3` was installed on the box, so §6's Python line is not needed there. **Choices at STOPP 0** (Adam, 2026-12-18, as recommended): the home machine pulls (*rejected:* an object store); the rehearsal restores the tag and one night's directory into a clone beside the running instance (*rejected:* swapping the real instance's file; a `cp -a` of the game directory). Two things the home machine needed are written down: Archcraft's user manager has `PATH=/usr/share/archcraft/scripts` alone, and its user journal cannot be read. §11's *Not done here* says what of L6.2 is left: the rehearsal, and the receipt of two nights in a row off the box. Nothing else changes.
 > **Rev 29 · 2026-12-17** — **L6.1 is run** (Launch Minimum Rev 5): `alpha-20261217` runs on `polishedworld.online` from a fresh database, under `systemd`, behind Caddy, from the home machine with Adam at the keyboard. A new **§11 *The box*** holds what was built and read off the screen — locks (A)–(E), decided 2026-11-06/09 and in the repo for the first time, as built; the host key; the Caddyfile; the unit; the updates; the receipts. **Changed, and saying so:** the swap is Vultr's own 2.3 GB `/swapfile`, kept, not the 1 GB lock (A) named (Adam, 2026-12-17, as recommended); Vultr's `linuxuser` is deleted, not locked; Caddy comes from Caddy's own apt repository, not Ubuntu's 2.6.2. **§7:** the head line is run; *The webclient behind TLS* is run, with the value that worked (`wss://polishedworld.online/ws`, Caddy's `handle_path /ws*`); *A grid map* gains two notes — the seed's summary is `Initial setup: seeded`, and the superuser's first login is character creation — and on the box its `evennia stop` and `evennia start` are `systemctl`'s; the deploy sequence says the same. **§10** gains one line: no `evennia start`, `stop` or `reboot` on the box. Nothing in §1–§6 or §8–§9 changes; L6.2 and L6.3 are not run.
 > **Rev 28 · 2026-12-17** — §7 names the tag L6.1 deploys: **`alpha-20261217`** on `3f3fb7c` (PR #47, the World Grid Foundation's merge; annotated), in place of `alpha-20261216`, which predates the grid and is not deployed (World Grid Foundation Decomposition XG-T9, Adam). The foundation changes what a player meets — a map of twelve rooms north of the Meadow, through The Stile, with a birch and a stone outcrop in it — and deployed onto a running alpha it would need the server stopped for a first spawn (*A grid map*, Rev 27). The tag line says L6.1's database is made by that paragraph's order for a fresh database, and *A grid map* names the tag. No entry is added for a database made before the tag: *A grid map*'s order for a running database is that entry. It still goes out before the first player makes a character (OQ-BD4).
 > **Rev 27 · 2026-12-17** — §7 gains *A grid map: the server is stopped while it is spawned* and *When the grid is read* (World Grid Foundation Decomposition XG-T8; World Grid Design XG4, OQ-XG9), for the tag that merges the World Grid Foundation and every tag after it that changes a map; the tag L6.1 deploys is unchanged, `alpha-20261216`, which carries no grid. **Choice at XG-T8's STOPP 0** (Adam, 2026-12-17, as recommended): the server is stopped while a map is spawned and started after it, on a fresh database and on a running one. *Rejected:* a spawn beside the running server and a reload after it — in the sandbox the server went on showing a deleted room to the character who stood in it, while the database had moved them home. Both orders were run as written in the sandbox on `feature/world-grid-foundation` at `74cf70d` before this commit. The paragraph also says what the fifth key of `seed_world()`'s summary, `maps`, reads in this section's seed lines.
@@ -441,7 +442,162 @@ ok
 python -c "import sqlite3,os; s=sqlite3.connect('server/evennia.db3'); d=sqlite3.connect(os.path.expanduser('~/evennia-backup.db3')); s.backup(d); d.close(); print('done')"
 ```
 
-**Not yet run — L6.2:** the nightly `systemd` timer (the `.backup` above into `/var/backups/pw/evennia-$(date +%F).db3`, then `activity.jsonl` and `server/logs/*.log` into the same directory), the off-box copy keeping fourteen days, and the **restore rehearsal**: stop, restore yesterday's file into a scratch copy of the game directory, start, log in, stop. L6.2 fills this section with its receipts.
+### The nightly backup on the box *(Rev 30; L6.2, built 2026-12-18 from the home machine)*
+
+- **The tools.** `sqlite3` was not on the image. It is Ubuntu's `sqlite3` `3.46.1-9ubuntu0.5` from `resolute-updates/main`, installed alone (`sqlite3 --version` → `3.46.1 2024-08-13 …`), so the box does not need the Python line above. `rsync` 3.5.2 and `/usr/bin/rrsync` came with the image.
+- **Where.** `/var/backups/pw/YYYY-MM-DD/`, one directory a night. `/var/backups/pw` is `evennia:adam`, mode `2750` (`install -d -o evennia -g adam -m 2750`): the setgid bit makes each night's directory and files group `adam`, which the off-box pull reads as. The database is `evennia.db3` inside the night's directory, not `evennia-YYYY-MM-DD.db3` beside it, so a restore copies it into `server/` unchanged. The box keeps seven nights.
+- **What.** `/usr/local/sbin/pw-backup`, root's, mode `755`, run as `evennia`:
+
+```
+#!/bin/bash
+# PolishedWorld nightly backup (L6.2). Run by pw-backup.service as evennia.
+set -euo pipefail
+
+GAME=/home/evennia/PolishedWorld
+DEST=/var/backups/pw/$(date +%F)
+KEEP_DAYS=7
+
+mkdir -p "$DEST"
+sqlite3 "$GAME/server/evennia.db3" ".backup '$DEST/evennia.db3'"
+result=$(sqlite3 "$DEST/evennia.db3" "PRAGMA integrity_check")
+if [ "$result" != "ok" ]; then
+    echo "integrity_check failed: $result" >&2
+    exit 1
+fi
+# install, not cp: cp would keep secret_settings.py at 0600, unreadable to the pull.
+install -m 0640 "$GAME/server/conf/secret_settings.py" "$GAME"/server/logs/*.log "$DEST/"
+# activity.jsonl appears at the first economic event (world/activity_log.py opens it "a").
+if [ -f "$GAME/server/logs/activity.jsonl" ]; then
+    install -m 0640 "$GAME/server/logs/activity.jsonl" "$DEST/"
+else
+    echo "no activity.jsonl yet"
+fi
+find /var/backups/pw -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} +
+echo "backup ok: $DEST"
+```
+
+  - The check reads the copy, not the live file: what has to open is the file that is kept. Anything but `ok` fails the unit.
+  - `install -m 0640`, not `cp`: `cp` gives a new file its source's mode, and `secret_settings.py` is `0600`, which the pull could not read.
+  - `activity.jsonl` is copied when it exists. `world/activity_log.py` opens it with `"a"` at the first economic event, and on 2026-12-18 the fresh database had had none. The mint and burn ledger (`world/economy_log.py`) lives on a global Script, so it is in the database.
+  - `*.log` takes `server.log`, `portal.log`, `http_requests.log`, `lockwarnings.log` and the two `channel_*.log`; `README.md` is left.
+- **When.** `/etc/systemd/system/pw-backup.service`:
+
+```
+[Unit]
+Description=PolishedWorld nightly backup (L6.2)
+
+[Service]
+Type=oneshot
+User=evennia
+Group=evennia
+UMask=0027
+ExecStart=/usr/local/sbin/pw-backup
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+```
+
+  and `/etc/systemd/system/pw-backup.timer`:
+
+```
+[Unit]
+Description=Run pw-backup nightly at 03:30 Stockholm time
+
+[Timer]
+OnCalendar=*-*-* 03:30 Europe/Stockholm
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+  - The box runs on UTC, so 03:30 in Stockholm is 02:30 UTC in winter: `systemd-analyze calendar` and `list-timers` both gave `Sat 2026-12-19 02:30:00 UTC`.
+  - `ProtectSystem=full` makes `/usr`, `/boot` and `/etc` read-only to the job; `/var/backups` and `/home` are not touched by it.
+- **Receipts.** `systemd-analyze verify` said nothing of either unit (its two `CPUAccounting=` lines are Ubuntu's `xfs_scrub` units). The first run, by hand, `sudo systemctl start pw-backup.service` at 08:26 UTC on 2026-12-18: `no activity.jsonl yet`, `backup ok: /var/backups/pw/2026-12-18`, `Deactivated successfully`; eight files, all `-rw-r----- evennia adam`, `evennia.db3` 1 097 728 bytes and `secret_settings.py` 590, listed by `adam` without `sudo`. `systemctl enable --now pw-backup.timer` gave `NEXT` `Sat 2026-12-19 02:30:00 UTC`, `LAST` `-`.
+
+### The off-box copy: the home machine pulls *(Rev 30)*
+
+Decided at L6.2's STOPP 0 (Adam, 2026-12-18, as recommended): the home machine pulls, and the box holds no key to anywhere, so a box taken over cannot delete the copies. *Rejected:* an object store — a monthly fee, and the box would hold write keys to it, so without versioning or object lock it could delete its own backups.
+
+- **The key.** `~/.ssh/pw_backup_pull` on the home machine (ed25519, `-a 100`, comment `adam@hem pw-backup-pull`, `SHA256:CRDpRlon6NcOxvDRuEjwB3YQnopn0e10vOXpa0t5j/0`) has **no passphrase**: the timer runs with no agent. It is locked on the box instead, as the second line of `/home/adam/.ssh/authorized_keys`:
+
+```
+restrict,command="/usr/bin/rrsync -ro /var/backups/pw" ssh-ed25519 … adam@hem pw-backup-pull
+```
+
+  - It runs `rrsync`, read-only, rooted at `/var/backups/pw`, and nothing else: `restrict` takes the terminal, forwarding and the agent. Whoever has the key reads copies that already lie on the same disk as it.
+  - The line was added from the home machine through `ssh pw-alpha`, after a copy of the file (`authorized_keys.bak-l62`, to go after the rehearsal) and a newline if the file lacked a last one. `wc -l` gave `2`.
+  - `~/.ssh/config` names it `Host pw-backup` (`HostName polishedworld.online`, `User adam`, `IdentityFile ~/.ssh/pw_backup_pull`, `IdentitiesOnly yes`), so `pw-alpha` never offers it and it never offers `pw_alpha`.
+  - Receipts: `ssh pw-backup` → `PTY allocation request failed on channel 0`, `/usr/bin/rrsync error: Not invoked via sshd`, closed; `rsync -r pw-backup:` listed the night's directory and its eight files; `rsync /etc/hostname pw-backup:` → `/usr/bin/rrsync error: sending to read-only server is not allowed`.
+- **The pull.** `~/.local/bin/pw-backup-pull` on the home machine:
+
+```
+#!/bin/bash
+# PolishedWorld off-box copy (L6.2): pull pw-alpha's /var/backups/pw over the
+# rrsync-locked key (Host pw-backup) and keep the newest 14 dates.
+set -euo pipefail
+
+DEST="$HOME/pw-backups"
+KEEP_DAYS=14
+
+mkdir -p "$DEST"
+chmod 700 "$DEST"
+# No --delete: the box keeps 7 days, this side keeps 14.
+rsync -a --chmod=D700,F600 pw-backup: "$DEST/"
+
+cutoff=$(date -d "$((KEEP_DAYS - 1)) days ago" +%F)
+for d in "$DEST"/20??-??-??; do
+    if [ -d "$d" ] && [[ "${d##*/}" < "$cutoff" ]]; then
+        rm -rf -- "$d"
+    fi
+done
+echo "pull ok: $(ls "$DEST" | tr '\n' ' ')"
+```
+
+  - `--chmod=D700,F600`: every night carries `secret_settings.py`, so the copies are Adam's alone.
+  - The fourteen dates are kept by the directory's name, not its time: a night pulled late counts from its own date, and only names shaped like a date are removed.
+- **When.** `~/.config/systemd/user/pw-backup-pull.service`:
+
+```
+[Unit]
+Description=Pull PolishedWorld backups from pw-alpha (L6.2)
+StartLimitIntervalSec=3h
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+# Archcraft gives the user manager PATH=/usr/share/archcraft/scripts alone.
+Environment=PATH=/usr/local/bin:/usr/bin
+ExecStartPre=/usr/bin/date -Is
+ExecStart=%h/.local/bin/pw-backup-pull
+# The user journal is not readable here, so the unit keeps its own log.
+StandardOutput=append:%h/.local/state/pw-backup-pull.log
+Restart=on-failure
+RestartSec=15min
+```
+
+  and `~/.config/systemd/user/pw-backup-pull.timer`:
+
+```
+[Unit]
+Description=Pull PolishedWorld backups daily at 05:00
+
+[Timer]
+OnCalendar=*-*-* 05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+  - 05:00 is an hour and a half after the box's backup. With no linger the timer runs while Adam is logged in, and `Persistent=true` runs a missed pull at the next login. *Rejected:* `loginctl enable-linger`, which a desktop logged into daily does not need.
+  - `Restart=on-failure` tries again every fifteen minutes, six times in three hours at most, for a network not yet up at login.
+  - **Archcraft's `PATH`.** The home machine's user manager has `PATH=/usr/share/archcraft/scripts` alone (`systemctl --user show-environment`). The first run under `systemd` ended `status=127`; `systemd-run --user --wait --pipe ~/.local/bin/pw-backup-pull` showed `line 9: mkdir: command not found`. The unit sets its own `PATH`.
+  - **The journal.** `journalctl --user` there answers `No journal files were found`, so the unit appends to `~/.local/state/pw-backup-pull.log`, each try headed by `date -Is`; standard error follows standard output into it.
+  - Receipts: the first pull by hand gave `pull ok: 2026-12-18`, `~/pw-backups` `drwx------`, eight files `-rw-------` at the box's sizes, and `SQLite format 3` at the database's head; under `systemd`, `Result=success` and the log `2026-12-18T09:50:00+01:00`, `pull ok: 2026-12-18`. `systemctl --user enable --now pw-backup-pull.timer` gave `NEXT` `Sat 2026-12-19 05:00:00 CET`.
+- **The gap.** If the home machine is off more than seven days in a row, the box removes nights that were never pulled.
+
+**Not yet run — L6.2:** two nightly backups in a row off the box (`2026-12-19` and `2026-12-20` in `~/pw-backups`), and the **restore rehearsal**: stop, restore yesterday's file into a scratch copy of the game directory, start, log in, stop. Its shape was decided at STOPP 0 (Adam, 2026-12-18, as recommended): a local clone of `~evennia/PolishedWorld` at the tag in `~evennia/pw-rehearsal`, given the night's `evennia.db3` and `secret_settings.py` and, at the foot of that file, `TELNET_PORTS = [4100]`, `TELNET_INTERFACES = ["127.0.0.1"]`, `WEBSERVER_ENABLED = False`, `WEBSOCKET_CLIENT_ENABLED = False` and `AMP_PORT = 4106` (`settings_default.py:44, 46, 80, 108, 154` at `v6.1.0`); started as a transient unit by `systemd-run`; logged into from home through `ssh -L 4100:127.0.0.1:4100 pw-alpha`; stopped and removed. The real instance is not touched, no port is opened, and it proves what a lost box needs — the tag and one night's directory. *Rejected:* stopping the real instance and swapping its file (downtime, and the day's data at risk), and `cp -a` of the game directory (it carries `portal.pid` and the logs, and proves nothing about the backup). L6.2 fills this with its receipts.
 
 ---
 
@@ -911,6 +1067,6 @@ From here on, the unit starts and stops the game, never the launcher (§10).
 - `systemctl status` and the server log's lines are in *The unit*, above.
 
 **Not done here:**
-- L6.2: the nightly backup, carrying `secret_settings.py` beside the database, and the restore rehearsal.
+- L6.2: the restore rehearsal, and the receipt of two nights in a row off the box. The nightly backup, carrying `secret_settings.py` beside the database, and the off-box copy are built (Rev 30, §6).
 - L6.3: the Treasury, the staff and cohort accounts, the smoke test and the Game Index listing.
 - The work machine's key on the box.
