@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 55 · 2026-12-18** — **a spawned grid room's description has two defaults** (docs only, on `main`, with `docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 1 and README Rev 181). A new §14.15, read at `v6.1.0` and tried on the project's `GridRoom` in the test database, before the fragment library was cut into tasks (Biome Fragments Design OQ-BF1).
 > **Rev 54 · 2026-12-18** — **Extended Room's description chain, and `$timeofday()` is not a function** (docs only, on `main`, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 1 and README Rev 180). A new §2.7, read at `v6.1.0` and its parser tried in a bare interpreter, for the fragment library's design session: the chain shows one description, it reads the database, `$state()` is the only overlay, and a comma in its text is kept. §2.1 and §2.4 named `$timeofday()` as a working funcparser tag; at `v6.1.0` it is not registered, and both carry a dated note.
 > **Rev 53 · 2026-12-18** — **what a grid map costs, and a border crossed anywhere** (docs only, on `main`, with World Grid Design Rev 12 and README Rev 179). A new §14.14, read at `v6.1.0` and tried in a bare game at Stage 6's fourth sub-step (World Grid Design XG5, XG10, Appendix A).
 > **Rev 52 · 2026-12-18** — **what the alpha box read** (docs only, on `main`, with Lessons Rev 40 and README Rev 178). A new §33: how `evennia start` daemonizes and why the box's unit is `Type=forking`, read at `v6.1.0`. A dated note at §19.1: `WEBSOCKET_CLIENT_URL` may carry a path, which the settings comment does not say. Both from L6.1 (Alpha Runbook Rev 29, §7 and §11).
@@ -2224,6 +2225,24 @@ Read at `v6.1.0` and tried in a bare game at Stage 6's fourth sub-step (World Gr
 - **Every map's rooms before any map's exits.** `XYZGrid.spawn` builds the nodes of every map, then the links of every map (`xyzgrid.py:269`, `:274`), so an exit into another map finds its room whichever map comes first.
 - **A map's origin is the least of its rooms and its edge nodes.** An edge node lies outside its cell, and a map's coordinates start at 0; the trial's first run stopped on an edge node at −1.
 - **The pathfinder does not cross a transition** (`xymap_legend.py:462`), so `goto` and `path` stop at a map's edge.
+
+### 14.15 A spawned grid room's description: two defaults (Rev 55)
+
+Read at `v6.1.0` and tried on the project's `GridRoom`, in the test database, on 2026-12-18 (Biome Fragments Decomposition §4, whose Appendix A holds the trial's two files).
+
+- **The typeclass's hook runs before the prototype is applied.** A node with no room creates one (`xymap_legend.py:327`), and the create runs `at_first_save` and so `at_object_creation` (`evennia/objects/objects.py:1939`); only then is the node's prototype laid on the room (`xymap_legend.py:346`, `exact=False`). The project's `Room.at_object_creation` writes *You see nothing special.* when there is no `desc` (`typeclasses/rooms.py:374–375`), so every new grid room holds that text for a moment.
+- **The contrib's parent prototype states a description of its own.** `xyz_room` holds `"desc": "An empty room."` (`xyzgrid/prototypes.py:35`). A room whose prototype states no `desc` therefore ends with *An empty room.*, not with the project's default, and a `desc` removed by hand is written back at the next spawn.
+- **An empty `desc` is kept.** A prototype that states `"desc": ""` leaves the Attribute empty, at a first and at a second spawn; one that states the attribute as `None` leaves `None`.
+- **Extended Room's fallback answers only when there is no `desc` Attribute** (`extended_room.py:417`, `attributes.get("desc", self.fallback_desc)`). An empty `desc` is shown as nothing, not as *You see nothing special.*
+
+| The prototype states | `db.desc` after a spawn | Shown |
+|---|---|---|
+| no `desc` | `'An empty room.'` | `An empty room.` |
+| `"desc": ""` | `''` | nothing |
+| `desc` as an attribute holding `None` | `None` | nothing |
+| `"desc": "Oaks."` | `'Oaks.'` | `Oaks.` |
+
+**For the project:** code that asks whether a grid room has words of its own asks whether its `desc` is empty, and a map that wants a room to have none states the empty string (Biome Fragments Decomposition BFD3). **Not tried:** `evennia xyzgrid spawn` as its own process against a game's database.
 
 ---
 

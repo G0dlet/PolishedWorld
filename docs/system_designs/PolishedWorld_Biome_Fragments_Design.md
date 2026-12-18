@@ -1,5 +1,6 @@
 # PolishedWorld — Biome Fragments Design (the library a room's words come from: ten biome keys, facts in the prototype and words at the look, layers for season, time of day and weather)
 
+> **Rev 2 · 2026-12-18** — dated notes, docs only, on `main`, with `docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 1 (new), World Grid Design Rev 14, the Atlas note Rev 7, Evennia Reference Rev 55, roadmap Rev 123, BACKLOG Rev 182, `docs/system_designs/HANDOFF.md` Rev 48 and README Rev 181. The library is decomposed in a document of its own, before the large surfaces' (BFD1–BFD9, BF-T1–BF-T8). **OQ-BF1 is answered** by a trial on the project's own grid room: `Room.at_object_creation` runs before the prototype is applied, and a prototype that states no `desc` leaves the contrib's *An empty room.* on the room, so a generated room states an empty `desc` and a room's own words are a `desc` that is not empty (BFD3). BF6, BF9, §5 and §6 gain notes. No lock is changed.
 > **Rev 1 · 2026-12-18** — first version, docs only, on `main`, with `docs/PolishedWorld_World_Grid_Design.md` Rev 13, the Atlas note Rev 6, Evennia Reference Rev 54, roadmap Rev 122, BACKLOG Rev 181, Lessons Rev 42 (813–815), `docs/system_designs/HANDOFF.md` Rev 47 and README Rev 180. Written from the design session BACKLOG *Biome fragment library for dynamic room descriptions* asks for, held on 2026-12-18 from the handoff for the large surfaces' decomposition, before that decomposition and at Adam's choice, one STOPP at a time, each taken by Adam as recommended. Eleven locks, BF1–BF11, and eight open questions, OQ-BF1–OQ-BF8. Two things the chat told Adam were found otherwise while this note was written and are written here as found: the choice of a variant uses `hashlib.blake2b` and not `zlib.crc32` (BF7, Appendix A), and a comma in `$state()` text is kept, with only the space after it made regular (§2.3). Read against `8c75135` (tree `3d10d1d`) and Evennia `v6.1.0`. No code is written.
 > **Canonical:** `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
@@ -146,7 +147,7 @@ Every layer may hold several variants for a state (BF7). The module can be diffe
 `Room.get_display_desc` first asks the contrib's chain as today, and then lays the library's lines after it. The hook is on `Room`, not on `GridRoom`, so that every room can use it.
 
 - **A room with no `biome` reads exactly as today.** The alpha's nine rooms and `alpha_north` do not change until someone gives them a key. A test holds it.
-- **A room's own words win, layer by layer.** A room that states a `desc` of its own shows it in place of the biome's base. A room that states a description for the current season shows that, and the biome's season line is left out. The time, the weather and the facts come from the biome (OQ-BF5).
+- **A room's own words win, layer by layer.** A room that states a `desc` of its own shows it in place of the biome's base. A room that states a description for the current season shows that, and the biome's season line is left out. The time, the weather and the facts come from the biome (OQ-BF5). *(2026-12-18, Rev 2: a room's own words are a `desc` that is not empty. A generated room states `"desc": ""`, which reaches the room empty and stays so at a second spawn; a room that states none is given the contrib's *An empty room.*, which would read as its own words (Biome Fragments Decomposition BFD3, §4).)*
 - **The order is fixed:** base, facts, season, time, weather.
 - **Indoors the library gives no weather line and no time line.** `is_indoor` is on every room (`ROOM_OWN_DATA`). An indoor room's own `$state(raining, …)` works as before, since it is the room's text and the contrib parses it (Comfort EP16; Tone Guide §5).
 - **The library's words do not go through the funcparser.** They are plain strings chosen in Python; nothing in them is markup, so there is nothing to parse and no markup of a player's or a builder's making can reach a line. A room's own `$state()` is untouched.
@@ -186,7 +187,7 @@ Python's own `hash()` is not used for anything here: it is salted anew for each 
 | `coast` | true or false | the coast line; Water (Atlas QP14) |
 | `river` | `None`, `brook`, `stream` or `river` | the river line; Fishing (Atlas QP14) |
 
-All five join `ROOM_OWN_DATA` when they are built, so that a spawn writes them and the seed's grid pass clears them like a room's other own data (§2.4). The height is stored raw, since a band can always be worked out from it and the other way cannot. Where the flux divides `brook` from `stream` from `river` is the generator's, in the decomposition (OQ-BF2).
+*(2026-12-18, Rev 2: `biome`, `coast` and `river`, the three the library reads, join with the library (Biome Fragments Decomposition BFD5, BF-T5); `atlas_cell` and `height` join with the generator.)* All five join `ROOM_OWN_DATA` when they are built, so that a spawn writes them and the seed's grid pass clears them like a room's other own data (§2.4). The height is stored raw, since a band can always be worked out from it and the other way cannot. Where the flux divides `brook` from `stream` from `river` is the generator's, in the decomposition (OQ-BF2).
 
 *Rejected:* a height band in place of the raw height — it locks a threshold QQ13 has not set.
 
@@ -202,7 +203,7 @@ What grows, swims and lies where (Atlas QP15) is keyed by `biome`, so that words
 
 ## 4. Open questions
 
-- **OQ-BF1 — The default description at a spawn.** `Room.at_object_creation` writes `"You see nothing special."` when a room has no `desc` (`typeclasses/rooms.py:374–375`), and BF6 reads a room's `desc` as its own words. Whether that hook runs before or after a prototype's `desc` is applied at `evennia xyzgrid spawn`, and so how a generated room is kept free of the default, was **read and not tried**. *Trigger:* a task of its own, with a trial in a bare game, in the decomposition.
+- **OQ-BF1 — The default description at a spawn.** `Room.at_object_creation` writes `"You see nothing special."` when a room has no `desc` (`typeclasses/rooms.py:374–375`), and BF6 reads a room's `desc` as its own words. Whether that hook runs before or after a prototype's `desc` is applied at `evennia xyzgrid spawn`, and so how a generated room is kept free of the default, was **read and not tried**. *Trigger:* a task of its own, with a trial in a bare game, in the decomposition. *(2026-12-18, Rev 2: **answered**, tried before the decomposition's cut on the project's `GridRoom` in the test database (Biome Fragments Decomposition §4, Appendix A). The hook runs first and writes its default; the prototype is applied after it. A prototype that states no `desc` does not leave the project's default: the contrib's parent `xyz_room` states *An empty room.* (`xyzgrid/prototypes.py:35`) and it is written over the project's. A prototype that states `"desc": ""` leaves the room's `desc` empty, at a first and a second spawn. So a generated room states an empty `desc` (BFD3; Adam, as recommended). *Rejected:* the hook taking the two default texts for no words; `Room.at_object_creation` writing no default.)*
 - **OQ-BF2 — Where `brook`, `stream` and `river` divide.** The generator's flux is the measure (Atlas QP14); the thresholds are set against Knagoz's rivers in the decomposition.
 - **OQ-BF3 — A `mountain` key from height (Atlas QQ13).** Not decided (BF4). *Trigger:* the first cell to be opened that is high enough to raise it. BACKLOG *A `mountain` key from height*.
 - **OQ-BF4 — A zone level.** Not built (BF10). *Trigger:* the second place with a key already in use that is to read differently from the first. BACKLOG *A zone level between a room and its biome*.
@@ -217,13 +218,13 @@ What grows, swims and lies where (Atlas QP15) is keyed by `biome`, so that words
 
 ## 5. What comes next
 
-The large surfaces' decomposition (roadmap Stage 6; World Grid Design §6). The library is small enough to be a component of it or a short decomposition beside it — the module and its form test (BF5, BF3), the hook and its tests (BF6, BF7, OQ-BF1), and `forest`'s words (BF8, OQ-BF7) — and which of the two is that session's first question. The generator writes BF9's five facts; the importer carries BF2's table.
+The large surfaces' decomposition (roadmap Stage 6; World Grid Design §6). The library is small enough to be a component of it or a short decomposition beside it — the module and its form test (BF5, BF3), the hook and its tests (BF6, BF7, OQ-BF1), and `forest`'s words (BF8, OQ-BF7) — and which of the two is that session's first question. The generator writes BF9's five facts; the importer carries BF2's table. *(2026-12-18, Rev 2: a decomposition of its own, taken first — `docs/PolishedWorld_Biome_Fragments_Decomposition.md`, eight tasks in four components on `feature/biome-fragments`, not started. The large surfaces' decomposition follows it.)*
 
 ---
 
 ## 6. Not read, not tried
 
-- The order of `at_object_creation` and a prototype's `desc` at a spawn (OQ-BF1).
+- The order of `at_object_creation` and a prototype's `desc` at a spawn (OQ-BF1). *(2026-12-18, Rev 2: tried — OQ-BF1.)*
 - The library's hook on a running server: nothing was built. §2.3's table and Appendix A are trials of the parser and of a choice, not of the game.
 - How long a composed description reads in the webclient's room pane.
 - The generator's flux figures for Knagoz's rivers (OQ-BF2).

@@ -1,0 +1,323 @@
+# PolishedWorld — Biome Fragments Decomposition (the fragment library built: the words' module, the composition, the hook on `Room`: BF-T)
+
+> **Rev 1 · 2026-12-18** — first version, docs only, on `main`, with `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 2, World Grid Design Rev 14, the Atlas note Rev 7, Evennia Reference Rev 55, roadmap Rev 123, BACKLOG Rev 182, `docs/system_designs/HANDOFF.md` Rev 48 and README Rev 181. Decomposes the biome fragment library, which Biome Fragments Design §5 left as the large surfaces' decomposition's first question. Nine choices (BFD1–BFD9; Adam, 2026-12-18, each as recommended at three STOPPs) and eight tasks (BF-T1–BF-T8) in four components. **In short:** the library has a decomposition of its own, before the large surfaces' (BFD1); OQ-BF1 was tried before the cut and found a second default text, the contrib's *An empty room.* (BFD2, §4); so a generated room states an empty `desc`, and a room's own words are a `desc` that is not empty (BFD3); three of the five facts join a room's own data now (BFD5); the words come before the hook (BFD7). No code is written by this document.
+> **Canonical:** `docs/PolishedWorld_Biome_Fragments_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
+
+**Design source:** `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` BF1–BF11 and OQ-BF1, OQ-BF5, OQ-BF7 and OQ-BF8; `docs/PolishedWorld_World_Grid_Design.md` XG4, XG6 and XG10; `docs/PolishedWorld_Evennia_Reference.md` §2.7 and §14.15; `docs/PolishedWorld_Tone_Guide.md` §5.
+**Status:** **NOT STARTED** (Rev 1). BFD1–BFD9 are locked. No task is begun and no branch is made.
+**Feature branch:** `feature/biome-fragments` — one branch, one merge. Create it with `git switch -c feature/biome-fragments --no-track origin/main`, when BF-T1 writes code. BF-T8's documents go on `main`.
+**Rough scope:** eight tasks, of which six write code or words (BF-T1–BF-T6), one is played in the game (BF-T7) and one is the suite, the merge and the documents (BF-T8). About eight to ten hours: two sessions at 5 h/week. Two new modules under `world/`, one method on `Room`, three fields in `world.maps.ROOM_OWN_DATA`; no stored field changes on a room that exists, no migration, and no spawn on the alpha's box (BFD5).
+**Philosophy:** skynda långsamt — one key's words, read in the game in one room, before any generator writes a fact for 2,372 of them.
+**Labels:** BF (the design's locks), BFD (this document's choices, §2), BF-T (tasks), BFM (mutations). The components are FL1–FL4. Open questions stay in the design note's series, OQ-BF. A `grep -rn` for `BFD`, `BF-T`, `BFM` before a digit and `FL` before a digit over `docs/`, `AGENTS.md`, `typeclasses/`, `server/`, `world/`, `commands/`, `tests/` and `tools/` gave no hit at `e87fd0a`, before they were used (lesson 468).
+
+---
+
+## 1. What the library is
+
+The smallest thing that makes a room's text follow its place and its hour: a module of words for one biome key, `forest`; a pure function that picks a variant by the place and lays the layers in order; and one hook on `Room` that asks the contrib's chain first and lays the library's lines after it. A room with no `biome` reads exactly as it does today.
+
+What it is not: the generator that writes a room's facts (the large surfaces' decomposition), BF2's table from the generator's biomes to the keys (the importer's), words for the other nine keys (BF3), the resource tables (BF11), a zone level (BF10), a room's own line for one layer (OQ-BF5), echoes or regional weather.
+
+---
+
+## 2. The source, and nine choices this document makes
+
+Adam, 2026-12-18, at the home machine, from the handoff for the large surfaces' decomposition. BFD1–BFD2 at STOPP 0, BFD3 at STOPP 1, BFD4–BFD9 at STOPP 2, each as recommended.
+
+- **BFD1 — The library has a decomposition of its own, taken before the large surfaces'.** Its tasks need neither the generator nor the atlas's export; the generator's need both. A generated cell with no library is 576 rooms that cannot be read, and BF3's test would keep it from opening. *Rejected:* the library as a component of one decomposition — fifteen to twenty tasks in one document, the library's waiting on questions that are not theirs. *Rejected:* the large surfaces first.
+- **BFD2 — OQ-BF1 is tried before the cut.** The design note placed the trial as a task in the decomposition. It was run first (§4), since the hook's tasks are cut by what it shows — as the foundation tried its second spawn before its cut (World Grid Foundation XGD1). *Rejected:* the trial as a task — the hook cut on what was read and not tried.
+- **BFD3 — A generated room states `"desc": ""`, and a room's own words are a `desc` that is not empty.** §4: an empty string in a prototype reaches the room empty and stays so at a second spawn, while a prototype that states no `desc` leaves the contrib's *An empty room.* on the room. The hook knows no default text. A test holds that every room of a map in `world.seed_data.GRID_MAPS` that states a `biome` states a `desc`, empty or its own. **A known edge:** a room dug by hand in the game and given a `biome` keeps *You see nothing special.* as its own words until its `desc` is emptied or written. *Rejected:* the hook taking the two default texts for no words — two strings from two owners, one of them the contrib's, and an upgrade that rewords either gives the wrong text with no test to see it. *Rejected:* `Room.at_object_creation` no longer writing a default — the contrib's parent prototype writes its own whatever the hook does, and `tests/test_grid_room.py:166` holds today's.
+- **BFD4 — Four components, eight tasks.** The words' module can be tested with no room, the composition with no database, and the hook last. *Rejected:* the composition inside the hook's task — its rules would be tested through a database for no gain.
+- **BFD5 — Three facts join a room's own data now: `biome`, `coast` and `river`.** They are the three the library reads (BF9). `atlas_cell` and `height` join when the generator writes them. No spawn is needed on the alpha's box: a room without the fields reads `None`, as a room does where they stand as `None`. *Rejected:* all five now — two fields no code reads or writes and no test can press on.
+- **BFD6 — The library is first seen in a room dug for the trial,** in the home machine's development database: a plain room given a `biome` and an empty `desc` from `@py` (BF-T7), deleted afterwards. *Rejected:* a key on `alpha_north` — its rooms have a `desc` of their own, so the base would never be seen (BF6), and a left upland is not `forest`. *Rejected:* a second hand-drawn map of forest — content, not the library.
+- **BFD7 — `forest`'s words come before the hook.** The hook's tests and the game's protocol read the words a player will read. How many variants the key starts with is BF-T2's STOPP 0 (OQ-BF8). *Rejected:* the words last — the hook tried on made-up text, and the length (OQ-BF7) not judged until everything else is built.
+- **BFD8 — The composition is pure functions in a module of its own, `world/room_layers.py`.** `world/room_fragments.py` owns words and nothing else (BF5). The functions take a room's facts and states and import nothing of the game, so they are tested without a database and share nothing between players. *Rejected:* the functions in `world/room_fragments.py` — two reasons to change one file (BF11's own argument).
+- **BFD9 — A key that has any words has all of its words.** BF3's test reads the keys stated on maps in `GRID_MAPS`, and no room there states a `biome` yet, so as written it would pass while testing nothing. The form test also holds every key that has a word in the module to the whole form, so a half-written `forest` fails now. *Rejected:* waiting for the first generated map to give the test something to read.
+
+---
+
+## 3. Verified source anchors (read 2026-12-18, `main` at `e87fd0a`, tree `e551d3d`; Evennia `v6.1.0` as installed by pip)
+
+**Evennia:**
+- `evennia/objects/objects.py:1939`: `at_first_save` calls `at_object_creation`, inside the create.
+- `evennia/contrib/grid/xyzgrid/xymap_legend.py:327`: a node with no room creates one, `Typeclass.create(self.prototype.get("key", "An empty room"), xyz=xyz)`; `:346`: the prototype is applied afterwards, `batch_update_objects_with_prototype(..., exact=False)`.
+- `evennia/contrib/grid/xyzgrid/prototypes.py:35`: the parent `xyz_room` states `"desc": "An empty room."`.
+- `evennia/contrib/grid/extended_room/extended_room.py:417`: `return self.attributes.get("desc", self.fallback_desc)` — the fallback answers only when the room has no `desc` Attribute at all; an empty one is shown empty.
+
+**The project:**
+- `typeclasses/rooms.py:59` `class Room(ObjectParent, ExtendedRoom, DefaultRoom)`; `:142` `seasons_per_year`; `:158` `times_of_day`; `:187` the comment that names `$timeofday(`; `:203` `room_states`; `:374–375` the default description in `at_object_creation`. `Room` does not define `get_display_desc`.
+- `world/gametime_utils.py:46` `TIMES_OF_DAY`; `world/weather.py:23` `WEATHER_STATES`.
+- `world/maps/__init__.py:61–72` `ROOM_OWN_DATA`, ten fields; its docstring says `desc` is in neither list because every prototype states it.
+- `tests/test_grid_map.py:140`: every room of `alpha_north` states a `desc` that is true, so an empty one fails there today; `:141` every room states each field of `ROOM_OWN_DATA`.
+- `tests/test_grid_room.py:166`: a `GridRoom` made by `create` has *You see nothing special.*
+- `tests/test_grid_creatures.py:56–76`: `launcher`, `add` and `spawn`, the helpers that add a map from its module and spawn it as a new `evennia xyzgrid` process finds the grid.
+- `world/room_text.py:199`: the project's look reaches `return_appearance`, and so the hook.
+
+---
+
+## 4. What was run
+
+In the cloud sandbox, 2026-12-18, on the project's own classes: `main` at `e87fd0a`, Evennia 6.1.0, Python 3.13.18, in the test database (`evennia test --settings settings.py`). A map of five rooms, added from its module and spawned through `tests/test_grid_creatures.py`'s path, each room a `GridRoom`. Appendix A holds the two files.
+
+**The order.** `Room.at_object_creation` ran first and wrote *You see nothing special.*; the prototype was applied to the room after it. Biome Fragments Design OQ-BF1 read it so.
+
+**What a room holds and shows, after a first spawn:**
+
+| The prototype states | `db.desc` | Shown at a look |
+|---|---|---|
+| no `desc` | `'An empty room.'` | `An empty room.` |
+| a `biome` and no `desc` | `'An empty room.'` | `An empty room.` |
+| `"desc": ""` | `''` | nothing |
+| `desc` as an attribute holding `None` | `None` | nothing |
+| `"desc": "Oaks."` | `'Oaks.'` | `Oaks.` |
+
+A second spawn changed none of the five. With the first room's `desc` removed by hand, a third spawn wrote *An empty room.* back.
+
+**OQ-BF1 is answered:** a generated room is not kept free of a default by leaving `desc` out — the contrib's parent prototype writes one over the project's — and it is kept free by stating an empty one (BFD3).
+
+**Not run:** `evennia xyzgrid spawn` as a process of its own against a game's database; anything on a running server.
+
+---
+
+## 5. Dependency graph
+
+```
+FL1  T1 ─> T2
+FL2  T1 ─> T3 ─> T4
+FL3  T2, T4 ─> T5 ─> T6 ─> T7
+FL4  T7 ─> T8
+```
+
+**The order the tasks are taken in is their number.**
+
+**The mutants are given out here in blocks** (lesson 498): BF-T1 BFM1–BFM4, BF-T3 BFM5–BFM8, BF-T4 BFM9–BFM13, BF-T5 BFM14–BFM15, BF-T6 BFM16–BFM20. BF-T2 writes words and is pressed by BF-T1's form test; BF-T7 and BF-T8 have none. The runs are made in the cloud sandbox (Adam, 2026-11-24).
+
+**Nothing is merged before BF-T8.** A task's *Shipped* line is written in the task's own turn.
+
+**The names and the lines below are proposals.** Each is taken at its task's STOPP 0.
+
+---
+
+## 6. Component FL1 — The words
+
+### Task BF-T1 — The words' module and its form
+- **Goal:** `world/room_fragments.py` exists with the ten keys and the form a key's words take, and a test holds the form (BF5, BF3, BFD9).
+- **Dependencies:** none.
+- **Approach:** new `world/room_fragments.py`, plain data and no import of the game: the ten keys of BF2 as a tuple, and one mapping from a key to its `base`, `season`, `time`, `weather` and `facts`, each state holding one or more variants. It ships with no key written. STOPP 0 takes the names, how `river`'s three grades stand under `facts`, and where the seasons are read from (`Room.seasons_per_year` is on the typeclass; the form test may import it, the module may not).
+- **Testing:** new `tests/test_room_fragments.py`, no database. On the module and on small made-up tables in the test: a key outside the ten fails; a key with any word has a base variant and a line for each season, each time of day (`world.gametime_utils.TIMES_OF_DAY`), each weather state but `clear` (`world.weather.WEATHER_STATES`), `coast`, and each of `river`'s grades; every variant is a non-empty string of one sentence; no variant holds `$`, `|` or `{`, since a line is sent as written and those are markup to the game; a time-of-day line names none of *sun*, *moon*, *star* and *sky* (BF8); every key a room states on a map in `world.seed_data.GRID_MAPS` has words. Each class's note says which mistake it presses on.
+- **Red before green:** the module does not exist.
+- **Mutations (BFM1–BFM4):** a weather state's line taken from a written key; a time line that names the moon; a variant of two sentences; the test reading only the keys on `GRID_MAPS` (BFD9's hole — killed by the made-up table).
+- **In-game check:** none; nothing reads the module yet.
+- **Commit:** `feat(fragments): the words' module and its form test (BF5, BF3)`
+
+### Task BF-T2 — `forest`'s words
+- **Goal:** `forest` is written: its base variants and a line for every state the form asks (BF3, BF8).
+- **Dependencies:** BF-T1.
+- **Approach:** words only, in `world/room_fragments.py`. STOPP 0 takes how many variants the key starts with, for the base and for a state's line (OQ-BF8 stays open until players have walked a cell), and puts the drafts to Adam against the Tone Guide §5: what a cold, tired person would notice, the senses before sight, one sentence a line, a base of one or two sentences (OQ-BF7's leaning). The peninsula's forest is temperate deciduous and temperate rain forest on low ground by the sea (Atlas QQ4).
+- **Testing:** BF-T1's form test, which now reads a written key; one test that `forest` is written at all, so that the words cannot be lost without a failure.
+- **Red before green:** `forest` has no words.
+- **In-game check:** none yet; the words are read in the game at BF-T7.
+- **Commit:** `feat(fragments): forest's words (BF3, BF8)`
+
+---
+
+## 7. Component FL2 — The composition
+
+### Task BF-T3 — The variant a place reads
+- **Goal:** a function picks one variant for a place, a layer and a state, the same at every look and after every restart, and a new variant moves only its share of rooms (BF7).
+- **Dependencies:** BF-T1.
+- **Approach:** new `world/room_layers.py`, standard library alone. The score of a variant is `hashlib.blake2b` over the map's name, the coordinate, the layer, the state and the variant's text; the highest wins. A room with no coordinate gives its dbref in the coordinate's place. STOPP 0 takes the function's signature and what stands for the map's name on a room with no map.
+- **Testing:** in `tests/test_room_layers.py`, no database: picks written out for a handful of places, so that a change of hash or of the key's parts is seen; Biome Fragments Design Appendix A's property on 576 rooms — with a fifth variant every room that changes text changes to the new one; one variant is always chosen; no variant gives nothing and does not raise; two layers of one room do not follow each other.
+- **Red before green:** the function does not exist.
+- **Mutations (BFM5–BFM8):** the choice by modulo; `hash()` in place of `blake2b`; the variant's text left out of the score; the layer left out of the score.
+- **In-game check:** none.
+- **Commit:** `feat(fragments): the variant a place reads (BF7)`
+
+### Task BF-T4 — The layers in order
+- **Goal:** a function turns a room's facts and states into its lines: base, facts, season, time, weather (BF6), within the length the Tone Guide allows (OQ-BF7's leaning).
+- **Dependencies:** BF-T3.
+- **Approach:** in `world/room_layers.py`. It is given the key, `coast` and `river`, the season, the time of day and the weather, whether the room is indoors, whether the room has words of its own and whether it has a description of its own for the season; it returns the lines. A room's own words stand in the base's place; its own season stands in the season line's place; indoors there is no time line and no weather line; a key with no words gives no lines and never raises at a look. The cap is a named constant, five sentences, and the season line gives way first. STOPP 0 takes which fact line is kept when a room has both a coast and a river, and how the lines are joined to the base.
+- **Testing:** in `tests/test_room_layers.py`: the order; each of the four rules above; `clear` gives no weather line; the cap, with a base of one sentence and of two; a key that is not written.
+- **Red before green:** the function does not exist.
+- **Mutations (BFM9–BFM13):** two layers changed about; the base laid beside a room's own words; a weather line indoors; the season line laid beside a room's own season; the cap taken away.
+- **In-game check:** none.
+- **Commit:** `feat(fragments): the layers laid in order (BF6)`
+
+---
+
+## 8. Component FL3 — The hook
+
+### Task BF-T5 — The facts in a room's own data
+- **Goal:** `biome`, `coast` and `river` are a grid room's own data (BF9, BFD5), and a map can state a room with a key and no words of its own (BFD3).
+- **Dependencies:** BF-T2, BF-T4.
+- **Approach:** `world/maps/__init__.py`: the three fields join `ROOM_OWN_DATA`, and the docstring's paragraph on `desc` says what an empty one is for. `world/maps/alpha_north.py`: the wildcard states the three at `None`, `False` and `None`. New `tests/grid_fragment_map.py`, a module map as `tests/grid_creature_map.py` is: a room with a key and `"desc": ""`, one on a coast, one on a river, one with a key and words of its own, one indoors, and one that states no `desc`. `tests/test_grid_map.py:140` is changed to its new rule: a room states a `desc` that is true, or states a `biome` and a `desc` that may be empty.
+- **Testing:** the rule above on every map in `GRID_MAPS` and on the new map; in `tests/test_grid_fragments.py`, with `tests/test_grid_creatures.py`'s helpers, §4's table held on the new map — the empty `desc` empty after a first and a second spawn, and the room that states none holding *An empty room.*, which is Evennia 6.1.0's behaviour, kept so that an upgrade that changes it is seen; the three facts reach their rooms; the seed's grid pass clears a fact a prototype stops stating.
+- **Red before green:** `alpha_north`'s wildcard does not state `biome` (`tests/test_grid_map.py:141`).
+- **Mutations (BFM14–BFM15):** a keyed room's `"desc": ""` left out; a fact left out of `ROOM_OWN_DATA`.
+- **In-game check:** none; no spawn is asked of any database (BFD5).
+- **Commit:** `feat(grid): biome, coast and river are a room's own data (BF9, BFD3)`
+
+### Task BF-T6 — The hook on `Room`
+- **Goal:** a room with a `biome` shows the library's lines after the contrib's text, and a room without one reads exactly as before (BF6).
+- **Dependencies:** BF-T5.
+- **Approach:** `typeclasses/rooms.py`: `Room.get_display_desc` asks `super()` first and, for a room with a `biome`, lays BF-T4's lines after it. The season, the time of day and the weather are read from `room_states`, so a state pinned on the room wins as it does today (`:231–257`). The library's lines are not passed through the funcparser. Nothing is written to the room. The comment at `:187` that names `$timeofday(` is mended (Evennia Reference §2.7). STOPP 0 reads `ExtendedRoom.get_stateful_desc` (`:356–417`) again and takes how the hook tells which rung of the chain answered — the room's `desc`, its season, or a description for another state — since BF6's rules turn on it.
+- **Testing:** new `tests/test_room_fragments_hook.py`, with a database. A room with no `biome` gives, character for character, what `ExtendedRoom.get_display_desc` gives — with a plain `desc`, with a winter description in winter, and with `$state()` in its text. A keyed room with an empty `desc` shows the base and its lines; with words of its own, those and the lines; with its own season, no season line; indoors, no time and no weather line; with `foggy` pinned, the fog's line whatever the global weather. A plain `Room` with a key gets the lines, not only a `GridRoom`. A line holding `$state(` in a made-up table is shown as written. Two lookers and two looks read the same text, and a look leaves the room's Attributes as they were. On `tests/grid_fragment_map.py`, spawned, the rooms read as their prototypes say.
+- **Red before green:** a keyed room with an empty `desc` shows nothing.
+- **Mutations (BFM16–BFM20):** the hook on `GridRoom` alone; lines laid in a room with no `biome`; the global weather read past a pinned state; the library's lines sent through the funcparser; the base laid for a room whose `desc` is the default text and not empty (BFD3's rule broken toward the rejected one).
+- **In-game check:** BF-T7's.
+- **Multiplayer:** the hook reads and never writes, and holds nothing between looks; ten players looking at once cost ten times one look. What one look costs beside today's is timed in the task and written in its *Shipped* line.
+- **Commit:** `feat(rooms): the fragment library's lines at a look (BF6)`
+
+### Task BF-T7 — Read in the game
+- **Goal:** Adam has read `forest` in the game, in telnet and in the webclient, and OQ-BF7 — how long a composed description may be — is decided.
+- **Dependencies:** BF-T6.
+- **Approach:** on the home machine, on the branch, after `evennia reload`: a room is dug, given `forest` and an empty `desc` from `@py`, and looked at as a player would see it; then with a coast, with a river, with `foggy` and `raining` pinned, with words of its own, and indoors. The protocol is written at the task's STOPP 0, which also reads what the development database offers for seeing another season and another time of day. The room is deleted afterwards. If the cap or the leaning changes, the change is a commit of its own with its test.
+- **Testing:** none of its own.
+- **Commit:** none, or `fix(fragments): …` for what the reading changes.
+
+---
+
+## 9. Component FL4 — The close
+
+### Task BF-T8 — The suite, the merge and the documents
+- **Goal:** the branch is merged and the registers say what was built.
+- **Dependencies:** BF-T7.
+- **Approach:** the whole suite in parallel on the branch; the mutants of BF-T1–BF-T6 killed again; the merge by merge commit. STOPP 0 takes the tag and whether the alpha's box is given it — a deploy of this is a `reload`, with no spawn (BF1, BFD5). Then docs on `main`: the lesson candidates (§10) into the Lessons register; Biome Fragments Design (OQ-BF7's answer; what was built otherwise than BF6 says, if anything); the System Map (the two modules and the hook); Testing Reference; BACKLOG *Biome fragment library* and what the library triggers (*Room echoes*, *Regional weather*, *Light & darkness*, each read, none taken); roadmap; HANDOFF, README and this document **DONE**. `docs/board.md` is Adam's.
+- **Commit:** the merge, then `docs: close out the fragment library (BF-T8)`
+
+---
+
+## 10. Carried to the close, and to the large surfaces
+
+**Open questions** are in `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` §4. OQ-BF1 is answered there at Rev 2 (§4 above). OQ-BF7 is BF-T7's. OQ-BF8 and OQ-BF5 stay open, with their triggers.
+
+**Lesson candidates,** written into the register at BF-T8:
+1. A default may have two writers: the project's hook wrote one default description and the contrib's parent prototype wrote another over it, and only the trial found the second (§4).
+2. A test that reads a list which is empty today passes and tests nothing; give it a made-up row that it must fail on (BFD9).
+3. Where a thing will be seen is read before it is promised: the library was to be seen on `alpha_north`, whose rooms' own words stand in the base's place (BFD6).
+4. A save file is read line by line before it is called a source for a field (below).
+
+**Carried to the large surfaces' decomposition,** which follows in a chat of its own:
+- **The `.map` does not hold the packed cells' points.** Read from `world/atlas/knagoz.map` on 2026-12-18, each of its 57 lines counted but the SVG's, the lines numbered from 0: the grid's 9,975 points are there (line 6, with five lines of 9,975 values), the packed cells have fifteen lines of 8,082 single values (biome among them, line 16), and no line holds a pair for each of the 8,082. How the generator makes the packed points again at a load was **not read**. So the frozen extraction (Atlas QP2) is made from the Full export, which is Adam's to hand over, or by `tools/atlas_probe.py --write-extraction` on his machine (Atlas QQ6's Rev 7 note).
+- The handoff's other questions, not taken here: what the generator reads and how it is run; the rasterisation, the world frame's origin and what stops a step at an open cell's edge (Atlas QP22); `coast` and `river` for a room (BF9, OQ-BF2); the edge node's class and tests; `tests/test_grid_map.py`'s ceiling as a count (XG5); the first cell and Atlas QP24; resources in a generated cell (BF11); the deploy and the time a spawn of about 576 rooms takes, not measured.
+- **For the generator:** it states `"desc": ""` for a room with no words of its own (BFD3), and it adds `atlas_cell` and `height` to `ROOM_OWN_DATA` (BFD5).
+
+---
+
+## Appendix A — The trial of a spawned room's description (Rev 1)
+
+Run on 2026-12-18 in Claude's sandbox, so that the table in §4 can be had again (lesson 812). In a clone of `main` at `e87fd0a` with `pip install evennia==6.1.0 scipy==1.17.0`, the two files below were saved under `tests/`, run with `evennia test --settings settings.py tests.test_trial_desc`, and removed. Neither is in the repository.
+
+`tests/trial_desc_map.py`:
+
+```python
+"""OQ-BF1 trial map (not committed): five rooms, five ways of stating desc."""
+ZCOORD = "trial_desc"
+MAP = "\n + 0 1 2 3 4\n\n 0 #-#-#-#-#\n\n + 0 1 2 3 4\n"
+
+PROTOTYPES = {
+    ("*", "*"): {"prototype_parent": "xyz_room", "key": "Wildcard, no desc"},
+    (1, 0): {"prototype_parent": "xyz_room", "key": "desc empty string", "desc": ""},
+    (2, 0): {"prototype_parent": "xyz_room", "key": "desc None attr",
+             "attrs": [("desc", None, None, "")]},
+    (3, 0): {"prototype_parent": "xyz_room", "key": "desc text", "desc": "Oaks."},
+    (4, 0): {"prototype_parent": "xyz_room", "key": "biome only",
+             "attrs": [("biome", "forest", None, "")]},
+}
+XYMAP_DATA = {"zcoord": ZCOORD, "map": MAP, "prototypes": PROTOTYPES}
+```
+
+`tests/test_trial_desc.py`:
+
+```python
+import tempfile
+from unittest import mock
+
+from evennia.contrib.grid.xyzgrid import xymap
+from evennia.contrib.grid.xyzgrid.xyzgrid import XYZGrid, get_xyzgrid
+from evennia.prototypes import spawner
+from evennia.utils.test_resources import EvenniaTest
+
+from tests import trial_desc_map as M
+from typeclasses import rooms
+from typeclasses.gridrooms import GridRoom
+
+
+def launcher():
+    for grid in XYZGrid.objects.all():
+        grid.ndb.grid = None
+        grid.ndb.loaded = False
+    return get_xyzgrid()
+
+
+class T(EvenniaTest):
+    def setUp(self):
+        super().setUp()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        patcher = mock.patch.object(xymap, "_CACHE_DIR", cache.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        for grid in XYZGrid.objects.all():
+            grid.delete()
+        super().tearDown()
+
+    def show(self, label):
+        print("\n==", label)
+        for x in range(5):
+            r = GridRoom.objects.get_xyz(xyz=(x, 0, M.ZCOORD))
+            print(f"  ({x},0) {r.key!r:24} has_desc={r.attributes.has('desc')!s:5} "
+                  f"db.desc={r.db.desc!r:28} shown={r.get_display_desc(self.char1)!r}")
+
+    def test_trial(self):
+        order = []
+        orig = rooms.Room.at_object_creation
+
+        def spy(room):
+            order.append(("at_object_creation:before", room.attributes.get("desc")))
+            orig(room)
+            order.append(("at_object_creation:after", room.attributes.get("desc")))
+
+        real = spawner.batch_update_objects_with_prototype
+
+        def spy2(prototype, *a, **k):
+            objs = k.get("objects") or []
+            if objs and isinstance(objs[0], GridRoom) and len(order) < 12:
+                order.append(("batch_update:before", objs[0].key, objs[0].attributes.get("desc")))
+            return real(prototype, *a, **k)
+
+        with mock.patch.object(rooms.Room, "at_object_creation", spy), \
+             mock.patch.object(spawner, "batch_update_objects_with_prototype", spy2):
+            g = launcher()
+            g.add_maps(*g.maps_from_module("tests.trial_desc_map"))
+            g.reload()
+            launcher().spawn()
+        print("\norder (first rooms):")
+        for o in order[:9]:
+            print("  ", o)
+        self.show("after first spawn")
+        launcher().spawn()
+        self.show("after second spawn, unchanged")
+        r = GridRoom.objects.get_xyz(xyz=(0, 0, M.ZCOORD))
+        r.attributes.remove("desc")
+        launcher().spawn()
+        self.show("wildcard room's desc removed by hand, then a third spawn")
+```
+
+Its output, trimmed to the first room's order and the first spawn (the other rooms' order read the same, and the second and third spawn printed the same five lines):
+
+```
+order (first rooms):
+   ('at_object_creation:before', None)
+   ('at_object_creation:after', 'You see nothing special.')
+   ('batch_update:before', 'Wildcard, no desc', 'You see nothing special.')
+
+== after first spawn
+  (0,0) 'Wildcard, no desc'      has_desc=True  db.desc='An empty room.'             shown='An empty room.'
+  (1,0) 'desc empty string'      has_desc=True  db.desc=''                           shown=''
+  (2,0) 'desc None attr'         has_desc=True  db.desc=None                         shown=''
+  (3,0) 'desc text'              has_desc=True  db.desc='Oaks.'                      shown='Oaks.'
+  (4,0) 'biome only'             has_desc=True  db.desc='An empty room.'             shown='An empty room.'
+```

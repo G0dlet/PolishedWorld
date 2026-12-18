@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 48 · 2026-12-18** — the catalogue loop, four prefixes and two series notes changed, docs only, in the commit that decomposes the fragment library (`docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 1, BFD1–BFD9), with World Grid Design Rev 14, Evennia Reference Rev 55, roadmap Rev 123, BACKLOG Rev 182 and README Rev 181: the loop is 82/0, the eighty-second document being that decomposition. The prefixes BFD, BF-T, BFM and FL are taken. The Biome Fragments note is at Rev 2 (OQ-BF1 answered) and the Atlas note at Rev 7 (the `.map` does not hold the packed cells' points). No series note is added.
 > **Rev 47 · 2026-12-18** — a twenty-third note, and one series note changed, docs only, with World Grid Design Rev 13, Evennia Reference Rev 54, roadmap Rev 122, BACKLOG Rev 181, Lessons Rev 42 and README Rev 180: `docs/system_designs/PolishedWorld_Biome_Fragments_Design.md` Rev 1 — the design session BACKLOG *Biome fragment library* asks for, held from the large surfaces' decomposition's handoff, outside the method, one STOPP per reply (BF1–BF11, OQ-BF1–OQ-BF8). The Atlas note is at Rev 6: the biome keys are fixed and QQ13 is not decided. The stem BF is taken. The queue's *biomes & regional resources\** gains a note. The loop is 81/0, the eighty-first document being the new note.
 > **Rev 46 · 2026-12-18** — one series note changed, docs only, with World Grid Design Rev 12, Evennia Reference Rev 53, roadmap Rev 121, BACKLOG Rev 180, Lessons Rev 41 and README Rev 179: the Atlas note Rev 5 — World Grid Design OQ-XG1 answered (the large surfaces are grid maps of the atlas's cells, XG10), QQ2b's leaning (500 m) and trigger with a survey of other MUDs' room sizes, QQ12 answered, and notes at QP5, QP7 and QQ2. The loop is 80/0, unchanged. No series note is added.
 > **Rev 45 · 2026-12-18** — one series note changed, docs only, with World Grid Design Rev 11, roadmap Rev 120, BACKLOG Rev 179 and README Rev 177: the Atlas note Rev 4 — Adam's world, Knagoz, chosen and its source frozen in `world/atlas/`; QQ2 split (the scale set, the room size to OQ-XG1), QQ4 answered (a peninsula of five cells behind a bog), QQ6, and notes at §2.2, QP3, §16 and QQ9. The loop is 80/0, unchanged. No series note is added.
@@ -151,7 +152,7 @@ nothing locked. One docs patch for `main` per session.
   surfaces' decomposition's handoff, one STOPP per reply; its labels are locks
   and open questions (BF1–BF11, OQ-BF1–OQ-BF8), as World Grid Design's are.
   Confirm with a fresh clone that Adam pushed it; the tree is the receipt.
-- Catalogue loop 81/0 (59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
+- Catalogue loop 82/0 (81/0 at Rev 47, 59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
   do n=$((n+1)); b=${f#docs/}; grep -q "$b" docs/README.md || { m=$((m+1)); echo
   MISSING $f; }; done; echo "checked $n, missing $m"'
 - Prefixes taken: FP/FQ, BP/BQ/BG, TP/TQ/TG, CP/CQ/CG, KP/KQ/KG, GP/GQ/GG, WP/WQ/WG,
@@ -173,7 +174,7 @@ nothing locked. One docs patch for `main` per session.
   departure rows: V (reads as Water) and P (0 hits on 2026-11-14; the Trivial
   Work decomposition's P-3 and P-7 are hyphenated) — K went to Names, Y to
   Projectiles, Z to Newcomer; regrep a new one. Checked free before Names:
-  QP/QQ/QG (0 hits; Q went to Atlas); IP is taken by the runbook's IP-ban — regrep before use. XGD, XG-T, XGM and GF went to the World Grid Foundation Decomposition (Rev 39). XG went to the World Grid Design (Rev 38; 0 hits before it). BF went to the Biome Fragments Design (Rev 47; 0 hits before it): its labels are BF1–BF11 and OQ-BF1–OQ-BF8, with no BFP/BFQ/BFG. For a new prefix, grep `\b<XX>[0-9-]` across docs/ world/ commands/
+  QP/QQ/QG (0 hits; Q went to Atlas); IP is taken by the runbook's IP-ban — regrep before use. XGD, XG-T, XGM and GF went to the World Grid Foundation Decomposition (Rev 39). XG went to the World Grid Design (Rev 38; 0 hits before it). BF went to the Biome Fragments Design (Rev 47; 0 hits before it): its labels are BF1–BF11 and OQ-BF1–OQ-BF8, with no BFP/BFQ/BFG. BFD, BF-T, BFM and FL went to the Biome Fragments Decomposition (Rev 48; 0 hits before it). For a new prefix, grep `\b<XX>[0-9-]` across docs/ world/ commands/
   typeclasses/ server/.
 
 ## This session: Adam picks from the queue
