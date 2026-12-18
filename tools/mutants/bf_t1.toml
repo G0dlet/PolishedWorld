@@ -1,0 +1,79 @@
+# BF-T1 -- the words' module and its form test (Biome Fragments
+# Decomposition §6; BF3, BF5, BF8, BFD9).
+# Run: python3 tools/mutate.py tools/mutants/bf_t1.toml --parallel 2
+#
+# The module ships with no key written, so BFM1-BFM3 write a key into it
+# that is whole but for one mistake, as BF-T2's words could be.
+# (Since BF-T8 they make that one mistake in `forest` as BF-T2 wrote it: BF-T2
+# filled `FRAGMENTS = {}`, so their `old` matched nothing and the harness
+# skipped all three from BF-T2's commit to BF-T8. Each mutant is the same
+# mistake; only where it is made has moved.)
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   BFM1  2 -- `forest` written with no line for `foggy`. The module's form
+#          test, and the maps' test, which holds the table's keys as well
+#          as the maps' (keys_to_hold). The made-up tables do not read the
+#          module.
+#   BFM2  2 -- `forest` whole, its night line naming the moon: the same two.
+#   BFM3  2 -- `forest` whole, a base variant of two sentences: the same two.
+#   BFM4 12 -- the check holds only the keys the maps state (BFD9's hole).
+#          The module is empty and no map states a key, so the module's and
+#          the maps' tests pass; every made-up table that must fail with no
+#          map key now gives no error: the key outside the ten, the
+#          half-written key, a missing line, base or layer, `rainy`,
+#          `clear`, an unknown layer, the variants' type, two sentences in a
+#          table, markup and the sky. The made-up tables that must pass, and
+#          the key a map states without words, still do.
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): BFM1 2, BFM2 2, BFM3 2, BFM4 12; all killed, as predicted.
+# Baseline 25 OK in 6 s. Red before green: `world.room_fragments` did not
+# exist, and the test module failed to import.
+# Run at BF-T8 (2026-12-18, sandbox, BFM1-BFM3 as rewritten there,
+# --parallel 2, serially as above): BFM1 2, BFM2 2, BFM3 2, BFM4 12; all
+# killed, as predicted. Baseline 26 OK in 5 s: one more than at BF-T1, since
+# BF-T2 added `test_forest_is_written`.
+
+modules = ["tests.test_room_fragments"]
+
+[[mutant]]
+id = "BFM1"
+file = "world/room_fragments.py"
+old = '''            "foggy": (
+                "Fog creeps in, and everything beyond a few paces is lost in it.",
+                "Fog drips from the branches and dulls each noise to a murmur.",
+                "Fog beads on every cobweb and strings them with drops.",
+                "Fog pools in the dips and lifts from them by degrees.",
+                "The fog clings clammy to every surface.",
+            ),
+'''
+new = ''''''
+expect = "test_every_written_key_has_its_whole_form"
+
+[[mutant]]
+id = "BFM2"
+file = "world/room_fragments.py"
+old = '''                "It is pitch black, with no shape left to make out.",
+'''
+new = '''                "The moon is down, and no shape is left to make out.",
+'''
+expect = "test_every_written_key_has_its_whole_form"
+
+[[mutant]]
+id = "BFM3"
+file = "world/room_fragments.py"
+old = '''            "Holly crowds between the ash trunks, stiff and prickly.",
+'''
+new = '''            "Holly crowds between the ash trunks. It is stiff and prickly.",
+'''
+expect = "test_every_written_key_has_its_whole_form"
+
+[[mutant]]
+id = "BFM4"
+file = "tests/test_room_fragments.py"
+old = '''    return set(table) | set(map_keys)
+'''
+new = '''    return set(map_keys)
+'''
+expect = "test_a_half_written_key_fails_though_no_map_states_it"

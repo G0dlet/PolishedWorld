@@ -39,8 +39,10 @@ class GridRoom(XYZRoom, Room):
       contrib's `XYZManager`, which is what `get_xyz` and `filter_xyz` need.
     - From `GridRoom` itself: `get_extra_display_name_info`, which says
       nothing, because the contrib's name already holds the dbref (below).
-    - From Extended Room, through `Room`: `get_display_desc`, so seasonal
-      and time-of-day descriptions work in grid rooms as in the nine rooms.
+    - From `Room`: `get_display_desc`, which asks Extended Room's chain
+      first, so seasonal and time-of-day descriptions work in grid rooms as
+      in the nine rooms, and lays the fragment library's lines after it for
+      a room with a `biome` (Biome Fragments BF6, BF-T6).
     - From `Room`: `at_object_creation` (the default desc, the echo rate),
       `at_object_receive` and `at_object_leave` (the room panel pushes,
       the creatures' turn and pursuit, the corpse sweep), and

@@ -1,0 +1,115 @@
+# BF-T6 -- the fragment library's lines at a look (Biome Fragments
+# Decomposition §8; BF6, BFD3).
+# Run: python3 tools/mutate.py tools/mutants/bf_t6.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   BFM16 13 -- the hook on grid rooms alone (a room with no `xyz` is
+#          passed over). Every keyed plain `Room` that expects a line fails:
+#          nine of TestAKeyedRoom's eleven (a key with no words reads the
+#          chain's text either way, and since BF-T7 so does a room indoors,
+#          which gets no lines; 14 before) and the four rung tests of
+#          TestTheChainsAnswer; the line after one space fails too, since
+#          the text is returned before its trailing whitespace is dropped.
+#          The map's rooms are grid rooms and pass; so do the mirror's tests,
+#          TestEveryLook's (the same empty text at every look) and
+#          `test_grid_room`'s owner test (the method is still on `Room`).
+#   BFM17  5 -- a room with no `biome` read as `forest`. All five of
+#          TestARoomWithNoBiomeReadsAsBefore. A key with no words is a key,
+#          so it passes; every other room states its key.
+#   BFM18  2 -- the global weather read past a pinned state. The pinned fog
+#          (rain, snow and nothing in its place) and the pinned clear (the
+#          rain's line). Every other test pins no weather, so the two
+#          readings agree; a weather's own description is a state and takes
+#          its line either way.
+#   BFM19  1 -- the lines sent through the funcparser. Only the made-up
+#          table holds markup; `forest`'s words hold none (BF-T1's
+#          TestNoMarkup), and a second parse of a text already parsed
+#          changes nothing in these tests.
+#   BFM20  2 -- the base laid for a room whose `desc` is a default text and
+#          not empty (BFD3's rule broken toward the rejected one). The hand
+#          dug room with *You see nothing special.* and the map's Bare with
+#          *An empty room.*
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): BFM16 14, BFM17 5, BFM18 2, BFM19 1, BFM20 2; all killed, as
+# predicted. Baseline 45 OK in 18 s. A first run, before
+# `test_own_words_are_counted_as_they_are_shown` was written, killed BFM16
+# with 13 against a prediction of 13. Red before green: a keyed room with
+# an empty `desc` showed '' (TestAKeyedRoom, TestTheMapReadsAsItsPrototypesSay).
+# Run again at BF-T7 (2026-12-18, sandbox, this spec as changed there,
+# --parallel 2, serially as above): BFM16 13, BFM17 5, BFM18 2, BFM19 1,
+# BFM20 2; all killed, as predicted. Baseline 45 OK in 14 s.
+# Run again at BF-T8 (2026-12-18, sandbox, this spec, --parallel 2,
+# serially as above): BFM16 13, BFM17 5, BFM18 2, BFM19 1, BFM20 2; all
+# killed, as predicted. Baseline 45 OK in 14 s.
+
+modules = ["tests.test_room_fragments_hook", "tests.test_grid_room"]
+
+[[mutant]]
+id = "BFM16"
+file = "typeclasses/rooms.py"
+old = '''        if not biome:
+            return text
+'''
+new = '''        if not biome or not hasattr(self, "xyz"):
+            return text
+'''
+expect = ["test_an_empty_desc_shows_the_base_and_its_lines",
+          "test_own_words_stand_in_the_bases_place",
+          "test_own_words_are_counted_as_they_are_shown",
+          "test_its_own_season_leaves_the_season_line_out",
+          "test_a_pinned_fog_reads_whatever_the_global_weather",
+          "test_a_pinned_clear_lays_no_weather_line",
+          "test_the_default_text_is_the_rooms_own_words",
+          "test_a_line_holding_markup_is_shown_as_written",
+          "test_the_line_follows_the_text_after_one_space",
+          "test_a_weathers_description_takes_the_weather_line",
+          "test_a_times_description_takes_the_time_line",
+          "test_a_states_own_description_stands_in_the_bases_place",
+          "test_the_same_text_for_desc_and_season_is_the_seasons"]
+
+[[mutant]]
+id = "BFM17"
+file = "typeclasses/rooms.py"
+old = '''        biome = self.attributes.get("biome")
+        if not biome:
+'''
+new = '''        biome = self.attributes.get("biome") or "forest"
+        if not biome:
+'''
+expect = ["test_a_plain_desc",
+          "test_a_winter_description_in_winter",
+          "test_state_markup_in_its_text",
+          "test_a_biome_of_none",
+          "test_the_default_it_is_created_with"]
+
+[[mutant]]
+id = "BFM18"
+file = "typeclasses/rooms.py"
+old = '''        weather = _first_of(states, weather_logic.WEATHER_STATES)
+'''
+new = '''        weather = weather_logic.get_current_weather()
+'''
+expect = ["test_a_pinned_fog_reads_whatever_the_global_weather",
+          "test_a_pinned_clear_lays_no_weather_line"]
+
+[[mutant]]
+id = "BFM19"
+file = "typeclasses/rooms.py"
+old = '''        return " ".join(part for part in (text, *lines) if part)
+'''
+new = '''        return self._get_funcparser(looker).parse(
+            " ".join(part for part in (text, *lines) if part), **kwargs)
+'''
+expect = "test_a_line_holding_markup_is_shown_as_written"
+
+[[mutant]]
+id = "BFM20"
+file = "typeclasses/rooms.py"
+old = '''            own_words=shown,
+'''
+new = '''            own_words="" if shown in (self.fallback_desc, "An empty room.") else shown,
+'''
+expect = ["test_the_default_text_is_the_rooms_own_words",
+          "test_each_room_reads_as_its_prototype_says"]

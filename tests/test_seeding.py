@@ -75,14 +75,15 @@ WHAT IS WORTH TESTING HERE
    spawned and seeded, then spawned again from its changed dict -- a real
    second spawn. The spawn alone leaves the `creature_spawn` flag (§4 of the
    decomposition, the red test); after the seed the room that lost its flag,
-   its range and its winter desc has lost all three, while an attribute and
-   two tags outside the lists stay, and the rooms that kept their flag keep
-   it. The pass logs one line naming what it removed and counts the room
+   its range, its winter desc and the three facts of its place (`biome`,
+   `coast`, `river`; Biome Fragments BF-T5) has lost them all, while an
+   attribute and two tags outside the lists stay, and the rooms that kept
+   their flag keep it. The pass logs one line naming what it removed and counts the room
    "cleared"; a second seed removes nothing. A node whose room left the map
    is warned about, counted "stranded" and kept. Mutants (XGM19-XGM23): the
    pass skipped; every listed tag removed, stated or not; every attribute
    outside the list removed too; the prototype read from (y, x); the list
-   emptied.
+   emptied. BFM15 (Biome Fragments BF-T5): a fact left out of the list.
 
 HOW TO RUN
 ----------
@@ -1033,7 +1034,8 @@ class TestTheGridPassLaysTheNodes(ActivityLogMixin, _GridSeedBase):
 #
 #     (0, 1) Burrow  -- states the flag in both versions
 #     (0, 0) Den     -- keeps its flag and its range
-#     (1, 0) Lair    -- loses its flag, its range and its winter desc
+#     (1, 0) Lair    -- loses its flag, its range, its winter desc and
+#                       its three facts (Biome Fragments BF-T5)
 #     (2, 0) Hollow  -- taken off the map; a node stands in it
 #
 # Burrow stands where Lair's coordinate, read as (y, x), lands.
@@ -1042,6 +1044,11 @@ CLEAR_NODE = {
     "seed_id": f"alpha.node.{CLEAR_ZCOORD}.2.0.stone_outcrop",
     "room": (2, 0, CLEAR_ZCOORD), "prototype": "stone_outcrop",
 }
+
+
+# The facts of the Lair's place in the first version (BF9). A bool and a
+# string reach a room from a dict map; only a dict or a list does not.
+LAIR_FACTS = {"biome": "forest", "coast": True, "river": "brook"}
 
 
 def _attr(key, value):
@@ -1057,6 +1064,7 @@ def clear_map(second):
     }
     if not second:
         lair["attrs"].append(_attr("desc_winter", "Snow drifts into the lair."))
+        lair["attrs"].extend(_attr(key, value) for key, value in LAIR_FACTS.items())
         lair["tags"] = flagged + [("lairs", "creature_range", None)]
     prototypes = {
         ("*", "*"): {"prototype_parent": "xyz_room", "key": "Open Ground"},
@@ -1132,6 +1140,9 @@ class TestTheGridPassRemovesWhatAPrototypeNoLongerStates(_GridSeedBase):
             with self.subTest(room=(x, y)):
                 self.assertTrue(self.room(x, y).tags.has(SPAWN_TAG[0], category=SPAWN_TAG[1]))
         self.assertEqual(self.room(1, 0).db.desc_winter, "Snow drifts into the lair.")
+        for key, value in LAIR_FACTS.items():
+            with self.subTest(fact=key):
+                self.assertEqual(self.room(1, 0).attributes.get(key), value)
 
     def test_the_spawn_alone_leaves_the_flag(self):
         # World Grid Foundation Decomposition §4, as a test: red before green.
@@ -1153,6 +1164,13 @@ class TestTheGridPassRemovesWhatAPrototypeNoLongerStates(_GridSeedBase):
         self.respawn_and_seed()
 
         self.assertFalse(self.room(1, 0).attributes.has("desc_winter"))
+
+    def test_a_room_that_lost_its_facts_has_lost_them(self):
+        self.respawn_and_seed()
+
+        for key in LAIR_FACTS:
+            with self.subTest(fact=key):
+                self.assertFalse(self.room(1, 0).attributes.has(key))
 
     def test_an_attribute_and_tags_outside_the_lists_stay(self):
         self.respawn_and_seed()
@@ -1180,7 +1198,8 @@ class TestTheGridPassRemovesWhatAPrototypeNoLongerStates(_GridSeedBase):
         lines = [call.args[0] for call in info.call_args_list]
         self.assertEqual(len(lines), 1)
         self.assertIn(f"(1, 0, '{CLEAR_ZCOORD}')", lines[0])
-        for removed in ("desc_winter", "creature_spawn (room_flag)", "lairs (creature_range)"):
+        for removed in ("desc_winter", *LAIR_FACTS,
+                        "creature_spawn (room_flag)", "lairs (creature_range)"):
             with self.subTest(removed=removed):
                 self.assertIn(removed, lines[0])
 

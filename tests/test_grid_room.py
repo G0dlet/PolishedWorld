@@ -12,8 +12,9 @@ WHAT EACH CLASS PRESSURES
 - TestGridRoomOrder -- which parent each of the room's methods resolves to.
   `GridRoom(Room, XYZRoom)` is a valid MRO too, so nothing fails at import if
   the bases are turned round; `get_display_name` is the method that shows it
-  (XGM1). Extended Room's `get_display_desc` and `Room`'s hooks are read as
-  well, so that a later edit that puts a third base in front is caught.
+  (XGM1). `Room`'s `get_display_desc`, which asks Extended Room's next
+  (BF-T6), and `Room`'s other hooks are read as well, so that a later edit
+  that puts a third base in front is caught.
 - TestGridExitOrder -- the exit keeps `Exit.at_failed_traverse` and
   `ObjectParent.at_object_delete` (XGD9). No name is defined both by
   `XYZExit` and by `Exit` or `ObjectParent` today, so turning the exit's
@@ -83,8 +84,14 @@ class TestGridRoomOrder(SimpleTestCase):
     def test_contrib_manager(self):
         self.assertIsInstance(GridRoom.objects, XYZManager)
 
-    def test_extended_room_describes_the_room(self):
-        self.assertIs(owner(GridRoom, "get_display_desc"), ExtendedRoom)
+    def test_the_projects_room_describes_the_room(self):
+        # Room's hook asks Extended Room's chain first and lays the fragment
+        # library's lines after it (Biome Fragments BF6, BF-T6); on Room, so
+        # that every room can use it, not on GridRoom alone (BFM16).
+        self.assertIs(owner(GridRoom, "get_display_desc"), Room)
+        after_room = GridRoom.__mro__[GridRoom.__mro__.index(Room) + 1:]
+        asked = next(k for k in after_room if "get_display_desc" in vars(k))
+        self.assertIs(asked, ExtendedRoom)
 
     def test_room_hooks_are_the_projects(self):
         for name in (

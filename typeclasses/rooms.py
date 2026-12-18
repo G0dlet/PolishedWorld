@@ -43,6 +43,7 @@ Description Priority (from most to least specific):
 """
 
 from evennia.objects.objects import DefaultRoom
+from evennia.utils import logger
 from evennia.utils.utils import iter_to_str
 from evennia.contrib.grid.extended_room import ExtendedRoom
 
@@ -51,6 +52,8 @@ from .objects import ObjectParent
 from world import client_state
 from world import creature_turn
 from world import distance
+from world import room_fragments
+from world import room_layers
 from world import room_text
 from world import gametime_utils
 from world import weather as weather_logic
@@ -184,7 +187,8 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         'afternoon', 'evening', 'dusk'.
 
         Used by ExtendedRoom for selecting time-based descriptions
-        (e.g. desc_morning, $timeofday(night, ...) tags).
+        (e.g. desc_morning, $state(night, ...) tags; Extended Room has no
+        $timeofday() at Evennia 6.1.0, Evennia Reference §2.7).
         """
         return gametime_utils.get_time_of_day()
 
@@ -255,6 +259,143 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
                 states.append(current_weather)
 
         return states
+
+    # ============================================================
+    # The fragment library's lines at a look (Biome Fragments BF6; BF-T6)
+    # ============================================================
+
+    def get_display_desc(self, looker, **kwargs):
+        """
+        Extended Room's text, and for a room with a `biome` the fragment
+        library's lines after it (Biome Fragments Design BF6).
+
+        The chain is asked first, as every room was before, so a room with
+        no `biome` reads exactly as it did: the same text, character for
+        character. A keyed room gets `world.room_layers.lines_for`'s lines
+        after the chain's text, joined with one space in one paragraph
+        (BF-T4, b); the text's own trailing whitespace is dropped first, so
+        a line never follows a line break.
+
+        What the room's own words are (BF-T6 STOPP 0, b): the text the chain
+        shows, whatever rung answered, as it is shown -- after the legacy
+        markup and the funcparser, so a `$state()` in it counts as it reads.
+        A `desc` that is empty gives no own words and the base is laid
+        (BFD3); a default text is own words, since the hook knows no default.
+        A description for the season is also the room's own season, so no
+        season line is laid; a description for a time of day or a weather
+        takes that layer's line away; any other state's stands in the base's
+        place alone.
+
+        The library's lines are plain strings and are never passed to the
+        funcparser (BF6): no markup of anyone's making reaches a line.
+
+        Multiplayer: the hook reads and never writes, and holds nothing
+        between looks. It adds no database query to today's one, since the
+        Attributes it reads come from the room's cache.
+
+        Args:
+            looker (Object): who is looking.
+            **kwargs: passed on to Extended Room's hook.
+
+        Returns:
+            str: the room's description.
+        """
+        text = super().get_display_desc(looker, **kwargs)
+        biome = self.attributes.get("biome")
+        if not biome:
+            return text
+        text = (text or "").rstrip()
+        try:
+            lines = self.fragment_lines(biome, text)
+        except Exception:
+            # A look must never fail for the library: the room's own text
+            # stands, and the trace says why the lines are missing.
+            logger.log_trace(f"Room {self.dbref}: fragment lines for {biome!r} failed.")
+            return text
+        return " ".join(part for part in (text, *lines) if part)
+
+    def fragment_lines(self, biome, shown):
+        """
+        The fragment library's lines for this room now (BF6, BF-T4).
+
+        Args:
+            biome (str): the room's key.
+            shown (str): the text the chain shows, as shown.
+
+        Returns:
+            tuple of str: the lines, in order; () for a key with no words.
+        """
+        states = self.room_states
+        rung, state, _ = self.desc_source(states)
+        season = _first_of(states, self.seasons_per_year)
+        time_of_day = _first_of(states, self.times_of_day)
+        weather = _first_of(states, weather_logic.WEATHER_STATES)
+        if rung == "state" and state in self.times_of_day:
+            time_of_day = None
+        if rung == "state" and state in weather_logic.WEATHER_STATES:
+            weather = None
+        xyz = getattr(self, "xyz", None)
+        place = xyz if xyz and None not in xyz else (self.dbref,)
+        return room_layers.lines_for(
+            place, room_fragments.FRAGMENTS.get(biome),
+            coast=bool(self.attributes.get("coast")),
+            river=self.attributes.get("river") or None,
+            season=season, time=time_of_day, weather=weather,
+            indoors=bool(self.attributes.get("is_indoor")),
+            own_words=shown,
+            own_season=shown if rung == "season" else "",
+        )
+
+    def desc_source(self, states):
+        """
+        Which rung of Extended Room's chain answers now (BF-T6 STOPP 0, a).
+
+        A mirror of `ExtendedRoom.get_stateful_desc`'s order at Evennia 6.1.0
+        (`extended_room.py:356-417`, Evennia Reference §2.7), read on the
+        room's cached Attributes instead of the chain's query:
+
+        1. the first state, alphabetically, that is not a season and has a
+           `desc_<state>` -- the legacy `"{roomstate}_desc"` is checked as
+           the chain checks it, a literal key with no `f`, so it never
+           answers in practice;
+        2. the first season among the states, alphabetically, that has a
+           `desc_<season>`;
+        3. the current season's `desc_<season>`, or its legacy
+           `<season>_desc`, which does answer;
+        4. `desc`, or the fallback text when there is none.
+
+        An empty description does not answer, as in the chain. The text is
+        not taken from here: the chain is asked for it, and
+        tests/test_room_fragments_hook.py holds this mirror to the chain's
+        text on every rung, so an upgrade that changes the chain is seen.
+
+        Args:
+            states (list): `self.room_states`, read once by the caller.
+
+        Returns:
+            tuple: (rung, state, key) -- rung "state", "season" or "desc";
+            the state or season that answered, or None; and the Attribute's
+            key the text comes from.
+        """
+        seasons = self.seasons_per_year.keys()
+        get = self.attributes.get
+        for roomstate in sorted(states):
+            if roomstate in seasons:
+                continue
+            for key in (f"desc_{roomstate}", "{roomstate}_desc"):
+                if get(key):
+                    return ("state", roomstate, key)
+        if not seasons:
+            return ("desc", None, "desc")
+        for roomstate in sorted(states):
+            key = f"desc_{roomstate}"
+            if roomstate in seasons and get(key):
+                return ("season", roomstate, key)
+        season = self.get_season()
+        for key in (f"desc_{season}", f"{season}_desc"):
+            if get(key):
+                return ("season", season, key)
+        return ("desc", None, "desc")
 
     # ============================================================
     # Room Helper Methods
@@ -475,3 +616,12 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
                 if obj.crumble():
                     swept += 1
         return swept
+
+
+def _first_of(states, kind):
+    """The first of `states`, alphabetically, that is of `kind`, or None.
+
+    The chain's own order (`get_stateful_desc` reads states sorted), so a
+    room with two of a kind pinned by hand reads the one its text follows.
+    """
+    return next((state for state in sorted(states) if state in kind), None)
