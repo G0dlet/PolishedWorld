@@ -68,7 +68,11 @@ WHAT EACH CLASS PRESSURES
   plain `dict` of a creature prototype's key and a count above nought
   (`typeclasses/scripts.py` `CreatureSpawnScript.at_repeat`). Mutants XGM24
   (`alpha_north` states creatures without the flag) and XGM25 (the Warren's
-  count written as a string).
+  count written as a string). Since LS-T7 the generated `knagoz_4115` spawns
+  too (LSD15), so the reading holds on a generated map; mutant LSM20 (the
+  generator writing `spawn_creatures` without the flag) is killed here only
+  once the map is written again, and before that by the drift test in
+  `tests/test_atlas_maps.py`.
 
 HOW TO RUN
 ----------
@@ -311,4 +315,4 @@ class TestEveryMapsCreatures(SimpleTestCase):
                         self.assertEqual(len(search_prototype(key=key, no_db=True)), 1, key)
                         self.assertIs(type(count), int)
                         self.assertGreater(count, 0)
-        self.assertTrue(spawning)   # vacuity guard: the Warren
+        self.assertTrue(spawning)   # vacuity guard: the Warren, and 4115's 15 rooms

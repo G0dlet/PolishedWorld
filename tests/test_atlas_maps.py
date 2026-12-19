@@ -40,6 +40,20 @@ extraction the counts are the table's (`world/room_resources.py`, written
 out by hand here), a spring is never more than ten steps away, and no
 world block holds two nodes of a prototype across the five cells.
 
+The creatures (LS-T7; LSD15): the same block rule, with a table of its
+own (`world.room_resources.CREATURES`), picks the rooms that spawn each
+species, read against the same oracle; a den's range is every room of the
+map within its steps of the den, read against a walk written here; a
+room picked by two rows keeps the earlier row's, since a room has one
+`spawn_wait`, and the later row's block holds none. The module
+writes a spawning room's `creature_spawn` flag beside its
+`spawn_creatures` and its wait, and each range's tag,
+`alpha.range.<map>.<wx>.<wy>` after the den's world coordinate, on every
+room of the range. On the committed extraction 4115 has 12 warrens and 3
+dens, each den's range 13 rooms, no two ranges sharing a room, and none
+nearer the join than four steps; the five cells have 84 and 27 (4116
+losing one warren to a den).
+
 They import nothing of Evennia or Django, and are plain
 `unittest.TestCase`s; they need SciPy, as the generator does:
 
@@ -173,6 +187,8 @@ class TestTheFrame(unittest.TestCase):
 
 # The made-up table: small sides, so the small atlas has several blocks.
 TABLE = {"forest": (("spring", 4), ("tree", 3))}
+# (creature prototype, block's side, count, spawn_wait, range in steps)
+CREATURE_TABLE = {"forest": (("wolf", 6, 1, 600, 2), ("rabbit", 3, 2, None, 0))}
 FRAME = range(ROWS)  # the made-up frame is 24 x 24 rooms
 FOREST = {r for r, o in OWNER.items()
           if o in LAND and LAND[o][2] == "forest" and r[0] in FRAME and r[1] in FRAME}
@@ -201,6 +217,15 @@ def oracle_picks(prototype, side, candidates):
         if block not in best or score > best[block][0]:
             best[block] = (score, room)
     return {room for _, room in best.values()}
+
+
+def oracle_within(room, rooms, steps):
+    """The rooms of `rooms` within `steps` walked steps of `room`, by a plain walk."""
+    reached, edge = {room}, {room}
+    for _ in range(steps):
+        edge = {(x + dx, y + dy) for x, y in edge for dx, dy in STEPS.values()} & rooms - reached
+        reached |= edge
+    return reached
 
 
 class TestTheCell(unittest.TestCase):
@@ -370,6 +395,71 @@ class TestTheNodes(unittest.TestCase):
         self.assertTrue(plan.nodes)
 
 
+class TestTheCreatures(unittest.TestCase):
+    """LSD15 on the made-up atlas: the block rule for each species, and a den's range."""
+
+    def setUp(self):
+        self.atlas = atlas_maps.load(made_up_extraction())
+        self.left_out = {SQUARE: "settlement"}
+        self.alone = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out,
+                                     creatures=CREATURE_TABLE)
+        self.own = oracle_rooms(HOME) - {SQUARE}
+
+    def test_each_species_rooms_are_the_oracles_with_count_and_wait(self):
+        expected, taken = [], set()
+        for prototype, side, count, wait, _ in CREATURE_TABLE["forest"]:
+            picks = oracle_picks(prototype, side, FOREST - {SQUARE}) & self.own - taken
+            expected += [(room, prototype, count, wait) for room in picks]
+            taken |= picks
+        expected.sort()
+        self.assertEqual({p for _, p, _, _ in expected}, {"rabbit", "wolf"})  # vacuity guard
+        self.assertEqual(list(self.alone.creatures), expected)
+
+    def test_a_dens_range_is_every_room_within_its_steps(self):
+        dens = [room for room, prototype, _, _ in self.alone.creatures if prototype == "wolf"]
+        self.assertTrue(dens)  # vacuity guard
+        self.assertEqual(set(self.alone.ranges), set(dens))
+        for den in dens:
+            with self.subTest(den=den):
+                self.assertEqual(self.alone.ranges[den], oracle_within(den, self.own, 2))
+                self.assertGreater(len(self.alone.ranges[den]), 5)  # two steps, not one
+
+    def test_a_species_with_no_steps_has_no_range(self):
+        warrens = {room for room, prototype, _, _ in self.alone.creatures if prototype == "rabbit"}
+        self.assertTrue(warrens)  # vacuity guard
+        self.assertFalse(warrens & set(self.alone.ranges))
+
+    def test_none_in_a_square_left_out(self):
+        bare = atlas_maps.plan(self.atlas, HOME, {HOME}, {}, creatures=CREATURE_TABLE)
+        picked = sorted(room for room, *_ in bare.creatures)
+        self.assertTrue(picked)  # vacuity guard
+        out = atlas_maps.plan(self.atlas, HOME, {HOME}, {picked[0]: "settlement"},
+                              creatures=CREATURE_TABLE)
+        self.assertNotIn(picked[0], {room for room, *_ in out.creatures})
+        self.assertFalse(any(picked[0] in rooms for rooms in out.ranges.values()))
+
+    def test_nothing_moves_when_a_neighbour_is_opened(self):
+        beside = atlas_maps.plan(self.atlas, HOME, {HOME, NEIGHBOUR}, self.left_out,
+                                 creatures=CREATURE_TABLE)
+        self.assertTrue(beside.edges)  # receipt: the neighbour is open
+        self.assertEqual((beside.creatures, beside.ranges), (self.alone.creatures, self.alone.ranges))
+
+    def test_a_room_picked_twice_keeps_the_earlier_rows_creature(self):
+        every_room = {"forest": (("wolf", 1, 1, 600, 1), ("rabbit", 1, 1, None, 0))}
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, creatures=every_room)
+        self.assertEqual({p for _, p, _, _ in plan.creatures}, {"wolf"})
+        self.assertEqual(len(plan.creatures), len(self.own))
+
+    def test_a_key_with_no_row_holds_no_creature(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, creatures={})
+        self.assertEqual((plan.creatures, plan.ranges), ((), {}))
+
+    def test_the_table_is_read_by_default(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out)
+        self.assertEqual({p for _, p, _, _ in plan.creatures},
+                         {row[0] for row in room_resources.CREATURES["forest"]})
+
+
 class TestTheNames(unittest.TestCase):
     """LSD13: a map's name finds its cell by the point."""
 
@@ -482,6 +572,38 @@ class TestTheCommittedExtraction(unittest.TestCase):
                                      for plan in self.five.values() for room, p in plan.nodes)
         self.assertEqual(set(blocks.values()), {1})
 
+    def test_the_creatures_in_4115_and_on_the_peninsula(self):
+        here = collections.Counter(p for _, p, _, _ in self.five["knagoz_4115"].creatures)
+        everywhere = collections.Counter(p for plan in self.five.values()
+                                         for _, p, _, _ in plan.creatures)
+        self.assertEqual({p: (here[p], everywhere[p]) for p in everywhere},
+                         {"rabbit": (12, 84), "wolf": (3, 27)})
+        self.assertEqual({(p, c, w) for plan in self.five.values() for _, p, c, w in plan.creatures},
+                         {("rabbit", 2, None), ("wolf", 1, 21600)})
+
+    def test_4115_alone_has_the_creatures_it_has_among_the_five(self):
+        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115")
+        five = self.five["knagoz_4115"]
+        self.assertEqual((alone.creatures, alone.ranges), (five.creatures, five.ranges))
+
+    def test_4115s_dens_their_ranges_and_the_join(self):
+        plan = self.five["knagoz_4115"]
+        self.assertEqual(sorted(plan.ranges),
+                         [(2246, 999), (2249, 996), (2257, 988)])
+        self.assertEqual({len(rooms) for rooms in plan.ranges.values()}, {13})
+        shared = collections.Counter(room for rooms in plan.ranges.values() for room in rooms)
+        self.assertEqual(set(shared.values()), {1})
+        join = next(iter(plan.joins))
+        steps = oracle_within(join, set(plan.rooms), 3)
+        self.assertFalse(steps & set(shared))
+        self.assertTrue(oracle_within(join, set(plan.rooms), 4) & set(shared))
+
+    def test_no_room_holds_two_species_across_the_five(self):
+        for name, plan in self.five.items():
+            with self.subTest(map=name):
+                rooms = [room for room, *_ in plan.creatures]
+                self.assertEqual(len(rooms), len(set(rooms)))
+
     def test_main_prints_the_open_maps(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -521,7 +643,9 @@ class TestTheModule(unittest.TestCase):
 
     def setUp(self):
         self.atlas = atlas_maps.load(made_up_extraction())
-        self.plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"})
+        # The rooms that differ by coast and refusal alone; the creatures' are read below.
+        self.plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"},
+                                    creatures={})
         self.text = atlas_maps.source(self.atlas, "made_up_4", self.plan)
         self.data = module_data(self.text)
         ox, oy = self.plan.origin
@@ -624,9 +748,51 @@ class TestTheModule(unittest.TestCase):
         self.assertEqual(data["GRID_NODES"], ())
         self.assertNotIn("GRID_NODES", data["XYMAP_DATA"])
 
+    def test_a_spawning_room_states_its_flag_creatures_and_wait(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"},
+                               creatures=CREATURE_TABLE)
+        data = module_data(atlas_maps.source(self.atlas, "made_up_4", plan))
+        ox, oy = plan.origin
+        self.assertTrue(plan.creatures)  # vacuity guard
+        for (x, y), prototype, count, wait in plan.creatures:
+            own = data["PROTOTYPES"][(x - ox, y - oy)]
+            attrs = {a[0]: a[1] for a in own["attrs"]}
+            with self.subTest(room=(x, y)):
+                self.assertIn(("creature_spawn", "room_flag", None), own["tags"])
+                self.assertEqual(attrs["spawn_creatures"], {prototype: count})
+                self.assertIs(type(attrs["spawn_creatures"]), dict)
+                if wait is None:
+                    self.assertNotIn("spawn_wait", attrs)
+                else:
+                    self.assertEqual(attrs["spawn_wait"], wait)
+
+    def test_every_room_of_a_range_carries_its_tag_and_no_other_room_does(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"},
+                               creatures=CREATURE_TABLE)
+        data = module_data(atlas_maps.source(self.atlas, "made_up_4", plan))
+        ox, oy = plan.origin
+        expected = collections.defaultdict(set)
+        for (dx, dy), rooms in plan.ranges.items():
+            for x, y in rooms:
+                expected[(x - ox, y - oy)].add(f"alpha.range.made_up_4.{dx}.{dy}")
+        self.assertTrue(expected)  # vacuity guard
+        found = {here: {t[0] for t in own.get("tags", ()) if t[1] == "creature_range"}
+                 for here, own in data["PROTOTYPES"].items() if here != ("*", "*")}
+        self.assertEqual({k: v for k, v in found.items() if v}, dict(expected))
+        flagged = {here for here, own in data["PROTOTYPES"].items() if here != ("*", "*")
+                   and ("creature_spawn", "room_flag", None) in own.get("tags", ())}
+        self.assertEqual(flagged, {(x - ox, y - oy) for (x, y), *_ in plan.creatures})
+
     def test_a_value_the_module_cannot_hold_raises(self):
         with self.assertRaises(TypeError):
             atlas_maps._literal(1.5)
+
+
+# 80 rooms differ by coast or refusal (LS-T4, LS-T5); LS-T7 adds the 48 that
+# spawn or lie in a range and differ in nothing else: 15 spawn and 39 lie in
+# the three ranges, 4 of them both (the dens and a warren), and 2 of the 50
+# refuse a step already.
+OWN_PROTOTYPES_4115 = 80 + 48
 
 
 class TestTheCommittedModules(unittest.TestCase):
@@ -656,12 +822,27 @@ class TestTheCommittedModules(unittest.TestCase):
         rooms, _, _ = read_map(data["MAP"])
         own = {here: p for here, p in data["PROTOTYPES"].items() if here != ("*", "*")}
         self.assertEqual(len(rooms), 404)
-        self.assertEqual(len(own), 80)
+        self.assertEqual(len(own), OWN_PROTOTYPES_4115)
         self.assertNotIn((14, 9), own)
         self.assertEqual(sum(p.get("key") == "Shore" for p in own.values()), 25)
         self.assertEqual({a[0]: a[1] for a in data["ROOM"]["attrs"]
                           if a[0] in ("biome", "atlas_cell", "height")},
                          {"biome": "forest", "atlas_cell": 4115, "height": 22})
+
+    def test_4115s_creatures(self):
+        data = module_data(atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8"))
+        own = {here: p for here, p in data["PROTOTYPES"].items() if here != ("*", "*")}
+        spawning = {here: {a[0]: a[1] for a in p["attrs"]} for here, p in own.items()
+                    if ("creature_spawn", "room_flag", None) in p.get("tags", ())}
+        self.assertEqual(collections.Counter(str(a["spawn_creatures"]) for a in spawning.values()),
+                         {"{'rabbit': 2}": 12, "{'wolf': 1}": 3})
+        self.assertEqual(sorted(here for here, a in spawning.items() if "spawn_wait" in a),
+                         [(11, 18), (14, 15), (22, 7)])
+        ranges = collections.Counter(t[0] for p in own.values() for t in p.get("tags", ())
+                                     if t[1] == "creature_range")
+        self.assertEqual(ranges, {"alpha.range.knagoz_4115.2246.999": 13,
+                                  "alpha.range.knagoz_4115.2249.996": 13,
+                                  "alpha.range.knagoz_4115.2257.988": 13})
 
     def test_4115s_rows(self):
         data = module_data(atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8"))

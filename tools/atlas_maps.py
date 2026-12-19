@@ -2,7 +2,7 @@
 """
 The large surfaces' generator: what a cell of the frozen extraction is as
 rooms, and the map module that says so (Large Surfaces Decomposition LS-T2,
-LS-T4, LS-T6; LSD2-LSD8, LSD10-LSD14, LSD16).
+LS-T4, LS-T6, LS-T7; LSD2-LSD8, LSD10-LSD16).
 
     python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
     python3 -m tools.atlas_maps knagoz_4116           # a map by its name, with the open cells as they stand
@@ -12,7 +12,8 @@ LS-T4, LS-T6; LSD2-LSD8, LSD10-LSD14, LSD16).
 It reads `world/atlas/knagoz.json` with `tools.atlas_import.read` and, for
 one cell, says which world rooms are its own, which of them are coast, what
 each room refuses and why, where the cell's edge nodes stand, the map's
-origin, and the resource nodes its rooms hold. With `--write` it writes
+origin, the resource nodes its rooms hold, and the creatures they spawn.
+With `--write` it writes
 the map's module, plain data as `world/maps/alpha_north.py` is, and the
 module is committed (LSD2): the grid reads it at every load and works
 nothing out, and a test holds it equal to what this writes, so the two
@@ -56,6 +57,15 @@ THE RULES
   moves when a neighbouring cell is opened. A cell's nodes are the picked
   rooms that are its own. The digest is `world.room_layers`'s form:
   blake2b of eight bytes over each part as `<length>:<utf-8 bytes>`.
+- **The creatures (LSD15, LS-T7).** `world.room_resources.CREATURES`
+  gives a biome key its rows, each a creature prototype, a block's side, a
+  count, a `spawn_wait` or None, and a range in steps. The rooms are the
+  block rule's, as the nodes'; a row with a range tags its room and every
+  room of the cell within that many steps of it, walked by the map's links.
+  A room has one `spawn_wait`, so it holds one row: the rows are tried
+  in the table's order, and a room an earlier row picked is passed over
+  by a later one, whose block then holds none. The range keeps to the cell's own rooms, so it stands still
+  when a neighbour is opened.
 - **A map's name (LSD13)** is written once, in `MAPS`, with its cell's
   point: a cell's id holds within one extraction only (Atlas QP4), so the
   name finds its cell by the point, and `cell_for` raises when the point
@@ -72,7 +82,10 @@ fragment library's base stands where a room's own words would (Biome
 Fragments BFD3). Only a room that differs has a prototype of its own, one
 line naming `ROOM` as its parent and stating what differs: a coast room's
 `coast` and name, and a room's `refused`, the plan's `{direction: kind}`
-unchanged (LSD7). Every literal is written by `_literal` in one fixed form
+unchanged (LSD7); a spawning room's `creature_spawn` flag in `room_flag`,
+`spawn_creatures` and `spawn_wait` (OQ-XG12's form: a plain dict), and on
+each room of a range the range's tag in `creature_range`,
+`alpha.range.<map>.<wx>.<wy>` after its den's world coordinate (LS-T7). Every literal is written by `_literal` in one fixed form
 and the rooms are sorted, so the same extraction gives the same bytes. The
 map string is labelled 0-9 and again, as `alpha_north`'s is. There are no
 `options` until the edge nodes (LSD9, LS-T8), and a plan that has edge
@@ -89,6 +102,10 @@ A room's name is its biome's (`NAMES`), or the name a fact gives it before
 the biome: a coast room is a shore (`COAST_NAMES`; Adam, LS-T4's STOPP 0).
 A river's name comes with the river (LSD8). A biome with no name raises
 `Unnamed`.
+
+A creature is the spawner's, not the seed's: the flag and the dict are the
+room's own data (XG6), so they stand in `XYMAP_DATA` and a change to them is
+a spawn.
 
 Pure functions over an `Atlas` that `load` builds once: nothing here reads
 a file but `drifted` and `main`, and nothing writes one but `main`. Of
@@ -125,6 +142,12 @@ BACKLOG_RIVERS = "Rivers and lake shores on a generated map"
 # A generated node's seed id (LSD14): on the world coordinate, under the
 # map's name, so the seed's report of stranded nodes finds it by the map.
 SEED_ID = "alpha.node.{zcoord}.{x}.{y}.{prototype}"
+# LS-T7: a den's range, by its world coordinate under the map's name, and
+# the tags the creatures' spawner and turn read (`world.maps.ROOM_OWN_TAGS`,
+# `ROOM_OWN_TAG_CATEGORIES`).
+RANGE_TAG = "alpha.range.{zcoord}.{x}.{y}"
+SPAWN_FLAG = ("creature_spawn", "room_flag")
+RANGE_CATEGORY = "creature_range"
 
 # LSD13: a map's name to its cell's point in the extraction.
 MAPS = {
@@ -210,6 +233,8 @@ class CellPlan(NamedTuple):
     origin: tuple              # (wx, wy) of the map's (0, 0)
     joins: dict                # a room beside a joined side to its step into the square
     nodes: tuple               # ((wx, wy), prototype), sorted: the resource nodes (LSD14)
+    creatures: tuple = ()      # ((wx, wy), prototype, count, wait), sorted (LSD15)
+    ranges: dict = {}          # a den's (wx, wy) to the rooms of its range (LSD15)
 
 
 def load(extraction: dict) -> Atlas:
@@ -347,12 +372,24 @@ def block_rooms(atlas: Atlas, key: str, prototype: str, side: int, among, left_o
     return frozenset(room for _, room in best.values() if room in among)
 
 
+def within(rooms, room, steps: int) -> frozenset:
+    """The rooms of `rooms` within `steps` steps of `room`, walked by four directions."""
+    reached, edge = {room}, {room}
+    for _ in range(steps):
+        edge = {(x + dx, y + dy) for x, y in edge for dx, dy in DIRECTIONS.values()}
+        edge = {q for q in edge if q in rooms and q not in reached}
+        reached |= edge
+    return frozenset(reached)
+
+
 def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
-         resources=None) -> CellPlan:
+         resources=None, creatures=None) -> CellPlan:
     """A cell as rooms: its own, its coast, its refusals, its edge nodes, its
-    origin, the rooms beside a joined side of a square left out, and the
+    origin, the rooms beside a joined side of a square left out, the
     resource nodes its rooms hold by `resources` (default
-    `world.room_resources.RESOURCES`)."""
+    `world.room_resources.RESOURCES`), and the creatures they spawn by
+    `creatures` (default `world.room_resources.CREATURES`), with each den's
+    range."""
     left_out = dict(left_out or {})
     joined = frozenset(joined)
     stray = sorted(square for square, _ in joined if square not in left_out)
@@ -393,7 +430,18 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
     key = atlas.land[cell]["biome"]
     nodes = tuple(sorted((room, prototype) for prototype, side in resources.get(key, ())
                          for room in block_rooms(atlas, key, prototype, side, own, left_out)))
-    return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins, nodes)
+    creatures = room_resources.CREATURES if creatures is None else creatures
+    spawns, ranges = {}, {}
+    for prototype, side, count, wait, steps in creatures.get(key, ()):
+        for room in sorted(block_rooms(atlas, key, prototype, side, own, left_out)):
+            if room in spawns:
+                continue
+            spawns[room] = (prototype, count, wait)
+            if steps:
+                ranges[room] = within(own, room, steps)
+    spawning = tuple(sorted((room, *row) for room, row in spawns.items()))
+    return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins, nodes,
+                    spawning, ranges)
 
 
 def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None, joined=None) -> CellPlan:
@@ -419,6 +467,10 @@ def _literal(value) -> str:
 
 def _attr(key: str, value) -> str:
     return f'({_literal(key)}, {_literal(value)}, None, "")'
+
+
+def _tag(key: str, category: str) -> str:
+    return f"({_literal(key)}, {_literal(category)}, None)"
 
 
 def _labels(count: int) -> str:
@@ -470,7 +522,9 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
         f"The map's (0, 0) is the world's {cell_plan.origin} (LSD3, LSD10). {len(cell_plan.rooms)} "
         f"rooms, {len(cell_plan.coast)} of",
         f"them coast and {len(cell_plan.refused)} refusing a step; {len(cell_plan.edges)} edge nodes;",
-        f"{len(cell_plan.nodes)} resource nodes in `GRID_NODES`, laid by the seed (LSD14, LS-T6).",
+        f"{len(cell_plan.nodes)} resource nodes in `GRID_NODES`, laid by the seed (LSD14, LS-T6);",
+        f"{len(cell_plan.creatures)} rooms spawning creatures, {len(cell_plan.ranges)} of them dens "
+        f"with a range (LSD15, LS-T7).",
         '"""',
         "",
         f'MAP = r"""\n{map_string(local)}\n"""',
@@ -487,18 +541,34 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
         "PROTOTYPES = {",
         '    ("*", "*"): ROOM,',
     ]
+    spawns = {room: (prototype, count, wait) for room, prototype, count, wait in cell_plan.creatures}
+    in_range = {}
+    for den, rooms in sorted(cell_plan.ranges.items()):
+        for room in rooms:
+            in_range.setdefault(room, []).append(RANGE_TAG.format(zcoord=name, x=den[0], y=den[1]))
     for here in sorted(local):
         room = local[here]
-        if room not in cell_plan.coast and room not in cell_plan.refused:
+        if not (room in cell_plan.coast or room in cell_plan.refused
+                or room in spawns or room in in_range):
             continue
         fields = ['"prototype_parent": ROOM']
-        attrs = []
+        attrs, tags = [], []
         if room in cell_plan.coast:
             fields.append(f'"key": {_literal(COAST_NAMES[biome])}')
             attrs.append(_attr("coast", True))
         if room in cell_plan.refused:
             attrs.append(_attr("refused", cell_plan.refused[room]))
-        fields.append(f'"attrs": [{", ".join(attrs)}]')
+        if room in spawns:
+            prototype, count, wait = spawns[room]
+            tags.append(_tag(*SPAWN_FLAG))
+            attrs.append(_attr("spawn_creatures", {prototype: count}))
+            if wait is not None:
+                attrs.append(_attr("spawn_wait", wait))
+        tags += [_tag(key, RANGE_CATEGORY) for key in in_range.get(room, ())]
+        if tags:
+            fields.append(f'"tags": [{", ".join(tags)}]')
+        if attrs:
+            fields.append(f'"attrs": [{", ".join(attrs)}]')
         lines.append(f"    ({here[0]}, {here[1]}): {{{', '.join(fields)}}},")
     lines += [
         "}",

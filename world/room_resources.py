@@ -1,6 +1,7 @@
 """
 What a generated room's biome holds: the resource nodes, one to a block
-(Large Surfaces Decomposition LS-T6; LSD14, Biome Fragments BF11).
+(Large Surfaces Decomposition LS-T6; LSD14, Biome Fragments BF11), and the
+creatures, by the same rule (LS-T7; LSD15).
 
 This module is pure data: no Evennia imports, no logic. The generator
 (`tools/atlas_maps.py`) reads it, cuts the world frame into blocks of each
@@ -49,5 +50,35 @@ RESOURCES = {
         ("flint_scatter", 8),
         ("gourd_vine", 8),
         ("clay_bank", 10),
+    ),
+}
+
+# What a biome's rooms spawn, by the same block rule (LS-T7; LSD15). A row
+# is (creature prototype, block's side in rooms, count, spawn_wait, range):
+# in each block the room of the key with the highest digest of its world
+# coordinate and the prototype states `spawn_creatures` `{prototype: count}`
+# and the `creature_spawn` flag, and `spawn_wait` when the row gives one
+# (`typeclasses/scripts.py` `CreatureSpawnScript`). A range of more than
+# nought steps tags the room and every room of its map within that many
+# steps with the range's key (`world/creature_turn.py` `range_of`), so the
+# creature follows its prey inside it and no farther (Dangerous Rooms DR7).
+# Each prototype is one of `world/prototypes.py`'s creatures. A room holds
+# one row at most, since it has one `spawn_wait`: the rows are tried in this
+# order, and a room an earlier row has picked is passed over by a later one,
+# so the rarer row stands first. On the peninsula that happens once: cell
+# 4116's room (2234, 969) is the wolf's, and its block of 6 has no warren.
+#
+# Adam, LS-T7's STOPP 0 (2026-12-19): rabbits as the Meadow and Edge of the
+# Woods have them, between their 3 and 1, with no wait; a wolf as The Den
+# has it, its wait six real hours (DRD8 (4)) and its range two steps, the
+# depth of the den's three rooms. Cell 4115 has 12 warrens and 3 dens, the
+# nearest den six steps from the join and its range four, each range 13
+# rooms and no two sharing one. The five cells have 84 and 27; there a
+# range at a coast or a cell's edge is cut short, 7 to 13 rooms, and 6
+# rooms of 4117 and 4257 lie in two ranges and carry both tags.
+CREATURES = {
+    "forest": (
+        ("wolf", 12, 1, 21600, 2),
+        ("rabbit", 6, 2, None, 0),
     ),
 }
