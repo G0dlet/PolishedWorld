@@ -9,6 +9,11 @@ the game, never with `dig` or `desc` (XG4):
     evennia xyzgrid add world.maps.alpha_north
     evennia xyzgrid spawn
 
+`legend.py` here is not a map: it holds `EdgeNode`, the node a generated
+map steps through into an open neighbour's room (Large Surfaces LSD9,
+LS-T8), and a map with edge nodes imports it. The maps are the ones
+`world.seed_data.GRID_MAPS` names, never every module here.
+
 A spawn writes everything a prototype states over the room, and deletes a
 room that is no longer on the map. What stands *in* a room -- a resource
 node, a scroll -- is the seed's, keyed by the room's coordinate (XG6).

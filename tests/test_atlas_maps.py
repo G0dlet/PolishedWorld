@@ -54,6 +54,20 @@ dens, each den's range 13 rooms, no two ranges sharing a room, and none
 nearer the join than four steps; the five cells have 84 and 27 (4116
 losing one warren to a den).
 
+The edge nodes (LS-T8; LSD9, LSD10, LSD16): on the two cells of
+`tests.grid_edge_atlas`, whose border steps, each map's edge nodes stand
+on the rooms of the other cell beside its own, read against an oracle; the
+module writes each in the map string with a link from every room beside it
+-- two rooms into one node where the border steps -- and in
+`options["edges"]`, its own (X, Y) to (X, Y, map) of the room on the
+neighbour's map, worked from the neighbour's origin by LSD10. A map with no
+edge node has no import, no legend and no options, so 4115's module is as
+it was; an open neighbour with no map's name is refused. A module with
+edge nodes imports `world.maps.legend`, which needs Django, so it is run
+here with a stand-in for that module (`module_data`); the class itself
+and the form on every map are `tests/test_grid_map.py`'s, the crossings in
+the test database `tests/test_grid_edges.py`'s.
+
 They import nothing of Evennia or Django, and are plain
 `unittest.TestCase`s; they need SciPy, as the generator does:
 
@@ -66,11 +80,14 @@ import collections
 import contextlib
 import hashlib
 import io
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests import grid_edge_atlas
 from tools import atlas_import, atlas_maps
 from world import room_resources, seed_data
 from world.maps import ROOM_OWN_DATA, alpha_north
@@ -631,11 +648,31 @@ def read_map(text):
     return rooms, east, north
 
 
+class StandInEdgeNode:
+    """Stands for `world.maps.legend.EdgeNode`, which imports the contrib and so Django."""
+
+
 def module_data(text):
-    """The names a module's text binds: it is plain data, and run as such."""
+    """The names a module's text binds: it is plain data, and run as such.
+
+    A map with edge nodes imports `world.maps.legend`; a stand-in module is
+    found there while the text runs, and nothing else is imported.
+    """
     namespace = {}
-    exec(compile(text, "<map module>", "exec"), namespace)
+    legend = types.ModuleType("world.maps.legend")
+    legend.EdgeNode = StandInEdgeNode
+    with mock.patch.dict(sys.modules, {"world.maps.legend": legend}):
+        exec(compile(text, "<map module>", "exec"), namespace)
     return namespace
+
+
+def read_edge_nodes(text):
+    """The edge nodes of a map string, read back by hand as `read_map` reads rooms."""
+    lines = text.split("\n")
+    marks = [i for i, line in enumerate(lines) if line.startswith(" + ")]
+    rows = lines[marks[0] + 2:marks[1] - 1][::-1]
+    return {(c // 2, r // 2) for r, line in enumerate(rows)
+            for c, ch in enumerate(line[3:]) if ch == "E"}
 
 
 class TestTheModule(unittest.TestCase):
@@ -721,10 +758,11 @@ class TestTheModule(unittest.TestCase):
             with self.assertRaises(atlas_maps.Unnamed):
                 atlas_maps.source(self.atlas, "made_up_4", self.plan)
 
-    def test_edge_nodes_are_not_written_yet(self):
+    def test_an_open_neighbour_with_no_maps_name_is_refused(self):
         beside = atlas_maps.plan(self.atlas, HOME, {HOME, NEIGHBOUR}, {SQUARE: "settlement"})
-        with self.assertRaises(atlas_maps.NotYetBuilt):
-            atlas_maps.source(self.atlas, "made_up_4", beside)
+        self.assertTrue(beside.edges)   # vacuity guard
+        with self.assertRaises(atlas_maps.UnknownMap):
+            atlas_maps.source(self.atlas, "made_up_4", beside, names={HOME: "made_up_4"})
 
     def test_the_rows_name_each_node_by_its_world_coordinate(self):
         plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"}, resources=TABLE)
@@ -786,6 +824,110 @@ class TestTheModule(unittest.TestCase):
     def test_a_value_the_module_cannot_hold_raises(self):
         with self.assertRaises(TypeError):
             atlas_maps._literal(1.5)
+
+
+EDGE_POINTS = {**grid_edge_atlas.WATER, **{i: v[0] for i, v in grid_edge_atlas.LAND.items()}}
+
+
+def edge_oracle_owner(room):
+    """The nearest cell point of the stepped atlas to the room's centre, by arithmetic."""
+    x = (room[0] + 0.5) * 0.5
+    y = (grid_edge_atlas.ROWS - room[1] - 0.5) * 0.5
+    d = sorted(((px - x) ** 2 + (py - y) ** 2, i) for i, (px, py) in EDGE_POINTS.items())
+    assert d[0][0] != d[1][0], f"a tie at {room}"
+    return d[0][1]
+
+
+EDGE_OWNER = {(x, y): edge_oracle_owner((x, y))
+              for x in range(grid_edge_atlas.ROWS) for y in range(grid_edge_atlas.ROWS)}
+
+
+class TestTheEdgeNodes(unittest.TestCase):
+    """LS-T8 (LSD9, LSD10): two cells with a stepped border, each open beside the other."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.atlas, cls.plans = grid_edge_atlas.plans()
+        cls.data = {cell: module_data(text) for cell, text in grid_edge_atlas.sources().items()}
+
+    def own(self, cell):
+        return {room for room, n in EDGE_OWNER.items() if n == cell}
+
+    def origin(self, cell):
+        rooms = self.own(cell)
+        return (min(x for x, _ in rooms) - 1, min(y for _, y in rooms) - 1)
+
+    def edges(self, cell, other):
+        """The other cell's rooms a step from one of this cell's own."""
+        own, theirs = self.own(cell), self.own(other)
+        return {(x + dx, y + dy) for x, y in own for dx, dy in STEPS.values()
+                if (x + dx, y + dy) in theirs}
+
+    def pairs(self):
+        west, east = grid_edge_atlas.WEST, grid_edge_atlas.EAST
+        return ((west, east), (east, west))
+
+    def test_the_oracle_agrees_on_the_rooms_and_the_figures(self):
+        figures = {}
+        for cell, other in self.pairs():
+            with self.subTest(cell=cell):
+                self.assertEqual(self.plans[cell].rooms, self.own(cell))
+                self.assertEqual(self.plans[cell].origin, self.origin(cell))
+                self.assertEqual(set(self.plans[cell].edges), self.edges(cell, other))
+                figures[cell] = (len(self.own(cell)), len(self.edges(cell, other)))
+        self.assertEqual(figures, {grid_edge_atlas.WEST: (19, 4), grid_edge_atlas.EAST: (21, 5)})
+
+    def test_each_edge_nodes_target_is_its_room_on_the_neighbours_map(self):
+        for cell, other in self.pairs():
+            with self.subTest(cell=cell):
+                self.assertEqual(self.plans[cell].targets,
+                                 {e: (other, self.origin(other)) for e in self.edges(cell, other)})
+
+    def test_the_module_states_each_edge_nodes_target_by_its_own_coordinate(self):
+        for cell, other in self.pairs():
+            ox, oy = self.origin(cell)
+            nx, ny = self.origin(other)
+            name = grid_edge_atlas.NAMES[other]
+            with self.subTest(cell=cell):
+                xymap = self.data[cell]["XYMAP_DATA"]
+                self.assertEqual(xymap["options"], {"edges": {
+                    (x - ox, y - oy): (x - nx, y - ny, name) for x, y in self.edges(cell, other)}})
+                self.assertEqual(xymap["legend"], {"E": StandInEdgeNode})
+                self.assertEqual(set(xymap), {"zcoord", "map", "legend", "prototypes", "options"})
+
+    def test_the_map_draws_each_edge_node_linked_to_every_room_beside_it(self):
+        for cell, other in self.pairs():
+            ox, oy = self.origin(cell)
+            rooms = {(x - ox, y - oy) for x, y in self.own(cell)}
+            nodes = {(x - ox, y - oy) for x, y in self.edges(cell, other)}
+            text = self.data[cell]["MAP"]
+            found, east, north = read_map(text)
+            with self.subTest(cell=cell):
+                self.assertEqual(found, rooms)
+                self.assertEqual(read_edge_nodes(text), nodes)
+                both = rooms | nodes
+                linked = lambda a, b: a in rooms or b in rooms
+                self.assertEqual(east, {(x, y) for x, y in both
+                                        if (x + 1, y) in both and linked((x, y), (x + 1, y))})
+                self.assertEqual(north, {(x, y) for x, y in both
+                                         if (x, y + 1) in both and linked((x, y), (x, y + 1))})
+
+    def test_where_the_border_steps_two_rooms_step_into_one_node(self):
+        for cell, other in self.pairs():
+            own = self.own(cell)
+            shared = [e for e in self.edges(cell, other)
+                      if sum((e[0] - dx, e[1] - dy) in own for dx, dy in STEPS.values()) == 2]
+            with self.subTest(cell=cell):
+                self.assertEqual(len(shared), {grid_edge_atlas.WEST: 4,
+                                               grid_edge_atlas.EAST: 3}[cell])
+
+    def test_a_map_with_no_edge_node_has_no_import_legend_or_options(self):
+        atlas = atlas_maps.load(made_up_extraction())
+        alone = atlas_maps.plan(atlas, HOME, {HOME}, {SQUARE: "settlement"})
+        text = atlas_maps.source(atlas, "made_up_4", alone)
+        self.assertEqual(alone.targets, {})
+        self.assertNotIn("import", text)
+        self.assertEqual(set(module_data(text)["XYMAP_DATA"]), {"zcoord", "map", "prototypes"})
 
 
 # 80 rooms differ by coast or refusal (LS-T4, LS-T5); LS-T7 adds the 48 that

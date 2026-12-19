@@ -2,7 +2,7 @@
 """
 The large surfaces' generator: what a cell of the frozen extraction is as
 rooms, and the map module that says so (Large Surfaces Decomposition LS-T2,
-LS-T4, LS-T6, LS-T7; LSD2-LSD8, LSD10-LSD16).
+LS-T4, LS-T6, LS-T7, LS-T8; LSD2-LSD16).
 
     python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
     python3 -m tools.atlas_maps knagoz_4116           # a map by its name, with the open cells as they stand
@@ -11,8 +11,9 @@ LS-T4, LS-T6, LS-T7; LSD2-LSD8, LSD10-LSD16).
 
 It reads `world/atlas/knagoz.json` with `tools.atlas_import.read` and, for
 one cell, says which world rooms are its own, which of them are coast, what
-each room refuses and why, where the cell's edge nodes stand, the map's
-origin, the resource nodes its rooms hold, and the creatures they spawn.
+each room refuses and why, where the cell's edge nodes stand and where
+each leads, the map's origin, the resource nodes its rooms hold, and the
+creatures they spawn.
 With `--write` it writes
 the map's module, plain data as `world/maps/alpha_north.py` is, and the
 module is committed (LSD2): the grid reads it at every load and works
@@ -39,6 +40,11 @@ THE RULES
   the room states nothing. Which open cells there are is the
   caller's: a map has edge nodes only toward cells in the same commit
   (LSD16 b).
+- **An edge node's target (LSD9, LS-T8)** is the room it stands on, on the
+  neighbour's map: its world coordinate less the neighbour's origin, which
+  is that cell's least room less one step, as this map's is (LSD10). The
+  plan names, for each edge node, the open cell beyond and that origin
+  (`targets`).
 - **Coast (LSD5)** is a step into a cell of the sea. A lake is not the
   sea, and a diagonal is not a step.
 - **No river and no lake shore yet (LSD8).** A cell with a river, or one
@@ -85,11 +91,21 @@ line naming `ROOM` as its parent and stating what differs: a coast room's
 unchanged (LSD7); a spawning room's `creature_spawn` flag in `room_flag`,
 `spawn_creatures` and `spawn_wait` (OQ-XG12's form: a plain dict), and on
 each room of a range the range's tag in `creature_range`,
-`alpha.range.<map>.<wx>.<wy>` after its den's world coordinate (LS-T7). Every literal is written by `_literal` in one fixed form
+`alpha.range.<map>.<wx>.<wy>` after its den's world coordinate (LS-T7).
+Every literal is written by `_literal` in one fixed form
 and the rooms are sorted, so the same extraction gives the same bytes. The
-map string is labelled 0-9 and again, as `alpha_north`'s is. There are no
-`options` until the edge nodes (LSD9, LS-T8), and a plan that has edge
-nodes is refused until then. Last, `GRID_NODES`, outside `XYMAP_DATA`: one
+map string is labelled 0-9 and again, as `alpha_north`'s is.
+
+A map with edge nodes (LSD9, LS-T8) draws each as `E` on its own
+coordinate, linked to every room beside it and to no other edge node, and
+has three things more: `from world.maps.legend import EdgeNode` after the
+docstring, the one import a map has; `EDGES`, after `PROTOTYPES`, an edge
+node's own (X, Y) to the (X, Y, map) of the room it leads to on the
+neighbour's map, sorted; and `"legend": {"E": EdgeNode}` and
+`"options": {"edges": EDGES}` in `XYMAP_DATA`. The neighbour's map is
+named by `MAPS` (or the caller's `names`), and a neighbour with no name
+raises `UnknownMap`. A map with none of them is written as before, to the
+byte. Last, `GRID_NODES`, outside `XYMAP_DATA`: one
 row to a node, in the form of `world.seed_data.GRID_NODES` -- `seed_id`,
 `room` as the map's (x, y, zcoord), `prototype` -- sorted by the world
 coordinate and then the prototype, which `world/seeding.py`'s grid pass
@@ -198,11 +214,11 @@ DEFAULTS = (
 
 
 class NotYetBuilt(Exception):
-    """A cell the generator cannot write yet: a river, a lake's shore (LSD8), an edge node (LS-T8)."""
+    """A cell the generator cannot write yet: a river or a lake's shore (LSD8)."""
 
 
 class UnknownMap(Exception):
-    """A map's point finds no land cell in the extraction (LSD13)."""
+    """A map's point finds no land cell in the extraction, or an open cell has no map's name (LSD13)."""
 
 
 class Unnamed(Exception):
@@ -235,6 +251,7 @@ class CellPlan(NamedTuple):
     nodes: tuple               # ((wx, wy), prototype), sorted: the resource nodes (LSD14)
     creatures: tuple = ()      # ((wx, wy), prototype, count, wait), sorted (LSD15)
     ranges: dict = {}          # a den's (wx, wy) to the rooms of its range (LSD15)
+    targets: dict = {}         # an edge node's (wx, wy) to (the cell beyond, its map's origin) (LSD9)
 
 
 def load(extraction: dict) -> Atlas:
@@ -372,6 +389,11 @@ def block_rooms(atlas: Atlas, key: str, prototype: str, side: int, among, left_o
     return frozenset(room for _, room in best.values() if room in among)
 
 
+def origin_of(rooms) -> tuple:
+    """A map's origin: its cell's least room less one step in X and in Y (LSD10)."""
+    return (min(x for x, _ in rooms) - 1, min(y for _, y in rooms) - 1)
+
+
 def within(rooms, room, steps: int) -> frozenset:
     """The rooms of `rooms` within `steps` steps of `room`, walked by four directions."""
     reached, edge = {room}, {room}
@@ -425,7 +447,9 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
         else:
             refused.setdefault(room, {})[direction] = SEA
             coast.add(room)
-    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+    origin = origin_of(own)
+    beyond_origins = {n: origin_of(rooms(atlas, n, left_out)) for n in sorted(set(edges.values()))}
+    targets = {edge: (n, beyond_origins[n]) for edge, n in edges.items()}
     resources = room_resources.RESOURCES if resources is None else resources
     key = atlas.land[cell]["biome"]
     nodes = tuple(sorted((room, prototype) for prototype, side in resources.get(key, ())
@@ -441,7 +465,7 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
                 ranges[room] = within(own, room, steps)
     spawning = tuple(sorted((room, *row) for room, row in spawns.items()))
     return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins, nodes,
-                    spawning, ranges)
+                    spawning, ranges, targets)
 
 
 def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None, joined=None) -> CellPlan:
@@ -462,6 +486,8 @@ def _literal(value) -> str:
         return json.dumps(value)
     if isinstance(value, dict):
         return "{" + ", ".join(f"{_literal(k)}: {_literal(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, tuple):
+        return "(" + ", ".join(_literal(v) for v in value) + ("," if len(value) == 1 else "") + ")"
     raise TypeError(f"a map module holds no {type(value).__name__}: {value!r}")
 
 
@@ -477,17 +503,19 @@ def _labels(count: int) -> str:
     return " ".join(str(i % 10) for i in range(count))
 
 
-def map_string(rooms) -> str:
-    """The map string of a map's rooms, in its own X and Y, linked by four directions."""
-    rooms = set(rooms)
-    max_x = max(x for x, _ in rooms)
-    max_y = max(y for _, y in rooms)
+def map_string(rooms, edges=()) -> str:
+    """The map string of a map's rooms and edge nodes, in its own X and Y,
+    linked by four directions: room to room, and room to edge node (LSD9)."""
+    rooms, edges = set(rooms), set(edges)
+    nodes = rooms | edges
+    max_x = max(x for x, _ in nodes)
+    max_y = max(y for _, y in nodes)
     grid = [[" "] * (2 * max_x + 1) for _ in range(2 * max_y + 1)]
-    for x, y in rooms:
-        grid[2 * y][2 * x] = "#"
-        if (x + 1, y) in rooms:
+    for x, y in nodes:
+        grid[2 * y][2 * x] = "#" if (x, y) in rooms else "E"
+        if (x + 1, y) in nodes and ((x, y) in rooms or (x + 1, y) in rooms):
             grid[2 * y][2 * x + 1] = "-"
-        if (x, y + 1) in rooms:
+        if (x, y + 1) in nodes and ((x, y) in rooms or (x, y + 1) in rooms):
             grid[2 * y + 1][2 * x] = "|"
     edge = " + " + _labels(max_x + 1)
     lines = [edge, ""]
@@ -497,11 +525,24 @@ def map_string(rooms) -> str:
     return "\n".join(lines + ["", edge])
 
 
-def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
-    """A map's module, as text: the plan of one cell written as plain data (LSD2)."""
-    if cell_plan.edges:
-        raise NotYetBuilt(f"{name} has {len(cell_plan.edges)} edge nodes: they are written "
-                          "with the edge node's class (LSD9, LS-T8)")
+def _map_names(atlas: Atlas) -> dict:
+    """Each named map's cell to its name (LSD13)."""
+    return {cell_for(atlas, point): name for name, point in MAPS.items()}
+
+
+def source(atlas: Atlas, name: str, cell_plan: CellPlan, names=None) -> str:
+    """A map's module, as text: the plan of one cell written as plain data (LSD2),
+    with its edge nodes' class and targets (LSD9). `names` gives a cell its
+    map's name; by default `MAPS`'s, read only when the plan has edge nodes."""
+    edges = {}
+    if cell_plan.targets:
+        names = _map_names(atlas) if names is None else names
+        ox, oy = cell_plan.origin
+        for (x, y), (beyond, (nx, ny)) in sorted(cell_plan.targets.items()):
+            if beyond not in names:
+                raise UnknownMap(f"{name}'s edge node at {(x, y)} leads into cell {beyond}, "
+                                 "which has no map's name")
+            edges[(x - ox, y - oy)] = (x - nx, y - ny, names[beyond])
     row = atlas.land[cell_plan.cell]
     biome = row["biome"]
     if biome not in NAMES or (cell_plan.coast and biome not in COAST_NAMES):
@@ -527,7 +568,8 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
         f"with a range (LSD15, LS-T7).",
         '"""',
         "",
-        f'MAP = r"""\n{map_string(local)}\n"""',
+        *(["from world.maps.legend import EdgeNode", ""] if edges else []),
+        f'MAP = r"""\n{map_string(local, edges)}\n"""',
         "",
         "ROOM = {",
         '    "prototype_parent": "xyz_room",',
@@ -570,13 +612,18 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
         if attrs:
             fields.append(f'"attrs": [{", ".join(attrs)}]')
         lines.append(f"    ({here[0]}, {here[1]}): {{{', '.join(fields)}}},")
+    lines += ["}", ""]
+    if edges:
+        lines.append("EDGES = {")
+        lines += [f"    {_literal(here)}: {_literal(target)}," for here, target in sorted(edges.items())]
+        lines += ["}", ""]
     lines += [
-        "}",
-        "",
         "XYMAP_DATA = {",
         f'    "zcoord": {_literal(name)},',
         '    "map": MAP,',
+        *(['    "legend": {"E": EdgeNode},'] if edges else []),
         '    "prototypes": PROTOTYPES,',
+        *(['    "options": {"edges": EDGES},'] if edges else []),
         "}",
         "",
     ]

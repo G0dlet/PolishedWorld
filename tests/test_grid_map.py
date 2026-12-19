@@ -74,19 +74,38 @@ WHAT EACH CLASS PRESSURES
   once the map is written again, and before that by the drift test in
   `tests/test_atlas_maps.py`.
 
+- TestEveryEdgeNode -- Large Surfaces LSD9, LSD16 (c) (LS-T8): on every
+  map in `GRID_MAPS` and on the two maps of `tests.grid_edge_atlas`, each
+  `EdgeNode`'s target is a room on the neighbour's map, the neighbour's map
+  is among the maps read, and from the target the step back toward each
+  room beside the node meets an edge node leading to that room (`edge_faults`).
+  The game's maps have no edge node until LS-T9, so the two test maps keep
+  the reading from being vacuous, and two broken readings show that each
+  fault is seen: West read alone names its neighbour's map among none, and
+  West with one target moved to another of East's rooms has no way back
+  (mutant LSM25, the form test not asking for the node back). An edge node
+  missing from its map's `options` fails when the map is parsed, before any
+  of this (`world/maps/legend.py`). Mutants LSM22 (the contrib's one-link
+  check put back) and LSM24 (the neighbour's map misnamed) are met here too.
+
 HOW TO RUN
 ----------
     evennia test --settings settings.py tests.test_grid_map
 """
+import sys
+import types
+from unittest import mock
+
 from django.test import SimpleTestCase
 from evennia.contrib.grid.xyzgrid.xymap import XYMap
 from evennia.utils.utils import variable_from_module
 
 from evennia.prototypes.prototypes import search_prototype
 
-from tests import grid_fragment_map
+from tests import grid_edge_atlas, grid_fragment_map
 from tools import atlas_maps
 from world.maps import ROOM_OWN_DATA
+from world.maps.legend import EdgeNode
 from world.seed_data import GRID_MAPS
 
 MAP_MODULE = "world.maps.alpha_north"
@@ -316,3 +335,87 @@ class TestEveryMapsCreatures(SimpleTestCase):
                         self.assertIs(type(count), int)
                         self.assertGreater(count, 0)
         self.assertTrue(spawning)   # vacuity guard: the Warren, and 4115's 15 rooms
+
+
+# The contrib's names of the four directions, as an edge node's `links` holds them.
+LINK_STEPS = {"n": (0, 1), "e": (1, 0), "s": (0, -1), "w": (-1, 0)}
+
+
+def edge_faults(maps):
+    """Each edge node's fault on maps {zcoord: module}, as (fault, zcoord, (X, Y)).
+
+    - `unknown`: the target's map is not among `maps` (LSD16 c).
+    - `not a room`: no room stands at the target on that map.
+    - `no way back`: a room beside the node lies in a direction from it; from
+      the target, a step in that direction must find an edge node of the
+      neighbour's map leading back to that room (LSD9).
+
+    Gives back the faults and the number of edge nodes read.
+    """
+    parsed = {z: parsed_map(module, z) for z, module in maps.items()}
+    at = {z: {(n.X, n.Y): n for n in xymap.node_index_map.values()} for z, xymap in parsed.items()}
+    faults, read = [], 0
+    for zcoord, nodes in at.items():
+        for here, node in sorted(nodes.items()):
+            if not isinstance(node, EdgeNode):
+                continue
+            read += 1
+            tx, ty, tz = node.get_spawn_xyz()
+            if tz not in at:
+                faults.append(("unknown", zcoord, here))
+                continue
+            target = at[tz].get((tx, ty))
+            if target is None or isinstance(target, EdgeNode):
+                faults.append(("not a room", zcoord, here))
+                continue
+            for direction, room in sorted(node.links.items()):
+                dx, dy = LINK_STEPS[direction]
+                back = at[tz].get((tx + dx, ty + dy))
+                if not (isinstance(back, EdgeNode)
+                        and tuple(back.get_spawn_xyz()) == (room.X, room.Y, zcoord)):
+                    faults.append(("no way back", zcoord, here))
+    return faults, read
+
+
+class TestEveryEdgeNode(SimpleTestCase):
+    databases = {"default"}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.edge_maps = grid_edge_atlas.install(cls.addClassCleanup)
+
+    def west(self):
+        name = grid_edge_atlas.NAMES[grid_edge_atlas.WEST]
+        return {name: self.edge_maps[name]}
+
+    def test_every_edge_node_leads_to_a_room_of_a_known_map_and_back(self):
+        faults, read = edge_faults({**GRID_MAPS, **self.edge_maps})
+        self.assertEqual(faults, [])
+        self.assertEqual(read, 9)   # vacuity guard: West's 4 and East's 5
+
+    def test_west_read_alone_names_a_map_among_none(self):
+        faults, read = edge_faults(self.west())
+        self.assertEqual(read, 4)
+        self.assertEqual({fault for fault, _, _ in faults}, {"unknown"})
+        self.assertEqual(len(faults), 4)
+
+    def test_a_target_moved_to_another_room_has_no_way_back(self):
+        west_name = grid_edge_atlas.NAMES[grid_edge_atlas.WEST]
+        east_name = grid_edge_atlas.NAMES[grid_edge_atlas.EAST]
+        west = sys.modules[self.edge_maps[west_name]]
+        edges = dict(west.XYMAP_DATA["options"]["edges"])
+        moved = min(edges)
+        # East's room farthest from the border: no edge node of West's map
+        # stands a step from it.
+        east = {(n.X, n.Y) for n in parsed_map(self.edge_maps[east_name], east_name)
+                .node_index_map.values() if not isinstance(n, EdgeNode)}
+        far = max(east, key=lambda q: (q[0] + q[1], q))
+        edges[moved] = (*far, east_name)
+        broken = types.ModuleType("tests_broken_edge_west")
+        broken.XYMAP_DATA = {**west.XYMAP_DATA, "options": {"edges": edges}}
+        with mock.patch.dict(sys.modules, {"tests_broken_edge_west": broken}):
+            faults, _ = edge_faults({west_name: "tests_broken_edge_west",
+                                     east_name: self.edge_maps[east_name]})
+        self.assertEqual({fault for fault, _, _ in faults}, {"no way back"})
+        self.assertIn(("no way back", west_name, moved), faults)

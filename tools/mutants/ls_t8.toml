@@ -1,0 +1,101 @@
+# LS-T8 -- the edge node between two cells (Large Surfaces Decomposition
+# §10; LSD9, LSD10, LSD16).
+# Run: python3 tools/mutate.py tools/mutants/ls_t8.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# two maps of tests/grid_edge_atlas.py are written by the generator in each
+# test that reads them, so a mutant in the generator reaches all three
+# modules; the committed 4115 has no edge node, so the drift test does not
+# meet LSM23 or LSM24. Where a target was worked out by hand for a
+# prediction, the stepped atlas's nine targets were read off the plans:
+# changed over, every one still lands on a room of the other map (the border
+# lies along the diagonal); on the map's own name, four of the nine land on
+# no room.
+#   LSM22  6 -- the contrib's one-link check put back (`super().build_links()`):
+#          every edge node of West, and three of East's, has two links, so
+#          neither map parses. tests/test_grid_map.py: the form on every
+#          map (1), West read alone (1), the moved target (1);
+#          tests/test_grid_edges.py: the two crossings tests, whose add
+#          raises in setUp (2), and the missing target, which raises the
+#          one-link error and not the missing one's (1). The generator's
+#          tests do not parse a map.
+#   LSM23  4 -- X and Y changed over in the target the generator writes:
+#          the module's targets (1, tests/test_atlas_maps.py); the form on
+#          every map, no way back (1); in the test database each crossing's
+#          room and the shared node's one room (2). West read alone still
+#          names a map among none, and the moved target's faults are all of
+#          its kind, so both pass; the plan's targets are not touched.
+#   LSM24  6 -- the target's map named as the node's own, not the
+#          neighbour's: the module's targets (1); the form on every map (1),
+#          West read alone, whose faults are no longer `unknown` (1), and
+#          the moved target, whose faults now hold `not a room` (1); the
+#          spawn into a room that does not exist raises in the crossings'
+#          setUp (2).
+#   LSM25  1 -- the form test not asking for the node back: only the moved
+#          target's test, which looks for that fault and finds none.
+# Run (2026-12-19, sandbox): LSM22 6, LSM23 4, LSM24 6, LSM25 1; all
+# killed, every count as predicted, each run again serially by the harness.
+# Baseline 106 OK in 21 s. Red before green: `world.maps.legend` did not
+# exist, so tests/test_grid_map.py failed to import, and `source` took no
+# `names` -- six FAIL/ERROR lines under unique names across the three
+# modules (one of them TestTheEdgeNodes's setUpClass).
+
+modules = ["tests.test_atlas_maps", "tests.test_grid_map", "tests.test_grid_edges"]
+
+[[mutant]]
+id = "LSM22"
+file = "world/maps/legend.py"
+old = '''        MapNode.build_links(self)
+'''
+new = '''        super().build_links()
+'''
+expect = [
+    "test_every_edge_node_leads_to_a_room_of_a_known_map_and_back",
+    "test_west_read_alone_names_a_map_among_none",
+    "test_a_target_moved_to_another_room_has_no_way_back",
+    "test_every_crossing_leads_to_the_room_on_its_world_coordinate",
+    "test_two_rooms_step_into_one_node_and_reach_one_room",
+    "test_an_edge_node_missing_from_options_fails_at_the_add",
+]
+
+[[mutant]]
+id = "LSM23"
+file = "tools/atlas_maps.py"
+old = '''            edges[(x - ox, y - oy)] = (x - nx, y - ny, names[beyond])
+'''
+new = '''            edges[(x - ox, y - oy)] = (y - ny, x - nx, names[beyond])
+'''
+expect = [
+    "test_the_module_states_each_edge_nodes_target_by_its_own_coordinate",
+    "test_every_edge_node_leads_to_a_room_of_a_known_map_and_back",
+    "test_every_crossing_leads_to_the_room_on_its_world_coordinate",
+    "test_two_rooms_step_into_one_node_and_reach_one_room",
+]
+
+[[mutant]]
+id = "LSM24"
+file = "tools/atlas_maps.py"
+old = '''            edges[(x - ox, y - oy)] = (x - nx, y - ny, names[beyond])
+'''
+new = '''            edges[(x - ox, y - oy)] = (x - nx, y - ny, name)
+'''
+expect = [
+    "test_the_module_states_each_edge_nodes_target_by_its_own_coordinate",
+    "test_every_edge_node_leads_to_a_room_of_a_known_map_and_back",
+    "test_west_read_alone_names_a_map_among_none",
+    "test_a_target_moved_to_another_room_has_no_way_back",
+    "test_every_crossing_leads_to_the_room_on_its_world_coordinate",
+    "test_two_rooms_step_into_one_node_and_reach_one_room",
+]
+
+[[mutant]]
+id = "LSM25"
+file = "tests/test_grid_map.py"
+old = '''                    faults.append(("no way back", zcoord, here))
+'''
+new = '''                    pass
+'''
+expect = [
+    "test_a_target_moved_to_another_room_has_no_way_back",
+]

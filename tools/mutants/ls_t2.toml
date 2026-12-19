@@ -49,6 +49,21 @@
 # as predicted, and LSM4's and LSM5's failing tests read by name against the
 # prediction. Baseline 28 OK in 3 s. Red before green: `tools.atlas_maps`
 # did not exist, and the test module failed to import.
+#
+# LS-T8 (2026-12-19): the origin became `origin_of(own)`, which the
+# neighbours' origins share (LSD9's targets), so LSM6's and LSM7's `old` is
+# that line, with the same meaning; LSM7's new line mutates this map's
+# origin only, the neighbours' staying LSD10's. The stepped atlas's tests
+# (tests/grid_edge_atlas.py) meet LSM7 on West, whose least room and edge
+# node give (2, 2) where LSD10 gives (1, 1) -- East's happen to agree:
+# the figures against the oracle, the module's targets by their own
+# coordinate and the map drawn (3). LSM6's diagonal coast touches none of
+# them. Predicted from the counts above as LSM6 3 and LSM7 6; the run
+# (--only LSM6 LSM7, sandbox) gave 5 and 11, both killed. The difference is
+# the tests that LS-T4 to LS-T7 added and that were never counted here:
+# for both, the drift test and `main --write`; for LSM7, besides, 4115's
+# rows, the joined side and the map string. The three LS-T8 tests fail
+# as predicted, and they are added to LSM7's `expect`.
 
 modules = ["tests.test_atlas_maps"]
 
@@ -73,23 +88,26 @@ expect = ["test_a_rooms_centre", "test_north_is_up"]
 [[mutant]]
 id = "LSM6"
 file = "tools/atlas_maps.py"
-old = '''    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+old = '''    origin = origin_of(own)
 '''
 new = '''    for x, y in own:
         if any(owner(atlas, (x + dx, y + dy)) in atlas.sea for dx in (-1, 1) for dy in (-1, 1)):
             coast.add((x, y))
-    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+    origin = origin_of(own)
 '''
 expect = "test_coast_is_a_step_into_the_sea_and_not_a_diagonal"
 
 [[mutant]]
 id = "LSM7"
 file = "tools/atlas_maps.py"
-old = '''    origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
+old = '''    origin = origin_of(own)
 '''
 new = '''    origin = (min(x for x, _ in [*own, *edges]), min(y for _, y in [*own, *edges]))
 '''
-expect = ["test_the_origin", "test_4115_alone"]
+expect = ["test_the_origin", "test_4115_alone",
+          "test_the_oracle_agrees_on_the_rooms_and_the_figures",
+          "test_the_module_states_each_edge_nodes_target_by_its_own_coordinate",
+          "test_the_map_draws_each_edge_node_linked_to_every_room_beside_it"]
 
 [[mutant]]
 id = "LSM8"
