@@ -26,7 +26,10 @@ looks up before creating it again. The schema:
     alpha.node.<zcoord>.<x>.<y>.<prototype>
                                       a resource node in a grid room: the
                                       coordinate, not the room's name, which
-                                      the map may change (XG6, XG9)
+                                      the map may change (XG6, XG9). A
+                                      generated map's rows, in its own
+                                      module, carry the world's coordinate
+                                      (Large Surfaces LSD14, LS-T6)
     alpha.scroll.<recipe>             a stamped recipe scroll (spaces in the
                                       recipe name become underscores)
 
@@ -385,7 +388,10 @@ NODES = (
 )
 
 
-# Nodes in grid rooms (World Grid Foundation XG-T6; XG6, XG9). "room" is a
+# Nodes in grid rooms (World Grid Foundation XG-T6; XG6, XG9), written by
+# hand. A generated map states its own in its module, as `GRID_NODES` of the
+# same form, written by `tools/atlas_maps.py` from `world/room_resources.py`
+# and laid by the same pass (Large Surfaces LS-T6; LSD14). "room" is a
 # coordinate (x, y, zcoord), resolved by `world/seeding.py`'s grid pass once
 # the map is spawned, as the grid end of a GRID_EXITS row is; where the map
 # has no rooms they are not laid. Kept apart from NODES for that reason. Each

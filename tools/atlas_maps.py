@@ -2,7 +2,7 @@
 """
 The large surfaces' generator: what a cell of the frozen extraction is as
 rooms, and the map module that says so (Large Surfaces Decomposition LS-T2,
-LS-T4; LSD2-LSD8, LSD10-LSD13, LSD16).
+LS-T4, LS-T6; LSD2-LSD8, LSD10-LSD14, LSD16).
 
     python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
     python3 -m tools.atlas_maps knagoz_4116           # a map by its name, with the open cells as they stand
@@ -11,11 +11,12 @@ LS-T4; LSD2-LSD8, LSD10-LSD13, LSD16).
 
 It reads `world/atlas/knagoz.json` with `tools.atlas_import.read` and, for
 one cell, says which world rooms are its own, which of them are coast, what
-each room refuses and why, where the cell's edge nodes stand, and the map's
-origin. With `--write` it writes the map's module, plain data as
-`world/maps/alpha_north.py` is, and the module is committed (LSD2): the
-grid reads it at every load and works nothing out, and a test holds it
-equal to what this writes, so the two cannot drift.
+each room refuses and why, where the cell's edge nodes stand, the map's
+origin, and the resource nodes its rooms hold. With `--write` it writes
+the map's module, plain data as `world/maps/alpha_north.py` is, and the
+module is committed (LSD2): the grid reads it at every load and works
+nothing out, and a test holds it equal to what this writes, so the two
+cannot drift.
 
 THE RULES
 ---------
@@ -44,6 +45,17 @@ THE RULES
 - **The origin (LSD10)** is the cell's least room less one step in X and
   in Y, whether or not an edge node stands there, so the rooms stand still
   when a neighbour is opened.
+- **The resources (LSD14, LS-T6).** `world.room_resources.RESOURCES`
+  gives a biome key its rows, each a node prototype and a block's side.
+  The world frame is cut into blocks of that side, offset by a digest of
+  the prototype so that the prototypes' blocks do not line up, and in each
+  block the room of the key with the highest digest of its world
+  coordinate and the prototype holds the node -- a guarantee where a share
+  of rooms is an average. The candidates are every room of the frame whose
+  cell has the key, open or not, less the squares left out, so nothing
+  moves when a neighbouring cell is opened. A cell's nodes are the picked
+  rooms that are its own. The digest is `world.room_layers`'s form:
+  blake2b of eight bytes over each part as `<length>:<utf-8 bytes>`.
 - **A map's name (LSD13)** is written once, in `MAPS`, with its cell's
   point: a cell's id holds within one extraction only (Atlas QP4), so the
   name finds its cell by the point, and `cell_for` raises when the point
@@ -64,7 +76,14 @@ unchanged (LSD7). Every literal is written by `_literal` in one fixed form
 and the rooms are sorted, so the same extraction gives the same bytes. The
 map string is labelled 0-9 and again, as `alpha_north`'s is. There are no
 `options` until the edge nodes (LSD9, LS-T8), and a plan that has edge
-nodes is refused until then.
+nodes is refused until then. Last, `GRID_NODES`, outside `XYMAP_DATA`: one
+row to a node, in the form of `world.seed_data.GRID_NODES` -- `seed_id`,
+`room` as the map's (x, y, zcoord), `prototype` -- sorted by the world
+coordinate and then the prototype, which `world/seeding.py`'s grid pass
+lays (LS-T6). The seed id is built on the world coordinate (`SEED_ID`),
+so a room keeps its node's id whatever the map's origin. The grid reads
+only `XYMAP_DATA` and compares only it (`xyzgrid.py`), so a change to the
+rows alone needs no spawn: a `reload` and a seed.
 
 A room's name is its biome's (`NAMES`), or the name a fact gives it before
 the biome: a coast room is a shore (`COAST_NAMES`; Adam, LS-T4's STOPP 0).
@@ -72,8 +91,9 @@ A river's name comes with the river (LSD8). A biome with no name raises
 `Unnamed`.
 
 Pure functions over an `Atlas` that `load` builds once: nothing here reads
-a file but `drifted` and `main`, and nothing writes one but `main`. It imports nothing of the
-game, Evennia or Django; it needs SciPy, which the grid needs already
+a file but `drifted` and `main`, and nothing writes one but `main`. Of
+the game it imports only `world.room_resources`, which is plain data, and
+nothing of Evennia or Django; it needs SciPy, which the grid needs already
 (`cKDTree`). Run it as a module from the repository root, so that
 `tools.atlas_import` is found; the extraction is the repository's own
 file, so `-I` is not needed here as it is for a third party's export.
@@ -82,6 +102,7 @@ file, so `-I` is not needed here as it is for a third party's export.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -90,6 +111,7 @@ from typing import NamedTuple
 from scipy.spatial import cKDTree
 
 from tools import atlas_import
+from world import room_resources
 
 ROOT = Path(__file__).resolve().parent.parent
 EXTRACTION = ROOT / "world" / "atlas" / "knagoz.json"
@@ -100,6 +122,9 @@ DIRECTIONS = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)
 OPPOSITE = {"north": "south", "east": "west", "south": "north", "west": "east"}
 SEA = "sea"
 BACKLOG_RIVERS = "Rivers and lake shores on a generated map"
+# A generated node's seed id (LSD14): on the world coordinate, under the
+# map's name, so the seed's report of stranded nodes finds it by the map.
+SEED_ID = "alpha.node.{zcoord}.{x}.{y}.{prototype}"
 
 # LSD13: a map's name to its cell's point in the extraction.
 MAPS = {
@@ -184,6 +209,7 @@ class CellPlan(NamedTuple):
     edges: dict                # an edge node's (wx, wy) to the open cell it leads into
     origin: tuple              # (wx, wy) of the map's (0, 0)
     joins: dict                # a room beside a joined side to its step into the square
+    nodes: tuple               # ((wx, wy), prototype), sorted: the resource nodes (LSD14)
 
 
 def load(extraction: dict) -> Atlas:
@@ -285,9 +311,48 @@ def refuse_unbuilt(atlas: Atlas, cell: int) -> None:
                           f"(BACKLOG: {BACKLOG_RIVERS})")
 
 
-def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=()) -> CellPlan:
+def _digest(*parts) -> bytes:
+    """Eight bytes of blake2b over the parts, each as `<length>:<utf-8 bytes>`."""
+    key = bytearray()
+    for part in parts:
+        data = str(part).encode("utf-8")
+        key += b"%d:" % len(data) + data
+    return hashlib.blake2b(bytes(key), digest_size=8).digest()
+
+
+def block_rooms(atlas: Atlas, key: str, prototype: str, side: int, among, left_out=()) -> frozenset:
+    """The rooms among `among` that hold `prototype`'s node (LSD14).
+
+    Every block of the world frame that `among` reaches is read whole: its
+    rooms in the frame whose cell's biome is `key`, less the squares left
+    out, are the candidates, and the one with the highest digest of its
+    world coordinate and the prototype is picked. A block with no room of
+    the key holds none.
+    """
+    off_x, off_y = (int.from_bytes(_digest(prototype, axis), "big") % side for axis in "xy")
+    blocks = {((x + off_x) // side, (y + off_y) // side) for x, y in among}
+    squares = [(bx * side - off_x + i, by * side - off_y + j)
+               for bx, by in sorted(blocks) for i in range(side) for j in range(side)]
+    squares = [q for q in squares
+               if 0 <= q[0] < atlas.columns and 0 <= q[1] < atlas.rows and q not in left_out]
+    best = {}
+    for room, n in zip(squares, owners(atlas, squares)):
+        if n not in atlas.land or atlas.land[n]["biome"] != key:
+            continue
+        block = ((room[0] + off_x) // side, (room[1] + off_y) // side)
+        score = _digest(room[0], room[1], prototype)
+        if block not in best or score > best[block][0]:
+            best[block] = (score, room)
+    among = frozenset(among)
+    return frozenset(room for _, room in best.values() if room in among)
+
+
+def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
+         resources=None) -> CellPlan:
     """A cell as rooms: its own, its coast, its refusals, its edge nodes, its
-    origin, and the rooms beside a joined side of a square left out."""
+    origin, the rooms beside a joined side of a square left out, and the
+    resource nodes its rooms hold by `resources` (default
+    `world.room_resources.RESOURCES`)."""
     left_out = dict(left_out or {})
     joined = frozenset(joined)
     stray = sorted(square for square, _ in joined if square not in left_out)
@@ -324,7 +389,11 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=()) -> Ce
             refused.setdefault(room, {})[direction] = SEA
             coast.add(room)
     origin = (min(x for x, _ in own) - 1, min(y for _, y in own) - 1)
-    return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins)
+    resources = room_resources.RESOURCES if resources is None else resources
+    key = atlas.land[cell]["biome"]
+    nodes = tuple(sorted((room, prototype) for prototype, side in resources.get(key, ())
+                         for room in block_rooms(atlas, key, prototype, side, own, left_out)))
+    return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins, nodes)
 
 
 def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None, joined=None) -> CellPlan:
@@ -400,7 +469,8 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
         "",
         f"The map's (0, 0) is the world's {cell_plan.origin} (LSD3, LSD10). {len(cell_plan.rooms)} "
         f"rooms, {len(cell_plan.coast)} of",
-        f"them coast and {len(cell_plan.refused)} refusing a step; {len(cell_plan.edges)} edge nodes.",
+        f"them coast and {len(cell_plan.refused)} refusing a step; {len(cell_plan.edges)} edge nodes;",
+        f"{len(cell_plan.nodes)} resource nodes in `GRID_NODES`, laid by the seed (LSD14, LS-T6).",
         '"""',
         "",
         f'MAP = r"""\n{map_string(local)}\n"""',
@@ -440,6 +510,15 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan) -> str:
         "}",
         "",
     ]
+    if not cell_plan.nodes:
+        lines += ["GRID_NODES = ()", ""]
+        return "\n".join(lines)
+    lines.append("GRID_NODES = (")
+    for (x, y), prototype in cell_plan.nodes:
+        seed_id = SEED_ID.format(zcoord=name, x=x, y=y, prototype=prototype)
+        lines.append(f"    {{\"seed_id\": {_literal(seed_id)}, \"room\": ({x - ox}, {y - oy}, "
+                     f"{_literal(name)}), \"prototype\": {_literal(prototype)}}},")
+    lines += [")", ""]
     return "\n".join(lines)
 
 

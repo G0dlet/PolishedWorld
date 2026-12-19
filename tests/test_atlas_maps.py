@@ -29,6 +29,17 @@ file and writes nothing: a check that wrote the module first would always
 find it equal, and a changed copy beside it is what shows the check sees a
 change at all (LSM14).
 
+The resources (LS-T6; LSD14, BF11): the block rule is read on the made-up
+atlas against an oracle written here -- the world frame cut into blocks,
+each block's forest rooms scored by a digest computed apart from the code
+-- so a block cut from the map's frame, or a share of rooms in place of
+one to a block, gives other rooms. One node to a block that holds a room
+of the key, none in a square left out, nothing moved when a neighbour is
+opened, and a node's row named by its world coordinate. On the committed
+extraction the counts are the table's (`world/room_resources.py`, written
+out by hand here), a spring is never more than ten steps away, and no
+world block holds two nodes of a prototype across the five cells.
+
 They import nothing of Evennia or Django, and are plain
 `unittest.TestCase`s; they need SciPy, as the generator does:
 
@@ -37,7 +48,9 @@ They import nothing of Evennia or Django, and are plain
 from the repository root.
 """
 
+import collections
 import contextlib
+import hashlib
 import io
 import tempfile
 import unittest
@@ -45,7 +58,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools import atlas_import, atlas_maps
-from world import seed_data
+from world import room_resources, seed_data
 from world.maps import ROOM_OWN_DATA, alpha_north
 
 # The made-up atlas: 12 x 12 km, so 24 x 24 rooms; points in the
@@ -158,6 +171,38 @@ class TestTheFrame(unittest.TestCase):
             atlas_maps.rooms(self.atlas, WETLAND)
 
 
+# The made-up table: small sides, so the small atlas has several blocks.
+TABLE = {"forest": (("spring", 4), ("tree", 3))}
+FRAME = range(ROWS)  # the made-up frame is 24 x 24 rooms
+FOREST = {r for r, o in OWNER.items()
+          if o in LAND and LAND[o][2] == "forest" and r[0] in FRAME and r[1] in FRAME}
+
+
+def oracle_digest(*parts):
+    """Eight bytes of blake2b over each part as `<length>:<utf-8 bytes>`."""
+    key = b"".join(b"%d:" % len(str(p).encode()) + str(p).encode() for p in parts)
+    return hashlib.blake2b(key, digest_size=8).digest()
+
+
+def oracle_offset(prototype, side):
+    return tuple(int.from_bytes(oracle_digest(prototype, a), "big") % side for a in "xy")
+
+
+def oracle_block(room, prototype, side):
+    ox, oy = oracle_offset(prototype, side)
+    return ((room[0] + ox) // side, (room[1] + oy) // side)
+
+
+def oracle_picks(prototype, side, candidates):
+    """In each block of the world frame, the candidate with the highest digest."""
+    best = {}
+    for room in sorted(candidates):
+        block, score = oracle_block(room, prototype, side), oracle_digest(*room, prototype)
+        if block not in best or score > best[block][0]:
+            best[block] = (score, room)
+    return {room for _, room in best.values()}
+
+
 class TestTheCell(unittest.TestCase):
     """LSD4-LSD8, LSD10, LSD12 on the made-up atlas."""
 
@@ -260,6 +305,71 @@ class TestTheCell(unittest.TestCase):
         self.assertIn("[10]", str(caught.exception))
 
 
+class TestTheNodes(unittest.TestCase):
+    """LSD14 on the made-up atlas: one node to a block of the world frame."""
+
+    def setUp(self):
+        self.atlas = atlas_maps.load(made_up_extraction())
+        self.left_out = {SQUARE: "settlement"}
+        self.alone = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, resources=TABLE)
+        self.beside = atlas_maps.plan(self.atlas, HOME, {HOME, NEIGHBOUR}, self.left_out,
+                                      resources=TABLE)
+
+    def test_a_cells_nodes_are_the_oracles(self):
+        own = oracle_rooms(HOME) - {SQUARE}
+        expected = sorted((room, prototype) for prototype, side in TABLE["forest"]
+                          for room in oracle_picks(prototype, side, FOREST - {SQUARE}) & own)
+        self.assertTrue(expected)  # vacuity guard
+        self.assertEqual(list(self.alone.nodes), expected)
+
+    def test_one_node_to_each_block_that_holds_a_room_of_the_key(self):
+        for prototype, side in TABLE["forest"]:
+            with self.subTest(prototype=prototype):
+                picked = atlas_maps.block_rooms(self.atlas, "forest", prototype, side, FOREST)
+                blocks = collections.Counter(oracle_block(r, prototype, side) for r in picked)
+                self.assertEqual(set(blocks),
+                                 {oracle_block(r, prototype, side) for r in FOREST})
+                self.assertEqual(set(blocks.values()), {1})
+
+    def test_a_block_with_no_room_of_the_key_holds_none(self):
+        self.assertEqual(atlas_maps.block_rooms(self.atlas, "wetland", "spring", 4,
+                                                oracle_rooms(HOME)), frozenset())
+
+    def test_the_same_rooms_at_every_run(self):
+        again = atlas_maps.plan(atlas_maps.load(made_up_extraction()), HOME, {HOME},
+                                self.left_out, resources=TABLE)
+        self.assertEqual(again.nodes, self.alone.nodes)
+
+    def test_none_in_a_square_left_out(self):
+        bare = atlas_maps.plan(self.atlas, HOME, {HOME}, {}, resources=TABLE)
+        picked = sorted(room for room, _ in bare.nodes)
+        self.assertTrue(picked)  # vacuity guard
+        square = picked[0]
+        out = atlas_maps.plan(self.atlas, HOME, {HOME}, {square: "settlement"}, resources=TABLE)
+        self.assertNotIn(square, {room for room, _ in out.nodes})
+
+    def test_nothing_moves_when_a_neighbour_is_opened(self):
+        self.assertTrue(self.beside.edges)  # receipt: the neighbour is open
+        self.assertEqual(self.beside.nodes, self.alone.nodes)
+
+    def test_at_most_one_node_of_a_prototype_to_a_room(self):
+        self.assertEqual(len(set(self.alone.nodes)), len(self.alone.nodes))
+        for key, rows in room_resources.RESOURCES.items():
+            with self.subTest(key=key):
+                prototypes = [prototype for prototype, _ in rows]
+                self.assertEqual(len(prototypes), len(set(prototypes)))
+
+    def test_a_key_with_no_row_holds_no_node(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, resources={})
+        self.assertEqual(plan.nodes, ())
+
+    def test_the_table_is_read_by_default(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out)
+        self.assertEqual({p for _, p in plan.nodes} - {p for p, _ in room_resources.RESOURCES["forest"]},
+                         set())
+        self.assertTrue(plan.nodes)
+
+
 class TestTheNames(unittest.TestCase):
     """LSD13: a map's name finds its cell by the point."""
 
@@ -334,6 +444,43 @@ class TestTheCommittedExtraction(unittest.TestCase):
         kinds = {k for p in self.five.values() for ways in p.refused.values()
                  for k in ways.values()}
         self.assertEqual(kinds, {"sea", "wetland", "settlement"})
+
+    # The table's figures (world/room_resources.py), written out by hand:
+    # a prototype's nodes in cell 4115 and on the peninsula (LS-T6's STOPP 0).
+    NODES = {"spring": (5, 51), "tree": (28, 173), "stick_deadfall": (26, 172),
+             "fiber_plant": (18, 118), "berry_bush": (20, 116), "stone_outcrop": (8, 54),
+             "flint_scatter": (8, 53), "gourd_vine": (7, 55), "clay_bank": (5, 37)}
+
+    def test_each_prototypes_nodes_in_4115_and_on_the_peninsula(self):
+        here = collections.Counter(p for _, p in self.five["knagoz_4115"].nodes)
+        everywhere = collections.Counter(p for plan in self.five.values() for _, p in plan.nodes)
+        self.assertEqual({p: (here[p], everywhere[p]) for p in everywhere}, self.NODES)
+        self.assertEqual((sum(here.values()), sum(everywhere.values())), (125, 829))
+
+    def test_4115_alone_has_the_nodes_it_has_among_the_five(self):
+        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115")
+        self.assertEqual(alone.nodes, self.five["knagoz_4115"].nodes)
+
+    def test_a_spring_is_never_more_than_ten_steps_away(self):
+        rooms = set().union(*(plan.rooms for plan in self.five.values()))
+        springs = [room for plan in self.five.values() for room, p in plan.nodes if p == "spring"]
+        steps = {room: 0 for room in springs}
+        queue = collections.deque(springs)
+        while queue:
+            x, y = queue.popleft()
+            for dx, dy in STEPS.values():
+                there = (x + dx, y + dy)
+                if there in rooms and there not in steps:
+                    steps[there] = steps[(x, y)] + 1
+                    queue.append(there)
+        self.assertEqual(set(steps), rooms)
+        self.assertEqual(max(steps.values()), 10)
+
+    def test_no_world_block_holds_two_nodes_of_a_prototype_across_the_five(self):
+        sides = dict(room_resources.RESOURCES["forest"])
+        blocks = collections.Counter((p, oracle_block(room, p, sides[p]))
+                                     for plan in self.five.values() for room, p in plan.nodes)
+        self.assertEqual(set(blocks.values()), {1})
 
     def test_main_prints_the_open_maps(self):
         out = io.StringIO()
@@ -455,6 +602,28 @@ class TestTheModule(unittest.TestCase):
         with self.assertRaises(atlas_maps.NotYetBuilt):
             atlas_maps.source(self.atlas, "made_up_4", beside)
 
+    def test_the_rows_name_each_node_by_its_world_coordinate(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"}, resources=TABLE)
+        data = module_data(atlas_maps.source(self.atlas, "made_up_4", plan))
+        ox, oy = plan.origin
+        self.assertTrue(plan.nodes)  # vacuity guard
+        self.assertEqual(data["GRID_NODES"], tuple(
+            {"seed_id": f"alpha.node.made_up_4.{x}.{y}.{p}",
+             "room": (x - ox, y - oy, "made_up_4"), "prototype": p}
+            for (x, y), p in plan.nodes))
+
+    def test_a_row_stands_on_a_room_of_the_map(self):
+        rooms, _, _ = read_map(self.data["MAP"])
+        for row in self.data["GRID_NODES"]:
+            with self.subTest(node=row["seed_id"]):
+                self.assertIn(row["room"][:2], rooms)
+
+    def test_a_cell_with_no_node_writes_an_empty_table(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"}, resources={})
+        data = module_data(atlas_maps.source(self.atlas, "made_up_4", plan))
+        self.assertEqual(data["GRID_NODES"], ())
+        self.assertNotIn("GRID_NODES", data["XYMAP_DATA"])
+
     def test_a_value_the_module_cannot_hold_raises(self):
         with self.assertRaises(TypeError):
             atlas_maps._literal(1.5)
@@ -493,6 +662,22 @@ class TestTheCommittedModules(unittest.TestCase):
         self.assertEqual({a[0]: a[1] for a in data["ROOM"]["attrs"]
                           if a[0] in ("biome", "atlas_cell", "height")},
                          {"biome": "forest", "atlas_cell": 4115, "height": 22})
+
+    def test_4115s_rows(self):
+        data = module_data(atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8"))
+        plan = atlas_maps.plan_map(self.atlas, "knagoz_4115")
+        rooms, _, _ = read_map(data["MAP"])
+        rows = data["GRID_NODES"]
+        self.assertEqual(len(rows), 125)
+        self.assertEqual(len({row["room"] for row in rows}), 112)
+        ox, oy = plan.origin
+        for row in rows:
+            with self.subTest(node=row["seed_id"]):
+                x, y, zcoord = row["room"]
+                self.assertEqual(zcoord, "knagoz_4115")
+                self.assertIn((x, y), rooms)
+                self.assertEqual(row["seed_id"],
+                                 f"alpha.node.knagoz_4115.{x + ox}.{y + oy}.{row['prototype']}")
 
     def test_each_joined_side_has_the_seeds_two_rows(self):
         rows = {(spec["key"], spec["from"], spec["to"]) for spec in seed_data.GRID_EXITS}

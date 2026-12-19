@@ -106,12 +106,14 @@ HOW TO RUN
     evennia test --settings settings.py tests.test_seeding
 """
 import tempfile
+from importlib import import_module
 from unittest import mock
 
 from django.test import override_settings
 from evennia.contrib.grid.xyzgrid import xymap
 from evennia.objects.models import ObjectDB
 from evennia.prototypes.prototypes import search_prototype
+from evennia.prototypes.spawner import spawn
 from evennia.server.models import ServerConfig
 from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
@@ -126,7 +128,7 @@ from typeclasses.gridrooms import GridExit, GridRoom
 from typeclasses.scripts import CreatureSpawnScript
 from world import client_state, creature_turn, seed_data, seeding
 from world.haven import is_haven
-from world.maps import alpha_north
+from world.maps import alpha_north, knagoz_4115
 from world.thermal import thermal_regime
 from world.seeding import (
     AREA_TAG,
@@ -175,6 +177,27 @@ CELL_STANDIN = {
         },
     },
 }
+
+
+# The stand-in's own rows, as the generator writes a map's (LS-T6; LSD14):
+# a spring north of the joined room and a tree in it, each named by its
+# world coordinate -- the cell's origin is world (2235, 981), so the map's
+# (14, 9) is world (2249, 990). Written by hand (lesson 74).
+CELL_NODES = (
+    {"seed_id": "alpha.node.knagoz_4115.2249.990.tree",
+     "room": (14, 9, "knagoz_4115"), "prototype": "tree"},
+    {"seed_id": "alpha.node.knagoz_4115.2249.991.spring",
+     "room": (14, 10, "knagoz_4115"), "prototype": "spring"},
+)
+# A stand-in with a third room, east of the spring's, and a row for it:
+# respawned as CELL_STANDIN, the room leaves the map and its node is stranded.
+CELL_STANDIN_WIDER = {**CELL_STANDIN,
+                      "map": f"\n{map_string({(14, 9), (14, 10), (15, 10)})}\n"}
+WIDER_NODE = {"seed_id": "alpha.node.knagoz_4115.2250.991.berry_bush",
+              "room": (15, 10, "knagoz_4115"), "prototype": "berry_bush"}
+# Every generated map's rows, read from its module as the seed reads them.
+MAP_ROWS = tuple(row for module in seed_data.GRID_MAPS.values()
+                 for row in getattr(import_module(module), "GRID_NODES", ()))
 
 
 def first_map_alone(test):
@@ -313,10 +336,18 @@ class TestSeedData(SeedingBase):
             x["seed_id"]
             for x in (
                 seed_data.ROOMS + seed_data.EXITS + seed_data.GRID_EXITS
-                + seed_data.NODES + seed_data.GRID_NODES + seed_data.SCROLLS
+                + seed_data.NODES + seed_data.GRID_NODES + MAP_ROWS + seed_data.SCROLLS
             )
         ]
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_a_generated_map_states_its_rows_on_its_own_map(self):
+        rows = getattr(knagoz_4115, "GRID_NODES", ())
+        self.assertEqual(len(rows), 125)
+        for spec in rows:
+            with self.subTest(node=spec["seed_id"]):
+                self.assertEqual(spec["room"][2], "knagoz_4115")
+                self.assertTrue(spec["seed_id"].startswith("alpha.node.knagoz_4115."))
 
     def test_the_grid_exits_join_a_room_to_the_maps_join(self):
         join = (*alpha_north.JOIN, alpha_north.XYMAP_DATA["zcoord"])
@@ -378,7 +409,7 @@ class TestSeedData(SeedingBase):
         self.assertEqual(len(pairs), len(set(pairs)))
 
     def test_every_node_prototype_resolves_to_a_resource_node(self):
-        for spec in seed_data.NODES + seed_data.GRID_NODES:
+        for spec in seed_data.NODES + seed_data.GRID_NODES + MAP_ROWS:
             with self.subTest(node=spec["seed_id"]):
                 found = search_prototype(key=spec["prototype"], no_db=True)
                 self.assertEqual(len(found), 1)
@@ -931,6 +962,15 @@ class _TheCellBase(_GridSeedBase):
     MAPS = (MAP_MODULE, CELL_STANDIN)
     ALONE = False
     JOIN = ("alpha.exit.heath.north", "alpha.exit.knagoz_4115.14.9.south")
+    # The stand-in's rows in place of the real map's (LS-T6): its 125 rows
+    # stand on rooms the stand-in does not have.
+    ROWS = CELL_NODES
+
+    def setUp(self):
+        patcher = mock.patch.object(knagoz_4115, "GRID_NODES", self.ROWS, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
 
     def heath(self):
         return GridRoom.objects.get_xyz(xyz=(*alpha_north.CELL_JOIN, "alpha_north"))
@@ -982,6 +1022,89 @@ class TestTheGridPassJoinsTheCell(_TheCellBase):
         self.char1.move_to(self.heath(), quiet=True, move_hooks=False)
 
         self.assertEqual(walk(self.char1, "north", "south"), [self.cell_room(), self.heath()])
+
+
+class TestTheGridPassLaysTheCellsNodes(ActivityLogMixin, _TheCellBase):
+    """A generated map's own rows (Large Surfaces LS-T6; LSD14): the seed
+    reads them from the map's module and lays them as GRID_NODES."""
+
+    def node_room(self, spec):
+        return GridRoom.objects.get_xyz(xyz=spec["room"])
+
+    def test_a_generated_room_has_its_rows_nodes(self):
+        # Red before green: before LS-T6 a generated room has nothing in it.
+        self.seed()
+        for spec in CELL_NODES:
+            with self.subTest(node=spec["seed_id"]):
+                node = find_seeded(spec["seed_id"])
+                self.assertIsNotNone(node)
+                self.assertEqual(node.location, self.node_room(spec))
+                self.assertTrue(node.tags.has(spec["prototype"], category="from_prototype"))
+
+    def test_the_cells_nodes_are_counted_and_a_second_seed_skips_them(self):
+        first = self.seed()
+        second = self.seed()
+
+        laid = len(seed_data.NODES) + len(seed_data.GRID_NODES) + len(CELL_NODES)
+        self.assertEqual(first["nodes"], {"created": laid, "skipped": 0})
+        self.assertEqual(second["nodes"], {"created": 0, "skipped": laid})
+        for spec in CELL_NODES:
+            with self.subTest(node=spec["seed_id"]):
+                self.assertEqual(len(search_tag(spec["seed_id"], category=SEED_CATEGORY)), 1)
+
+    def test_drink_at_the_cells_spring(self):
+        self.seed()
+        self.char1.move_to(self.node_room(CELL_NODES[1]), quiet=True, move_hooks=False)
+        thirst = self.char1.traits.thirst
+        thirst.current = 10
+
+        with mock.patch("commands.consumption_commands.client_state.push"), \
+                mock.patch.object(self.char1, "msg") as msg:
+            self.char1.execute_cmd("drink")
+
+        said = " ".join(str(c.args[0]) for c in msg.call_args_list if c.args)
+        self.assertIn("You kneel at the natural spring", said)
+        self.assertEqual(thirst.current, 55)
+
+    def test_refill_at_the_cells_spring(self):
+        self.seed()
+        self.char1.move_to(self.node_room(CELL_NODES[1]), quiet=True, move_hooks=False)
+        skin = spawn("waterskin")[0]
+        skin.location = self.char1
+        skin.charges = 0
+
+        with mock.patch.object(self.char1, "msg") as msg:
+            self.char1.execute_cmd("refill skin")
+
+        said = " ".join(str(c.args[0]) for c in msg.call_args_list if c.args)
+        self.assertIn("You fill the", said)
+        self.assertEqual(skin.charges, skin.max_charges)
+
+
+class TestTheGridPassReportsAStrandedCellNode(_TheCellBase):
+    """The stand-in spawned with a third room and its row, then without it."""
+
+    MAPS = (MAP_MODULE, CELL_STANDIN_WIDER)
+    ROWS = CELL_NODES + (WIDER_NODE,)
+
+    def test_a_cell_node_whose_room_left_the_map_is_reported(self):
+        self.seed()
+        self.assertEqual(find_seeded(WIDER_NODE["seed_id"]).location,
+                         GridRoom.objects.get_xyz(xyz=WIDER_NODE["room"]))   # receipt: laid
+        self.grid.add_maps(dict(CELL_STANDIN))
+        self.grid.reload()
+        self.grid.spawn()
+
+        with mock.patch.object(seeding.logger, "log_warn") as warn:
+            summary = self.seed()
+
+        node = find_seeded(WIDER_NODE["seed_id"])
+        self.assertIsNotNone(node)
+        self.assertEqual(summary["maps"]["stranded"], 1)
+        lines = [c.args[0] for c in warn.call_args_list]
+        self.assertEqual(len(lines), 1)
+        self.assertIn(WIDER_NODE["seed_id"], lines[0])
+        self.assertIn("map 'knagoz_4115'", lines[0])
 
 
 class TestTheGridPassHoldsTheJoinWithoutTheCell(_TheCellBase):
