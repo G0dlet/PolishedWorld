@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 51 · 2026-12-19** — a twenty-fourth note, the catalogue loop and one prefix, docs only, with roadmap Rev 126, BACKLOG Rev 186 and README Rev 202: `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 1 — everything ends unless it is cared for, written outside the method, one STOPP per reply, from the design pass BACKLOG *More forest species* asks for (DKG1–DKG5, DKP1–DKP15, DKQ1–DKQ14). It amends two proposals of earlier notes and says so in itself: Cooking CP8's one counter becomes two (DKP4), and Storage DP3 gains a row for the open sky (DKP5); Cooking CG2 and CP9 and Storage DP16 are decided (DKP6). Neither note is revised here. The stem DK is taken. The loop is 84/0, the eighty-fourth document being the new note.
 > **Rev 50 · 2026-12-18** — the catalogue loop, four prefixes and one dated note changed, docs only, in the commit that decomposes the large surfaces (`docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 1, LSD1–LSD17), with World Grid Design Rev 15, the Atlas note Rev 8, Biome Fragments Design Rev 4, Evennia Reference Rev 56, roadmap Rev 125, BACKLOG Rev 184 and README Rev 190. The loop is 83/0: the decomposition is the eighty-third document. LSD, LS-T, LSM and LS are taken. *The roadmap's next step is not a series note* says the large surfaces are decomposed. Two series notes gained dated notes: the Atlas note is at Rev 8 and the Biome Fragments note at Rev 4 (OQ-BF2 open, with Knagoz's rivers read). No series note is added.
 > **Rev 49 · 2026-12-18** — one dated note and one series note changed, docs only, in the commit that closes the fragment library (`docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 9, BF-T8; merged as `29ca4da`, PR #50, tagged `alpha-20261218`), with roadmap Rev 124 and README Rev 189: *The roadmap's next step is not a series note* says the library is delivered. The Biome Fragments note is at Rev 3 (OQ-BF7 answered; an indoor room lays no lines). The loop is 82/0, unchanged — the library added no document after its decomposition. No series note is added.
 > **Rev 48 · 2026-12-18** — the catalogue loop, four prefixes and two series notes changed, docs only, in the commit that decomposes the fragment library (`docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 1, BFD1–BFD9), with World Grid Design Rev 14, Evennia Reference Rev 55, roadmap Rev 123, BACKLOG Rev 182 and README Rev 181: the loop is 82/0, the eighty-second document being that decomposition. The prefixes BFD, BF-T, BFM and FL are taken. The Biome Fragments note is at Rev 2 (OQ-BF1 answered) and the Atlas note at Rev 7 (the `.map` does not hold the packed cells' points). No series note is added.
@@ -154,7 +155,20 @@ nothing locked. One docs patch for `main` per session.
   surfaces' decomposition's handoff, one STOPP per reply; its labels are locks
   and open questions (BF1–BF11, OQ-BF1–OQ-BF8), as World Grid Design's are.
   Confirm with a fresh clone that Adam pushed it; the tree is the receipt.
-- Catalogue loop 83/0 (82/0 at Rev 48, 81/0 at Rev 47, 59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
+- Twenty-fourth: Decay (everything ends unless it is cared for — one clock for
+  every item on Cooking's index, two counters and a factor for the open sky;
+  decay written to `condition` where it exists and read in three stages where
+  it does not; lives by class of material; three kinds of care, of which
+  dressing is new; the ledger's *idle*; one way out of the world) as
+  `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 1, with roadmap
+  Rev 126, BACKLOG Rev 186 (four entries annotated, none added), README
+  Rev 202 and this file Rev 51. Code read at `main` `997dec6`. Written outside
+  the method, one STOPP per reply; its goals, proposals and open questions are
+  DKG1–DKG5, DKP1–DKP15 and DKQ1–DKQ14, and each proposal is Adam's choice of
+  2026-12-19 with its numbers left open. Cooking and Storage are not revised:
+  the note names what it amends in them (DKP4, DKP5, DKP6).
+  Confirm with a fresh clone that Adam pushed it; the tree is the receipt.
+- Catalogue loop 84/0 (83/0 at Rev 50, 82/0 at Rev 48, 81/0 at Rev 47, 59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
   do n=$((n+1)); b=${f#docs/}; grep -q "$b" docs/README.md || { m=$((m+1)); echo
   MISSING $f; }; done; echo "checked $n, missing $m"'
 - Prefixes taken: FP/FQ, BP/BQ/BG, TP/TQ/TG, CP/CQ/CG, KP/KQ/KG, GP/GQ/GG, WP/WQ/WG,
@@ -176,7 +190,7 @@ nothing locked. One docs patch for `main` per session.
   departure rows: V (reads as Water) and P (0 hits on 2026-11-14; the Trivial
   Work decomposition's P-3 and P-7 are hyphenated) — K went to Names, Y to
   Projectiles, Z to Newcomer; regrep a new one. Checked free before Names:
-  QP/QQ/QG (0 hits; Q went to Atlas); IP is taken by the runbook's IP-ban — regrep before use. XGD, XG-T, XGM and GF went to the World Grid Foundation Decomposition (Rev 39). XG went to the World Grid Design (Rev 38; 0 hits before it). BF went to the Biome Fragments Design (Rev 47; 0 hits before it): its labels are BF1–BF11 and OQ-BF1–OQ-BF8, with no BFP/BFQ/BFG. BFD, BF-T, BFM and FL went to the Biome Fragments Decomposition (Rev 48; 0 hits before it). LSD, LS-T, LSM and LS went to the Large Surfaces Decomposition (Rev 50; 0 hits before it). For a new prefix, grep `\b<XX>[0-9-]` across docs/ world/ commands/
+  QP/QQ/QG (0 hits; Q went to Atlas); IP is taken by the runbook's IP-ban — regrep before use. XGD, XG-T, XGM and GF went to the World Grid Foundation Decomposition (Rev 39). XG went to the World Grid Design (Rev 38; 0 hits before it). DK went to the Decay Design (Rev 51; 0 hits before it): DKG, DKP and DKQ. BF went to the Biome Fragments Design (Rev 47; 0 hits before it): its labels are BF1–BF11 and OQ-BF1–OQ-BF8, with no BFP/BFQ/BFG. BFD, BF-T, BFM and FL went to the Biome Fragments Decomposition (Rev 48; 0 hits before it). LSD, LS-T, LSM and LS went to the Large Surfaces Decomposition (Rev 50; 0 hits before it). For a new prefix, grep `\b<XX>[0-9-]` across docs/ world/ commands/
   typeclasses/ server/.
 
 ## This session: Adam picks from the queue
