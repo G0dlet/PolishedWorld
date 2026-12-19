@@ -331,10 +331,16 @@ EXITS = (
 # their prototypes no longer state (XG-T7). A `knagoz_<cell>` map is written
 # by `tools/atlas_maps.py` from the frozen extraction (Large Surfaces LSD2,
 # LS-T4); its modules are the ones `tests/test_atlas_maps.py` holds equal
-# to the generator, and a map named in `tools.atlas_maps.OPEN` stands here.
+# to the generator, and a map named in `tools.atlas_maps.OPEN` stands here:
+# the peninsula's five cells, which border each other and are spawned
+# together (LSD16, LS-T9).
 GRID_MAPS = {
     "alpha_north": "world.maps.alpha_north",
+    "knagoz_4114": "world.maps.knagoz_4114",
     "knagoz_4115": "world.maps.knagoz_4115",
+    "knagoz_4116": "world.maps.knagoz_4116",
+    "knagoz_4117": "world.maps.knagoz_4117",
+    "knagoz_4257": "world.maps.knagoz_4257",
 }
 
 # Exits with a grid room at one end or both. A grid end is a coordinate

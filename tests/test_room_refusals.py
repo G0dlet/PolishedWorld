@@ -23,7 +23,9 @@ WHAT EACH CLASS PRESSURES
   fails; a variant of two sentences, markup and an empty tuple fail.
 - TestEveryMapsKindsHaveWords -- every kind a room states on a map in
   `world.seed_data.GRID_MAPS` has words. It reads the database, read only,
-  as `tests/test_room_fragments.py` does.
+  as `tests/test_room_fragments.py` does, and reads the rooms with
+  `tests.test_grid_map.map_rooms`, which leaves an edge node out (Large
+  Surfaces LS-T9).
 
 HOW TO RUN
 ----------
@@ -34,7 +36,7 @@ from unittest import TestCase
 from django.test import SimpleTestCase
 
 from commands.direction_commands import DirectionCmdSet
-from tests.test_grid_map import attr_value, parsed_map
+from tests.test_grid_map import attr_value, map_rooms
 from tests.test_room_fragments import one_sentence, variant_errors
 from tools import atlas_maps
 from world import room_refusals
@@ -120,7 +122,7 @@ class TestEveryMapsKindsHaveWords(SimpleTestCase):
     def test_every_kind_a_map_states_has_words(self):
         kinds, rooms = set(), 0
         for zcoord, module in GRID_MAPS.items():
-            for node in parsed_map(module, zcoord).node_index_map.values():
+            for node in map_rooms(module, zcoord):
                 rooms += 1
                 refused = attr_value(node.prototype, "refused") or {}
                 kinds.update(refused.values())

@@ -17,6 +17,11 @@ Two things the contrib does that these tests work around:
   the database as well as the modules (`spawner.py` `_get_prototype` calls
   `search_prototype` without `no_db`).
 
+An edge node (`world.maps.legend.EdgeNode`) is a node the spawn never
+builds: it has no prototype. Where a test reads a game map's rooms it reads
+`map_rooms`, which leaves the edge nodes out, as `tests/test_room_fragments.py`
+and `tests/test_room_refusals.py` do (Large Surfaces LS-T9).
+
 WHAT EACH CLASS PRESSURES
 -------------------------
 - TestTheMapParses -- the contrib can read the module at all: it finds
@@ -25,7 +30,9 @@ WHAT EACH CLASS PRESSURES
 - TestTheMapIsSmall -- XG5, as World Grid Design Rev 12 counts it: every
   map in `GRID_MAPS` holds at most 625 rooms (Large Surfaces LSD11, LS-T4;
   XGM11, LSM12). Counted, not measured on a side: the peninsula's largest
-  cell is 579 rooms spanning 29 x 33, and 4115 spans 27 x 22.
+  cell is 579 rooms spanning 29 x 33, and 4115 spans 27 x 22. A map's
+  edge nodes are counted with its rooms, so the ceiling holds what the
+  spawn reads: 4114's 579 rooms and 32 edge nodes are 611 (LS-T9).
 - TestPrototypesMatchNodes -- every node has a prototype of its own and every
   prototype stands on a node. A room keyed to a coordinate that is not on the
   map loses its text without an error, and a node with none is spawned from
@@ -59,8 +66,9 @@ WHAT EACH CLASS PRESSURES
   the generator opens (`tools.atlas_maps.OPEN`) stands in `GRID_MAPS` under
   its name; a generated room is a `GridRoom`, never indoors, states its
   cell's `biome`, `atlas_cell` and `height`, and is named by its biome or,
-  on the coast, a shore (`NAMES`, `COAST_NAMES`). That the module is what
-  the generator writes is `tests/test_atlas_maps.py`'s.
+  on the coast, a shore (`NAMES`, `COAST_NAMES`). The rooms read are the
+  peninsula's 2,376 over its five cells (LSD13, LS-T9). That the module is
+  what the generator writes is `tests/test_atlas_maps.py`'s.
 - TestEveryMapsCreatures -- OQ-XG12: on every map in
   `world.seed_data.GRID_MAPS`, and on `tests.grid_creature_map`, whose Warren
   spawns, a room carries the `creature_spawn` flag exactly when it states
@@ -69,9 +77,10 @@ WHAT EACH CLASS PRESSURES
   (`typeclasses/scripts.py` `CreatureSpawnScript.at_repeat`). Mutants XGM24
   (`alpha_north` states creatures without the flag) and XGM25 (the Warren's
   count written as a string). Since LS-T7 the generated `knagoz_4115` spawns
-  too (LSD15), so the reading holds on a generated map; mutant LSM20 (the
-  generator writing `spawn_creatures` without the flag) is killed here only
-  once the map is written again, and before that by the drift test in
+  too (LSD15), and since LS-T9 111 rooms over the five cells, so the
+  reading holds on a generated map; mutant LSM20 (the generator writing
+  `spawn_creatures` without the flag) is killed here only once the map is
+  written again, and before that by the drift test in
   `tests/test_atlas_maps.py`.
 
 - TestEveryEdgeNode -- Large Surfaces LSD9, LSD16 (c) (LS-T8): on every
@@ -79,10 +88,10 @@ WHAT EACH CLASS PRESSURES
   `EdgeNode`'s target is a room on the neighbour's map, the neighbour's map
   is among the maps read, and from the target the step back toward each
   room beside the node meets an edge node leading to that room (`edge_faults`).
-  The game's maps have no edge node until LS-T9, so the two test maps keep
-  the reading from being vacuous, and two broken readings show that each
-  fault is seen: West read alone names its neighbour's map among none, and
-  West with one target moved to another of East's rooms has no way back
+  Since LS-T9 the peninsula's five maps hold 213 edge nodes, read with the
+  test maps' 9; the two test maps carry two broken readings, which show
+  that each fault is seen: West read alone names its neighbour's map among
+  none, and West with one target moved to another of East's rooms has no way back
   (mutant LSM25, the form test not asking for the node back). An edge node
   missing from its map's `options` fails when the map is parsed, before any
   of this (`world/maps/legend.py`). Mutants LSM22 (the contrib's one-link
@@ -151,6 +160,13 @@ def own_prototype(module, node):
     return prototypes.get((node.X, node.Y), prototypes.get(("*", "*")))
 
 
+def map_rooms(module=MAP_MODULE, zcoord=ZCOORD):
+    """A map's nodes that the spawn builds as rooms: every node but an `EdgeNode`
+    (Large Surfaces LS-T9). An edge node has no prototype and is never built."""
+    return [node for node in parsed_map(module, zcoord).node_index_map.values()
+            if not isinstance(node, EdgeNode)]
+
+
 def states_desc(prototype):
     """Whether a map's prototype, or a parent the map holds, states `desc`."""
     while isinstance(prototype, dict):
@@ -211,7 +227,7 @@ class TestPrototypesMatchNodes(GridMapTestCase):
 class TestEveryRoomStatesItsOwnData(GridMapTestCase):
     def test_every_room_states_every_field(self):
         for zcoord, module in GRID_MAPS.items():
-            for node in parsed_map(module, zcoord).node_index_map.values():
+            for node in map_rooms(module, zcoord):
                 with self.subTest(map=zcoord, coord=(node.X, node.Y)):
                     missing = set(ROOM_OWN_DATA) - attr_keys(node.prototype)
                     self.assertEqual(missing, set())
@@ -228,7 +244,7 @@ class TestEveryRoomStatesItsWords(SimpleTestCase):
     def breaches(self, zcoord, module):
         return {
             (node.X, node.Y)
-            for node in parsed_map(module, zcoord).node_index_map.values()
+            for node in map_rooms(module, zcoord)
             if not keeps_the_words_rule(module, node)
         }
 
@@ -295,7 +311,7 @@ class TestTheGeneratedMaps(SimpleTestCase):
             if zcoord not in atlas_maps.MAPS:
                 continue
             cell = {}
-            for node in parsed_map(module, zcoord).node_index_map.values():
+            for node in map_rooms(module, zcoord):
                 rooms += 1
                 prototype = node.prototype
                 biome = attr_value(prototype, "biome")
@@ -311,7 +327,7 @@ class TestTheGeneratedMaps(SimpleTestCase):
                 # LSD6: one cell, alike throughout, and stated.
                 self.assertEqual(len(cell), 1)
                 self.assertNotIn(None, next(iter(cell)))
-        self.assertTrue(rooms)   # vacuity guard: a generated map was read
+        self.assertEqual(rooms, 2376)   # the peninsula's five cells (LSD13, LS-T9)
 
 
 class TestEveryMapsCreatures(SimpleTestCase):
@@ -320,7 +336,7 @@ class TestEveryMapsCreatures(SimpleTestCase):
     def test_a_room_flagged_for_creatures_states_them_as_the_spawner_reads(self):
         spawning = 0
         for zcoord, module in CREATURE_MAPS.items():
-            for node in parsed_map(module, zcoord).node_index_map.values():
+            for node in map_rooms(module, zcoord):
                 prototype = node.prototype
                 tags = {tuple(tag[:2]) for tag in prototype.get("tags", ())}
                 creatures = attr_value(prototype, "spawn_creatures")
@@ -334,7 +350,7 @@ class TestEveryMapsCreatures(SimpleTestCase):
                         self.assertEqual(len(search_prototype(key=key, no_db=True)), 1, key)
                         self.assertIs(type(count), int)
                         self.assertGreater(count, 0)
-        self.assertTrue(spawning)   # vacuity guard: the Warren, and 4115's 15 rooms
+        self.assertTrue(spawning)   # vacuity guard: the Warren, and the peninsula's 111 rooms
 
 
 # The contrib's names of the four directions, as an edge node's `links` holds them.
@@ -392,7 +408,7 @@ class TestEveryEdgeNode(SimpleTestCase):
     def test_every_edge_node_leads_to_a_room_of_a_known_map_and_back(self):
         faults, read = edge_faults({**GRID_MAPS, **self.edge_maps})
         self.assertEqual(faults, [])
-        self.assertEqual(read, 9)   # vacuity guard: West's 4 and East's 5
+        self.assertEqual(read, 222)   # the peninsula's 213, West's 4 and East's 5
 
     def test_west_read_alone_names_a_map_among_none(self):
         faults, read = edge_faults(self.west())

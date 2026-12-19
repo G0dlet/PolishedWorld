@@ -2,7 +2,7 @@
 """
 The large surfaces' generator: what a cell of the frozen extraction is as
 rooms, and the map module that says so (Large Surfaces Decomposition LS-T2,
-LS-T4, LS-T6, LS-T7, LS-T8; LSD2-LSD16).
+LS-T4, LS-T6, LS-T7, LS-T8, LS-T9; LSD2-LSD16).
 
     python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
     python3 -m tools.atlas_maps knagoz_4116           # a map by its name, with the open cells as they stand
@@ -173,8 +173,8 @@ MAPS = {
     "knagoz_4117": (1136.86, 583.91),
     "knagoz_4257": (1134.36, 593.96),
 }
-# LSD16 (b): the maps in this commit. LS-T9 adds the other four.
-OPEN = ("knagoz_4115",)
+# LSD16 (b): the maps in this commit, the peninsula's five (LS-T9; Atlas QQ4).
+OPEN = ("knagoz_4114", "knagoz_4115", "knagoz_4116", "knagoz_4117", "knagoz_4257")
 # LSD12: a world room left with no generated room, to the kind its
 # neighbours state toward it. The settlement's square, at cell 4115's point.
 LEFT_OUT = {(2249, 989): "settlement"}

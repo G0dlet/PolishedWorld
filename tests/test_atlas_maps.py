@@ -68,6 +68,12 @@ here with a stand-in for that module (`module_data`); the class itself
 and the form on every map are `tests/test_grid_map.py`'s, the crossings in
 the test database `tests/test_grid_edges.py`'s.
 
+The peninsula (LS-T9; LSD13, Atlas QQ4): the five cells are open, so the
+drift test holds five modules, and `main` prints five plans. The tests
+named *alone* read 4115 with no other cell open (`ALONE`), as it was
+committed before, and the committed 4115's rooms, read off its map string,
+stand at the coordinates 4115 alone gave them (LSD10).
+
 They import nothing of Evennia or Django, and are plain
 `unittest.TestCase`s; they need SciPy, as the generator does:
 
@@ -497,6 +503,12 @@ class TestTheNames(unittest.TestCase):
         self.assertLessEqual(set(atlas_maps.OPEN), set(atlas_maps.MAPS))
 
 
+# 4115 with no other cell open, as it was committed before LS-T9: what the
+# tests named "alone" read, so that they do not become the five against the
+# five once `atlas_maps.OPEN` holds the peninsula.
+ALONE = ("knagoz_4115",)
+
+
 class TestTheCommittedExtraction(unittest.TestCase):
     """The peninsula, as the decomposition measured it (§4; Appendices A-C)."""
 
@@ -536,7 +548,7 @@ class TestTheCommittedExtraction(unittest.TestCase):
         self.assertEqual((min(xs), max(xs), min(ys), max(ys)), (2209, 2287, 961, 1007))
 
     def test_4115_alone(self):
-        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115")
+        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
         self.assertEqual(alone.edges, {})
         self.assertEqual(alone.joins, {(2249, 990): "south"})
         self.assertEqual(alone.origin, (2235, 981))
@@ -565,7 +577,7 @@ class TestTheCommittedExtraction(unittest.TestCase):
         self.assertEqual((sum(here.values()), sum(everywhere.values())), (125, 829))
 
     def test_4115_alone_has_the_nodes_it_has_among_the_five(self):
-        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115")
+        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
         self.assertEqual(alone.nodes, self.five["knagoz_4115"].nodes)
 
     def test_a_spring_is_never_more_than_ten_steps_away(self):
@@ -599,7 +611,7 @@ class TestTheCommittedExtraction(unittest.TestCase):
                          {("rabbit", 2, None), ("wolf", 1, 21600)})
 
     def test_4115_alone_has_the_creatures_it_has_among_the_five(self):
-        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115")
+        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
         five = self.five["knagoz_4115"]
         self.assertEqual((alone.creatures, alone.ranges), (five.creatures, five.ranges))
 
@@ -626,8 +638,16 @@ class TestTheCommittedExtraction(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(atlas_maps.main([]), 0)
         self.assertEqual(out.getvalue().splitlines(), [
-            "knagoz_4115: cell 4115, 404 rooms, 25 coast, 80 refusing (forest, sea, settlement),"
-            " 0 edge nodes, origin (2235, 981)"])
+            "knagoz_4114: cell 4114, 579 rooms, 25 coast, 55 refusing (sea, wetland),"
+            " 32 edge nodes, origin (2208, 970)",
+            "knagoz_4115: cell 4115, 404 rooms, 25 coast, 28 refusing (sea, settlement),"
+            " 56 edge nodes, origin (2235, 981)",
+            "knagoz_4116: cell 4116, 436 rooms, 23 coast, 23 refusing (sea),"
+            " 55 edge nodes, origin (2231, 964)",
+            "knagoz_4117: cell 4117, 540 rooms, 42 coast, 42 refusing (sea),"
+            " 34 edge nodes, origin (2260, 979)",
+            "knagoz_4257: cell 4257, 417 rooms, 37 coast, 37 refusing (sea),"
+            " 36 edge nodes, origin (2254, 960)"])
 
 
 def read_map(text):
@@ -930,11 +950,13 @@ class TestTheEdgeNodes(unittest.TestCase):
         self.assertEqual(set(module_data(text)["XYMAP_DATA"]), {"zcoord", "map", "prototypes"})
 
 
-# 80 rooms differ by coast or refusal (LS-T4, LS-T5); LS-T7 adds the 48 that
+# 28 rooms differ by coast or refusal with the five cells open (LS-T9): 80
+# with 4115 alone (LS-T4, LS-T5), less the 52 whose only reason was a closed
+# forest cell, now open and crossed by an edge node. LS-T7 adds the 48 that
 # spawn or lie in a range and differ in nothing else: 15 spawn and 39 lie in
 # the three ranges, 4 of them both (the dens and a warren), and 2 of the 50
-# refuse a step already.
-OWN_PROTOTYPES_4115 = 80 + 48
+# refuse a step into the sea.
+OWN_PROTOTYPES_4115 = 28 + 48
 
 
 class TestTheCommittedModules(unittest.TestCase):
@@ -970,6 +992,17 @@ class TestTheCommittedModules(unittest.TestCase):
         self.assertEqual({a[0]: a[1] for a in data["ROOM"]["attrs"]
                           if a[0] in ("biome", "atlas_cell", "height")},
                          {"biome": "forest", "atlas_cell": 4115, "height": 22})
+
+    def test_4115s_rooms_stand_where_they_stood_alone(self):
+        # LSD10, LS-T9: the committed module's rooms, read off its map string,
+        # are at the coordinates 4115 alone gave them; opening the four
+        # neighbours moved no room, so the spawn changes no room's place.
+        data = module_data(atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8"))
+        rooms, _, _ = read_map(data["MAP"])
+        alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
+        ox, oy = alone.origin
+        self.assertEqual(rooms, {(x - ox, y - oy) for x, y in alone.rooms})
+        self.assertEqual(len(rooms), 404)
 
     def test_4115s_creatures(self):
         data = module_data(atlas_maps.module_path("knagoz_4115").read_text(encoding="utf-8"))

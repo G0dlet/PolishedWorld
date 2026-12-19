@@ -72,7 +72,10 @@ WHAT IS WORTH TESTING HERE
    cell the seed does not raise: the Meadow's two are laid, the heath's
    `north` is held with a warning naming it and the map, and a seed after
    the cell's spawn lays the two. Mutants (LSM15-LSM16): the way back left
-   out; the join laid where the map is not spawned.
+   out; the join laid where the map is not spawned. These tests stand the
+   first map and the cell in `GRID_MAPS` alone (`CELL_AND_FIRST_MAP`): the
+   peninsula's other four maps are not spawned here and would each be
+   counted unspawned (LS-T9).
 10. **Nodes in grid rooms** (World Grid Foundation XG-T6; XG6, XG9). With
    `alpha_north` spawned, the Birch Stand's tree (a birch by its row's own
    desc, the tree prototype otherwise) and the Cairn's outcrop stand in
@@ -152,6 +155,9 @@ def seeded_objects():
 # count it: the generated maps in `GRID_MAPS` are not spawned in a test, and
 # would each be counted unspawned (Large Surfaces LS-T4).
 FIRST_MAP_ALONE = {alpha_north.XYMAP_DATA["zcoord"]: alpha_north.__name__}
+# The first map and the cell, as the join's tests count them: the
+# peninsula's other four maps are not spawned there either (LS-T9).
+CELL_AND_FIRST_MAP = {**FIRST_MAP_ALONE, "knagoz_4115": knagoz_4115.__name__}
 # And its rows alone: a row to a generated map would be held, with a
 # warning, and the map at its far end counted unspawned (LS-T5).
 FIRST_MAP_ROWS = tuple(
@@ -957,7 +963,7 @@ def walk(char, *words):
 
 
 class _TheCellBase(_GridSeedBase):
-    """The real tables; `alpha_north` and the cell's stand-in spawned."""
+    """The real tables but `GRID_MAPS`; `alpha_north` and the cell's stand-in spawned."""
 
     MAPS = (MAP_MODULE, CELL_STANDIN)
     ALONE = False
@@ -970,6 +976,9 @@ class _TheCellBase(_GridSeedBase):
         patcher = mock.patch.object(knagoz_4115, "GRID_NODES", self.ROWS, create=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        maps = mock.patch.object(seed_data, "GRID_MAPS", CELL_AND_FIRST_MAP)
+        maps.start()
+        self.addCleanup(maps.stop)
         super().setUp()
 
     def heath(self):
