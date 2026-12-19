@@ -40,6 +40,10 @@
 # and BFM3's `old` still match once each. Run then (2026-12-19, sandbox,
 # --parallel 2, serially as above): BFM1 2, BFM2 2, BFM3 2, BFM4 12; all
 # killed, as predicted. Baseline 26 OK in 7 s.
+# Rewritten again for twenty variants (OQ-BF8, the same day): BFM1's `old`
+# is the `foggy` tuple of twenty lines, the same mistake.
+# Run then (sandbox, --parallel 2, serially): BFM1 2, BFM2 2, BFM3 2,
+# BFM4 12; all killed, as predicted. Baseline 26 OK in 7 s.
 
 modules = ["tests.test_room_fragments"]
 
@@ -57,6 +61,16 @@ old = '''            "foggy": (
                 "Things loom up out of the fog and vanish a pace later.",
                 "The fog parts for a moment, then closes in again.",
                 "The fog tastes faintly of smoke from somewhere unseen.",
+                "Fog blots out everything past a few strides.",
+                "Fog slides between the branches in sheets.",
+                "In the fog every hump could be a crouching figure.",
+                "Fog makes everything dank.",
+                "In the fog, noises have no direction.",
+                "The fog is dense as wool.",
+                "Fog creeps into every layer of clothing.",
+                "The fog swirls this way and that.",
+                "Shreds of fog loiter in every dip.",
+                "The fog shrinks the world to a few paces.",
             ),
 '''
 new = ''''''
