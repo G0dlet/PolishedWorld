@@ -34,6 +34,12 @@
 # --parallel 2, serially as above): BFM1 2, BFM2 2, BFM3 2, BFM4 12; all
 # killed, as predicted. Baseline 26 OK in 5 s: one more than at BF-T1, since
 # BF-T2 added `test_forest_is_written`.
+# Rewritten after LS-T6 (OQ-BF8, ten variants to a `forest` state): BFM1's
+# `old` is the whole `foggy` tuple, which now holds ten lines; the mutant
+# still writes `forest` with no line for `foggy`, the same mistake. BFM2's
+# and BFM3's `old` still match once each. Run then (2026-12-19, sandbox,
+# --parallel 2, serially as above): BFM1 2, BFM2 2, BFM3 2, BFM4 12; all
+# killed, as predicted. Baseline 26 OK in 7 s.
 
 modules = ["tests.test_room_fragments"]
 
@@ -46,6 +52,11 @@ old = '''            "foggy": (
                 "Fog beads on every cobweb and strings them with drops.",
                 "Fog pools in the dips and lifts from them by degrees.",
                 "The fog clings clammy to every surface.",
+                "Fog swallows every noise and gives back none.",
+                "Fog beads on the eyelashes and the knuckles.",
+                "Things loom up out of the fog and vanish a pace later.",
+                "The fog parts for a moment, then closes in again.",
+                "The fog tastes faintly of smoke from somewhere unseen.",
             ),
 '''
 new = ''''''
