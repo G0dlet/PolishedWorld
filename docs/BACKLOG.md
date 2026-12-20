@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 189 · 2026-12-20** — **two entries DONE and two annotated**, docs only, in the commit that closes L6.3 (Launch Minimum Rev 8), with the Alpha Runbook Rev 36, roadmap Rev 130 and README Rev 206. Every entry whose *Trigger* L6.3 reaches was read. *Persistent alpha instance* and *When the closed alpha opens — now, or after Stage 5* go DONE (Adam, L6.3's STOPP 8, as recommended; *rejected* for the second: leaving it OPEN, whose question no longer has two answers). *The seed in `evennia shell`, with the server stopped* and *A pursuer arrives with no line for whoever is there* are annotated: the open their triggers name is no longer L6.3, but the first account for someone who is not staff (roadmap, the alpha entry). No entry is added.
 > **Rev 188 · 2026-12-20** — **two entries added, one closed and four annotated**, docs only, in the commit that closes the large surfaces (Large Surfaces Decomposition LS-T12, Rev 14; merged as `623268e`, PR #51, tagged `alpha-20261220`). BACKLOG's entry names were searched for *mutant*, *spec*, `old`, *seed*, *shell*, *stop*, *skiff*, *boat*, *the sea*, *swim* and *mooring*, and the entries' bodies for *mutant*, `tools/mutants`, `mutate.py` and `evennia shell`, before anything was written (lesson 699): eight entries' bodies name a mutant, and one of them is a mutant `old` that matches nothing. **Added,** each from LS-T11's choices (Adam, 2026-12-20, as recommended): *The mutant specs' `old`s that match other than once*, after *`he_t5.toml`'s P1 matches nothing*, and *The seed in `evennia shell`, with the server stopped*, after *Spawning a grid map while the server runs*. **Closed:** *`he_t5.toml`'s P1 matches nothing* — folded into the first, as one of its 182. **Annotated:** *The sea as rooms, with boats* — a coast line's wrecked skiff, read again when boats come (LS-T12's STOPP 0, as recommended); and three entries whose triggers the peninsula reaches, each read and none taken (LS-T12's STOPP 1, Adam, as recommended) — *⛔ Regional weather*, whose block moves to the climate (Atlas QP16–QP17), *The grid's `goto` and `path` are not given to players*, whose trigger is now a player's asking or the bog, and *More forest species*, which goes on in its own design note. 223 entries.
 > **Rev 187 · 2026-12-20** — **one entry annotated**, docs only, with the Alpha Runbook Rev 33 and Launch Minimum Rev 7: *Persistent alpha instance* — L6.2 is run, and its status names L6.3 alone. No entry added or closed; 221 entries.
 > **Rev 186 · 2026-12-19** — **four entries annotated, none added**, docs only, with `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 1 (new), roadmap Rev 126, `docs/system_designs/HANDOFF.md` Rev 51 and README Rev 202. BACKLOG was searched for *decay*, *spoil*, *rot*, *wear*, *weather*, *durab*, *upkeep* and *repair* in its entries' names before anything was written (lesson 699): *Decay for an item that lies*, *Food spoilage* and *⚠️ Decay time can run backwards when the weather turns* own the question between them, so no entry is added. **Annotated:** those three, and *More forest species: the deer, the boar, the badger*, whose design pass became the Decay note. 221 entries.
@@ -3700,6 +3701,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** after `move_to`, one line to the room it comes to — *The wolf comes in after …*, by the exit's return direction where one exists — beside `FOLLOWED`, to every body there.
 - **Trigger:** the next task that touches `_pursue`, or before the closed alpha opens.
 - **Origin:** Projectiles Decomposition PJ-T26a's protocol, P3, 2026-12-12; for BACKLOG at Adam's word, at the protocol's STOPP, val 2 (Rev 157).
+- **Annotation (2026-12-20, Launch Minimum Rev 8, L6.3):** L6.3 is run and the alpha is not open; it opens with the first account for someone who is not staff (roadmap, the alpha entry, Rev 130), and the Trigger's second half is due before that day.
 - **Status:** OPEN
 
 ---
@@ -3999,6 +4001,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** a trial on a copy, as LS-T10's was made — the spawn, the seed in the shell, the start, the protocol's walk — and then §7's order for a running database written with the seed inside the stop.
 - **Trigger:** the first deploy that spawns a map after the alpha opens (L6.3), or before it if the order is to be settled first.
 - **Origin:** Large Surfaces Decomposition LS-T11's STOPP 0 (2026-12-20), carried in §12; the reason read at LS-T12's STOPP 0 (2026-12-20).
+- **Annotation (2026-12-20, Launch Minimum Rev 8, L6.3):** the open the Trigger names is no longer L6.3: L6.3 is run and the alpha is not open, and the first account for someone who is not staff opens it (roadmap, the alpha entry, Rev 130). The Trigger fires at the first deploy that spawns a map after that day.
 - **Status:** OPEN
 
 ---
@@ -5443,7 +5446,17 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   running instance, took a login on 2026-12-19 (Alpha Runbook §6, Rev 30 and
   Rev 33). Left: L6.3 (Treasury, accounts, smoke test, Game Index listing, the
   first invitation).
-- **Status:** OPEN — pending L6.3 (Launch Minimum §10) *(it read *pending L6*
+- **Annotation (2026-12-20, Launch Minimum Rev 8, L6.3):** L6.3 is run. The
+  Treasury `#12714` holds the alpha's one mint, 100 Gold; `steward` is the
+  second staff account; the moderation protocol and a smoke test from two
+  phones ran on the box; the instance is on the Evennia Game Index as
+  *pre-alpha*, its description saying how to ask for an account (Alpha
+  Runbook Rev 36). Not done: the cohort accounts and the open — there is no
+  cohort yet, and the first account for someone who is not staff opens the
+  alpha (roadmap, the alpha entry, Rev 130).
+- **Status:** **DONE** (2026-12-20) — the instance is built, backed up,
+  rehearsed, smoke-tested and listed; the open is the roadmap's trigger, not
+  this entry's *(it read *OPEN — pending L6.3* until 2026-12-20, *pending L6*
   until 2026-12-17, and *pending L6.2 and L6.3* until 2026-12-20)*
 
 ### When the closed alpha opens — now, or after Stage 5
@@ -5496,7 +5509,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-13, Combat Closeout Decomposition Rev 1):** what remains of the stage is decomposed: ten tasks, CO-T1–CO-T10. One of them changes play — CO-T6, how a wolf meets a body it has fought (Combat Design OQ-DR3) — so the tag moves once more, at CO-T9; the others are a development tool, documents and a renaming. A cohort that begins before CO-T9 meets the wolf as it is at `alpha-20261213`. The calibration's register (CO-T5) is the list of what the alpha's data is to answer. The question stays Adam's and does not wait for the close-out unless he says so.
 - **Annotation (2026-12-14, Combat Closeout Decomposition Rev 13, CO-T10b):** the two answers meet. Stage 5 is DONE (Combat Decomposition Rev 44), and its last tag, `alpha-20261214` (`9ba64d2`, PR #45), is the one L6.1 deploys (Alpha Runbook Rev 25; roadmap Rev 110, *The closed alpha*): *now* and *after Stage 5* name the same tag, and a cohort that begins with it meets the wolf as DR14 left it. When the alpha opens is still Adam's.
 - **Annotation (2026-12-16, Hunt Reconciliation Decomposition Rev 6, HR-T5a):** the tag moves once more: the reconciliation of `hunt` is merged as `beedb3a` (PR #46) and tagged `alpha-20261216`, which L6.1 deploys (Alpha Runbook Rev 26, which needs no entry for a database made before it: the reconciliation stores nothing). From that tag a rabbit that lies senseless or dying is taken with no roll, a quarry that bolts leaves the location panel at once, `help hunt` and `help shoot` say what each rolls against, and `stalk` is no word. When the alpha opens is still Adam's.
-- **Status:** OPEN
+- **Annotation (2026-12-20, Launch Minimum Rev 8, L6.3):** events answered the question: the box was deployed (L6.1, 2026-12-17) and readied (L6.3, 2026-12-20) after all of Stage 5 was merged (`alpha-20261214`), the second of its two answers. What is left is not *when* but *with whom*: the first account for someone who is not staff opens the alpha (roadmap, the alpha entry, Rev 130).
+- **Status:** **DONE** (2026-12-20; Adam, L6.3's STOPP 8, as recommended) *(it read OPEN until then)*
 
 ### Two treasury tests assume the developer's settings match the shipped ones
 

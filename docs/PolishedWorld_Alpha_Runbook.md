@@ -1,5 +1,6 @@
 # PolishedWorld — Alpha Runbook
 
+> **Rev 36 · 2026-12-20** — **L6.3 is run** (Launch Minimum Rev 8), from the home machine with Adam at the keyboard; the alpha is ready and not open. **§1:** on the box a password never goes on a line, since `py` echoes it: accounts are made, and passwords changed, from a file that `read -rs` writes and the server reads (lessons 842 and 844), and `evennia changepassword` is not used while the server runs (lesson 843; Evennia Reference §16.9). **§3:** the Treasury is `temple treasury` `#12714` in the Old Temple, holding the alpha's one mint, 100 Gold (Launch Minimum OQ3). **§4:** `learn` reads a scroll in hand, so `get` comes first. **§9:** `smoke1` and `smoke2`, L6.3's smoke-test accounts, are listed. **§11:** `TREASURY_DBREF` and the Game Index listing are in `secret_settings.py`, and *Not done here* names what is left: the open. Nothing in §5–§8 or §10 changes.
 > **Rev 35 · 2026-12-20** — one dated note, docs only, in the commit that closes the large surfaces (Large Surfaces Decomposition LS-T12, Rev 14), with BACKLOG Rev 188 and README Rev 205: §7's *never between the spawn and it* is read in the source. Its reason is a running server's, which holds its maps in memory until a `reload`; a seed in `evennia shell` with the server stopped is not what it speaks of, and is not tried — BACKLOG *The seed in `evennia shell`, with the server stopped*. The order is unchanged.
 > **Rev 34 · 2026-12-20** — **`alpha-20261220` is deployed** (Large Surfaces Decomposition LS-T11, Rev 13), from the home machine with Adam at the keyboard: §7's head line names it, *The fragment library on a running database* says it went out with it, and §7 gains *The peninsula deployed* — the five generated cells on `pw-alpha`, 18 min 47 s down, the spawn 772.3 s, the seed 149.7 s after the start, the protocol's walk answering as at home. Nothing in the order is changed.
 > **Rev 33 · 2026-12-20** — **L6.2 is run** (Launch Minimum Rev 7), from the home machine with Adam at the keyboard: §6's *Not yet run — L6.2* becomes *Run — L6.2*, with the two receipts L6.2 asks for, and §6 gains *The restore rehearsal*, its commands as run and its receipts. On 2026-12-19 a clone at `alpha-20261217` beside the running instance took the night's `evennia.db3` and `secret_settings.py`, started as a transient `systemd` unit on `127.0.0.1:4100` alone, took `G0dlet`'s login through an SSH tunnel, and stopped cleanly and was removed; the real instance's `ActiveEnterTimestamp`, `MainPID` and `NRestarts` read the same before and after. The pull's timer brought `2026-12-19` and `2026-12-20` home. **Changed, and saying so:** the transient unit carries `-p ExecStop=…evennia stop`, as the real unit does (§11), since `systemctl stop` without it sends `SIGTERM`, and the Server runs its `shutdown` from `SIGINT`, not `SIGTERM` (`evennia/server/service.py:30–37, 67` at `v6.1.0`). `authorized_keys.bak-l62` is removed. §11's *Not done here* drops L6.2. Nothing in §7 changes.
@@ -49,6 +50,23 @@ Registration is closed (L1.2): no one creates their own account. Staff creates e
 
 ### Create
 
+**On the box** *(Rev 36; L6.3)* the password goes through a file, never on the line: `py` echoes the whole line back to the client, so a password typed into it is on the screen and in every screenshot (lesson 842). As `evennia` (`sudo -iu evennia`), paste the password from KeePassXC only while the prompt shows — pasted at the shell's own prompt it runs as a command and lands in `~/.bash_history` (lesson 844):
+
+```
+bash -c 'umask 077 && IFS= read -rs -p "Lösenord: " PW && echo && printf "%s" "$PW" > ~/.pw-new && unset PW && stat -c "%A %U %s" ~/.pw-new'
+```
+
+The size it prints must be above 0. Then in game, as a Developer — `permissions=["Admin"]` added for staff — the account, and the line that reads its dbrefs:
+
+```
+@py self.msg(str(__import__("typeclasses.accounts", fromlist=["x"]).Account.create(username="<player>", password=open("/home/evennia/.pw-new").read().strip())))
+@py self.msg(str([(a.key, a.dbref, [(c.key, c.dbref) for c in a.characters]) for a in __import__("evennia").search_account("<player>")]))
+```
+
+and the file goes: `rm ~/.pw-new && ls ~/.pw-new` → *No such file or directory*. At L6.3 (2026-12-20) this made `steward` (`(steward(account#2), [])`, `[('steward', ['admin'], False)]`), `smoke1` and `smoke2` (`[('smoke1', '#3', [('smoke1', '#12716')]), ('smoke2', '#4', [('smoke2', '#12717')])]`). A file of 0 bytes is a password too short — `(None, ['This password is too short. It must contain at least 8 characters.'])` — and nothing is created.
+
+On the work dev DB (L4.1) the password was typed on the line, which is not done on the box:
+
 ```
 @py from typeclasses.accounts import Account; a, e = Account.create(username="<player>", password="<one-time password>"); self.msg(str((a, e)))
 ```
@@ -95,6 +113,16 @@ userpassword <player> = <new one-time password>
 ```
 
 Staff sees `tester - new password set to 'Tester-Reset-6623'.` The player, if online, sees **the new password in clear**: `warden has changed your password to 'Tester-Reset-6623'.` Treat it as a one-time password too; the player runs `password` again.
+
+**On the box** *(Rev 36; L6.3)* a password is changed the way §1 makes one, since `userpassword` shows it in clear to both sides: a file per account, `~/.pw-<account>`, written as in *Create*, then, as a Developer,
+
+```
+@py self.msg(str([(n, a.validate_password(p, account=a)[0] and (a.set_password(p), a.save(), a.check_password(p))[2]) for n in ("<account>",) for a, p in [(__import__("evennia").search_account(n)[0], open("/home/evennia/.pw-" + n).read().strip())]]))
+```
+
+→ `[('<account>', True)]`; `False` means the password was refused and nothing changed. Then the files are removed. At L6.3 the three accounts' passwords were changed this way, `[('steward', True), ('smoke1', True), ('smoke2', True)]`, after two strings that may have been passwords were on screen, and the shell's history was cleaned in the same `evennia` shell: `sed -i -E '/^[^[:space:]]{20,}$/d; /read -rs -p "[^L]/d' ~/.bash_history && history -c && history -r`, after which `grep -cE` for both forms gave `0` (lesson 844).
+
+**Not `evennia changepassword` while the server runs.** It answers *Password changed successfully*, but the running server holds the account in memory and the old hash came back over the new one: in the sandbox the new password was refused and the old one taken, before and after a `reload` (lesson 843; Evennia Reference §16.9).
 
 ### Delete (Developer) — prefer a ban
 
@@ -328,6 +356,8 @@ Run `@economy audit` after anything unusual, and at close-out (§8). Anything bu
 
 **Minting** (not run here): `@economy mint <amount> <denomination>` previews; nothing is created until the same line is repeated with `confirm`. It mints into the Treasury, never into a character. **Never mint before the contract names the amount** — the Treasury on the box is seeded by L6.3's runbook, and that is the only mint the alpha plans.
 
+**The box** *(Rev 36; L6.3, 2026-12-20)*. The Treasury is `temple treasury` `#12714`, made with `@create/drop temple treasury:typeclasses.treasury.Treasury` in the Old Temple (`#3`). `@create` prints no dbref, so it was read with `@py self.msg(str([(o.key, o.dbref) for o in self.location.contents if o.is_typeclass("typeclasses.treasury.Treasury", exact=False)]))` → `[('temple treasury', '#12714')]`, and `TREASURY_DBREF = "#12714"` stands in `secret_settings.py` (§11). One mint, 100 Gold (Launch Minimum OQ3): `@economy mint 100 gold` previewed *Treasury after: 100 Gold* and *Obligation after: 100.0000 GameGold*, with its line *You must be able to back the figure above with staked GameGold*, which the alpha's coin is not (`help alpha`); `@economy mint 100 gold confirm` answered *Minted 100 Gold.*, and `@economy audit` gave `OK (delta 0)`. After L6.3's smoke test it read `Wallets: 25 Copper (4 holders)`, `Treasury: 99 Gold, 99 Silver, 75 Copper`, `OK (delta 0)`.
+
 ---
 
 ## 4. Scrolls
@@ -338,6 +368,8 @@ Twenty scrolls *(Rev 18; nineteen until Healing HL-T6 added the healer's kit; fi
 learn scroll of tent
 You study the scroll of tent and commit the tent recipe to memory. Its work done, the scroll crumbles away.
 ```
+
+*(Rev 36; L6.3)* `learn` studies a scroll in hand only: one on the floor answers *Could not find 'scroll of tent'*, so `get scroll of tent` comes first. On the box `smoke1` learned the tent's scroll at L6.3, and `reseed_scroll("tent")` put one back.
 
 `seed_world()` does **not** put it back: placed scrolls are recorded in the ledger `ServerConfig` `seed.scrolls_placed`, and a learned scroll stays learned. To put one back, by hand:
 
@@ -914,9 +946,12 @@ Every automated account gets a row here **the day it is created, before its firs
 
 | Account | Account dbref | Character dbref | Created |
 | --- | --- | --- | --- |
-| *(none yet on the box)* | | | |
+| `smoke1` | `account#3` | `#12716` | 2026-12-20 |
+| `smoke2` | `account#4` | `#12717` | 2026-12-20 |
 
 Both dbrefs come from the creation receipts (§1): `Account.create` prints the account (`(tester(account#4), [])`), and `@find <account name>` prints the character, a statue until the first login (`stone statue of scratch(#169)`). The dev run's values — `tester`, `account#4`, `#168` — belong to a human-driven test account, listed only to verify the filter.
+
+*(Rev 36)* `smoke1` and `smoke2` are L6.3's smoke-test accounts, played by hand by staff, not automated; they are listed because their lines are staff's and not a player's. They were written here in L6.3's commit, after their first login, from the creation receipts (§1). The filter runs offline at close-out, so no line of theirs is read unfiltered.
 
 ### The filter
 
@@ -1083,7 +1118,7 @@ Evennia's load tester is not an automated test player. It logs in with `create` 
   - Receipts: `-rw------- evennia evennia`; `git status --short --ignored server/conf` lists it `!!`; and Django read it as `True 67 ['polishedworld.online'] ['https://polishedworld.online'] ['127.0.0.1'] 127.0.0.1 wss://polishedworld.online/ws False`. That is the key not Evennia's default, its length, the four lines, and `NEW_ACCOUNT_REGISTRATION_ENABLED` from `settings.py`.
   - The file's last comment, *Unverified*, is out of date since §7's run.
   - The file is not in the database, so **L6.2's backup carries it**. A lost key is replaced by a new one, which signs everyone out.
-  - `TREASURY_DBREF` comes at L6.3.
+  - `TREASURY_DBREF` comes at L6.3. *(Rev 36: set at L6.3, line 15, `TREASURY_DBREF = "#12714"` (§3), and after it the Game Index listing, `GAME_INDEX_ENABLED = True` and `GAME_INDEX_LISTING` — its words in Launch Minimum L6.3's *Shipped (Rev 8)* line, the contact address in its long description since `listing_contact` is not shown (Evennia Reference §16.10). Each was appended behind a guard that no such line was there, read back with `grep -n`, never with `cat`, and taken in by `evennia reload`; the file stayed `-rw------- evennia`, and around the first reload the unit's `ActiveEnterTimestamp`, `MainPID` and `NRestarts` read the same before and after.)*
 - **(E)** Two users.
   - `adam` (uid 1001) is in `sudo`; its sudo password is the KeePassXC entry `pw-alpha adam sudo`, and its `authorized_keys` was copied from `root`'s.
   - `evennia` (uid 1000) has no password (`passwd -S` answers `L`), is not in `sudo`, runs the game, and is reached with `sudo -iu evennia`.
@@ -1159,5 +1194,5 @@ From here on, the unit starts and stops the game, never the launcher (§10).
 
 **Not done here:**
 - L6.2 *(Rev 33: done — the restore rehearsal on 2026-12-19 and two nights in a row off the box, §6, *Run — L6.2*. It read: the restore rehearsal, and the receipt of two nights in a row off the box. The nightly backup, carrying `secret_settings.py` beside the database, and the off-box copy are built (Rev 30, §6).)*
-- L6.3: the Treasury, the staff and cohort accounts, the smoke test and the Game Index listing.
+- L6.3: the Treasury, the staff and cohort accounts, the smoke test and the Game Index listing. *(Rev 36: done on 2026-12-20 but for the open — the Treasury, `steward`, the protocol, the smoke test and the listing (Launch Minimum L6.3, *Shipped (Rev 8)*). Left: the first account for someone who is not staff, made by §1, which opens the alpha (roadmap, the alpha entry).)*
 - The work machine's key on the box.

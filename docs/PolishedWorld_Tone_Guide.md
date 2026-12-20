@@ -1,5 +1,6 @@
 # PolishedWorld Tone Guide
 
+> **Rev 2 · 2026-12-20** — one dated note, docs only, with Launch Minimum Rev 8 (L6.3) and README Rev 206: §1 says what the tone is called in public — the alpha's Evennia Game Index listing, Adam's words at L6.3's STOPP 6. Nothing else changes.
 > **Rev 1 · 2026-11-12** — first version, docs only, with roadmap Rev 73, README Rev 53, `docs/PolishedWorld_Core_Instructions.md` Rev 7 and `AGENTS.md` Rev 10. Written from a tone chat in which Adam settled on *cozy dark hard fantasy* (sometimes called grimcozy) as the name for what the roadmap's North star line already says — *hard roads, warm hearths*. This guide is the writing and review half of that line; its mechanics stay in `docs/system_designs/PolishedWorld_Comfort_Design.md`, and where the two meet this guide defers to it. **Nothing mechanical is decided here.**
 > **Canonical:** `docs/PolishedWorld_Tone_Guide.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
@@ -17,6 +18,8 @@
 PolishedWorld is cozy dark hard fantasy. The road is cold, hungry and lethal, and that is why a hot meal, a barred door and a shared fire feel earned. Comfort is never free and never sold by the game: it is built, cooked, mended and shared by players (Comfort EG6, pillar 1).
 
 The working image for every system and every line of text is *the hearth against the dark* — the roadmap's *hard roads, warm hearths*. Like that line, this is a lens, not a fifth pillar: no epic is justified by tone, but every epic is read through it.
+
+*(Rev 2, 2026-12-20: in public the tone is called **cozy grimdark** — *grimcozy* turned round for a stranger. The alpha's Evennia Game Index listing reads *A cozy grimdark low-fantasy survival MUD: hard roads, warm hearths, and an economy made entirely by its players.* (Launch Minimum L6.3; Adam, its STOPP 6). *Grimdark* stands only beside *cozy* — alone it is the misery §2 warns of — and *low-fantasy* is the world as it stands before magic (Stage 7); a text for strangers uses these words.)*
 
 ---
 

@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 206 · 2026-12-20** — two rows changed, docs only, in the commit that closes L6.3 (`PolishedWorld_Launch_Minimum_Decomposition.md` Rev 8), with Lessons Rev 45, Evennia Reference Rev 58, Testing Reference Rev 45, BACKLOG Rev 189, the Alpha Runbook Rev 36, the Tone Guide Rev 2, roadmap Rev 130 and `docs/system_designs/HANDOFF.md` Rev 55. The Lessons register's row reads *1–844*, and the launch minimum's row says it is DONE but for the open. No document added; the directory-vs-list loop was run (84/0).
 > **Rev 205 · 2026-12-20** — four rows changed, docs only, in the commit that closes the large surfaces (`PolishedWorld_Large_Surfaces_Decomposition.md` Rev 14, LS-T12; merged as `623268e`, PR #51, tagged `alpha-20261220`), with Lessons Rev 44, Evennia Reference Rev 57, Testing Reference Rev 44, the System Map Rev 23, BACKLOG Rev 188, World Grid Design Rev 17, the Atlas note Rev 9, Biome Fragments Design Rev 6, the Alpha Runbook Rev 35, roadmap Rev 129 and `docs/system_designs/HANDOFF.md` Rev 54. The large surfaces decomposition's row reads DONE, the Lessons register's row *1–841*, and the atlas's and the world grid's rows say the five cells are built. No document added; the directory-vs-list loop was run (84/0).
 > **Rev 204 · 2026-12-20** — one row changed, docs only, in the commit that writes LS-T11's *Shipped* line (`PolishedWorld_Large_Surfaces_Decomposition.md` Rev 13: the branch merged as `623268e`, tagged `alpha-20261220` and deployed), with `PolishedWorld_Alpha_Runbook.md` Rev 34, roadmap Rev 128 and `docs/system_designs/HANDOFF.md` Rev 53. The large surfaces decomposition's row reads IN PROGRESS, LS-T1–LS-T11 shipped. No document added; the directory-vs-list loop was run (84/0).
 > **Rev 203 · 2026-12-20** — no row changed, docs only, in the commit that records L6.2's run (Alpha Runbook Rev 33, §6; Launch Minimum Rev 7), with roadmap Rev 127, BACKLOG Rev 187 and `docs/system_designs/HANDOFF.md` Rev 52. The runbook's and the launch minimum's rows name no Rev and still describe them. No document added; the directory-vs-list loop was run (84/0).
@@ -257,7 +258,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Testing reference | reference (`@py` idioms & gotchas) | `docs/PolishedWorld_Testing_Reference.md` |
 | Art style guide | reference (pixel art palette & production rules) | `docs/PolishedWorld_Art_Style_Guide.md` |
 | Tone guide (hard roads, warm hearths — writing and review rules) | reference (tone and writing) | `docs/PolishedWorld_Tone_Guide.md` |
-| Lessons register | reference (numbered working lessons, 1–841) | `docs/PolishedWorld_Lessons.md` |
+| Lessons register | reference (numbered working lessons, 1–844) | `docs/PolishedWorld_Lessons.md` |
 | Consolidated backlog | tactical (deferrals — canonical home) | `docs/BACKLOG.md` |
 | Recipe knowledge decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Knowledge_Decomposition.md` |
 | Hunting decomposition | tactical (feature tasks) | `docs/PolishedWorld_Hunting_Decomposition.md` |
@@ -271,7 +272,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | Weight and encumbrance decomposition | tactical (feature tasks) | `docs/PolishedWorld_Weight_Decomposition.md` |
 | Recipe mastery decomposition | tactical (feature tasks) | `docs/PolishedWorld_Recipe_Mastery_Decomposition.md` |
 | Trivial work (E.2) decomposition | tactical (feature tasks) | `docs/PolishedWorld_Trivial_Work_Decomposition.md` |
-| Launch minimum decomposition (prerequisite 6 + the alpha instance) | tactical (feature and runbook tasks) | `docs/PolishedWorld_Launch_Minimum_Decomposition.md` |
+| Launch minimum decomposition (prerequisite 6 + the alpha instance; DONE but for the open, which waits on the first player) | tactical (feature and runbook tasks) | `docs/PolishedWorld_Launch_Minimum_Decomposition.md` |
 | Webclient decomposition (layout, OOB snapshots, panels) | tactical (feature tasks) | `docs/PolishedWorld_Webclient_Decomposition.md` |
 | Webclient visual pass decomposition (font, chrome, art) | tactical (feature tasks) | `docs/PolishedWorld_Webclient_Visual_Decomposition.md` |
 | Survival loop decomposition (Stage 4.6: water, healing, fatigue levels) | tactical (feature tasks) | `docs/PolishedWorld_Survival_Loop_Decomposition.md` |
