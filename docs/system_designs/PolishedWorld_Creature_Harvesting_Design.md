@@ -1,5 +1,6 @@
 # PolishedWorld — Creature Harvesting Design Notes (what a dead creature gives, and who owns the rest)
 
+> **Rev 3 · 2026-12-20** — two dated notes, docs only, in DK-T5b (`docs/PolishedWorld_Decay_Clock_Decomposition.md` Rev 3), with BACKLOG Rev 195 and README Rev 213, after the decay clock's merge `ccefc03` (PR #52, tagged `alpha-20261220-2`, not deployed): the line after *What they took, as shipped* says that the corpse's clock no longer runs backwards and where its factors now live, and §6's row for the clock in a cellar says that Storage DQ7 is answered. No HTP, HTQ or HTG changes.
 > **Rev 2 · 2026-12-08** — one dated note at *Yields under today's divisors*, docs only, in the first half of slice DR's close-out (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 30, DR-T27a; merged as `aad164a`, PR #42, tagged `alpha-20261208`): the wolf is the second template (DRD9). No HTP, HTQ or HTG changes.
 > **Rev 1 · 2026-11-25** — first version, docs only, with roadmap Rev 92, BACKLOG Rev 125, README Rev 86 and the series handoff `docs/system_designs/HANDOFF.md` Rev 20. Written from a design chat, the twenty-second in the series of one-system design notes, and the queue's *butchery & offal* under a wider name: it covers every body that comes from a `Creature`, not only game. It **replaces the project-knowledge file of the same name** (v1.0, 2024-12-20, annotated 2026-06-27 as a "reference mine"), which was never in git although two docstrings and the Hunting Decomposition cite it by this file name; §5.2 records what the code took from it and §19 what was left behind. Like Hunting, this system is **already shipped** (roadmap Stage 0), but unlike Hunting the note proposes **no change to live behaviour**, so it has no departures table and the system's content starts at §6. **Nothing here is locked.** Every numbered item is a proposal (HTP…) or an open question (HTQ…); a decomposition locks or rejects each one. In the chat Adam chose the note's scope (what nobody owns, plus a map of who owns the rest), its boundary (the `Creature` class, with a person's body left refused and asked as HTQ9) and its rule for parts (none without a named sink, HTP3). Prior art was read on 2026-11-25; code seams were read against `main` at `500424c` (Evennia 6.1.0).
 > **Canonical:** `docs/system_designs/PolishedWorld_Creature_Harvesting_Design.md` @ G0dlet/PolishedWorld — git wins. A project-knowledge file of this name is the retired v1.0 and is not this document.
@@ -129,7 +130,7 @@ No part carries a quality or an age. `natural_ap` is copied from the creature to
 | Cold-storage room flag | ×0.25 | `:109` |
 | Meat, hide | SIZ // 2, SIZ // 3 | `world/harvest_templates.py:71`, `:78` |
 
-The clock is game-time read on demand, with no ticker (`typeclasses/corpse.py:4–8`), which is where the code left v1.0. That it can run backwards is Cooking's to mend (E5, CP8).
+The clock is game-time read on demand, with no ticker (`typeclasses/corpse.py:4–8`), which is where the code left v1.0. That it can run backwards is Cooking's to mend (E5, CP8). *(Rev 3, 2026-12-20: mended, by Decay Design's step 1 rather than Cooking's slice — Decay Clock Decomposition DK-T1–DK-T3, merged as `ccefc03`, tagged `alpha-20261220-2`, not deployed. The body reads two counters that only go forward, through a record with its place frozen in it; the season and weather factors and the cellar's 0.25 now live in `world/decay.py` (`SEASON_RATES`, `WEATHER_RATES`, `:76–77`), the thresholds and the two expiries stay in `typeclasses/corpse.py`, and the table's lines are v1.0's.)*
 
 ---
 
@@ -143,7 +144,7 @@ This note owns **what a `Creature`'s body gives, and with which skill and tool i
 | Drying and smoking | Cooking Design CP11 and after |
 | A quality on a harvested part | Cooking Design CP16, CQ10; Hunting Design TP12 |
 | Fat as a part, its season, tallow | Rendering Design ZP1, ZP2, ZQ6 |
-| The corpse's clock in a cellar | Storage Design DQ7; Cooking Design CQ9 |
+| The corpse's clock in a cellar | Storage Design DQ7; Cooking Design CQ9 *(Rev 3, 2026-12-20: answered and built — the body's record freezes its place, and the walk at a change of the flag is Storage DP4's)* |
 | Fur's use | Textiles Design WP6 |
 | Feathers' use; the bow's string | Projectile Design RWP22, RWP21 |
 | Bark and water in tanning | BACKLOG *Tanning upgrade* |
