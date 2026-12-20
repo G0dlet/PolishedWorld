@@ -1,5 +1,6 @@
 # PolishedWorld — Water Design Notes (drinking, vessels, wells, brine, rain)
 
+> **Rev 5 · 2026-12-20** — slice 2 is decomposed, docs only, with `docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 1 (new), BACKLOG Rev 192, roadmap Rev 133, `docs/system_designs/HANDOFF.md` Rev 58 and README Rev 209. Dated notes at §10, §17 point 2, §18, VQ1 and VQ2; no proposal is rewritten. The decomposition's choices (VSD1–VSD7; Adam, 2026-12-20, each as recommended) are the decisions: the bucket is a vessel that carries water and is not a `Drink` (VSD2); a vessel's ENC is one number, the full vessel's, which closes VQ1 for the slice (VSD3); the leather skin is the *leather waterskin*, which closes VQ2 (VSD4); the numbers of VP4's two leather rows, with what *two days* comes to in the game (VSD5); and `pour` between two carried vessels, wearing the one filled (VSD6). §18's table is left as it was read at `2f2b02f`; the rows slice 2 reads are in the decomposition's §3, read at `82ab92b`. Nothing is built.
 > **Rev 4 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): VP8 says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 3 · 2026-11-14** — slice 1 shipped, docs only, with `docs/PolishedWorld_Survival_Loop_Decomposition.md` Rev 14 (roadmap Stage 4.6, merged as `98fa60e`, PR #29) and roadmap Rev 76. §17's slice 1 is marked shipped, and the departure rows it closed, N1 and N2, say what shipped and under which lock. Their *Shipped today* column is kept as the record of `main` before the merge. Nothing else changed: the proposals and leanings elsewhere stay as written, and the decomposition's locks (SL2–SL5) are the decisions.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
@@ -209,6 +210,7 @@ A fishing water is a natural water source too: Fishing Design's `FishingWater` f
 - A **barrel** stands in a room (`get:false()`, as a fixture, `typeclasses/resources.py:61`): a household's store, and the cooper's product that brewing, salt fish and Textiles' dye vat also want.
 - Every vessel wears on refill (VG5). The shipped waterskin counts refills in `db.durability` and splits on the dip after the last (`typeclasses/consumables.py:44–57`; `commands/foraging_commands.py:227–235`); VQ6 asks to move it onto `condition` before any new vessel copies it.
 - Whether a full vessel weighs more than an empty one is VQ1; the name of AoL's leather skin beside today's gourd *waterskin* is VQ2.
+- **Note (Rev 5, 2026-12-20):** the two leather rows are decomposed (`docs/PolishedWorld_Water_Vessels_Decomposition.md`, VSD2–VSD6). Their line numbers above are `2f2b02f`'s: `WaterskinRecipe` is at `world/recipes.py:140` and `LeatherRecipe` at `:218` at `82ab92b`. The leather waterskin's 8 is 1.7 game days, not two: thirst falls 72 a game day and a draught restores 15, so the book's two days are 9.6 draughts, and it is the superior skin's 10 that reaches them (VSD5). The bucket takes two pieces of leather. `pour` is between two carried vessels in the slice; a barrel's pouring comes with the barrel (VSD6).
 
 ---
 
@@ -292,7 +294,7 @@ AoL's water trap — dew gathered on a tarp (`:510`) — is the same object for 
 ## 17. Layers — a suggested order
 
 1. **Slice 1 (no new content):** drink at a source (VP1, N1); the kind field on sources and vessels with only *fresh* in the world, and `empty` (VP3, N2); the waterskin's move onto `condition` (VQ6). **Shipped 2026-11-14** with roadmap Stage 4.6 (`docs/PolishedWorld_Survival_Loop_Decomposition.md`, S1.1–S1.3): the waterskin wears 8 a fill on `condition` and is not mended (SL4, SL5).
-2. **Slice 2 (leather):** the leather waterskin and the leather bucket, and `pour` (VP4). Nothing to wait for.
+2. **Slice 2 (leather):** the leather waterskin and the leather bucket, and `pour` (VP4). Nothing to wait for. **Decomposed 2026-12-20:** `docs/PolishedWorld_Water_Vessels_Decomposition.md` (VS-T1–VS-T6, on `feature/water-vessels`); not built.
 3. **With the first water-using craft:** VP2's rule, shipped with whichever reader is decomposed first — Cooking's stew, felting, the dye vat, tanning — and registry decision 6 marked resolved.
 4. **Slice 3 (salt):** a brine spring, the salt pan and salt (VP5, N3), with Cooking's drying index (CP11) and a first reader for salt.
 5. **Slice 4 (wells):** the well (VP6), with Housing's site machinery and plots.
@@ -335,12 +337,14 @@ AoL's water trap — dew gathered on a tarp (`:510`) — is the same object for 
 
 Re-read every row against live source before the decomposition locks anything (lesson: live source wins).
 
+*(Rev 5, 2026-12-20: the rows slice 2 reads were read again at `82ab92b`, and eight of them had moved; they stand in `docs/PolishedWorld_Water_Vessels_Decomposition.md` §3. The table above is kept as read at `2f2b02f`.)*
+
 ---
 
 ## 19. Open questions
 
-- **VQ1** — Does a full vessel weigh more than an empty one? *Leaning: no — ENC is fixed per vessel, as the shipped waterskin's ENC 1 is; full-and-empty weight is a second number on every vessel for little play.*
-- **VQ2** — Today's gourd vessel is keyed `waterskin` (`world/prototypes.py:259–271`), while AoL's waterskin is leather (`:512`). What is the leather one called? *Leaning: keep the shipped key; the new one is the *leather waterskin*.*
+- **VQ1** — Does a full vessel weigh more than an empty one? *Leaning: no — ENC is fixed per vessel, as the shipped waterskin's ENC 1 is; full-and-empty weight is a second number on every vessel for little play.* **Decided for slice 2 (2026-12-20, Water Vessels Decomposition VSD3; Adam, as recommended):** no — one number, read as the full vessel's. Arms of Legend does tell a full flask (ENC 1) from an empty skin (none), `docs/reference/arms_of_legend.md:102–105`, so this is an adaptation; the question lives on in BACKLOG *A vessel's weight follows what it holds*.
+- **VQ2** — Today's gourd vessel is keyed `waterskin` (`world/prototypes.py:259–271`), while AoL's waterskin is leather (`:512`). What is the leather one called? *Leaning: keep the shipped key; the new one is the *leather waterskin*.* **Decided (2026-12-20, Water Vessels Decomposition VSD4; Adam, as recommended):** as leaned — `leather waterskin`, with the aliases `skin` and `leather skin`; the gourd keeps `waterskin`.
 - **VQ3** — Who may draw from a well on someone's plot, and is a common well possible before *settlements & commons* is designed? Beside Housing BQ2. *Open.*
 - **VQ4** — Finding water in the wilderness: Legend's daily Survival test (p. 63) needs a skill, and `survival` is the gauge category's name (`typeclasses/characters.py:446`). A custom skill as `hunting` was (`:443–455`), an existing skill, or terrain alone? *Open; Stage 6.*
 - **VQ5** — Droughts: once rain follows cloud (BACKLOG *Weather inertia* (1)), do rain catches, shallow wells and small springs answer a dry spell? *Leaning: catches and shallow wells yes, springs never.*
