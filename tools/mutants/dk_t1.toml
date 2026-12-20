@@ -36,7 +36,20 @@
 # DKM17 were first numbered DKM6 and DKM7, which §6 gives DK-T2 (DKM6-DKM9)
 # and DK-T3 (DKM10-DKM15); renamed before DK-T2.
 
-modules = ["tests.test_decay"]
+# The run is held to DK-T1's ten classes: DK-T2's record tests read the
+# counters too, and would add to every count above.
+modules = [
+    "tests.test_decay.TestTheEntrysHundredHours",
+    "tests.test_decay.TestAReadBetweenTwoWakes",
+    "tests.test_decay.TestManyReadsAndOne",
+    "tests.test_decay.TestASeasonTurningBetweenWakes",
+    "tests.test_decay.TestTheWritersGoThroughTheSetter",
+    "tests.test_decay.TestAClockSetBack",
+    "tests.test_decay.TestTheStateSurvivesAFetch",
+    "tests.test_decay.TestAScriptWithNoStateIsSeeded",
+    "tests.test_decay.TestTheTablesStandInTwoPlaces",
+    "tests.test_decay.TestAFaultInTheClockLeavesTheWeather",
+]
 
 [[mutant]]
 id = "DKM1"

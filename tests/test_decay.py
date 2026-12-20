@@ -35,6 +35,27 @@ both writers use. Each class presses on one mistake:
   in `advance()` is caught apart from the roll, so the weather still turns
   (DKM16, the clock put back inside the roll's `try`).
 
+An item's record (DK-T2; DKD3, DKD5, OQ-DK2), on a plain Object:
+
+- TestAMoveIntoACellar -- the place read live, or a settle that restarts the
+  age: started in a field and settled into a cellar, the age must not fall
+  and the pace must change.
+- TestTheRecordHoldsThePlace -- `age` reading the room and not the record
+  (DKM6): a cellar flag cleared under a lying thing, or a raw assignment of
+  `location` (Decay DKP15, a known hole), is not read until a settle.
+- TestTwoSettlesInARow -- `settle` keeping the old anchor (DKM7), which books
+  the span since the start again at every settle.
+- TestBornWithHoursUsed -- `start` dropping `used` (DKM8): meat and fish are
+  born with an age (Cooking E3, Fishing FD3).
+- TestAgeBy -- `age_by` adding to the wrong place or leaving the old place in
+  the record.
+- TestAReadWritesNothing -- `age` writing the record.
+- TestThePlace -- the cellar's factor read as 1 (DKM9); a thing carried
+  indoors reading the field; OQ-DK2 (Adam, 2026-12-20): a thing with no room
+  reads *exposed* at factor 1, and the record is one Attribute, `db.decay`.
+- TestNoRecord -- `age` or `settle` on a thing never started must fail loud,
+  not read as fresh.
+
 Clock: `world.gametime_utils.get_absolute_gametime` and `get_season` are
 pinned to `self.now` and `self.season`, which each test moves by hand.
 """
@@ -42,7 +63,7 @@ pinned to `self.now` and `self.season`, which each test moves by hand.
 from contextlib import ExitStack
 from unittest import mock
 
-from evennia import GLOBAL_SCRIPTS
+from evennia import GLOBAL_SCRIPTS, create_object
 from evennia.scripts.models import ScriptDB
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
@@ -257,3 +278,156 @@ class TestAFaultInTheClockLeavesTheWeather(ClockMixin, EvenniaTest):
         self.assertEqual(self.script.db.current_weather, "foggy")
         self.assertEqual(self.script.db.previous_weather, "clear")
         self.assertTrue(trace.called)
+
+
+OBJECT = "typeclasses.objects.Object"
+
+
+class RecordMixin(ClockMixin):
+    """A summer field (room1, outdoors) and a cellar (room2, indoors, cold)."""
+
+    def setUp(self):
+        super().setUp()
+        self.field = self.room1
+        self.cellar = self.room2
+        self.field.db.is_indoor = False
+        self.field.db.is_cold_storage = False
+        self.cellar.db.is_indoor = True
+        self.cellar.db.is_cold_storage = True
+
+    def thing(self, location=None, key="thing"):
+        return create_object(OBJECT, key=key, location=location)
+
+
+class TestAMoveIntoACellar(RecordMixin, EvenniaTest):
+    def test_the_age_does_not_fall_and_the_pace_changes(self):
+        self.script.set_weather("raining")
+        thing = self.thing(self.field)
+        decay.start(thing)
+        self.at_hour(20)
+        self.assertAlmostEqual(decay.age(thing), 60.0)
+        thing.location = self.cellar
+        decay.settle(thing)
+        self.assertAlmostEqual(decay.age(thing), 60.0)
+        self.at_hour(40)
+        self.assertAlmostEqual(decay.age(thing), 70.0)
+
+
+class TestTheRecordHoldsThePlace(RecordMixin, EvenniaTest):
+    def test_a_flag_cleared_under_a_lying_thing_waits_for_a_settle(self):
+        thing = self.thing(self.cellar)
+        decay.start(thing)
+        self.at_hour(10)
+        self.cellar.db.is_cold_storage = False
+        self.at_hour(20)
+        self.assertAlmostEqual(decay.age(thing), 10.0)
+        decay.settle(thing)
+        self.at_hour(30)
+        self.assertAlmostEqual(decay.age(thing), 30.0)
+
+    def test_a_raw_location_is_not_an_event(self):
+        thing = self.thing(self.cellar)
+        decay.start(thing)
+        thing.location = self.field
+        self.at_hour(10)
+        self.assertAlmostEqual(decay.age(thing), 5.0)
+
+
+class TestTwoSettlesInARow(RecordMixin, EvenniaTest):
+    def test_the_span_is_booked_once(self):
+        self.script.set_weather("raining")
+        thing = self.thing(self.field)
+        decay.start(thing)
+        self.at_hour(10)
+        decay.settle(thing)
+        decay.settle(thing)
+        self.assertAlmostEqual(decay.age(thing), 30.0)
+        self.at_hour(20)
+        decay.settle(thing)
+        self.assertAlmostEqual(decay.age(thing), 60.0)
+
+
+class TestBornWithHoursUsed(RecordMixin, EvenniaTest):
+    def test_a_thing_born_older_ages_from_there(self):
+        self.script.set_weather("raining")
+        thing = self.thing(self.field)
+        decay.start(thing, used=30)
+        self.assertAlmostEqual(decay.age(thing), 30.0)
+        self.at_hour(2)
+        self.assertAlmostEqual(decay.age(thing), 36.0)
+
+
+class TestAgeBy(RecordMixin, EvenniaTest):
+    def test_age_by_adds_hours_and_reads_the_place_again(self):
+        thing = self.thing(self.field)
+        decay.start(thing)
+        thing.location = self.cellar
+        self.at_hour(4)
+        decay.age_by(thing, 1000)
+        self.assertAlmostEqual(decay.age(thing), 1008.0)
+        record = thing.db.decay
+        self.assertEqual(record["counter"], decay.SHELTERED)
+        self.assertEqual(record["factor"], decay.COLD_STORAGE_FACTOR)
+        self.at_hour(8)
+        self.assertAlmostEqual(decay.age(thing), 1010.0)
+
+
+class TestAReadWritesNothing(RecordMixin, EvenniaTest):
+    def test_the_record_is_equal_before_and_after_a_reading(self):
+        thing = self.thing(self.field)
+        decay.start(thing)
+        before = dict(thing.db.decay)
+        self.at_hour(5)
+        decay.age(thing)
+        decay.age(thing)
+        self.assertEqual(dict(thing.db.decay), before)
+
+
+class TestThePlace(RecordMixin, EvenniaTest):
+    def test_the_cellar_is_sheltered_at_a_quarter(self):
+        thing = self.thing(self.cellar)
+        self.assertEqual(decay.place(thing), (decay.SHELTERED, 0.25))
+        self.assertAlmostEqual(decay.rate_at(thing), 0.5)
+
+    def test_the_field_in_summer_rain_is_exposed_at_three(self):
+        self.script.set_weather("raining")
+        thing = self.thing(self.field)
+        self.assertEqual(decay.place(thing), (decay.EXPOSED, 1.0))
+        self.assertAlmostEqual(decay.rate_at(thing), 3.0)
+
+    def test_a_thing_carried_reads_its_carriers_room(self):
+        self.char1.location = self.cellar
+        thing = self.thing(self.char1)
+        self.assertEqual(decay.place(thing), (decay.SHELTERED, 0.25))
+
+    def test_a_thing_with_no_room_is_exposed_at_one(self):
+        self.script.set_weather("raining")
+        thing = self.thing(None)
+        self.assertIsNone(thing.location)
+        self.assertEqual(decay.place(thing), (decay.EXPOSED, 1.0))
+        decay.start(thing)
+        self.at_hour(1)
+        self.assertAlmostEqual(decay.age(thing), 3.0)
+
+    def test_the_record_is_one_attribute_with_four_keys(self):
+        thing = self.thing(self.cellar)
+        decay.start(thing, used=2)
+        keys = [attr.key for attr in thing.attributes.all()]
+        self.assertEqual(keys.count(decay.RECORD_ATTR), 1)
+        record = thing.db.decay
+        self.assertEqual(sorted(record), ["anchor", "counter", "factor", "used"])
+        self.assertIsInstance(record["used"], float)
+        self.assertIsInstance(record["anchor"], float)
+        self.assertIsInstance(record["factor"], float)
+
+
+class TestNoRecord(RecordMixin, EvenniaTest):
+    def test_age_without_a_start_fails(self):
+        thing = self.thing(self.field)
+        with self.assertRaises(ValueError):
+            decay.age(thing)
+
+    def test_settle_without_a_start_fails(self):
+        thing = self.thing(self.field)
+        with self.assertRaises(ValueError):
+            decay.settle(thing)
