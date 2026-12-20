@@ -1,5 +1,6 @@
 # PolishedWorld — Alpha Runbook
 
+> **Rev 33 · 2026-12-20** — **L6.2 is run** (Launch Minimum Rev 7), from the home machine with Adam at the keyboard: §6's *Not yet run — L6.2* becomes *Run — L6.2*, with the two receipts L6.2 asks for, and §6 gains *The restore rehearsal*, its commands as run and its receipts. On 2026-12-19 a clone at `alpha-20261217` beside the running instance took the night's `evennia.db3` and `secret_settings.py`, started as a transient `systemd` unit on `127.0.0.1:4100` alone, took `G0dlet`'s login through an SSH tunnel, and stopped cleanly and was removed; the real instance's `ActiveEnterTimestamp`, `MainPID` and `NRestarts` read the same before and after. The pull's timer brought `2026-12-19` and `2026-12-20` home. **Changed, and saying so:** the transient unit carries `-p ExecStop=…evennia stop`, as the real unit does (§11), since `systemctl stop` without it sends `SIGTERM`, and the Server runs its `shutdown` from `SIGINT`, not `SIGTERM` (`evennia/server/service.py:30–37, 67` at `v6.1.0`). `authorized_keys.bak-l62` is removed. §11's *Not done here* drops L6.2. Nothing in §7 changes.
 > **Rev 32 · 2026-12-19** — §7 gains *The peninsula on the box, measured* (Large Surfaces Decomposition LS-T10, Rev 12; LSD16 d): on a restored copy of the night's database in a scratch directory on the box, never started, the live instance untouched, the five generated cells were added in 7.6 s and spawned in 788.6 s at a peak of 460 MB, the seed took 140.8 s and the first `look`, which reads the grid, 4.2 s. Nothing in the deploy order is changed here; LS-T11 takes the stop. L6.2's restore rehearsal, run the same afternoon, is written in L6.2's own commit.
 > **Rev 31 · 2026-12-18** — §7 gains *The fragment library on a running database* (Biome Fragments Decomposition BF-T8, in the commit that closes the library): `alpha-20261218` on `29ca4da` (PR #50) is **not deployed now** — no room on the box states a `biome`, and the box stays on `alpha-20261217` through L6.2's rehearsal — and when it is deployed it is a `reload` with no stop and no spawn, though its diff names `world/maps/`, which *A grid map* reads as a tag that changes a map; tried in the sandbox on a database made on `alpha-20261217`. **Choice at BF-T8's STOPP 0** (Adam, 2026-12-18, as recommended): the box waits. *Rejected:* deploying tonight, which gains no line a player reads and moves the tag and the night L6.2's rehearsal restores. The tag L6.1 deploys is unchanged.
 > **Rev 30 · 2026-12-18** — **L6.2's first half is built** (Launch Minimum Rev 6), from the home machine with Adam at the keyboard: §6 gains *The nightly backup on the box* and *The off-box copy: the home machine pulls*, each with its files as written and its receipts. The box runs `/usr/local/sbin/pw-backup` from a `systemd` timer at 03:30 Stockholm time — `.backup`, `integrity_check` on the copy, `secret_settings.py` and the logs beside it — into `/var/backups/pw/YYYY-MM-DD/`, keeping seven nights; the home machine pulls them at 05:00 with a key that `authorized_keys` locks to `rrsync -ro`, keeping fourteen dates. **Changed, and saying so:** a night is a directory, and the database in it is `evennia.db3`, not `evennia-YYYY-MM-DD.db3`; `activity.jsonl` is copied only when it exists, since the log is made at the first economic event; `sqlite3` was installed on the box, so §6's Python line is not needed there. **Choices at STOPP 0** (Adam, 2026-12-18, as recommended): the home machine pulls (*rejected:* an object store); the rehearsal restores the tag and one night's directory into a clone beside the running instance (*rejected:* swapping the real instance's file; a `cp -a` of the game directory). Two things the home machine needed are written down: Archcraft's user manager has `PATH=/usr/share/archcraft/scripts` alone, and its user journal cannot be read. §11's *Not done here* says what of L6.2 is left: the rehearsal, and the receipt of two nights in a row off the box. Nothing else changes.
@@ -599,7 +600,75 @@ WantedBy=timers.target
   - Receipts: the first pull by hand gave `pull ok: 2026-12-18`, `~/pw-backups` `drwx------`, eight files `-rw-------` at the box's sizes, and `SQLite format 3` at the database's head; under `systemd`, `Result=success` and the log `2026-12-18T09:50:00+01:00`, `pull ok: 2026-12-18`. `systemctl --user enable --now pw-backup-pull.timer` gave `NEXT` `Sat 2026-12-19 05:00:00 CET`.
 - **The gap.** If the home machine is off more than seven days in a row, the box removes nights that were never pulled.
 
-**Not yet run — L6.2:** two nightly backups in a row off the box (`2026-12-19` and `2026-12-20` in `~/pw-backups`), and the **restore rehearsal**: stop, restore yesterday's file into a scratch copy of the game directory, start, log in, stop. Its shape was decided at STOPP 0 (Adam, 2026-12-18, as recommended): a local clone of `~evennia/PolishedWorld` at the tag in `~evennia/pw-rehearsal`, given the night's `evennia.db3` and `secret_settings.py` and, at the foot of that file, `TELNET_PORTS = [4100]`, `TELNET_INTERFACES = ["127.0.0.1"]`, `WEBSERVER_ENABLED = False`, `WEBSOCKET_CLIENT_ENABLED = False` and `AMP_PORT = 4106` (`settings_default.py:44, 46, 80, 108, 154` at `v6.1.0`); started as a transient unit by `systemd-run`; logged into from home through `ssh -L 4100:127.0.0.1:4100 pw-alpha`; stopped and removed. The real instance is not touched, no port is opened, and it proves what a lost box needs — the tag and one night's directory. *Rejected:* stopping the real instance and swapping its file (downtime, and the day's data at risk), and `cp -a` of the game directory (it carries `portal.pid` and the logs, and proves nothing about the backup). L6.2 fills this with its receipts.
+**Run — L6.2, 2026-12-19 and 2026-12-20** *(Rev 33: it read *Not yet run — L6.2*, with the rehearsal's shape as STOPP 0 decided it; the shape and the rejected alternatives are kept in the subsection below)*. The two receipts L6.2 asks for:
+
+- **Two nightly backups in a row off the box.** The box's timer ran at `Sat 2026-12-19 02:30:16 UTC` (`LAST`; `NEXT` Sunday 02:30 UTC). The home machine's pull, from its own timer, logged `2026-12-19T05:00:42+01:00` and `pull ok: 2026-12-18 2026-12-19`, then `2026-12-20T05:00:42+01:00` and `pull ok: 2026-12-18 2026-12-19 2026-12-20`; `ls ~/pw-backups` gives the three dates.
+- **The box's night and the home copy are the same files.** In `/var/backups/pw/2026-12-19/`, `sha256sum` began `83bddff0b203b3ec` for `evennia.db3` and `ea2b8f01310d2a3f` for `secret_settings.py`, as in `~/pw-backups/2026-12-19` (`evennia.db3` 1 155 072 bytes, `integrity_check` `ok`).
+- **The rehearsal's login**, below.
+
+### The restore rehearsal *(Rev 33; L6.2, run 2026-12-19 from the home machine)*
+
+Its shape was decided at L6.2's STOPP 0 (Adam, 2026-12-18, as recommended): a local clone of `~evennia/PolishedWorld` at the tag in `~evennia/pw-rehearsal`, given one night's `evennia.db3` and `secret_settings.py` and five lines at the foot of that file, started as a transient unit by `systemd-run`, logged into from home through an SSH tunnel, stopped and removed. The real instance is not touched, no port is opened, and it proves what a lost box needs — the tag and one night's directory. *Rejected:* stopping the real instance and swapping its file (downtime, and the day's data at risk), and `cp -a` of the game directory (it carries `portal.pid` and the logs, and proves nothing about the backup).
+
+Run as `adam` on the box (`ssh pw-alpha`) unless a step says otherwise. **First, what must read the same at the end:**
+
+```
+systemctl show evennia -p ActiveEnterTimestamp -p NRestarts -p MainPID
+```
+
+`ActiveEnterTimestamp=Thu 2026-12-17 20:24:30 UTC`, `MainPID=1316`, `NRestarts=0`. `ss -tln | grep -E ':(4100|4106) '` printed nothing: both ports were free.
+
+**The copy**, as `evennia` (`sudo -iu evennia`):
+
+```
+git -c advice.detachedHead=false clone -q ~/PolishedWorld ~/pw-rehearsal && cd ~/pw-rehearsal && git checkout -q --detach alpha-20261217 && git log --oneline -1 && git rev-parse --short 'HEAD^{tree}'
+cd ~/pw-rehearsal && install -m 600 /var/backups/pw/2026-12-19/evennia.db3 server/evennia.db3 && install -m 600 /var/backups/pw/2026-12-19/secret_settings.py server/conf/secret_settings.py && sqlite3 server/evennia.db3 'PRAGMA integrity_check'
+cd ~/pw-rehearsal && cat >> server/conf/secret_settings.py <<'EOF'
+
+# pw-rehearsal (L6.2): telnet on the box only, no web, its own AMP port.
+TELNET_PORTS = [4100]
+TELNET_INTERFACES = ["127.0.0.1"]
+WEBSERVER_ENABLED = False
+WEBSOCKET_CLIENT_ENABLED = False
+AMP_PORT = 4106
+EOF
+```
+
+`3f3fb7c` and `c32b8d4`, the tag's commit and tree as L6.1 gave them, and `ok`. The five lines are `settings_default.py:44, 46, 80, 108, 154` at `v6.1.0`.
+
+**The guard and `migrate`**, still as `evennia`, before anything starts:
+
+```
+cd ~/pw-rehearsal && evennia shell -c 'from django.conf import settings as s; print(s.DATABASES["default"]["NAME"], s.TELNET_PORTS, s.TELNET_INTERFACES, s.WEBSERVER_ENABLED, s.WEBSOCKET_CLIENT_ENABLED, s.AMP_PORT)' 2>&1 | tail -1
+cd ~/pw-rehearsal && evennia migrate 2>&1 | grep -E 'No migrations|Applying'
+```
+
+`/home/evennia/pw-rehearsal/server/evennia.db3 [4100] ['127.0.0.1'] False False 4106` and `No migrations to apply.` The guard reads the copy's own settings, so the start cannot reach the real instance's database or ports; it prints no key.
+
+**The start**, as `adam`:
+
+```
+sudo systemd-run --unit=pw-rehearsal -p Type=forking -p User=evennia -p Group=evennia -p WorkingDirectory=/home/evennia/pw-rehearsal -p Environment=PATH=/home/evennia/evenv/bin:/usr/local/bin:/usr/bin:/bin -p PIDFile=/home/evennia/pw-rehearsal/server/portal.pid -p TimeoutStartSec=120 -p TimeoutStopSec=60 -p ExecStop="/home/evennia/evenv/bin/evennia stop" /home/evennia/evenv/bin/evennia start
+systemctl status pw-rehearsal --no-pager | head -8; ss -tln | grep -E ':(4100|4106) '; systemctl is-active evennia
+```
+
+`active (running)` since 15:46:01 UTC, `ExecStart` `status=0/SUCCESS`, `Main PID: 13151 (twistd)`; listening on `127.0.0.1:4100` and `127.0.0.1:4106` and nowhere else; the real instance `active`.
+
+- **`ExecStop` is the real unit's line** (§11, *The unit*), and `systemd-run` takes it for a transient unit. Without it `systemctl stop` sends `SIGTERM`. The Server runs its `shutdown` — the reload and shutdown hooks — from `SIGINT`, which its service wraps (`reactor.sigInt = self._wrap_sigint_handler`, `evennia/server/service.py:30–37, 67` at `v6.1.0`), and it registers no `before shutdown` trigger, as the Portal does (`evennia/server/portal/service.py:73`), so on `SIGTERM` its reactor stops without them. Tried in the sandbox, a copy stopped by `SIGTERM` closed both processes without an error.
+
+**The login, from home.** In one terminal `ssh -N -L 4100:127.0.0.1:4100 pw-alpha`, which stands still with no output; in another a MUD client at `localhost`, port `4100`. The game's connection screen and its login prompt; `G0dlet` logged in with the password typed in the client. `G0dlet connected` at 15:49; `G0dlet` puppeted *a lean, weathered old man* in Meadow(#5), with three rabbits there; `who` showed one account, over `telnet` from `127.0.0.1`; `quit` at 15:50. **That is L6.2's receipt.** The tunnel goes through `pw-alpha`: `ssh pw-backup` answers only `rrsync error: Not invoked via sshd`, as meant (*The off-box copy*).
+
+**The stop and the clean-up**, as `adam`:
+
+```
+sudo systemctl stop pw-rehearsal; systemctl status pw-rehearsal --no-pager 2>&1 | head -2; ss -tln | grep -E ':(4100|4106) '; systemctl is-active evennia; systemctl show evennia -p ActiveEnterTimestamp -p NRestarts -p MainPID
+sudo -iu evennia bash -c 'tail -3 ~/pw-rehearsal/server/logs/server.log | cut -c1-120; grep -c "Logged in: G0dlet" ~/pw-rehearsal/server/logs/server.log; rm -rf ~/pw-rehearsal; ls -d ~/pw-rehearsal'
+rm ~/.ssh/authorized_keys.bak-l62 && ls -la ~/.ssh && wc -l ~/.ssh/authorized_keys
+```
+
+`Unit pw-rehearsal.service could not be found.` — a transient unit is gone once it has stopped. No line for 4100 or 4106. The real instance `active`, with the same three lines as at the start. The copy's server log ended `Server disconnected from the portal.`, `Main loop terminated.` and `Server Shut Down.` at 15:52:12, with no `SIGTERM` line before them, so `ExecStop` ran; `grep -c` gave `1`; `ls -d` gave `No such file or directory`. `authorized_keys.bak-l62` is gone and `authorized_keys` has `2` lines, the home machine's key and the pull's.
+
+- **What a start needs.** No git-ignored file but the database and `secret_settings.py`. Tried in the sandbox: a clone given those two started, and `git status --ignored` after it showed only what the start made — logs, `portal.pid`, `server/.static/` and `__pycache__`.
 
 ---
 
@@ -1085,6 +1154,6 @@ From here on, the unit starts and stops the game, never the launcher (§10).
 - `systemctl status` and the server log's lines are in *The unit*, above.
 
 **Not done here:**
-- L6.2: the restore rehearsal, and the receipt of two nights in a row off the box. The nightly backup, carrying `secret_settings.py` beside the database, and the off-box copy are built (Rev 30, §6).
+- L6.2 *(Rev 33: done — the restore rehearsal on 2026-12-19 and two nights in a row off the box, §6, *Run — L6.2*. It read: the restore rehearsal, and the receipt of two nights in a row off the box. The nightly backup, carrying `secret_settings.py` beside the database, and the off-box copy are built (Rev 30, §6).)*
 - L6.3: the Treasury, the staff and cohort accounts, the smoke test and the Game Index listing.
 - The work machine's key on the box.

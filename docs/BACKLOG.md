@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 187 · 2026-12-20** — **one entry annotated**, docs only, with the Alpha Runbook Rev 33 and Launch Minimum Rev 7: *Persistent alpha instance* — L6.2 is run, and its status names L6.3 alone. No entry added or closed; 221 entries.
 > **Rev 186 · 2026-12-19** — **four entries annotated, none added**, docs only, with `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 1 (new), roadmap Rev 126, `docs/system_designs/HANDOFF.md` Rev 51 and README Rev 202. BACKLOG was searched for *decay*, *spoil*, *rot*, *wear*, *weather*, *durab*, *upkeep* and *repair* in its entries' names before anything was written (lesson 699): *Decay for an item that lies*, *Food spoilage* and *⚠️ Decay time can run backwards when the weather turns* own the question between them, so no entry is added. **Annotated:** those three, and *More forest species: the deer, the boar, the badger*, whose design pass became the Decay note. 221 entries.
 > **Rev 185 · 2026-12-19** — **one entry added**, docs only, with Large Surfaces Decomposition Rev 8, Biome Fragments Design Rev 5 and README Rev 197. BACKLOG was searched for *deer*, *boar*, *badger*, *bear* and *species* in its entries' names and text before anything was written (lesson 699): the deer stands in the tallow chain's entry and in *A second species worth fighting* (DONE, the wolf), and no entry owned a new species. **Added,** after *A dangerous animal as quarry*: *More forest species: the deer, the boar, the badger*. 221 entries.
 > **Rev 184 · 2026-12-18** — **four entries added and one annotated**, docs only, with `docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 1 (the large surfaces decomposed, LSD1–LSD17), World Grid Design Rev 15, the Atlas note Rev 8, Biome Fragments Design Rev 4 and roadmap Rev 125. BACKLOG was searched for *river*, *lake*, *swim*, *boat*, *sea*, *sail*, *fish* and *spawn* in its entries' names, and for *swim* and *running server* in its text, before anything was written (lesson 699): no entry owned any of the four. **Added,** after *A `mountain` key from height*: *Rivers and lake shores on a generated map* (LSD8), *The sea as rooms, with boats* and *Swimming* (LSD7; Adam's question), and *Spawning a grid map while the server runs* (LSD16; Adam's remark). **Annotated:** *Room size on the large surfaces (QQ2b)* — its room counts were areas. 220 entries.
@@ -5420,8 +5421,15 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   between `alpha-20261129` and it are in runbook §7's head line. Not a home IP;
   no GameGold on the box. Left: L6.2 (backup, restore rehearsal) and L6.3
   (Treasury, accounts, smoke test, Game Index listing, the first invitation).
-- **Status:** OPEN — pending L6.2 and L6.3 (Launch Minimum §10) *(it read
-  *pending L6* until 2026-12-17)*
+- **Annotation (2026-12-20, Launch Minimum Rev 7, L6.2):** L6.2 is run. The box
+  backs its database up every night with `secret_settings.py` beside it, and
+  the home machine pulls the nights; two came home in a row, `2026-12-19` and
+  `2026-12-20`. One night restored at the deployed tag, in a clone beside the
+  running instance, took a login on 2026-12-19 (Alpha Runbook §6, Rev 30 and
+  Rev 33). Left: L6.3 (Treasury, accounts, smoke test, Game Index listing, the
+  first invitation).
+- **Status:** OPEN — pending L6.3 (Launch Minimum §10) *(it read *pending L6*
+  until 2026-12-17, and *pending L6.2 and L6.3* until 2026-12-20)*
 
 ### When the closed alpha opens — now, or after Stage 5
 - **What:** Adam's question (2026-11-24): should L6.1 wait until Stage 5 is
