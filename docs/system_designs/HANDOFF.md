@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 56 · 2026-12-20** — a twenty-fifth note, the catalogue loop and one prefix, docs only, with roadmap Rev 131, BACKLOG Rev 190 and README Rev 207: `docs/system_designs/PolishedWorld_Forest_Species_Design.md` Rev 1 — the forest's species in the order of what holds each back, written outside the method, one STOPP per reply, as the design pass BACKLOG *More forest species* asks for (FA1–FA20, FAQ1–FAQ22). It revises no earlier note: it builds on Decay DKP1, DKP2 and DKP9, and proposes into three BACKLOG entries, which are annotated. The loop is 85/0.
 > **Rev 55 · 2026-12-20** — one dated note, docs only, in the commit that closes L6.3 (Launch Minimum Rev 8), with roadmap Rev 130 and README Rev 206: *The roadmap's next step is not a series note* says L6.3 is run and the roadmap's *Next* is the forest species and then water and fishing — both design work, the second on two of this series' notes. The loop is 84/0, unchanged. No series note is added or changed.
 > **Rev 54 · 2026-12-20** — one dated note, docs only, in the commit that closes the large surfaces (`docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 14, LS-T12), with roadmap Rev 129 and README Rev 205: *The roadmap's next step is not a series note* says the large surfaces are closed. The loop is 84/0, unchanged. No series note is added or changed.
 > **Rev 53 · 2026-12-20** — one dated note, docs only, with roadmap Rev 128: *The roadmap's next step is not a series note* says the large surfaces are merged, tagged `alpha-20261220` and deployed, and LS-T12 is next in the stage. The loop is 84/0, unchanged. No series note is added or changed.
@@ -172,7 +173,22 @@ nothing locked. One docs patch for `main` per session.
   2026-12-19 with its numbers left open. Cooking and Storage are not revised:
   the note names what it amends in them (DKP4, DKP5, DKP6).
   Confirm with a fresh clone that Adam pushed it; the tree is the receipt.
-- Catalogue loop 84/0 (83/0 at Rev 50, 82/0 at Rev 48, 81/0 at Rev 47, 59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
+- Twenty-fifth: Forest Species (the forest's animals, plants and fungi sorted
+  by what holds each back — the roe deer on numbers of the project's own,
+  hunted and not fought; hazel, crab apple and cep as food nodes that do the
+  berries' job until clock, season and dish give each its own; the wood pigeon
+  with an arrow spent by every shot; the oak with its bark and a second
+  tanning recipe; six waves that wait; a catalogue kept outside the
+  repository) as `docs/system_designs/PolishedWorld_Forest_Species_Design.md`
+  Rev 1, with roadmap Rev 131, BACKLOG Rev 190 (four entries annotated, none
+  added), README Rev 207 and this file Rev 56. Code read at `main` `7b1870b`.
+  Written outside the method, one STOPP per reply; its decisions and open
+  questions are FA1–FA20 and FAQ1–FAQ22, each decision Adam's choice of
+  2026-12-20 and every number a starting value (FA3). Its sums were run in
+  the sandbox on `tools/sim/`'s model and `tools/atlas_maps.plan` (§10); the
+  scripts are not committed.
+  Confirm with a fresh clone that Adam pushed it; the tree is the receipt.
+- Catalogue loop 85/0 (84/0 at Rev 51, 83/0 at Rev 50, 82/0 at Rev 48, 81/0 at Rev 47, 59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
   do n=$((n+1)); b=${f#docs/}; grep -q "$b" docs/README.md || { m=$((m+1)); echo
   MISSING $f; }; done; echo "checked $n, missing $m"'
 - Prefixes taken: FP/FQ, BP/BQ/BG, TP/TQ/TG, CP/CQ/CG, KP/KQ/KG, GP/GQ/GG, WP/WQ/WG,
@@ -194,7 +210,7 @@ nothing locked. One docs patch for `main` per session.
   departure rows: V (reads as Water) and P (0 hits on 2026-11-14; the Trivial
   Work decomposition's P-3 and P-7 are hyphenated) — K went to Names, Y to
   Projectiles, Z to Newcomer; regrep a new one. Checked free before Names:
-  QP/QQ/QG (0 hits; Q went to Atlas); IP is taken by the runbook's IP-ban — regrep before use. XGD, XG-T, XGM and GF went to the World Grid Foundation Decomposition (Rev 39). XG went to the World Grid Design (Rev 38; 0 hits before it). DK went to the Decay Design (Rev 51; 0 hits before it): DKG, DKP and DKQ. BF went to the Biome Fragments Design (Rev 47; 0 hits before it): its labels are BF1–BF11 and OQ-BF1–OQ-BF8, with no BFP/BFQ/BFG. BFD, BF-T, BFM and FL went to the Biome Fragments Decomposition (Rev 48; 0 hits before it). LSD, LS-T, LSM and LS went to the Large Surfaces Decomposition (Rev 50; 0 hits before it). For a new prefix, grep `\b<XX>[0-9-]` across docs/ world/ commands/
+  QP/QQ/QG (0 hits; Q went to Atlas); IP is taken by the runbook's IP-ban — regrep before use. XGD, XG-T, XGM and GF went to the World Grid Foundation Decomposition (Rev 39). XG went to the World Grid Design (Rev 38; 0 hits before it). DK went to the Decay Design (Rev 51; 0 hits before it): DKG, DKP and DKQ. FA went to the Forest Species Design (Rev 56; 0 hits before it): FA1–FA20 and FAQ1–FAQ22, with no FAG or FAP. BF went to the Biome Fragments Design (Rev 47; 0 hits before it): its labels are BF1–BF11 and OQ-BF1–OQ-BF8, with no BFP/BFQ/BFG. BFD, BF-T, BFM and FL went to the Biome Fragments Decomposition (Rev 48; 0 hits before it). LSD, LS-T, LSM and LS went to the Large Surfaces Decomposition (Rev 50; 0 hits before it). For a new prefix, grep `\b<XX>[0-9-]` across docs/ world/ commands/
   typeclasses/ server/.
 
 ## This session: Adam picks from the queue
