@@ -1,5 +1,6 @@
 # PolishedWorld — Fishing Design Notes
 
+> **Rev 6 · 2026-12-20** — **seven choices decided, and the coast comes first**, docs only, with roadmap Rev 132, BACKLOG Rev 191, `docs/system_designs/HANDOFF.md` Rev 57 and README Rev 208. The design pass roadmap *Next* names (Rev 131), held one STOPP per reply; Adam chose each as recommended (2026-12-20), and said that water means the watercourses, the sea and the coast where one can fish. A new §17 holds the choices, FD1–FD7: three waters read from a room's own fields, the coast built first (FD1); fishing grounds as nodes, one to a block among the coast's rooms (FD2); a fish has no `condition`, and the harm of the catch is the age it is born with (FD3); eight species of the shore (FD4); a `fishing` skill on POW+CON (FD5); the `gather` kind with `command="fish"` (FD6); fresh fish is shared food, and the exclusives stay with *Food professions* (FD7). FP1, FP5 and FP9, §7's first set, §10, §13's slice 1 and FQ1, FQ5, FQ6 and FQ9 carry dated notes; §14's rows were read again against `main` at `8f4efaf`. Everything else is still a proposal or an open question. Nothing is built.
 > **Rev 5 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): the *Wilderness* paragraph (FQ5) says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 1 line that names Stage 5 gains a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left.
 > **Rev 3 · 2026-11-25** — one note, docs only, with `docs/PolishedWorld_Gear_Decomposition.md` Rev 8 (GR-T15b): **`hold` is taken** — it is `wield`'s alias since Gear GR-T8 (`commands/gear_commands.py:60`), and puts an item in a hand. Step 6's answer `hold` to a running fish would need a command set of its own while the fight lasts, merged over the character's, or another word; that is the fishing decomposition's to choose. The body is not changed.
@@ -76,7 +77,7 @@ The loop is bait the hook → cast in a direction → when a nibble message arri
 
 **Translation proposals**
 
-- **FP1 — A `fishing` skill, not `survival`.** The project's precedent is exact: `hunting` is a custom skill named so *"to avoid colliding with the `survival` trait-gauge category (hunger/thirst/fatigue)"* (`typeclasses/characters.py:443–449`), with chargen deriving it from Track's pair. `fishing` would follow it, derived from Survival's pair, **POW+CON**. Note: the roadmap entry names `Craft (Fishing)`; that skill is not in Legend's core — the core Fisherman picks *Craft (Any)* — and the roadmap annotation of Rev 46 records this.
+- **FP1 — A `fishing` skill, not `survival`.** The project's precedent is exact: `hunting` is a custom skill named so *"to avoid colliding with the `survival` trait-gauge category (hunger/thirst/fatigue)"* (`typeclasses/characters.py:443–449`), with chargen deriving it from Track's pair. `fishing` would follow it, derived from Survival's pair, **POW+CON**. Note: the roadmap entry names `Craft (Fishing)`; that skill is not in Legend's core — the core Fisherman picks *Craft (Any)* — and the roadmap annotation of Rev 46 records this. *(2026-12-20: decided — FD5, §17. `hunting`'s base is INT+CON today, `world/chargen.py:76`.)*
 - **FP2 — The SIZ rule is the tackle rule.** Each fish has a Legend SIZ; each rig has a SIZ it can handle (bone hook and twine low; a better line and hook higher, the kit's doubling as the model). A fish above the rig's SIZ can bite but cannot be landed — the line or hook gives. This is Ansalon's "small hook, big fish" in Legend's own terms.
 - **FP3 — Modifiers as Legend writes them.** No hook: line fishing is impossible (hands or spear instead, at a penalty the decomposition picks). Hook and line: ±0. Good rig / kit: +20. Net: +25. Fishing arrow: +10. Situational terms (weather, time, bait match) are roll terms in `skill_check(skill_value, modifier)`, never trait mods — lesson candidate (p) from launch-minimum session 4.
 - Critical: a better fish (size or condition). Fumble: the core's harm is kept for the *water* (slip on the rocks, a hook in the hand) — open question FQ7.
@@ -127,21 +128,23 @@ Moving away interrupts fishing (the slot's `at_pre_move` branch already does thi
 - `species`: keys into a species table (FP6), optionally weighted per water;
 - `stock` / `max_stock` / regen fields, as `available` / `max_yield` / `regen_interval` already are.
 
+*(2026-12-20: decided for the generated maps — FD1 and FD2, §17. A fishing ground is such a node, laid one to a block among the rooms of a water, and one fishes where a ground stands.)*
+
 **FP6 — Species selection, Ansalon's v2.3 shape.** Collect eligible species (water type, the habitat of the chosen cast, season, the angler's skill floor), pick one at random, then test it: abundance in this water, its active times (`get_time_of_day()`: night, dawn, morning, day, afternoon, evening, dusk), weather (`get_current_weather()`: clear, raining, snowing, foggy), bait match, rig SIZ. A failed test is a quiet wait, not a message. At 4× game speed a game day is six real hours, so a dawn window is about 30 real minutes — a peak time a player can actually plan for.
 
 **FP7 — Winter.** Some waters freeze (season *winter*, a habitat flag). Fishing then needs a hole cut with an axe (the stone axe exists) and opens winter-only species. A clean way to make the 13-month calendar matter to food supply.
 
 **FP8 — Stock and population memory.** The stock is shared by everyone fishing that water and regenerates lazily. Proposed refinement for *Seasonal supply & population memory*: below a floor, regeneration slows — an overfished pond recovers slowly, and the room's description says so (*"the shallows are empty of fry"*). This is the real anti-farm: a scripted angler empties a water no faster than a skilled human, and then the water is empty for both.
 
-**Wilderness:** `docs/BACKLOG.md` and the gotcha notes are explicit that resource nodes must not be persistent room objects in wilderness (O(n) coordinate scan; room recycling keeps Attributes and Tags). Fixture-per-water works for authored rooms only; wilderness water needs a per-coordinate profile — FQ5, decided with Stage 6. *(2026-12-17, World Grid Foundation XG-T10a: the recycling meant here is the wilderness contrib's. A room of a grid map is a stored room that stays when it is left and is never recycled (World Grid Design XG9), so this reason does not reach it: an object laid in a grid room stays, as the first map's birch and stone outcrop do (`alpha-20261217`). Whether the reason reaches the large surfaces is World Grid Design OQ-XG1's. No proposal changes.)*
+**Wilderness:** `docs/BACKLOG.md` and the gotcha notes are explicit that resource nodes must not be persistent room objects in wilderness (O(n) coordinate scan; room recycling keeps Attributes and Tags). Fixture-per-water works for authored rooms only; wilderness water needs a per-coordinate profile — FQ5, decided with Stage 6. *(2026-12-17, World Grid Foundation XG-T10a: the recycling meant here is the wilderness contrib's. A room of a grid map is a stored room that stays when it is left and is never recycled (World Grid Design XG9), so this reason does not reach it: an object laid in a grid room stays, as the first map's birch and stone outcrop do (`alpha-20261217`). Whether the reason reaches the large surfaces is World Grid Design OQ-XG1's. No proposal changes.)* *(2026-12-20: the large surfaces are grid maps (World Grid Design XG10), their nodes are laid by the seed one to a block (`world/room_resources.py`; Large Surfaces Decomposition LSD14), and FQ5 is answered by FD1 and FD2, §17.)*
 
 ---
 
 ## 7. Fish as items
 
-**FP9 — One typeclass, many species.** A `Fish(Food)` item with `species`, `length_cm`, `weight_kg`, `siz`, `condition` (fresh, bruised, torn — a hard fight or a fumble tears it). Weight from length per species (Ansalon's approach); depth and a critical shift length up. Key reads naturally (*a pike*, *a large pike*); examine gives the numbers in words (*about 68 cm, a good 2 kg*). Only notable sizes are named in the short key.
+**FP9 — One typeclass, many species.** A `Fish(Food)` item with `species`, `length_cm`, `weight_kg`, `siz`, `condition` (fresh, bruised, torn — a hard fight or a fumble tears it). Weight from length per species (Ansalon's approach); depth and a critical shift length up. Key reads naturally (*a pike*, *a large pike*); examine gives the numbers in words (*about 68 cm, a good 2 kg*). Only notable sizes are named in the short key. *(2026-12-20: decided otherwise for `condition` — FD3, §17. A fish has no `condition`; the field is `damage`, its words *whole*, *bruised* and *torn*, and freshness is the clock's alone.)*
 
-**Species table** in a data module (`world/fish_data.py`, shape like the seed and prototype tables): key, water, habitats, depth, active times, seasons, weather likes, length range, weight factor, SIZ by length, fight, stamina, bait preferences, rarity, skill floor. Proposed first set (cold-temperate freshwater, fits the setting): perch, roach, bream, tench, pike, trout, eel, burbot (winter nights).
+**Species table** in a data module (`world/fish_data.py`, shape like the seed and prototype tables): key, water, habitats, depth, active times, seasons, weather likes, length range, weight factor, SIZ by length, fight, stamina, bait preferences, rarity, skill floor. Proposed first set (cold-temperate freshwater, fits the setting): perch, roach, bream, tench, pike, trout, eel, burbot (winter nights). *(2026-12-20: this set is fresh water's and waits for a river or a lake shore; the first set built is the shore's — FD4, §17.)*
 
 **Spoilage.** Fish without a freshness clock is the case `docs/BACKLOG.md` *Food spoilage* names: *"preservable salt fish" is only an exclusive product if unpreserved fish spoils.* Fishing ships after, or with, that clock (§13).
 
@@ -177,8 +180,8 @@ What already exists on `main`: `twine` (aliases *cord*, *cordage*), `stick`, `bo
 
 **Sources:** fish (food); offcuts → bait; later fish oil (AoL weapon oil is made from fish or whale fat) and preserved fish.
 **Sinks:** bait eaten; hooks lost to snags and fights; line shortened on a break; rods and nets worn through `apply_wear`; fish spoiling (*Food spoilage*); stock limited per water (a cap on the source, not a sink).
-**Exclusives:** the roadmap's candidates for fishing are **fish oil** and **preservable salt fish**. They are decided once with farming and livestock, not here.
-**Logging:** a catch is an economic event. Whether it is the existing `gather` kind with a field naming the source, or an eleventh kind (the report's copy of `KINDS` is pinned by a test) — FQ6.
+**Exclusives:** the roadmap's candidates for fishing are **fish oil** and **preservable salt fish**. They are decided once with farming and livestock, not here. *(2026-12-20: FD7, §17 — fresh fish is shared food; a leaning is written, not a lock.)*
+**Logging:** a catch is an economic event. Whether it is the existing `gather` kind with a field naming the source, or an eleventh kind (the report's copy of `KINDS` is pinned by a test) — FQ6. *(2026-12-20: `gather` — FD6, §17.)*
 **Ledger:** every new item gets its source and sink row in the same commit, as the alpha content epic required.
 
 ---
@@ -203,7 +206,7 @@ What already exists on `main`: `twine` (aliases *cord*, *cordage*), `stick`, `bo
 
 ## 13. Layers — a suggested order
 
-1. **Slice 1 (the smallest real thing):** `FishingWater` on authored rooms; the species table with 6–8 species; `fishing` skill; rungs 0–1 of tackle; worms as bait; the loop with read → strike → one-to-three play rounds; `Fish(Food)` with size and weight; stock and lazy regen; activity logging. Needs the spoilage clock first.
+1. **Slice 1 (the smallest real thing):** `FishingWater` on authored rooms; the species table with 6–8 species; `fishing` skill; rungs 0–1 of tackle; worms as bait; the loop with read → strike → one-to-three play rounds; `Fish(Food)` with size and weight; stock and lazy regen; activity logging. Needs the spoilage clock first. *(2026-12-20: on the peninsula slice 1 is the coast's — grounds laid by the seed among the coast's rooms and not `FishingWater` on authored rooms, FD4's eight species of the shore, and the skill, the fish and the logging as FD3, FD5 and FD6 say. The clock is Decay Design §11's steps 1 and 2, decomposed next after water and fishing (roadmap *Next*, Rev 132).)*
 2. **Slice 2:** depth and sinkers, line strength vs visibility, species behaviours in the play rounds, the journal, freezing waters.
 3. **Slice 3:** nets, traps and weirs (lazy); processing (gutting, smoking, salting, oil) — with the exclusives decision.
 4. **Slice 4:** boats and deep water, after Stage 6 (wilderness water) and with the boat recipes.
@@ -231,19 +234,32 @@ What already exists on `main`: `twine` (aliases *cord*, *cordage*), `stick`, `bo
 
 Re-read every row against live source before the decomposition locks anything (lesson: live source wins).
 
+**Read again at `8f4efaf` (2026-12-20).** Every row above names something that is there. Three have moved or grown, and five are new since Stages 5 and 6:
+
+| Need | Seam | Where |
+|---|---|---|
+| Skill precedent (moved) | `hunting`, base INT+CON; its row, its trait and its backfill for characters made before it | `world/chargen.py:76`; `typeclasses/characters.py:569–586`; `world/character_migrations.py` `backfill_hunting` |
+| Economic events (grown) | fourteen `KINDS`; the report keeps a copy a test holds equal | `world/activity_log.py:60`; `world/activity_report.py` |
+| Food (as it was) | `Food(Object)` with `restore_amount` and `consume_message`, and no `condition` | `typeclasses/consumables.py:20` |
+| The coast (new) | a generated room states `coast` when a step from it is the sea: 152 rooms on the peninsula's five maps, one unbroken shore | `world/maps/knagoz_*.py`; Large Surfaces Decomposition LSD5 |
+| A river (new, empty) | a room's `river` field; no room states one, and the generator refuses a cell with a river or beside a lake | `world/maps/__init__.py` `ROOM_OWN_DATA`; LSD8 |
+| Nodes by block (new) | `RESOURCES`, biome key → (node prototype, block's side); only `forest` is filled, and a row names no part of a biome | `world/room_resources.py`; `tools/atlas_maps.py` `block_rooms` |
+| `gather`'s shape (new) | `command=` tells `forage` from `harvest`; `node`, `prototype`, `yields`, `success`; `harvest` also writes a spent attempt with `success=False` | `commands/foraging_commands.py:159`; `commands/hunting_commands.py:467` |
+| Improvement by use (new) | `improvable_skills` names `hunting` | `typeclasses/characters.py:1766` |
+
 ---
 
 ## 15. Open questions
 
-- **FQ1** — `fishing` skill (FP1) or Legend's Survival as written? And does chargen's Fisherman-like profession grant it?
+- **FQ1** — `fishing` skill (FP1) or Legend's Survival as written? And does chargen's Fisherman-like profession grant it? *(2026-12-20: `fishing`, and no profession grants it now — FD5.)*
 - **FQ2** — How many play rounds, and how strict is the strike window in real seconds? (G1 says generous.)
 - **FQ3** — Rig as container contents or as a `rig` attribute on the rod?
 - **FQ4** — Who owns a set trap or net in a shared water, and can another player empty it?
-- **FQ5** — Wilderness water: per-coordinate profile, a biome-level species table, or no fishing outside authored rooms until Stage 6?
-- **FQ6** — Activity-log kind for a catch: `gather` with a field, or a new kind?
+- **FQ5** — Wilderness water: per-coordinate profile, a biome-level species table, or no fishing outside authored rooms until Stage 6? *(2026-12-20: none of the three — the water is read from the room's own fields and fished at grounds laid one to a block, FD1 and FD2.)*
+- **FQ6** — Activity-log kind for a catch: `gather` with a field, or a new kind? *(2026-12-20: `gather` with `command="fish"` — FD6.)*
 - **FQ7** — What does a fumble do: core harm (hook in the hand, a slip), lost tackle, or both by situation?
 - **FQ8** — Does an escaped fish return to stock?
-- **FQ9** — Is fishing one of the food professions' exclusive *producers*, or is fish the shared food and only oil and salt fish exclusive?
+- **FQ9** — Is fishing one of the food professions' exclusive *producers*, or is fish the shared food and only oil and salt fish exclusive? *(2026-12-20: fish is the shared food; the exclusives are not decided here — FD7.)*
 
 ---
 
@@ -254,3 +270,58 @@ Re-read every row against live source before the decomposition locks anything (l
 - **Fish as persistent objects swimming in rooms.** Thousands of objects for one number's worth of state.
 - **A ticker per water or per trap.** The project's lazy-evaluation rule; 20 waters × a ticker each buys nothing a timestamp does not.
 - **A "fishing rod +10" single item.** Loses every decision tackle gives (§2.1).
+
+---
+
+## 17. Decided on 2026-12-20 (FD1–FD7)
+
+The design pass roadmap *Next* named (Rev 131), held one STOPP per reply. Adam chose each as recommended. Before the first choice he said what water is: **the watercourses, the sea, and the coast where one can fish.** Each number below is a starting value, to be balanced again, as the Forest Species note's are (FA3). What was read and counted is in §14's second table and at the end of this section.
+
+**FD1 — Three waters, read from a room's own fields; the coast is built first.** A fishing water is one of three: the sea's shore (`coast`, salt), a watercourse (`river`, fresh and flowing) and a lake's shore (fresh and still). Slice 1 is built for the coast, since it is the only one of the three the peninsula has: 152 rooms state `coast`, the nearest river cell (the Cray) lies 68 km from cell 4115's point and the nearest lake (Kestrath) 436 km. §7's fresh-water set stays in this note and waits for BACKLOG *Rivers and lake shores on a generated map*. The sea as rooms, boats and swimming stay with their BACKLOG entries, as slice 4. *Rejected:* fresh water first, with a pond or a brook laid on the peninsula — it would keep §7's set, but the atlas has no watercourse there, so it would be water the map does not have, to be moved or explained when the rivers come.
+
+**FD2 — Fishing grounds: a node, one to a block of 4 × 4 among the coast's rooms.** A ground is FP5's `FishingWater` node with its own stock and lazy regrowth, laid by the seed as the springs are (`world/room_resources.py`). One fishes where a ground stands, not in every coast room. Everyone fishing a ground shares its stock, `harvest()` serialises the take, and FP8's memory of overfishing has a place to be. The row needs to name a part of a biome — `coast` — which `RESOURCES` cannot do today; the same widening is what the Forest Species note's wave 5 waits for (FAQ16). A side of 4 gave 47 grounds and never more than four steps along the shore to one, in a count made outside the generator (below); the generator's own count is the decomposition's. *Rejected:* every coast room fishable, its stock read from the room — no objects and the simplest for a player, but with 152 stocks a step to the side finds a full water, so overfishing means nothing and FP8 falls; and it gives no places where players meet.
+
+**FD3 — A fish has no `condition`; the harm of the catch is the age it is born with.** `condition` is a number, 0–100, on what inherits `DurableObject`, and Decay DKP7 writes decay to it wherever it exists; FP9's worded `condition` would have made a fish a thing that wears, and its first word, *fresh*, is already the clock's (Cooking CP7). So freshness is the clock's alone — Decay's class A, three stages — and the harm of the catch is a field of its own, `damage`: *whole*, *bruised* or *torn*, set by a hard fight or a fumble. It does one thing: the fish is created with hours already used.
+
+| `damage` | Used at the catch | Fresh for (Cooking CP7's one game day, at factor 1) |
+|---|---|---|
+| whole | nothing | 6 real hours |
+| bruised | a quarter of the fresh span | 4.5 real hours |
+| torn | half of it | 3 real hours |
+
+Decay's decomposition then owes the fish nothing the meat does not already ask for: an item that can be created with hours used, as meat inherits its corpse's time (Cooking E3; BACKLOG *Food spoilage* (2)). The hours are worked out from CP7's table and not run: the clock is not built. *Rejected:* `damage` lowers what the fish restores — a second number on every fish before Cooking's quality factor exists (CP16, its slice 2); when that is built it may read `damage` too, and nothing is redone.
+
+**FD4 — Eight species of the shore.** Each has a job the others do not. They live along the whole temperate Atlantic coast, so the list holds whatever the atlas's climate offset comes to (Atlas QP16: a cell's temperature is an offset from the home cell, not a thermometer). Weight is the factor × length³, in grams and centimetres (FP9).
+
+| Species | Length | Factor | Weight | When | Its job |
+|---|---|---|---|---|---|
+| mackerel | 25–45 cm | 0.0075 | 0.1–0.7 kg | summer, by day | a shoal fish, the beginner's catch; bait later |
+| garfish | 45–85 cm | 0.0010 | 0.1–0.6 kg | spring, by day | the year's first fish; takes at the surface |
+| flounder | 20–45 cm | 0.0100 | 0.1–0.9 kg | all year, dusk and night | a bottom fish on a worm; always there |
+| pollack | 30–80 cm | 0.0090 | 0.2–4.6 kg | dawn and dusk | middling, and fights hard |
+| sea bass | 30–80 cm | 0.0110 | 0.3–5.6 kg | summer and autumn, in rough weather | the prized one; rewards rain and wind |
+| grey mullet | 30–65 cm | 0.0110 | 0.3–3.0 kg | summer, in calm weather | wary; asks for skill |
+| cod | 30–100 cm | 0.0100 | 0.3–10 kg | winter | the winter's food, in the burbot's place |
+| conger | 80–180 cm | 0.0030 | 1.5–17.5 kg | night | too large for rung 1 (FP2, FP10); the one that parts the line |
+
+Every season and every time of day has a fish. The bait of slice 1 is the worm, as §8 says, which gives the Forest Species note's *Earthworms and grubs* (its Appendix A) their use. SIZ, fight, stamina, rarity and skill floor for each are the species table's (§7) and are not set here; nor is FP7's ice, which is fresh water's. *Rejected:* a North Sea list of herring, saithe, sea trout and cod — it suits the forest's northern feel, but herring and saithe are hardly caught from a shore on a hook, and the list has no fish for rough weather and none too large for the first tackle.
+
+**FD5 — A `fishing` skill on POW+CON, and no profession grants it now.** It follows `hunting` step for step: a row in `SKILL_BASE_PAIRS`, a ladder of words, a `backfill_fishing` for the characters that exist, and a place among the skills improved by use. POW+CON is Legend's own pair for Survival, the test the book fishes with. A Fisherman among the professions waits: a profession gives recipes and a bonus to Craft today (`world/professions.py`), and fishing has no recipe until its tackle is decomposed. *Rejected:* fishing on `hunting` — one skill and one migration fewer, and Legend has one test for both, but every hunter is then a finished angler at the first cast, and nothing sets the two trades apart or gives them something to trade.
+
+**FD6 — A catch is a `gather` line with `command="fish"`.** A landed fish writes one line: the ground as `node`, the species as `prototype`, the fish in `yields`, `success=True`, and four fields of its own — `species`, `length_cm`, `weight_kg` and `damage`. An attempt that spent something and landed nothing writes one too, with `success=False` and what was spent (the bait, the hook, the line), as `harvest` does for a ruined part. A wait with no take writes nothing. *Rejected:* a kind of its own, `catch` — easier to count apart, but fishing is gathering as `forage` and `harvest` are, `command` already tells them apart, and the report would learn a fifteenth kind for the same question.
+
+**FD7 — Fresh fish is shared food; the exclusives are not decided here.** Anyone may fish, and fresh fish competes with meat and berries as any food does; what sets the angler apart is the skill and the tackle. Fish oil and salt fish stay candidates in roadmap *Food professions*, decided there once with farming and livestock. This note's leaning, not a lock: the fish shared, the oil and the salt fish fishing's. Slice 1 holds neither product, so it can be decomposed without the decision. *Rejected:* locking the two as fishing's now — it breaks the roadmap's rule of one decision, and salt fish cannot be locked before salt has a source.
+
+**A pointer to the Water note, not a choice.** With a coast in the game, sea salt is no longer far off: Water Design VQ7 lists it as waiting for a coast, and VP5 proposes a brine spring. Both are read again with this when Water's slice 3 is taken up.
+
+**Counted, and how.** The peninsula's coast rooms were read from the five map modules at `8f4efaf` and joined by their world coordinates: 152 rooms in one unbroken shore. A block rule was laid over them outside the generator — one room to a block, picked by a digest, as `block_rooms` picks, but not with its digest — so the counts are near and not the generator's:
+
+| Block's side | Grounds | Steps to the nearest, median | most |
+|---|---|---|---|
+| 2 | 95 | 0 | 2 |
+| 4 | 47 | 1 | 4 |
+| 8 | 24 | 2 | 7 |
+
+Steps are counted as the sum of the two differences in coordinates, which a walk along a crooked shore can exceed. The distances to the Cray and to Kestrath are straight lines from cell 4115's point in the extraction (`world/atlas/knagoz.json`), at 1 km a pixel.
+
+**Still open after this pass:** FQ2 (the play rounds and the strike window), FQ3 (the rig), FQ4 (a set trap's owner), FQ7 (the fumble), FQ8 (an escaped fish and the stock), and every proposal no FD names. They are the fishing decomposition's.
