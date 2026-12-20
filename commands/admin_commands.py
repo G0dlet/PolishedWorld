@@ -36,8 +36,7 @@ class CmdWeather(Command):
         if arg not in WEATHER_STATES:
             self.caller.msg(f"Invalid state. Choose: {', '.join(WEATHER_STATES)}")
             return
-        script.db.previous_weather = script.db.current_weather
-        script.db.current_weather = arg
+        script.set_weather(arg)
         broadcast_weather_change(arg)
         self.caller.msg(f"Weather set to: {arg}")
 

@@ -15,9 +15,13 @@ the world runs at 4x real time, so these are ~1/4 as long in real hours):
     rotting  48-96h   soft parts mostly gone, hard parts remain
     skeleton 96h+     only bones
 
-Environmental modifiers scale how fast game-time counts against those thresholds
-(cold slows it, heat/rain speed it up), read live from the current season and
-global weather every time decay is queried.
+The age read against those thresholds comes from the decay clock
+(`world/decay.py`; Decay Clock Decomposition DKD4, DKD5). The body's record,
+started at creation and settled at every move, names the counter its room
+reads -- indoors the sheltered one, season alone; outdoors the exposed one,
+season x weather -- and a cellar's factor of 0.25. Cold slows it, heat and rain
+speed it up, and the age never falls when the weather turns. A body from before
+the clock is adopted the first time its age is read.
 """
 
 import inflect
@@ -30,7 +34,7 @@ from evennia.utils import logger
 from world import gametime_utils
 from world import haven
 from world import activity_log
-from world import weather as weather_logic
+from world import decay
 from .objects import ObjectParent
 
 _INFLECT = inflect.engine()
@@ -53,11 +57,8 @@ _CORPSE_EXPIRY_HOURS = 144
 
 _SECONDS_PER_GAME_HOUR = 3600
 
-# Environmental decay-rate multipliers (multiplied together). Values from the
-# harvesting design's environmental modifier table. Seasons/weather not listed
-# here are neutral (1.0).
-_SEASON_MODIFIERS = {"winter": 0.5, "summer": 2.0}      # spring/autumn -> 1.0
-_WEATHER_MODIFIERS = {"raining": 1.5, "snowing": 0.5}   # clear/foggy   -> 1.0
+# The rates by season and weather live in `world/decay.py` (`SEASON_RATES`,
+# `WEATHER_RATES`), where the clock and the death contract read them.
 
 
 class Corpse(ObjectParent, DefaultObject):
@@ -66,8 +67,9 @@ class Corpse(ObjectParent, DefaultObject):
 
     Carries the dead creature's SIZ and harvest template (so H4 knows which parts
     it yields and how much), the in-game time of death, and a record of which
-    parts have already been taken. Decay stage is *computed*, never stored as
-    live state, so it is always correct without a ticker.
+    parts have already been taken. Decay stage is *computed* from the decay
+    clock's record (`db.decay`), never stored, so it is always correct without
+    a ticker.
     """
 
     # --- Stored data --------------------------------------------------------
@@ -95,25 +97,56 @@ class Corpse(ObjectParent, DefaultObject):
         # depending on create path, and `not <nonzero>` keeps the real time.
         if not self.db.death_time:
             self.db.death_time = gametime_utils.get_absolute_gametime()
+        # The decay clock's record (DKD3), at age 0 at the place it lies:
+        # `create_object` has set the location before this hook runs
+        # (evennia/objects/manager.py:97). A fault here must not take the body
+        # with it -- a death would leave nothing -- so it is logged, and the
+        # body is adopted the first time its age is read (`_adopted`).
+        try:
+            decay.start(self)
+        except Exception:
+            logger.log_trace(f"Corpse.at_object_creation: decay.start failed for {self.dbref}")
+
+    def at_post_move(self, source_location, move_type="move", **kwargs):
+        """
+        Settle the decay record at the new place (DKD3): the age so far is
+        booked at the old place's pace, and the body reads its new room's
+        counter and factor from here on. A staff `tel` fires this hook too; a
+        raw assignment of `location` does not (Decay DKP15, a known hole).
+
+        Evennia also calls this at creation, with `source_location` None
+        (objects.py:1976), after `at_object_creation` has started the record.
+
+        A body from before the clock is adopted first, at the rate of the
+        place it has just reached (`_adopted`), since `settle` refuses a thing
+        with no record. This hook must not
+        raise (objects.py:1331), so a fault is logged and the body moves on;
+        its next reading adopts or settles it.
+        """
+        super().at_post_move(source_location, move_type=move_type, **kwargs)
+        try:
+            self._adopted()
+            decay.settle(self)
+        except Exception:
+            logger.log_trace(f"Corpse.at_post_move: decay settle failed for {self.dbref}")
 
     # --- Lazy decay ---------------------------------------------------------
 
-    @property
-    def decay_modifier(self):
+    def _adopted(self):
         """
-        Live multiplier on decay speed (>1 faster, <1 slower) from season +
-        global weather, plus an optional cold-storage room flag. Never cached, so
-        a corpse moved from a summer field into a cold cellar slows immediately.
+        Give a body with no decay record its record (DKD5), once.
+
+        Hours used = the unscaled span since death x the rate at its place
+        now (`decay.rate_at`). Outdoors that is what the old product (span x
+        season x weather x cellar) read at this moment, so the body looks as
+        it did the moment before; indoors the rain and snow no longer count
+        (DKD4). From here on it only goes forward. A body that has a record is
+        left alone, so a second reading adopts nothing.
         """
-        modifier = 1.0
-        # Season: spring/autumn are neutral and simply absent from the map.
-        modifier *= _SEASON_MODIFIERS.get(gametime_utils.get_season(), 1.0)
-        # Weather is global in PolishedWorld (no per-room argument).
-        modifier *= _WEATHER_MODIFIERS.get(weather_logic.get_current_weather(), 1.0)
-        # Opt-in cold storage (unset attribute -> None -> falsy -> skipped).
-        if self.location and self.location.db.is_cold_storage:
-            modifier *= 0.25
-        return modifier
+        if self.attributes.has(decay.RECORD_ATTR):
+            return
+        used = self._raw_elapsed_game_hours() * decay.rate_at(self)
+        decay.start(self, used=used)
 
     def _raw_elapsed_game_hours(self):
         """
@@ -121,9 +154,10 @@ class Corpse(ObjectParent, DefaultObject):
         server runs, and it stands still while the server is down (the game
         clock is runtime-based).
 
-        Decay does not read this directly -- it reads `_elapsed_game_hours()`.
-        Anything that needs a clock the weather cannot turn back (the owner's
-        loot grace on PlayerCorpse) reads this one.
+        Decay reads it once, to adopt a body from before the clock
+        (`_adopted`); after that the age is the record's. The owner's loot
+        grace on PlayerCorpse reads this one: a clock no weather or place
+        changes.
 
         max(0, ...) guards against a death_time in the apparent future (e.g. a
         gametime reset), clamping to "just died" rather than going negative.
@@ -133,14 +167,16 @@ class Corpse(ObjectParent, DefaultObject):
 
     def _elapsed_game_hours(self):
         """
-        Effective game-hours since death, scaled by the live decay modifier.
+        Effective game-hours since death: the body's age on the decay clock
+        (`decay.age`), adopting a body from before the clock first.
 
-        The whole elapsed span is multiplied by the modifier as it is *now*, so
-        this value can fall when the weather turns colder. That is acceptable
-        for "how rotten does it look", and it is why nothing that must never
-        run backwards is built on it (see `_raw_elapsed_game_hours`).
+        Each span is counted at the pace that held during it, so the age
+        never falls when the weather turns (DKD4; BACKLOG *Decay time can run
+        backwards when the weather turns*). The owner's grace still reads the
+        unscaled clock (`_raw_elapsed_game_hours`).
         """
-        return self._raw_elapsed_game_hours() * self.decay_modifier
+        self._adopted()
+        return decay.age(self)
 
     @property
     def decay_stage(self):
@@ -297,8 +333,8 @@ class PlayerCorpse(Corpse):
     # 96h); only the cleanup window extends, so the corpse -- and the loot it
     # still holds -- lingers as a skeleton until this point, giving a dead player
     # time to run back, with the first claim theirs (_PLAYER_GRACE_HOURS below).
-    # Env-scaled like all decay (cold slows it, heat speeds it), so the player
-    # contract promises "days", never this number.
+    # Read on the decay clock like all decay (cold slows it, heat and rain
+    # speed it), so the player contract promises "days", never this number.
     _PLAYER_EXPIRY_HOURS = 288
 
     # Owner-first loot grace (roadmap, Death-consequence policy (iii)): for
@@ -312,7 +348,7 @@ class PlayerCorpse(Corpse):
     # real hours at TIME_FACTOR 4, a quarter of the neutral recovery window. It
     # must stay below the FASTEST possible expiry (288 / 3.0 in summer rain =
     # 96), or a body could crumble before anyone but its owner may touch it;
-    # tests/test_death_contract.py derives that bound from the modifier tables.
+    # tests/test_death_contract.py derives that bound from `decay.fastest_rate()`.
     _PLAYER_GRACE_HOURS = 72
 
     # --- The name (Names K3, NM-T11) ------------------------------------------

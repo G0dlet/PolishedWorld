@@ -1,0 +1,78 @@
+# DK-T2 -- an item's record on the counters (Decay Clock Decomposition §6;
+# DKD3, DKD5, OQ-DK2).
+# Run: python3 tools/mutate.py tools/mutants/dk_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# field is room1 (outdoors), the cellar room2 (indoors, cold), summer.
+#   DKM6 4 -- `age` reads the place live, with the record's anchor: the
+#          settle into the cellar books 10 and not 60 (an exposed anchor
+#          read on the sheltered counter); the cleared flag reads 20 and not
+#          10; the raw location reads the field's 20 and not the cellar's 5;
+#          and age_by's settle books 2 and not 8. Two settles in one field,
+#          the birth and the place tests read one place throughout.
+#   DKM7 3 -- `settle` keeps the old anchor: the cellar reads 70 at once,
+#          the cleared flag 50, and the second of two settles books the span
+#          again. age_by writes through `_write` and holds.
+#   DKM8 1 -- `start` drops `used`: the thing born with 30 hours.
+#   DKM9 6 -- the cellar's factor read as 1: the move into the cellar, the
+#          cleared flag, the raw location (started in the cellar), age_by's
+#          factor, and the two place tests of a cellar.
+# Run (2026-12-20, sandbox, this spec, --parallel 2): DKM6 4, DKM7 3, DKM8 1,
+# DKM9 6; all four killed by the tests named, each count as predicted.
+# Baseline 31 OK in 15 s. Red before green: with DK-T1's module and these
+# tests, 14 error (`world.decay` has no `start`, `age`, `settle`, `place`).
+
+modules = ["tests.test_decay"]
+
+[[mutant]]
+id = "DKM6"
+file = "world/decay.py"
+old = '''    elapsed = counter(record["counter"]) - float(record["anchor"])
+    return float(record["used"]) + elapsed * float(record["factor"])'''
+new = '''    name, factor = place(obj)
+    elapsed = counter(name) - float(record["anchor"])
+    return float(record["used"]) + elapsed * float(factor)'''
+expect = [
+    "test_the_age_does_not_fall_and_the_pace_changes",
+    "test_a_flag_cleared_under_a_lying_thing_waits_for_a_settle",
+    "test_a_raw_location_is_not_an_event",
+    "test_age_by_adds_hours_and_reads_the_place_again",
+]
+
+[[mutant]]
+id = "DKM7"
+file = "world/decay.py"
+old = '''    """Book `obj`'s age to now and read its place again."""
+    _write(obj, age(obj))'''
+new = '''    """Book `obj`'s age to now and read its place again."""
+    record = dict(_record(obj))
+    name, factor = place(obj)
+    record.update(used=age(obj), counter=name, factor=float(factor))
+    obj.attributes.add(RECORD_ATTR, record)'''
+expect = [
+    "test_the_age_does_not_fall_and_the_pace_changes",
+    "test_a_flag_cleared_under_a_lying_thing_waits_for_a_settle",
+    "test_the_span_is_booked_once",
+]
+
+[[mutant]]
+id = "DKM8"
+file = "world/decay.py"
+old = '''    _write(obj, float(used))'''
+new = '''    _write(obj, 0.0)'''
+expect = ["test_a_thing_born_older_ages_from_there"]
+
+[[mutant]]
+id = "DKM9"
+file = "world/decay.py"
+old = '''    factor = COLD_STORAGE_FACTOR if room.db.is_cold_storage else NEUTRAL_FACTOR'''
+new = '''    factor = NEUTRAL_FACTOR'''
+expect = [
+    "test_the_age_does_not_fall_and_the_pace_changes",
+    "test_a_flag_cleared_under_a_lying_thing_waits_for_a_settle",
+    "test_a_raw_location_is_not_an_event",
+    "test_age_by_adds_hours_and_reads_the_place_again",
+    "test_the_cellar_is_sheltered_at_a_quarter",
+    "test_a_thing_carried_reads_its_carriers_room",
+]
