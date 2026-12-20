@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 44 · 2026-12-20** — **The large surfaces** (Stage 6; `docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 14, LS-T12; merged as `623268e`, PR #51, tagged `alpha-20261220`). New **§41**, in §40's form: the suite counted in the sandbox and run at home, the merge's tree from `merge-tree`, the five new test modules and their counts; the generator held equal to the committed maps, the extraction and the maps tested as forms with oracles, the edge nodes on every map with their way back, a map's rooms counted without its edge nodes and never by its Z tag; the eight specs, 25 of 25, and the script that counts every `old` in `tools/mutants/`; the protocol played whole at home and walked on the box.
 > **Rev 43 · 2026-12-18** — **The fragment library** (Stage 6; `docs/PolishedWorld_Biome_Fragments_Decomposition.md` Rev 9, BF-T8; merged as PR #50, tagged `alpha-20261218`). New **§40**, in §39's form and shorter: the suite counted in the sandbox and run at home, the merge's tree from `merge-tree`, and the timing test that skips; the words tested as a form, by made-up tables that must fail, and lines expected from `variant_for` layer by layer, never from `lines_for`; three mutants the harness skipped from BF-T2 to BF-T8 and how they were made again; a tag's effect on a spawned map tried through `evennia shell`, and the order that comparison must keep. What was there already is pointed at, not repeated.
 > **Rev 42 · 2026-12-17** — **The world grid foundation** (Stage 6's foundation; `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11, XG-T10a; merged as `3f3fb7c`, PR #47, tagged `alpha-20261217`). New **§39**, in §38's form: the grid helper `spawn_grid` and its two bases — the path matrix's folder made temporary, the grid deleted before `EvenniaTest`'s teardown, lookups through `GridRoom.objects`, a dict map's parent named by key; the suite's two failures from a census the neighbour runs never chose, and a mutant the harness skipped; a server started in the sandbox and a client of its own; and the protocol's form — a spawn played as the runbook writes it, a map's change made and taken back with `git apply`.
 > **Rev 41 · 2026-12-14** — **The close-out** (the commit that closes Stage 5's close-out (`docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 14, CO-T10c; merged as `9ba64d2`, PR #45, tagged `alpha-20261214`)). New **§38: The close-out**, in §37's form and shorter: the suite that counts as CO-T8's, and why the merge was not run again; the System Map's two tools and where they run; the work machine's session shell — no `sqlite3` binary, so the database is read read-only through Python, and a `/tmp` that can hold other sessions' files; and the protocol's facts — a `py` move without hooks shows no room, `FOLLOWED` is said where the wolf leaves, a wolf already in a fight warns no one, and a death makes the wolf forget. Rev 40 added no section; these facts were the lessons' to sort, and came here (Lessons Rev 36). What was there already is pointed at, not repeated.
@@ -2008,6 +2009,60 @@ class CountRunner(EvenniaTestSuiteRunner):
 - **What a tag does to a running database's map** was tried in a sandbox server through `evennia shell`, with the server stopped between steps, so no login and no character creation were needed (lesson 805): the deployed tag spawned and seeded as the runbook writes it, then the merge's code with a start and no spawn, then a spawn on the merge's code. A probe read every room of `alpha_north` — the room's own data, a `look` by a plain character, and the seed's answer — into a JSON file per step, and the files were compared.
 - **Both sides of a comparison are read at the same point of their steps.** The first read of the old tag looked before its own seed and the merge's after it, so three of twelve looks differed by the seed's join and nodes, not by the code; read again after the seed, twelve of twelve were alike (lesson 828).
 - **What it showed** is in the Alpha Runbook §7, *The fragment library on a running database*.
+
+## 41. The large surfaces
+
+*(Large Surfaces Decomposition, Stage 6, LS-T1–LS-T12, 2026-12-18 – 2026-12-20; merged as `623268e`, PR #51, tagged `alpha-20261220`. New tests: `tests/test_atlas_extraction.py` (20), `tests/test_atlas_maps.py` (85), `tests/test_direction_commands.py` (21), `tests/test_room_refusals.py` (12) and `tests/test_grid_edges.py` (3) with its two maps in `tests/grid_edge_atlas.py`; the large surfaces' classes in `tests/test_grid_map.py`, `tests/test_seeding.py` and `tests/test_grid_creatures.py`; the mutants' records `tools/mutants/ls_t1.toml`–`ls_t8.toml`. Counts by `CountRunner` at `442de82`.)*
+
+### 41.1 Running it
+
+- **The suite:** counted in the sandbox with `CountRunner` (§27.1), 5 230 at the branch's tip and again on `main` after the merge, and run whole on Adam's machine (lesson 757): `Found 5230 test(s)`, `Ran 5230 tests in 625.387s`, `OK (skipped=1)`, `ForkTestRunner` with `--parallel auto`, the `settings.py` line stashed, the log through `tee` into `~/Downloads/ls-t11-svit.log`. The handoff had said 5 134, from a sum that began where the count stood before LS-T1 and left out LS-T1–LS-T4's 96 tests: a suite's figure is read from the runner (lesson 442, refined by 744). Against the fragment library's 5 064 in 602.7 s, 166 more took 22.7 s more.
+- **The one skip** is still `tests/test_room_fragments_hook.py`'s timing of a look (§40.1).
+- **The merge's tree** was read before the PR with `git merge-tree --write-tree origin/main origin/feature/large-surfaces`, `5a5a90d`: `main`'s changes since the merge base are documents, none read by a test, so the suite was not run again on the merge.
+- **The generator and the extraction need no database:** `tests/test_atlas_extraction.py`, `tests/test_atlas_maps.py` and `tests/test_room_refusals.py` are `unittest.TestCase` or `SimpleTestCase` and read the committed files under `world/atlas/` and `world/maps/`; the walks (`test_direction_commands`, `test_grid_edges`) spawn maps through §39.1's helper.
+
+### 41.2 What the tests pin
+
+- **The committed maps are the generator's.** `TestTheCommittedModules.test_every_open_map_is_committed_as_the_generator_writes_it` runs `tools/atlas_maps.py` on `world/atlas/knagoz.json` and holds its output equal to the five modules, so a change to the generator or the extraction is a diff in a map before a deploy (LSD2); a changed copy is seen and left as it was.
+- **The extraction is a form:** QP2's columns, the water cells with id and point, a lake that names its cells, marker 0 kept (lesson 833), no struck field, the provenance, and the same export giving the same bytes (`TestTheImporter`, `TestTheCommittedFile`).
+- **Rooms, nodes and creatures against oracles:** each cell's rooms, nodes and creatures are worked out a second way in the test module and compared; and what a guarantee is about is tested where it holds — a spring never more than ten steps away and no world block holding two nodes of a prototype across the five cells, not cell by cell, since a block cut from each map's frame still gave each cell its spring (lesson 837).
+- **Opening a neighbour moves nothing:** the origin, the nodes and the creatures of a cell stand still when a neighbour is opened (LSD10; `test_the_origin_stands_still_when_a_neighbour_is_opened` and its twins), and 4115's rooms stand where they stood alone.
+- **Every edge node leads somewhere and back:** on every map in `GRID_MAPS` and on the two maps of `tests/grid_edge_atlas.py`, an `EdgeNode`'s target is a room on a map the grid knows, with a node back (`tests/test_grid_map.py` `TestEveryEdgeNode`, LSD9, LSD16 (c)); walked across in `test_grid_edges`, where a missing target fails at the `add`.
+- **A map's rooms leave its edge nodes out.** The tests that walk a map's nodes take every node but an `EdgeNode` (`tests/test_grid_map.py`, the helper at `:164`), and `MAX_ROOMS = 625` is a ceiling on those (LSD11). In the game a map's rooms are counted with `GridRoom.objects.filter_xyz(xyz=("*", "*", <map>))`, never by its Z tag, which its exits carry too (Evennia Reference §14.1, Rev 57).
+- **A refused step answers in words, never *Command 'north' is not available*:** an exit wins by its key and its alias, and each direction gives its own kind's line (`test_direction_commands`); every kind a map states has words, and the words are a form (`test_room_refusals`).
+- **A test that adds a map to a grid already loaded reloads after `add_maps`,** as `evennia xyzgrid add` does (`launchcmd.py:285–287`): `tests/test_seeding.py` adds 4115's stand-in so before it spawns (LS-T5), and without the reload the spawn spawned nothing (lesson 836). §39.1's `spawn_grid` needs none, since a new grid loads its maps the first time they are asked for.
+
+### 41.3 The mutants
+
+- **Eight specs, `ls_t1.toml`–`ls_t8.toml`, LSM1–LSM25,** one to each of LS-T1–LS-T8; LS-T9 generated data and has none. At LS-T11 every `old` in them matched once, and the eight ran in the sandbox one after another, 25 of 25 killed (the counts are in the decomposition's LS-T11 *Shipped* line). Predicted from the tests as they stood, with *at least* where a spec's modules had gained tests since its header was written; LSM22 and LSM24, given 6 exactly, killed 11 and 8 (lesson 838).
+- **Every `old` in every spec** is counted before a spec runs (lessons 500, 657). At `442de82`, 182 of 648 in 49 of the 140 specs match other than once, and 33 of those specs name a file that is gone, which `tools/mutate.py` refuses whole (BACKLOG *The mutant specs' `old`s that match other than once*). The count, from the game directory:
+
+```
+python3 -I - <<'EOF'
+import collections, glob, pathlib, tomllib
+total, bad, refused = 0, [], set()
+for spec in sorted(glob.glob("tools/mutants/*.toml")):
+    for m in tomllib.load(open(spec, "rb")).get("mutant", []):
+        total += 1
+        path = pathlib.Path(m["file"])
+        n = path.read_text().count(m["old"]) if path.is_file() else None
+        if n != 1:
+            bad.append((spec, m["id"], m["file"], n))
+        if n is None:
+            refused.add(spec)
+print(total, "olds,", len(bad), "match other than once, in", len({b[0] for b in bad}), "specs;", len(refused), "specs refused whole")
+for (f, n), k in collections.Counter((b[2], b[3]) for b in bad).most_common():
+    print(k, f, "missing" if n is None else n)
+EOF
+```
+
+It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused whole` at `442de82`; `missing` is a file that is gone, `0` an `old` that matches nothing.
+
+### 41.4 The protocol
+
+- **Played whole at home and walked on the box** (LS-T11): LS-T5's, LS-T6's, LS-T7's and LS-T9's in-game checks together — the walk from the Old Temple to Open Heath and north into the cell, the square's hedge and the sea's lines, the dens read by their prototype tag and not visited, the walks to a spring, `hunt rabbit`, the seven borders crossed and crossed back, the bog's line and the sea's, and the time-of-day layer at evening and at dusk. The box answered as home did.
+- **A step taken with the server stopped is checked in the shell just before it** — `evennia status` at home, `systemctl is-active evennia | grep -qx inactive` on the box (lesson 839).
+- **A figure from the sandbox is not promised for the box:** the box ran the same steps about twice as long (lesson 840; Alpha Runbook §7, *The peninsula on the box, measured*).
 
 ## Domain quick-refs
 
