@@ -1,12 +1,13 @@
 # PolishedWorld — Decay Design Notes (everything ends unless it is cared for: one clock for every item, two counters and the open sky, decay on `condition`, classes of material, three kinds of care, the ledger's *idle*, one way out of the world)
 
+> **Rev 2 · 2026-12-20** — step 1 of §11 is decomposed, docs only, with `docs/PolishedWorld_Decay_Clock_Decomposition.md` Rev 1 (new), roadmap Rev 134, BACKLOG Rev 193, README Rev 210 and `docs/system_designs/HANDOFF.md` Rev 59. No proposal is rewritten; four dated notes are added — at the status, at §11, at DKQ3 and at DKQ10. The decomposition takes the clock and the corpse (its DKD1) and reads this note's §4 again against `main` at `eeab16d` (its §3). Two things it found belong here: DKP4's counters are kept at rates frozen at the last stamp, so a season takes effect at the next wake of the weather script (its DKD2); and DKP5's factor for the open sky, taken now, would put the death contract's floor at 48 hours, under the owner's grace of 72 (its DKD4).
 > **Rev 1 · 2026-12-19** — first version, docs only, with roadmap Rev 126, BACKLOG Rev 186, README Rev 202 and the series handoff `docs/system_designs/HANDOFF.md` Rev 51. Written from a design chat, the twenty-fourth note in the one-system series and, like Biome Fragments, written outside the method, one STOPP per reply. It began as the design pass BACKLOG *More forest species: the deer, the boar, the badger* asks for: Adam asked for as many species as the forest could hold, plants and fungi with the animals, and the reading found that the list was not what held them back. A raw material is not added because nothing consumes it, and nothing that consumes it is written because the material is not there. Adam's answer (2026-12-19): the sink that already belongs to the world is that everything rots or weathers away unless it is cared for. Each choice below is his, taken as recommended; the numbers are starting values and stand as open questions (§12). Code was read at `main` `997dec6`; nothing is built.
 > **Canonical:** `docs/system_designs/PolishedWorld_Decay_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Altitude:** design (one rule and the mechanism under it, before its decomposition).
 **Home:** `docs/BACKLOG.md`, *Decay for an item that lies* — its trigger, *the design of weather on items*, is this note. *Food spoilage* owns the clock for food and *⚠️ Decay time can run backwards when the weather turns* the fault the clock must not copy; both are annotated (Rev 186). No entry is added.
 **When to read:** when *Food spoilage* or *Decay for an item that lies* is decomposed; before any harvest template or `RESOURCES` row names a part or a node whose use is not built (DKP1, DKP2); when Cooking's index (CP8), Storage's place factor (DP1–DP3) or Rendering's leather dressing (ZP7) is decomposed; when the forest's species are designed (the parts a body may give, §8); when the queue's *tool care: sharpening, whetstones & grinding*, *resin, pitch & glue* or *oils & pressing* is designed (§7).
-**Status:** designed, not decomposed, nothing built. Its build comes after `feature/large-surfaces` is merged.
+**Status:** designed, not decomposed, nothing built. Its build comes after `feature/large-surfaces` is merged. *(Rev 2, 2026-12-20: step 1 of §11 is decomposed — `docs/PolishedWorld_Decay_Clock_Decomposition.md` — and not built; steps 2 to 4 are not decomposed. `feature/large-surfaces` is merged, `623268e`.)*
 
 ---
 
@@ -164,20 +165,22 @@ The year's averages, from `world/weather.py:28` and `world/gametime_utils.py:56`
 
 None of it starts before `feature/large-surfaces` is merged. The forest's species follow step 3.
 
+*(Rev 2, 2026-12-20: step 1 is decomposed by itself, `docs/PolishedWorld_Decay_Clock_Decomposition.md`. Step 2 is larger than its line here: BACKLOG *Food spoilage* binds (1)–(3) to a recipe from (4), and Cooking §16 lists that as its slice 1 — the fire, `cook` and the drying rack beside the clock — so it is decomposed apart, after step 1, and Fishing's slice 1 waits for it.)*
+
 **Performance and many players.** Reading is O(1) and nothing ticks per item (DKG4). The sweep walks one room's contents at a puppeted arrival, as it does for corpses; `crumble()` is the one writer, and it re-checks `pk` and location before it acts, so two arrivals in one moment end a thing once. The reactor is single-threaded, so `apply_wear`'s read-and-write cannot interleave (`typeclasses/durable.py:49`).
 
 ## 12. Open questions
 
 - **DKQ1** — Raw hide's life. *Leaning: one game week. In a pack it ages only while its bearer is logged in — 42 real hours of play in spring, 21 in summer — and in a chest it lasts a real day and a half, which drying answers. Adam and Claude both hold this the least certain number; tuned when there are players to measure.*
 - **DKQ2** — The lives of classes B to G. *Leaning: as tabled.*
-- **DKQ3** — The sky's factor. *Leaning: 2.*
+- **DKQ3** — The sky's factor. *Leaning: 2.* *(Rev 2, 2026-12-20: not taken with step 1. With the corpse's tables the fastest rate is 3.0 and a player's body is promised 96 hours; at ×2 under the open sky the floor is 48, below the owner's grace of 72. The food's decomposition takes this question with those two numbers — Decay Clock Decomposition DKD4.)*
 - **DKQ4** — A dressing's span and what it does. *Leaning: three game months, half pace.*
 - **DKQ5** — How long a broken thing lies. *Leaning: a quarter of its class's life.*
 - **DKQ6** — The condition line shows a number, against the Tone Guide. *Open; the line is shipped and its bands are called locked.*
 - **DKQ7** — A residue (compost, scrap) as a later source for the fields. *Leaning: none — every residue is a new item that needs an end of its own.*
 - **DKQ8** — How much a container remembers of what it lost. *Leaning: a short list, cleared when it is shown.*
 - **DKQ9** — The trade's assignment (DKP15). *Leaning: advance both sides' offered items when a trade is finished.*
-- **DKQ10** — Does the corpse move onto the index in the clock's own change? *Leaning: yes (§11, step 1); it is Cooking CQ9 and Storage DQ7.*
+- **DKQ10** — Does the corpse move onto the index in the clock's own change? *Leaning: yes (§11, step 1); it is Cooking CQ9 and Storage DQ7.* *(Rev 2, 2026-12-20: decided, yes — Decay Clock Decomposition DKD1, DKD5; a body from before the clock is adopted at its first reading.)*
 - **DKQ11** — Where an item's class lives: a field in the registry, or an attribute of the prototype. *Open.*
 - **DKQ12** — Is 2.4 tallow a real week, for six dressed pieces, much or little? *Open until Rendering's yields are set.*
 - **DKQ13** — The limit for *idle*. *Leaning: classes A to C.*
