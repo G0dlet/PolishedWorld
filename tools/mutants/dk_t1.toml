@@ -21,18 +21,20 @@
 #   DKM4 1 -- the admin command writes the Attribute raw again: its test
 #          reads 22, not 23.
 #   DKM5 2 -- the span's floor removed: both tests of the clock set back.
-#   DKM6 1 -- the clock put back inside the roll's try (OQ-DK1 undone): the
+#   DKM16 1 -- the clock put back inside the roll's try (OQ-DK1 undone): the
 #          wake's fault test keeps the weather clear.
-#   DKM7 7 -- the setter advances before the write, as the decomposition's
+#   DKM17 7 -- the setter advances before the write, as the decomposition's
 #          §6 first worded it: the new weather's rate is frozen only at the
 #          next wake, so the rain's first hundred hours read 200, the reads
 #          and the wakes 20 and 29, the season 2.0, both writers 22, and the
 #          fetch 14. The sheltered test holds (the season alone).
 # Run (2026-12-20, sandbox, this spec, --parallel 2): DKM1 3, DKM2 10, DKM3 9,
-# DKM4 1, DKM5 2, DKM6 1, DKM7 7; all seven killed by the tests named, each
+# DKM4 1, DKM5 2, DKM16 1, DKM17 7; all seven killed by the tests named, each
 # count as predicted. Baseline 17 OK in 12 s. Red before green: without
-# world/decay.py the module does not import. DKM6 is OQ-DK1's (Adam,
-# 2026-12-20) and DKM7 the setter's order; DKM1-DKM5 are §6's.
+# world/decay.py the module does not import. DKM16 is OQ-DK1's (Adam,
+# 2026-12-20) and DKM17 the setter's order; DKM1-DKM5 are §6's. DKM16 and
+# DKM17 were first numbered DKM6 and DKM7, which §6 gives DK-T2 (DKM6-DKM9)
+# and DK-T3 (DKM10-DKM15); renamed before DK-T2.
 
 modules = ["tests.test_decay"]
 
@@ -105,7 +107,7 @@ expect = [
 ]
 
 [[mutant]]
-id = "DKM6"
+id = "DKM16"
 file = "typeclasses/scripts.py"
 old = '''        try:
             decay.advance(self)
@@ -119,7 +121,7 @@ new = '''        try:
 expect = ["test_the_wake_still_turns_the_weather"]
 
 [[mutant]]
-id = "DKM7"
+id = "DKM17"
 file = "typeclasses/scripts.py"
 old = '''        self.db.previous_weather = self.db.current_weather
         self.db.current_weather = new

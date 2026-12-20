@@ -33,7 +33,7 @@ both writers use. Each class presses on one mistake:
   one must fail here.
 - TestAFaultInTheClockLeavesTheWeather -- OQ-DK1 (Adam, 2026-12-20): a fault
   in `advance()` is caught apart from the roll, so the weather still turns
-  (DKM6, the clock put back inside the roll's `try`).
+  (DKM16, the clock put back inside the roll's `try`).
 
 Clock: `world.gametime_utils.get_absolute_gametime` and `get_season` are
 pinned to `self.now` and `self.season`, which each test moves by hand.
