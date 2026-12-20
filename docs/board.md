@@ -11,13 +11,17 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## Planned
 
-- A wider world to explore
+- Roe deer in the forest
+- Food that spoils, cooking it and keeping it cool
+- Leather waterskins and buckets
+- The coast, and fishing
 - Magic
 - GameGold
 
 ## In progress
 
 - The closed alpha
+- A wider world to explore
 
 ## Done
 
