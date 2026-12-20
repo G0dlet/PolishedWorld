@@ -1,12 +1,13 @@
 # PolishedWorld — Forest Species Design Notes (the forest's animals, plants and fungi in the order of what holds each one back: the roe deer, three plants that feed, the wood pigeon and the first arrow, the oak and its bark, and six waves that wait)
 
+> **Rev 2 · 2026-12-20** — wave 1a, the roe deer, is decomposed, docs only, with `docs/PolishedWorld_Roe_Deer_Decomposition.md` Rev 1 (new), roadmap Rev 135, BACKLOG Rev 194, README Rev 211 and `docs/system_designs/HANDOFF.md` Rev 60. No decision is rewritten; three dated notes are added — at the status, at the end of §5 and at §10. The decomposition reads FA5–FA8 again against `main` at `d603e65` (its §3) and runs FA8's row through the generator once more (its §4): the same 36 rooms. Three things it found belong here: the two warrens the row takes are named; a row passes every test today with no prototype behind it; and on a database that holds the rooms, the rabbits of those two warrens stay until they are hunted (its RDD3, RDD4).
 > **Rev 1 · 2026-12-20** — first version, docs only, with roadmap Rev 131, BACKLOG Rev 190, README Rev 207 and the series handoff `docs/system_designs/HANDOFF.md` Rev 56. Written from a design chat, the twenty-fifth note in the one-system series and, like Decay, written outside the method, one STOPP per reply. It is the design pass BACKLOG *More forest species: the deer, the boar, the badger* asks for, begun on 2026-12-19, when it became the Decay note instead. Adam asked then for as many species as the forest could hold, plants and fungi with the animals, and for the note to be ordered by what blocks each species rather than by kind of species. Each choice below is his, taken as recommended on 2026-12-20; where he said more than yes, the note says so. Code read at `main` `7b1870b`. Nothing is built.
 > **Canonical:** `docs/system_designs/PolishedWorld_Forest_Species_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Altitude:** design (a list of species with their numbers, before any of them is decomposed).
 **Home:** `docs/BACKLOG.md`, *More forest species: the deer, the boar, the badger* — annotated (Rev 190). *Arrows: a feather, a bird, a fletcher*, *Tanning upgrade — bark and water as `LeatherRecipe` inputs* and *A dangerous animal as quarry* are annotated with it. No entry is added.
 **When to read:** when a species is decomposed, the roe deer first; before a row is added to `CREATURES` or `RESOURCES` in `world/room_resources.py`; when the Decay note's clock is built (§8's third wave opens with it); when a node gets a season, a creature a third temper, or a row a sub-habitat (§8); when the bow's ammunition or the tanning recipe is taken up (§7).
-**Status:** designed, not decomposed, nothing built. Every number is a starting value (FA3).
+**Status:** designed, not decomposed, nothing built. Every number is a starting value (FA3). *(Rev 2, 2026-12-20: wave 1a, the roe deer, is decomposed — `docs/PolishedWorld_Roe_Deer_Decomposition.md` — and not built; waves 1b to 8 are not decomposed.)*
 
 ---
 
@@ -74,6 +75,8 @@ That gives 10 General Hit Points, a Critical Wound rating of 5 and Resilience 43
 **FA7 — The template is the rabbit's and the wolf's.** Meat, `raw_hide` and `bone` at SIZ over 2, 3 and 4: four of meat, two hides, two bones. Meat is class A, `raw_hide` B and `bone` E (DKP9). All three have sinks today. Fat waits for the clock (§8, wave 3), though BACKLOG's tallow chain counts the deer as its first fat.
 
 **FA8 — The row is `("roe_deer", 10, 1, 1800, 0)`, between the wolf's and the rabbit's.** A block of ten, one animal to a room, a wait of half a real hour, and no range. Counted with the generator on the peninsula's five cells (§10): 36 deer rooms, four of them in cell 4115, about one to three warrens; two warrens become deer rooms, and four deer rooms lie inside a wolf's range, which is a danger to the hunter and nothing to the deer. A room with no wait would give 48 of meat a real hour, twice a warren. With the wait it gives 8 at most, so a hunter walking between the rooms of a cell does about as well in meat as one who stands at a warren, and better in hides. Rejected: no wait; a wait of an hour or more, at which the round never pays; a side of 8, 55 rooms, too common for the trained hunter's quarry; the row after the rabbit's, which keeps every warren and breaks the docstring's rule. The wait is the number least believed: the time to walk between rooms was not measured.
+
+*(Rev 2, 2026-12-20: FA5–FA8 are decomposed as they stand, `docs/PolishedWorld_Roe_Deer_Decomposition.md` RDD1–RDD5 and RD-T1–RD-T5 on `feature/roe-deer`. What it adds to them: the deer has a harvest template and a meat of its own, `deer_meat`, *raw venison* (RDD2); the row and the five map modules go in one commit, with a new test that a row names a prototype that exists (RDD3); and the tag reaches the box by the Alpha Runbook's order for a running database, the server stopped for the spawn (RDD4).)*
 
 ## 6. Wave 1b — a new item of food: three plants
 
@@ -162,6 +165,8 @@ After the rabbit's row a side of 10 gives 34 deer rooms and leaves all 84 warren
 **The bow against the sling,** by `tools/sim/archer_sim.py party`, an archer behind a shield-bearer of style 50 with no armour, against one wolf: the wolf falls in 51.8 % of fights to a sling at 50 and in 39.8 % to a bow at 50. With armour 2 on the shield-bearer, 73.6 % and 63.7 %.
 
 **Not run:** a sling's shot at a deer from a distance; the pigeon's `flee_skill`; the bark-tanning recipe; the time to walk between a cell's deer rooms.
+
+*(Rev 2, 2026-12-20: the deer's row was run again at `d603e65` for its decomposition (`docs/PolishedWorld_Roe_Deer_Decomposition.md` §4): 36 deer rooms — 10, 4, 5, 10 and 7 in cells 4114, 4115, 4116, 4117 and 4257 — 82 warrens and 27 dens. The two warrens that become deer rooms are (15, 1) of `knagoz_4114` and (8, 10) of `knagoz_4116`, in the maps' own coordinates. The four not-run rows above are still not run.)*
 
 ## 11. Where the rest is
 
