@@ -334,10 +334,8 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
             time_of_day = None
         if rung == "state" and state in weather_logic.WEATHER_STATES:
             weather = None
-        xyz = getattr(self, "xyz", None)
-        place = xyz if xyz and None not in xyz else (self.dbref,)
         return room_layers.lines_for(
-            place, room_fragments.FRAGMENTS.get(biome),
+            room_layers.place_of(self), room_fragments.FRAGMENTS.get(biome),
             coast=bool(self.attributes.get("coast")),
             river=self.attributes.get("river") or None,
             season=season, time=time_of_day, weather=weather,

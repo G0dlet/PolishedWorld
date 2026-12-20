@@ -52,6 +52,8 @@ WHAT EACH CLASS PRESSURES
   `world.seed_data.GRID_MAPS` is one of the ten and has its whole form
   (BF3). It reads the database, read only, as `tests/test_grid_map.py`
   does: flattening a room's prototype searches for its parent `xyz_room`.
+  The rooms are read with `tests.test_grid_map.map_rooms`, which leaves an
+  edge node out (Large Surfaces LS-T9).
   No room states a `biome` yet, which is why BFD9's made-up tables exist.
 
 HOW TO RUN
@@ -63,7 +65,7 @@ from unittest import TestCase
 
 from django.test import SimpleTestCase
 
-from tests.test_grid_map import attr_value, parsed_map
+from tests.test_grid_map import attr_value, map_rooms
 from typeclasses.rooms import Room
 from world import room_fragments
 from world.gametime_utils import TIMES_OF_DAY
@@ -347,7 +349,7 @@ class TestEveryMapsKeysHaveWords(SimpleTestCase):
     def test_every_key_a_map_states_is_written(self):
         keys, rooms = set(), 0
         for zcoord, module in GRID_MAPS.items():
-            for node in parsed_map(module, zcoord).node_index_map.values():
+            for node in map_rooms(module, zcoord):
                 rooms += 1
                 biome = attr_value(node.prototype, "biome")
                 if biome is not None:

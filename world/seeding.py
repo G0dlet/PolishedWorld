@@ -50,9 +50,9 @@ running it again: what was built is skipped, the rest is created.
 THE GRID PASS (World Grid Foundation XG-T5, XG-T6; XG3, XG6, XG9, XGD7)
 -------------------------------------------------------------------------
 Last, the seed joins the grid's maps to the area: `seed_data.GRID_EXITS` are
-exits with a coordinate (x, y, zcoord) at one end, and `seed_data.GRID_NODES`
-are resource nodes whose room is a coordinate, each resolved through
-`GridRoom.objects`. They are counted under "exits" and "nodes" like the
+exits with a coordinate (x, y, zcoord) at one end or both, and
+`seed_data.GRID_NODES` are resource nodes whose room is a coordinate, each
+resolved through `GridRoom.objects`. They are counted under "exits" and "nodes" like the
 others. The seed
 never adds or spawns a map (World Grid Design XG4), and on a fresh database
 it runs at the first start, before `evennia xyzgrid spawn` can (it needs
@@ -61,8 +61,17 @@ it, it is counted under "maps" as "unspawned", and a warning names the two
 commands and asks for a second `seed_world()`. A map that has rooms is
 "joined", and a coordinate the seed names and cannot find there raises, as a
 missing seeded room does: every room an exit or a node of a map needs is
-resolved before anything of that map is laid. The exits are the project's
-`Exit`, not `GridExit`: they are not the map's, and a second spawn deletes
+resolved before anything of that map is laid. A row lies on its `from`
+end's map; one whose other end is on a map with no rooms is held (Large
+Surfaces LS-T5): it is not laid, nor counted, and a warning names it and
+the map, while the rest of its own map is laid. A seed after that map's
+spawn lays it. A generated map's module states its own rows as
+`GRID_NODES`, in the same form, written by `tools/atlas_maps.py` (Large
+Surfaces LS-T6; LSD14): the pass reads them from each module in
+`GRID_MAPS` (`_grid_nodes`) and lays them with the table's, so a node of a
+generated cell is laid, skipped and reported as any grid node is. A map
+whose module states none, as `alpha_north`'s, adds none. The exits are
+the project's `Exit`, not `GridExit`: they are not the map's, and a second spawn deletes
 only the map's own exits (`xymap_legend.py` `spawn_links`). A second spawn
 leaves an object lying in a grid room where it is (World Grid Foundation
 Decomposition §4), so a node stays; one whose room is taken off the map is
@@ -95,6 +104,8 @@ or from an admin `@py`. It takes no lock: two admins seeding the same database
 at the same moment could both miss a lookup and build a pair. That is not a
 case worth code; it is a case for not doing that.
 """
+
+from importlib import import_module
 
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
@@ -175,9 +186,21 @@ def _prototype(prototype_key):
     return found[0]
 
 
+def _grid_nodes():
+    """
+    The rows of every node in a grid room: `seed_data.GRID_NODES`, then each
+    map's own `GRID_NODES` in `GRID_MAPS`'s order (LS-T6). A module that
+    cannot be imported raises: a map named here must load.
+    """
+    rows = list(seed_data.GRID_NODES)
+    for module in seed_data.GRID_MAPS.values():
+        rows.extend(getattr(import_module(module), "GRID_NODES", ()))
+    return rows
+
+
 def _check_prototypes():
     """Fail before building anything if a node or the scroll prototype is unknown."""
-    for node in seed_data.NODES + seed_data.GRID_NODES:
+    for node in seed_data.NODES + tuple(_grid_nodes()):
         _prototype(node["prototype"])
     _prototype(SCROLL_PROTOTYPE)
 
@@ -263,6 +286,19 @@ def _end(end):
     return _grid_room(end) if _is_coordinate(end) else _room(end)
 
 
+def _has_rooms(zcoord):
+    """True if the map `zcoord` has a room in the database."""
+    return GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)).exists()
+
+
+def _other_map_unspawned(spec, zcoord):
+    """The map at a row's other end, if not `zcoord` and it has no rooms; else None."""
+    for end in (spec["from"], spec["to"]):
+        if _is_coordinate(end) and end[2] != zcoord and not _has_rooms(end[2]):
+            return end[2]
+    return None
+
+
 def _grid_map(spec):
     """The zcoord of the map a GRID_EXITS or GRID_NODES row lies on."""
     if "room" in spec:
@@ -274,13 +310,13 @@ def _seed_grid(exit_counts, node_counts, map_counts):
     exits_by_map, nodes_by_map = {}, {}
     for spec in seed_data.GRID_EXITS:
         exits_by_map.setdefault(_grid_map(spec), []).append(spec)
-    for spec in seed_data.GRID_NODES:
+    for spec in _grid_nodes():
         nodes_by_map.setdefault(_grid_map(spec), []).append(spec)
 
     for zcoord in dict.fromkeys([*seed_data.GRID_MAPS, *exits_by_map, *nodes_by_map]):
         exits = exits_by_map.get(zcoord, [])
         nodes = nodes_by_map.get(zcoord, [])
-        if not GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)).exists():
+        if not _has_rooms(zcoord):
             map_counts["unspawned"] += 1
             logger.log_warn(
                 f"seed_world: map {zcoord!r} has no rooms, so its {len(exits)} "
@@ -291,17 +327,23 @@ def _seed_grid(exit_counts, node_counts, map_counts):
             continue
         # Every room first, so a coordinate the map lacks raises before
         # anything of the map is laid.
-        exits_todo = [
-            (spec, _end(spec["from"]), _end(spec["to"]))
-            for spec in exits
-            if not find_seeded(spec["seed_id"])
-        ]
+        unseeded = [spec for spec in exits if not find_seeded(spec["seed_id"])]
+        exits_todo = []
+        for spec in unseeded:
+            other = _other_map_unspawned(spec, zcoord)
+            if other is not None:
+                logger.log_warn(
+                    f"seed_world: exit {spec['seed_id']} is not laid: map {other!r} "
+                    "at its other end has no rooms; spawn it, then seed_world() again"
+                )
+                continue
+            exits_todo.append((spec, _end(spec["from"]), _end(spec["to"])))
         nodes_todo = [
             (spec, _grid_room(spec["room"]))
             for spec in nodes
             if not find_seeded(spec["seed_id"])
         ]
-        exit_counts["skipped"] += len(exits) - len(exits_todo)
+        exit_counts["skipped"] += len(exits) - len(unseeded)
         node_counts["skipped"] += len(nodes) - len(nodes_todo)
         map_counts["cleared"] += _clear_rooms(zcoord)
         for spec, source, destination in exits_todo:
@@ -410,8 +452,10 @@ def _report_stranded(zcoord):
     home (`objects.py` `clear_contents`). The seed finds it by its tag, so
     it never lays it again; it leaves it where it is (deleting is not the
     seeder's job) and names it. Found by the seed_id's form,
-    `alpha.node.<zcoord>.<x>.<y>.<prototype>`, so a node whose row is gone
-    is found too. Returns how many.
+    `alpha.node.<zcoord>.<x>.<y>.<prototype>` -- the map's coordinate in a
+    hand-drawn map's row, the world's in a generated one's (LSD14), under
+    the map's name either way -- so a node whose row is gone is found too.
+    Returns how many.
     """
     nodes = ObjectDB.objects.filter(
         db_tags__db_category=SEED_CATEGORY,

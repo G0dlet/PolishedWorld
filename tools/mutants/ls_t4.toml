@@ -1,0 +1,54 @@
+# LS-T4 -- the module writer and the first map (Large Surfaces
+# Decomposition §7; LSD2, LSD6, LSD11, LSD13).
+# Run: python3 tools/mutate.py tools/mutants/ls_t4.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# map the tests read is the committed `world/maps/knagoz_4115.py`, 27 x 22
+# with 404 rooms; the generator is `tools/atlas_maps.py`.
+#   LSM12  1 -- the ceiling counting a side, 25 as before LSD11: 4115's
+#          side is 27, so the count over every map fails on its subtest
+#          (1). Nothing else reads the ceiling.
+#   LSM13  3 -- the wildcard written without `"desc": ""` by the generator.
+#          The committed module no longer matches what it writes (1), the
+#          module written by `main --write` is not the committed one (1),
+#          and the made-up atlas's wildcard has no `desc` (1). The tests
+#          that read the committed module, and the changed copy, pass: the
+#          module itself is unchanged.
+#   LSM14  1 -- the drift check writing the module before reading it.
+#          The committed module is written with the bytes it holds and
+#          still matches; the changed copy is overwritten and found equal
+#          (1).
+# Run: see the Shipped line.
+
+modules = ["tests.test_grid_map", "tests.test_atlas_maps"]
+
+[[mutant]]
+id = "LSM12"
+file = "tests/test_grid_map.py"
+old = '''                self.assertLessEqual(len(xymap.node_index_map), MAX_ROOMS)
+'''
+new = '''                self.assertLessEqual(xymap.max_X + 1, 25)
+                self.assertLessEqual(xymap.max_Y + 1, 25)
+'''
+expect = "test_at_most_625_rooms_on_every_map"
+
+[[mutant]]
+id = "LSM13"
+file = "tools/atlas_maps.py"
+old = '''        '    "desc": "",',
+'''
+new = ""
+expect = ["test_the_wildcard_states_the_cells_facts_and_an_empty_desc",
+          "test_every_open_map_is_committed_as_the_generator_writes_it",
+          "test_main_writes_the_module_where_it_is_told"]
+
+[[mutant]]
+id = "LSM14"
+file = "tools/atlas_maps.py"
+old = '''    return path.read_text(encoding="utf-8") != map_source(atlas, name)
+'''
+new = '''    path.write_text(map_source(atlas, name), encoding="utf-8")
+    return path.read_text(encoding="utf-8") != map_source(atlas, name)
+'''
+expect = "test_a_changed_copy_is_seen_and_left_as_it_was"

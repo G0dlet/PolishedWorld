@@ -95,7 +95,10 @@ ATTRIBUTE = "start_distance"
 # a room's start through `distance.start` alone.
 ALLOWED = frozenset({
     "world/distance.py", "world/seeding.py", "world/seed_data.py",
-    "world/maps/__init__.py", "world/maps/alpha_north.py",
+    "world/maps/__init__.py",
+    # Each of the grid's maps, the generated ones too (Large Surfaces LS-T4):
+    # a map module is data, and a new map needs no line here.
+    *(module.replace(".", "/") + ".py" for module in seed_data.GRID_MAPS.values()),
 })
 WARN = "world.distance.logger.log_warn"
 

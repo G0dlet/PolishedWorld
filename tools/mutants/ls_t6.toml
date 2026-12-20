@@ -1,0 +1,82 @@
+# LS-T6 -- a biome's nodes, one to a block (Large Surfaces Decomposition §9;
+# LSD14, BF11).
+# Run: python3 tools/mutate.py tools/mutants/ls_t6.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. All
+# three mutate the generator; the seed's tests read the committed module,
+# which a mutant of the generator does not write, so only
+# tests/test_atlas_maps.py is run. Every mutant changes what the generator
+# writes for 4115, so the drift test and `main --write` meet it.
+#   LSM17  7 -- the block cut from the map's frame and not the world's: the
+#          offset counted from the least room it is given. The oracle's
+#          nodes (1), one node to each world block of the made-up forest
+#          (1), the table's counts (1), the ten steps to a spring (1), no
+#          world block with two of a prototype across the five cells (1),
+#          the drift test (1), `main --write` (1). A neighbour opened moves
+#          nothing still: the cell's own rooms are given either way.
+#          Ran 6: the ten steps hold under it. Each cell is still cut into
+#          blocks of 8 x 8, so the peninsula gets 52 springs and the
+#          farthest room is still ten steps from one; the test is struck
+#          from `expect`.
+#   LSM18  7 -- a share of rooms, one in side * side by the digest, in
+#          place of one to a block: the same seven. The vacuity guards of
+#          the left-out square and the default table still find a node.
+#   LSM19  3 -- the seed id built on the map's coordinate: the rows named
+#          by the world coordinate (1), the drift test (1), `main --write`
+#          (1). The committed module's own test reads the file, which the
+#          mutant does not write.
+# Run (2026-12-19, sandbox): LSM17 6, LSM18 7, LSM19 3; all killed, each
+# run again serially by the harness. LSM17's prediction missed one (above).
+# Baseline 63 OK in 3 s.
+
+modules = ["tests.test_atlas_maps"]
+
+[[mutant]]
+id = "LSM17"
+file = "tools/atlas_maps.py"
+old = '''    off_x, off_y = (int.from_bytes(_digest(prototype, axis), "big") % side for axis in "xy")
+'''
+new = '''    off_x, off_y = ((int.from_bytes(_digest(prototype, axis), "big") - min(r[i] for r in among) + 1)
+                    % side for i, axis in enumerate("xy"))
+'''
+expect = [
+    "test_a_cells_nodes_are_the_oracles",
+    "test_one_node_to_each_block_that_holds_a_room_of_the_key",
+    "test_each_prototypes_nodes_in_4115_and_on_the_peninsula",
+    "test_no_world_block_holds_two_nodes_of_a_prototype_across_the_five",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+]
+
+[[mutant]]
+id = "LSM18"
+file = "tools/atlas_maps.py"
+old = '''        if block not in best or score > best[block][0]:
+            best[block] = (score, room)
+'''
+new = '''        if int.from_bytes(score, "big") % (side * side) == 0:
+            best[room] = (score, room)
+'''
+expect = [
+    "test_a_cells_nodes_are_the_oracles",
+    "test_one_node_to_each_block_that_holds_a_room_of_the_key",
+    "test_each_prototypes_nodes_in_4115_and_on_the_peninsula",
+    "test_a_spring_is_never_more_than_ten_steps_away",
+    "test_no_world_block_holds_two_nodes_of_a_prototype_across_the_five",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+]
+
+[[mutant]]
+id = "LSM19"
+file = "tools/atlas_maps.py"
+old = '''        seed_id = SEED_ID.format(zcoord=name, x=x, y=y, prototype=prototype)
+'''
+new = '''        seed_id = SEED_ID.format(zcoord=name, x=x - ox, y=y - oy, prototype=prototype)
+'''
+expect = [
+    "test_the_rows_name_each_node_by_its_world_coordinate",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+]

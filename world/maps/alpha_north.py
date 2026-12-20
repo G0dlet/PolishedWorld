@@ -29,6 +29,15 @@ is on the map's bottom row, so a link south cannot be drawn without moving
 every row of the map up by one -- which the tests see as prototypes that no
 longer meet their nodes.
 
+`CELL_JOIN` is the room the generated cell's join reaches (Large Surfaces
+LSD12, LS-T5): Open Heath, on the top row and in the Stile's column, so
+the way north runs straight through the map. The seed lays its `north`
+into `knagoz_4115` and the cell room's `south` back, as it lays the
+Meadow's two. The settlement's square is hedged on every side but that
+one: the top row's two other rooms state `settlement` north, the
+blackthorn of `world.room_refusals` seen from inside, as the cell's rooms
+on the square's three other sides state it from outside.
+
 THE PROTOTYPES
 --------------
 The contrib uses a room's own prototype *instead of* the wildcard
@@ -65,6 +74,7 @@ MAP = r"""
 """
 
 JOIN = (1, 0)
+CELL_JOIN = (1, 3)
 
 
 def _attr(key, value):
@@ -88,8 +98,11 @@ ROOM = {
         _attr("desc_autumn", ""),
         _attr("desc_winter", ""),
         _attr("biome", None),
+        _attr("atlas_cell", None),
+        _attr("height", None),
         _attr("coast", False),
         _attr("river", None),
+        _attr("refused", None),
     ],
 }
 
@@ -271,6 +284,7 @@ PROTOTYPES = {
                 "Below, the land is one colour but for the dark line of the "
                 "woods.",
             ),
+            _attr("refused", {"north": "settlement"}),
         ],
     },
     (1, 3): {
@@ -309,6 +323,7 @@ PROTOTYPES = {
                 "hollow of frozen ash. The wind goes over the stones, loud, and "
                 "does not reach the ground behind them.",
             ),
+            _attr("refused", {"north": "settlement"}),
         ],
     },
 }

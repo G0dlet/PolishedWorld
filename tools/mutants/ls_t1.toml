@@ -1,0 +1,66 @@
+# LS-T1 -- the importer and the frozen extraction (Large Surfaces
+# Decomposition §6; LSD1, Atlas QP2, QP10, QP12).
+# Run: python3 tools/mutate.py tools/mutants/ls_t1.toml --parallel 2
+#
+# The committed file is read, never written, by the tests, so every mutant
+# here is caught on the made-up export, or by `main` writing it.
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   LSM1  2 -- a struck table let through: the pack's `provinces` copied
+#          into the extraction. The made-up export's struck-field test,
+#          and `main`, whose `check` refuses the extra key and returns 1.
+#          `read`'s refusals still refuse (each spoiled file has the extra
+#          key besides its own fault); the committed file is not rebuilt.
+#   LSM2  1 -- the water cells left out: `water` written empty. The
+#          made-up export's water test alone: an empty list is in form, and
+#          the committed file's counts read the file, not the importer.
+#   LSM3  1 -- a biome with no row given `forest`: the made-up export with
+#          *Mushroom forest* no longer raises. Every other test's biomes
+#          have rows.
+# Run (2026-12-18, sandbox, this spec, --parallel 2; each mutant's run
+# reported no tests in parallel and was run again serially, as the harness
+# does): LSM1 2, LSM2 2, LSM3 1; all killed. LSM2 missed its prediction by
+# one: `test_read_refuses_a_file_out_of_form` spoils the first water row,
+# and with none there it raised IndexError, not BadExtraction. The kill by
+# the water test is the one predicted; the second is a side effect.
+# Baseline 20 OK in 2 s. Red before green: `tools.atlas_import` did not
+# exist, and the test module failed to import.
+
+modules = ["tests.test_atlas_extraction"]
+
+[[mutant]]
+id = "LSM1"
+file = "tools/atlas_import.py"
+old = '''        "markers": lore("markers", _rows(pack, "markers")),
+    }
+'''
+new = '''        "markers": lore("markers", _rows(pack, "markers")),
+        "provinces": pack.get("provinces"),
+    }
+'''
+expect = ["test_no_struck_field_is_written", "test_main_writes_what_read_accepts"]
+
+[[mutant]]
+id = "LSM2"
+file = "tools/atlas_import.py"
+old = '''        "water": [[c["i"], c["p"]] for c in water],
+'''
+new = '''        "water": [],
+'''
+expect = "test_the_water_cells_are_kept_with_id_and_point"
+
+[[mutant]]
+id = "LSM3"
+file = "tools/atlas_import.py"
+old = '''        if name not in BIOME_KEYS:
+            raise UnknownBiome(f"cell {c['i']}: the biome {name!r} has no row in BIOME_KEYS")
+        g = grid_cells[c["g"]]
+        rows.append([
+            c["i"], c["p"], c["c"], c["area"], BIOME_KEYS[name], c["h"], c["r"], c["fl"],
+'''
+new = '''        g = grid_cells[c["g"]]
+        rows.append([
+            c["i"], c["p"], c["c"], c["area"], BIOME_KEYS.get(name, "forest"), c["h"], c["r"], c["fl"],
+'''
+expect = "test_a_biome_with_no_row_fails"

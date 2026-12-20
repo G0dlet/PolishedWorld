@@ -1,0 +1,60 @@
+# LS-T7 -- creatures in a generated cell (Large Surfaces Decomposition §9;
+# LSD15).
+# Run: python3 tools/mutate.py tools/mutants/ls_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. Both
+# mutate the generator. tests/test_atlas_maps.py reads its plans and the
+# module it writes; tests/test_grid_creatures.py spawns a map the generator
+# writes from the made-up atlas, as the deploy path adds a module. The
+# committed module is not written by a mutant, so the tests that read the
+# file (`test_4115s_creatures`, tests/test_grid_map.py) do not meet it, and
+# the drift test and `main --write` do.
+#   LSM20  6 -- `spawn_creatures` written without the `creature_spawn`
+#          flag: the spawning room's flag, creatures and wait (1, its
+#          `tags` missing on a warren outside a range), the flagged rooms
+#          beside the ranges' tags (1), the drift test (1), `main --write`
+#          (1); in the test database the warren's flag (1) and the spawner
+#          filling the warren (1). The wolf's range is read from its home's
+#          tags, which the flag does not touch.
+#   LSM21  6 -- a den's range cut at one step in place of the row's two:
+#          the oracle's range (1), 4115's ranges of 13 rooms (1), the drift
+#          test (1), `main --write` (1); in the test database every room of
+#          the range carrying its tag (1) and a wolf at home inside a room
+#          two steps out (1). The module's own test reads the plan's
+#          ranges, mutated alike, and passes.
+# Run (2026-12-19, sandbox): LSM20 6, LSM21 6; both killed, as predicted,
+# each run again serially by the harness. Baseline 87 OK in 55 s.
+
+modules = ["tests.test_atlas_maps", "tests.test_grid_creatures"]
+
+[[mutant]]
+id = "LSM20"
+file = "tools/atlas_maps.py"
+old = '''            tags.append(_tag(*SPAWN_FLAG))
+'''
+new = ''''''
+expect = [
+    "test_a_spawning_room_states_its_flag_creatures_and_wait",
+    "test_every_room_of_a_range_carries_its_tag_and_no_other_room_does",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+    "test_a_warren_and_a_den_state_what_the_map_says",
+    "test_the_spawner_fills_a_warren_and_stamps_the_den",
+]
+
+[[mutant]]
+id = "LSM21"
+file = "tools/atlas_maps.py"
+old = '''                ranges[room] = within(own, room, steps)
+'''
+new = '''                ranges[room] = within(own, room, 1)
+'''
+expect = [
+    "test_a_dens_range_is_every_room_within_its_steps",
+    "test_4115s_dens_their_ranges_and_the_join",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+    "test_every_room_of_a_range_carries_its_tag_and_no_room_outside",
+    "test_a_wolf_at_home_in_the_den_follows_inside_its_range",
+]

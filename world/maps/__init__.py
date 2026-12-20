@@ -9,6 +9,11 @@ the game, never with `dig` or `desc` (XG4):
     evennia xyzgrid add world.maps.alpha_north
     evennia xyzgrid spawn
 
+`legend.py` here is not a map: it holds `EdgeNode`, the node a generated
+map steps through into an open neighbour's room (Large Surfaces LSD9,
+LS-T8), and a map with edge nodes imports it. The maps are the ones
+`world.seed_data.GRID_MAPS` names, never every module here.
+
 A spawn writes everything a prototype states over the room, and deletes a
 room that is no longer on the map. What stands *in* a room -- a resource
 node, a scroll -- is the seed's, keyed by the room's coordinate (XG6).
@@ -22,9 +27,15 @@ facts of a room's place the biome fragment library reads (Biome Fragments
 Design BF9; Decomposition BFD5): `biome`, `None` or one of
 `world.room_fragments.BIOME_KEYS`; `coast`, true or false; and `river`,
 `None` or one of `RIVER_GRADES` there, as `world.room_layers.lines_for`
-takes them. Every map's wildcard prototype states each of them at its
-default, so a second spawn writes all of them and none is left behind from
-an earlier map.
+takes them; `atlas_cell` and `height`, the cell's id in the frozen
+extraction and its raw height, alike throughout a generated cell and `None`
+on a hand-drawn map (BF9; Large Surfaces LSD6, LS-T4), which nothing in the
+game reads yet; and `refused`, `None` or `{direction: kind}`, what a step
+where the room has no exit is told (Large Surfaces LSD7, LS-T3; the kinds'
+words are `world.room_refusals.WORDS`, the commands
+`commands/direction_commands.py`). Every map's wildcard prototype states
+each of them at its default, so a second spawn writes all of them and
+none is left behind from an earlier map.
 
 Two readers hold this one list, so it stands here and nowhere else:
 
@@ -84,8 +95,11 @@ ROOM_OWN_DATA = (
     "desc_autumn",
     "desc_winter",
     "biome",
+    "atlas_cell",
+    "height",
     "coast",
     "river",
+    "refused",
 )
 
 # By name: (tag, category).

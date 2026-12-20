@@ -17,7 +17,9 @@
 #   XGM14 1 -- the missing join passed over in silence: the test that
 #          deletes The Stile and expects the seed to raise.
 #          (Its `old` names `exits_todo` and `exits` since XG-T9: XG-T6
-#          renamed the list, and the spec skipped XGM14 until then.)
+#          renamed the list, and the spec skipped XGM14 until then.
+#          Since Large Surfaces LS-T5 it names the line in the loop that
+#          holds a row whose other map has no rooms.)
 #   XGM15 1 -- the exits made as `GridExit`: the typeclass test, once per
 #          exit (two subTests). A second spawn does not delete them, since
 #          `create_object` writes no coordinate tags on the exit and
@@ -66,16 +68,8 @@ expect = [
 [[mutant]]
 id = "XGM14"
 file = "world/seeding.py"
-old = '''        exits_todo = [
-            (spec, _end(spec["from"]), _end(spec["to"]))
-            for spec in exits
-            if not find_seeded(spec["seed_id"])
-        ]'''
-new = '''        exits_todo = []
-        for spec in exits:
-            if find_seeded(spec["seed_id"]):
-                continue
-            try:
+old = '''            exits_todo.append((spec, _end(spec["from"]), _end(spec["to"])))'''
+new = '''            try:
                 exits_todo.append((spec, _end(spec["from"]), _end(spec["to"])))
             except RuntimeError:
                 continue'''

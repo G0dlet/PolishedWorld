@@ -105,6 +105,26 @@ GIVE_WAY = ("season", "facts", "time", "weather")
 _SENTENCE_END = re.compile(r"[.!?]+(?=\s|$)")
 
 
+def place_of(room):
+    """A room's place, as `variant_for` takes it.
+
+    One rule for every reader that chooses a variant -- a look's lines
+    (`Room.fragment_lines`) and a refused step's words
+    (`commands/direction_commands.py`) -- so a room is the same place to
+    both.
+
+    Args:
+        room (Object): a grid room, whose `xyz` is (x, y, map's name), or
+            any other room.
+
+    Returns:
+        tuple: the room's `xyz`, or its dbref alone, ("#123",), when it has
+            no whole coordinate.
+    """
+    xyz = getattr(room, "xyz", None)
+    return xyz if xyz and None not in xyz else (room.dbref,)
+
+
 def variant_for(place, layer, state, variants):
     """The variant a place reads in one layer and state, or None.
 

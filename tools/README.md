@@ -70,3 +70,60 @@ The standard library alone, importing nothing of the game. Run it with
 is printed, whatever it found; 1 when the file is not a Full export. What
 it takes from the generator, read at v1.162.0, stands in its docstring with
 file and line. Its tests are `tests/test_atlas_probe.py`.
+
+## `atlas_import.py` — the frozen extraction, written
+
+    python3 -I tools/atlas_import.py path/to/Full.json world/atlas/knagoz.map
+    python3 -I tools/atlas_import.py path/to/Full.json world/atlas/knagoz.map --out other.json
+
+The atlas's importer (Atlas Design §16 step 2; Large Surfaces Decomposition
+LSD1, LS-T1). It reads a Full export and the `.map` it was made from, and
+writes `world/atlas/knagoz.json`: the land cells' rows with the biome as
+the project's key, the water cells' ids and points, the lakes with their
+cells, the named lore, and the provenance with both files' sha256. A land
+biome with no row in its table stops it; nothing QP10 strikes is written;
+the same export gives the same bytes. Its `read()` gives the extraction
+back and refuses a file out of form, for the generator and the tests.
+
+The standard library alone, importing nothing of the game and nothing of
+`atlas_probe.py`: under `python3 -I` one tool cannot import another, so the
+constants they share are copied, and the tests hold the copies equal.
+Status 0 when the file is written, 1 when it is not. Its tests are
+`tests/test_atlas_extraction.py`.
+
+## `atlas_maps.py` — a cell of the extraction as rooms, and its map module
+
+    python3 -m tools.atlas_maps                       # the open maps' plans, from the repository root
+    python3 -m tools.atlas_maps knagoz_4116           # a map by name, beside the open cells
+    python3 -m tools.atlas_maps --write               # write the open maps' modules into world/maps/
+    python3 -m tools.atlas_maps --write knagoz_4115   # one map's module
+
+The large surfaces' generator (Large Surfaces Decomposition LS-T2, LS-T4;
+LSD2–LSD8, LSD10–LSD13, LSD16). It reads `world/atlas/knagoz.json` through
+`atlas_import.read()` and, for a cell, works out its world rooms in one
+frame of 500 m rooms, X east and Y north, a room's centre deciding its cell;
+which rooms are coast (a step into the sea); what each room refuses and
+why — `sea`, a closed land cell's biome key, or the kind of a square left
+out; where its edge nodes stand, toward the open cells only; and the map's
+origin, its least room less one step. A cell with a river or beside a lake
+raises, naming the BACKLOG entry. Without `--write` it prints each map's
+plan in a line.
+
+With `--write` it writes each map's module into `world/maps/` (or `--into`
+a directory): the map string, a wildcard prototype stating every field of
+`world.maps.ROOM_OWN_DATA` with the cell's `biome`, `atlas_cell` and
+`height` and an empty `desc`, and a one-line prototype for each room that
+differs — a coast room, named a shore, and a room that refuses a step. The
+modules are committed, and `tests/test_atlas_maps.py` holds each open map's
+module equal to what the generator writes, to the byte: after a change to
+the generator or the extraction, write the maps again and commit the diff.
+A plan with edge nodes is refused until the edge node's class (LS-T8).
+
+A map's name, its cell's point, the open maps, the square left out and a
+room's names are written once at the top of the file (`MAPS`, `OPEN`,
+`LEFT_OUT`, `NAMES`, `COAST_NAMES`). It imports `tools.atlas_import`, so it
+runs as a module from the repository root; it needs SciPy, as the grid
+does. The extraction is the repository's own file, so `-I` is not needed
+as it is for an export. Status 0 when every plan is printed or module
+written, 1 when a name is unknown or a cell cannot be planned or named. Its
+tests are `tests/test_atlas_maps.py`.
