@@ -19,6 +19,7 @@ from evennia.prototypes.spawner import spawn
 from evennia.utils.search import search_tag
 from world import client_state
 from world import creature_turn
+from world import decay
 from world import gametime_utils
 from world import weather as weather_logic
 
@@ -119,6 +120,14 @@ class WeatherScript(Script):
     State (persistent Attributes):
         db.current_weather  (str): the active global weather state.
         db.previous_weather (str): the state before the last change.
+        db.decay_counters (dict): the decay clock's two counters, sheltered
+            and exposed, in effective game hours (world/decay.py, DKD2).
+        db.decay_stamp      (int): absolute game seconds they were booked to.
+        db.decay_rates     (dict): the two rates frozen at that stamp.
+
+    The weather has one setter, `set_weather`; both writers (the wake and
+    the admin command `weather`) use it, so the decay clock books every
+    change of weather at the moment it happens.
 
     This is a *global* script (not attached to an object), so self.obj is
     None — we never use self.obj.msg_contents. Broadcasting is added in
@@ -134,15 +143,36 @@ class WeatherScript(Script):
             self.db.current_weather = "clear"
             self.db.previous_weather = "clear"
 
+    def set_weather(self, new):
+        """
+        The weather's one setter (DKD2): keep the old state as
+        `previous_weather`, write the new one, then advance the decay clock,
+        which books the span up to now at the rates frozen before the change
+        and freezes the new weather's. A fault in the clock is logged and
+        does not undo the write (OQ-DK1).
+        """
+        self.db.previous_weather = self.db.current_weather
+        self.db.current_weather = new
+        try:
+            decay.advance(self)
+        except Exception:
+            logger.log_trace()
+
     def at_repeat(self):
         """Called every `interval` real seconds while the timer runs."""
+        # The clock advances at every wake, changed weather or not, and in a
+        # try of its own: a fault in it must not keep the weather from
+        # turning (OQ-DK1).
+        try:
+            decay.advance(self)
+        except Exception:
+            logger.log_trace()
         try:
             season = gametime_utils.get_season()
             old = self.db.current_weather
             new = weather_logic.roll_weather(season, current=old)
             if new != old:
-                self.db.previous_weather = old
-                self.db.current_weather = new
+                self.set_weather(new)
                 weather_logic.broadcast_weather_change(new)
         except Exception:
             logger.log_trace()

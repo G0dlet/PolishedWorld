@@ -1,0 +1,144 @@
+# DK-T1 -- two counters on the weather script, one writer (Decay Clock
+# Decomposition §6; DKD2, OQ-DK1).
+# Run: python3 tools/mutate.py tools/mutants/dk_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+#   DKM1 3 -- advance() books at the rates read now: the rain stopping books
+#          a hundred hours at clear (200), the season turning books an hour at
+#          autumn's 1.5, and the admin command's advance comes after the write
+#          and books ten clear hours at rain's rate (33). The wake's test
+#          holds: its own advance books the ten hours before the roll.
+#   DKM2 10 -- the lazy read drops the span: every test that reads between
+#          two wakes -- both hundred-hour tests, the read between wakes, the
+#          reads in between, the season, both writers, the booked-once test
+#          of the clock set back, the fetch, and the seeded read.
+#   DKM3 9 -- the setter does not advance: nothing seeds at the first
+#          `set_weather`, so both hundred-hour tests, both many-reads tests,
+#          the season and the fetch start late; both writers book the hour
+#          after at clear's rate (22); and the fault's setter test sees no
+#          trace.
+#   DKM4 1 -- the admin command writes the Attribute raw again: its test
+#          reads 22, not 23.
+#   DKM5 2 -- the span's floor removed: both tests of the clock set back.
+#   DKM6 1 -- the clock put back inside the roll's try (OQ-DK1 undone): the
+#          wake's fault test keeps the weather clear.
+#   DKM7 7 -- the setter advances before the write, as the decomposition's
+#          §6 first worded it: the new weather's rate is frozen only at the
+#          next wake, so the rain's first hundred hours read 200, the reads
+#          and the wakes 20 and 29, the season 2.0, both writers 22, and the
+#          fetch 14. The sheltered test holds (the season alone).
+# Run (2026-12-20, sandbox, this spec, --parallel 2): DKM1 3, DKM2 10, DKM3 9,
+# DKM4 1, DKM5 2, DKM6 1, DKM7 7; all seven killed by the tests named, each
+# count as predicted. Baseline 17 OK in 12 s. Red before green: without
+# world/decay.py the module does not import. DKM6 is OQ-DK1's (Adam,
+# 2026-12-20) and DKM7 the setter's order; DKM1-DKM5 are §6's.
+
+modules = ["tests.test_decay"]
+
+[[mutant]]
+id = "DKM1"
+file = "world/decay.py"
+old = '''    frozen = script.attributes.get(RATES_ATTR)'''
+new = '''    frozen = rates(weather=script.db.current_weather or "clear")'''
+expect = [
+    "test_the_rain_stopping_does_not_lower_the_exposed_counter",
+    "test_the_turn_takes_effect_at_the_next_wake",
+    "test_the_admin_command_books_the_hour_after_at_the_new_rate",
+]
+
+[[mutant]]
+id = "DKM2"
+file = "world/decay.py"
+old = '''    return booked + span * float(script.attributes.get(RATES_ATTR)[name])'''
+new = '''    return booked'''
+expect = [
+    "test_the_rain_stopping_does_not_lower_the_exposed_counter",
+    "test_the_sheltered_counter_reads_the_season_alone",
+    "test_a_read_counts_the_span_since_the_stamp",
+    "test_reads_in_between_change_nothing",
+    "test_the_turn_takes_effect_at_the_next_wake",
+    "test_the_admin_command_books_the_hour_after_at_the_new_rate",
+    "test_the_wake_books_the_hour_after_at_the_new_rate",
+    "test_time_already_booked_is_not_booked_again",
+    "test_a_script_fetched_anew_reads_on",
+    "test_a_read_with_no_state_reads_zero_and_goes_forward",
+]
+
+[[mutant]]
+id = "DKM3"
+file = "typeclasses/scripts.py"
+old = '''        self.db.current_weather = new
+        try:
+            decay.advance(self)
+        except Exception:
+            logger.log_trace()'''
+new = '''        self.db.current_weather = new'''
+expect = [
+    "test_the_rain_stopping_does_not_lower_the_exposed_counter",
+    "test_the_sheltered_counter_reads_the_season_alone",
+    "test_reads_in_between_change_nothing",
+    "test_a_wake_every_hour_books_what_one_wake_books",
+    "test_the_turn_takes_effect_at_the_next_wake",
+    "test_the_admin_command_books_the_hour_after_at_the_new_rate",
+    "test_the_wake_books_the_hour_after_at_the_new_rate",
+    "test_a_script_fetched_anew_reads_on",
+    "test_the_setter_still_writes_the_weather",
+]
+
+[[mutant]]
+id = "DKM4"
+file = "commands/admin_commands.py"
+old = '''        script.set_weather(arg)'''
+new = '''        script.db.previous_weather = script.db.current_weather
+        script.db.current_weather = arg'''
+expect = ["test_the_admin_command_books_the_hour_after_at_the_new_rate"]
+
+[[mutant]]
+id = "DKM5"
+file = "world/decay.py"
+old = '''    return max(0, now - int(stamp)) / _SECONDS_PER_GAME_HOUR'''
+new = '''    return (now - int(stamp)) / _SECONDS_PER_GAME_HOUR'''
+expect = [
+    "test_a_reading_does_not_fall",
+    "test_time_already_booked_is_not_booked_again",
+]
+
+[[mutant]]
+id = "DKM6"
+file = "typeclasses/scripts.py"
+old = '''        try:
+            decay.advance(self)
+        except Exception:
+            logger.log_trace()
+        try:
+            season = gametime_utils.get_season()'''
+new = '''        try:
+            decay.advance(self)
+            season = gametime_utils.get_season()'''
+expect = ["test_the_wake_still_turns_the_weather"]
+
+[[mutant]]
+id = "DKM7"
+file = "typeclasses/scripts.py"
+old = '''        self.db.previous_weather = self.db.current_weather
+        self.db.current_weather = new
+        try:
+            decay.advance(self)
+        except Exception:
+            logger.log_trace()'''
+new = '''        try:
+            decay.advance(self)
+        except Exception:
+            logger.log_trace()
+        self.db.previous_weather = self.db.current_weather
+        self.db.current_weather = new'''
+expect = [
+    "test_the_rain_stopping_does_not_lower_the_exposed_counter",
+    "test_reads_in_between_change_nothing",
+    "test_a_wake_every_hour_books_what_one_wake_books",
+    "test_the_turn_takes_effect_at_the_next_wake",
+    "test_the_admin_command_books_the_hour_after_at_the_new_rate",
+    "test_the_wake_books_the_hour_after_at_the_new_rate",
+    "test_a_script_fetched_anew_reads_on",
+]
