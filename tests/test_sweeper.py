@@ -33,6 +33,7 @@ from typeclasses.npcs import (
     SWEEPER_INTERVAL,
     SWEEPER_SCRIPT_KEY,
 )
+from world import decay
 
 CHARACTER = "typeclasses.characters.Character"
 ROOM = "typeclasses.rooms.Room"
@@ -68,7 +69,7 @@ class _SweeperFixture:
     def make_corpse(self, key, expired=True, location=None):
         corpse = create_object(PLAYER_CORPSE, key=key, location=location or self.room1)
         if expired:
-            corpse.db.death_time = 1
+            decay.age_by(corpse, 1000)
         self.assertEqual(corpse.is_expired, expired)
         return corpse
 

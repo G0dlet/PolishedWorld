@@ -28,9 +28,9 @@ both writers use. Each class presses on one mistake:
 - TestAScriptWithNoStateIsSeeded -- a weather script that exists on a
   database before the clock: it must read 0 and go forward, with nothing run
   on it, and not read the whole game time since the epoch as a span.
-- TestTheTablesStandInTwoPlaces -- for one commit the rates live in
-  `world/decay.py` and in `typeclasses/corpse.py` (until DK-T3); a change to
-  one must fail here.
+- TestTheContractReadsTheClock -- the death contract's bound typed or read
+  from elsewhere: since DK-T3 the rates live only in `world/decay.py`, and
+  the contract's fastest modifier is the clock's `fastest_rate()`.
 - TestAFaultInTheClockLeavesTheWeather -- OQ-DK1 (Adam, 2026-12-20): a fault
   in `advance()` is caught apart from the roll, so the weather still turns
   (DKM16, the clock put back inside the roll's `try`).
@@ -68,7 +68,6 @@ from evennia.scripts.models import ScriptDB
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.admin_commands import CmdWeather
-from typeclasses import corpse as corpse_module
 from world import death_contract, decay, gametime_utils
 
 NOW = 10_000_000          # absolute game seconds; far from 0 on purpose
@@ -252,11 +251,7 @@ class TestAScriptWithNoStateIsSeeded(ClockMixin, EvenniaTest):
         self.assertEqual(self.script.db.decay_stamp, NOW)
 
 
-class TestTheTablesStandInTwoPlaces(EvenniaTest):
-    def test_the_corpse_and_the_clock_carry_the_same_rates(self):
-        self.assertEqual(decay.SEASON_RATES, corpse_module._SEASON_MODIFIERS)
-        self.assertEqual(decay.WEATHER_RATES, corpse_module._WEATHER_MODIFIERS)
-
+class TestTheContractReadsTheClock(EvenniaTest):
     def test_the_fastest_rate_is_the_death_contracts(self):
         self.assertEqual(decay.fastest_rate(), 3.0)
         self.assertEqual(decay.fastest_rate(), death_contract.fastest_decay_modifier())

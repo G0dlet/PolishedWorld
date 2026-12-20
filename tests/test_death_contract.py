@@ -20,9 +20,10 @@ bug:
   a haven past the grace.
 - TestLookInAHaven -- `look` counting hours in a haven (HVM6), where the span
   has no end and today's count would print one that has run out.
-- TestGraceClockIsUnscaled -- building the grace on the env-scaled decay clock.
-  Then a cold snap re-locks a corpse that had already opened, and a heatwave
-  opens it early.
+- TestGraceClockIsUnscaled -- building the grace on the decay clock's age.
+  Then a body aged slowly in the cold would stay locked past the grace, and
+  one aged fast in summer rain would open early. Each body is given an age
+  apart from its time of death (`make_corpse`'s `used`).
 - TestGraceFailsClosed -- an exception escaping the lockfunc. Evennia's
   LockHandler.check() has no try/except, so it would reach the looter as a
   traceback. A broken corpse must stay owner-only, and the owner must still pass.
@@ -33,7 +34,9 @@ bug:
   refused. Same `get ... from ...` the in-game protocol uses.
 - TestGraceShorterThanFastestExpiry -- a calibration change that lets a body
   crumble before anyone but its owner may touch it. The bound is derived from
-  the modifier tables, not typed.
+  the decay clock's tables (`decay.fastest_rate()`), not typed; a body at the
+  edge of the shortest keep, aged at the fastest rate, is open and not yet
+  crumbled, and the test checks that its age really is at that edge (DKM14).
 - TestDeathMessage -- a death line that claims a body that was never made, names
   the wrong room, hard-codes a number, or loses "You have died." (T13 ordering);
   or arrives after Death's Chill announces the comeback (seen in-game); or,
@@ -55,6 +58,11 @@ bug:
 
 Clock: `typeclasses.corpse.gametime_utils.get_absolute_gametime` is pinned to
 NOW and `death_time` is set relative to it, so hours-since-death are exact.
+That is the grace's clock. The body's age is the decay clock's (DK-T3), and
+`make_corpse` gives it with `decay.age_by` -- the same hours, a body that lay at
+the neutral rate, unless `used` says otherwise. NOW lies before the test
+database's real game time, so the counters stand still inside `clock_at()` and
+the age is exactly what `age_by` gave.
 """
 
 from contextlib import contextmanager
@@ -67,7 +75,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from typeclasses import corpse as corpse_module
 from typeclasses.corpse import PlayerCorpse
-from world import death_contract
+from world import death_contract, decay
 from world.death_contract import format_game_span
 from world.survival_buffs import DeathWeakness
 
@@ -115,11 +123,16 @@ def captured_messages(obj):
         obj.msg = original
 
 
-def make_corpse(location, owner, hours_ago=0.0, key="corpse"):
+def make_corpse(location, owner, hours_ago=0.0, key="corpse", used=None):
+    """
+    A player's body dead `hours_ago` on the grace's clock, and `used` hours old
+    on the decay clock -- `hours_ago` again when not given.
+    """
     corpse = create_object(
         PLAYER_CORPSE, key=key, location=location, attributes=[("owner", owner.id)]
     )
     corpse.db.death_time = NOW - int(hours_ago * HOUR)
+    decay.age_by(corpse, hours_ago if used is None else used)
     return corpse
 
 
@@ -283,29 +296,26 @@ class TestLookInAHaven(HavenTestBase):
 
 
 class TestGraceClockIsUnscaled(GraceTestBase):
-    def _with_modifier(self, value):
-        return mock.patch.object(
-            PlayerCorpse, "decay_modifier", new_callable=mock.PropertyMock, return_value=value
-        )
-
     def test_heat_does_not_open_early(self):
-        corpse = make_corpse(self.room1, self.owner, GRACE - 1)
-        with clock_at(), self._with_modifier(3.0):
-            # Receipt the patch took effect: scaled time is past the grace.
+        # Aged at 3.0, summer rain's pace, for the whole span.
+        corpse = make_corpse(self.room1, self.owner, GRACE - 1, used=3.0 * (GRACE - 1))
+        with clock_at():
+            # Receipt: the age is past the grace.
             self.assertGreater(corpse._elapsed_game_hours(), GRACE)
             self.assertFalse(corpse.access(self.stranger, "get_from"))
 
     def test_cold_does_not_relock(self):
-        corpse = make_corpse(self.room1, self.owner, GRACE + 1)
-        with clock_at(), self._with_modifier(0.0625):
+        # Aged at 0.0625: a winter snow in a cellar.
+        corpse = make_corpse(self.room1, self.owner, GRACE + 1, used=0.0625 * (GRACE + 1))
+        with clock_at():
             self.assertLess(corpse._elapsed_game_hours(), GRACE)
             self.assertTrue(corpse.access(self.stranger, "get_from"))
 
     def test_raw_clock_is_the_unscaled_span(self):
-        corpse = make_corpse(self.room1, self.owner, 10)
-        with clock_at(), self._with_modifier(2.0):
+        corpse = make_corpse(self.room1, self.owner, 10, used=20)
+        with clock_at():
             self.assertEqual(corpse._raw_elapsed_game_hours(), 10)
-            self.assertEqual(corpse._elapsed_game_hours(), 20)
+            self.assertAlmostEqual(corpse._elapsed_game_hours(), 20)
 
 
 class TestGraceFailsClosed(GraceTestBase):
@@ -378,18 +388,23 @@ class TestLootThroughTheCommand(EvenniaCommandTest):
 
 class TestGraceShorterThanFastestExpiry(EvenniaTest):
     def test_grace_below_the_fastest_expiry(self):
-        fastest = max([1.0, *corpse_module._SEASON_MODIFIERS.values()]) * max(
-            [1.0, *corpse_module._WEATHER_MODIFIERS.values()]
+        fastest = max([1.0, *decay.SEASON_RATES.values()]) * max(
+            [1.0, *decay.WEATHER_RATES.values()]
         )
         self.assertEqual(death_contract.fastest_decay_modifier(), fastest)
         self.assertLess(GRACE, PlayerCorpse._PLAYER_EXPIRY_HOURS / fastest)
 
     def test_corpse_in_fastest_decay_is_open_before_it_expires(self):
-        corpse = make_corpse(self.room1, self.char1, death_contract.shortest_keep_game_hours() - 0.01)
-        with clock_at(), mock.patch.object(
-            PlayerCorpse, "decay_modifier", new_callable=mock.PropertyMock,
-            return_value=death_contract.fastest_decay_modifier(),
-        ):
+        hours = death_contract.shortest_keep_game_hours() - 0.01
+        corpse = make_corpse(
+            self.room1, self.char1, hours,
+            used=hours * death_contract.fastest_decay_modifier(),
+        )
+        with clock_at():
+            # Receipt: the body is at the edge of the keep, not fresh.
+            self.assertGreater(
+                corpse._elapsed_game_hours(), PlayerCorpse._PLAYER_EXPIRY_HOURS - 0.1
+            )
             self.assertFalse(corpse.is_expired)
             self.assertFalse(corpse.grace_active)
 

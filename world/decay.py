@@ -60,12 +60,13 @@ runs after every `move_to` and once at an object's first save. A raw
 assignment of `location` runs no hook and is not an event, so the span until
 the next settle is counted at the old place's pace (Decay DKP15, a known hole;
 the trade does it today, `world/barter.py:719`). `move_to(None)` returns before
-any hook and leaves the thing where it was. Nothing calls these functions yet:
-the corpse is the first reader (DK-T3).
+any hook and leaves the thing where it was. The corpse is the first reader
+(DK-T3): it starts its record in `at_object_creation`, settles it in
+`at_post_move`, and adopts a body from before the clock at its first reading
+with `rate_at` (`typeclasses/corpse.py`, `_adopted`).
 
-The tables were moved here from `typeclasses/corpse.py` with their values; the
-corpse keeps its own copy until DK-T3, and `tests/test_decay.py` pins the two
-equal for that one commit.
+The tables were moved here from `typeclasses/corpse.py` with their values, and
+live only here; the death contract reads `fastest_rate()`.
 """
 
 from world import gametime_utils

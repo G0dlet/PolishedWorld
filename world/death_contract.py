@@ -9,15 +9,17 @@ Wearied, and rest -- not the chill's timer -- mends that (`REST_LINE`). Two
 surfaces say so: the line `at_character_death()` sends, and the `help death`
 topic. Both are built HERE, from the live constants, so they cannot
 drift apart or drift from the code: change `_PLAYER_GRACE_HOURS`, the expiry
-window, the decay tables or `DeathWeakness` and both texts follow on the next
-reload.
+window, the decay tables (`world/decay.py`) or `DeathWeakness` and both texts
+follow on the next reload.
 
 Numbers are derived, never typed:
 
     grace         PlayerCorpse._PLAYER_GRACE_HOURS (unscaled game-hours)
-    shortest keep PlayerCorpse._PLAYER_EXPIRY_HOURS / the fastest decay
-                  modifier the tables allow -- a floor that is true in any
-                  season and weather, which is why the text says "at least"
+    shortest keep PlayerCorpse._PLAYER_EXPIRY_HOURS / the fastest rate the
+                  decay clock's tables allow (`decay.fastest_rate()`) -- a
+                  floor that is true in any season and weather, since a
+                  frozen rate is a rate that has held (DKD4), which is why the
+                  text says "at least"
     real time     game time / settings.TIME_FACTOR
 
 Every span is rounded DOWN (`format_game_span`). The texts make promises, and a
@@ -29,9 +31,8 @@ Import note: `typeclasses.corpse` imports this module lazily (inside
 
 from django.conf import settings
 
-from typeclasses import corpse as _corpse
 from typeclasses.corpse import PlayerCorpse
-from world import haven
+from world import decay, haven
 from world.survival_buffs import DeathWeakness
 
 HOURS_PER_GAME_DAY = 24
@@ -43,14 +44,13 @@ REST_LINE = "Rest mends the weariness that comes with it."
 
 def fastest_decay_modifier():
     """
-    The largest decay multiplier the season and weather tables can produce.
+    The largest rate the decay clock's season and weather tables can produce
+    (`decay.fastest_rate()`; the tables live in `world/decay.py`, DKD4).
 
-    Absent seasons and weathers are neutral (1.0), hence the 1.0 floor in each
-    max(). Cold storage only slows decay (x0.25), so it never raises the bound.
+    Cold storage only slows decay (x0.25) and no place is above 1, so neither
+    raises the bound.
     """
-    season = max([1.0, *_corpse._SEASON_MODIFIERS.values()])
-    weather = max([1.0, *_corpse._WEATHER_MODIFIERS.values()])
-    return season * weather
+    return decay.fastest_rate()
 
 
 def shortest_keep_game_hours():

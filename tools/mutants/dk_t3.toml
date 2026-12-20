@@ -1,0 +1,123 @@
+# DK-T3 -- the corpse reads the decay clock (Decay Clock Decomposition §7;
+# DKD4, DKD5, OQ-DK3).
+# Run: python3 tools/mutate.py tools/mutants/dk_t3.toml --parallel 2
+#
+# Held to DK-T3's classes (lesson candidate: a spec keeps to its task's
+# classes as the modules grow): tests/test_corpse_clock.py whole, the two
+# classes of tests/test_death_contract.py the task rewrote, and the one class
+# of tests/test_decay.py it renamed.
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. In
+# test_corpse_clock the field is room1 (outdoors), the cellar room2 (indoors,
+# cold), summer, the clock pinned. test_death_contract pins neither season nor
+# weather: in the sandbox's test database they read autumn and clear, so
+# room1's rate is 1.0 there.
+#   DKM10 3 -- adoption at 1.0: the field's first reading 20 and not 60, the
+#          cellar's 20 and not 10, the moved body 20 and not 10. A later
+#          reading still leaves the record alone; every other body has a
+#          record from its birth.
+#   DKM11 11 -- adoption at every reading: every body is read as span x the
+#          rate now. The entry's three (40, stale, not expired once clear),
+#          both moves (10 at the cellar, not 60), the adopted body once
+#          clear (40) and its record rewritten five hours on; in the death
+#          contract, at rate 1.0, the heat's 71, the cold's 73, the raw
+#          test's 10 and the hollow test's receipt (96 against 287.9). The
+#          indoor body (20 = 20), the cellar's adoption (10 = 10) and the body
+#          moved before it was read (10, then 20) read the same.
+#   DKM12 2 -- no settle in `at_post_move`: both moves read 120 at hour 40.
+#          The body moved before it was read is adopted where it arrived, so
+#          its record is already the cellar's.
+#   DKM13 5 -- `fastest_rate()` the season's maximum alone (2.0): the body
+#          line and `help death` read 6 days, the numbers 2.0 and 144, the
+#          death contract's derived fastest (3.0 from the tables) and
+#          test_decay's 3.0. The hollow test holds: 143.99 hours at 2.0 is
+#          287.98, past its receipt, not expired, the grace over.
+#   DKM14 1 -- the hollow test's body left fresh: its receipt fails (§4
+#          point 5; the test must bite).
+#   DKM15 5 -- the exposed counter read indoors (in `decay.place`): the indoor
+#          body 30 and not 20, the cellar's adoption 15 and not 10, both
+#          moves 75 and not 70, the body moved before it was read 15.
+
+modules = [
+    "tests.test_corpse_clock",
+    "tests.test_death_contract.TestGraceClockIsUnscaled",
+    "tests.test_death_contract.TestGraceShorterThanFastestExpiry",
+    "tests.test_decay.TestTheContractReadsTheClock",
+]
+
+[[mutant]]
+id = "DKM10"
+file = "typeclasses/corpse.py"
+old = '''        used = self._raw_elapsed_game_hours() * decay.rate_at(self)'''
+new = '''        used = self._raw_elapsed_game_hours() * 1.0'''
+expect = [
+    "test_first_reading_is_the_old_products_then_only_more",
+    "test_a_body_in_a_cellar_is_adopted_at_its_place",
+    "test_a_body_from_before_the_clock_moves_without_a_fault",
+]
+
+[[mutant]]
+id = "DKM11"
+file = "typeclasses/corpse.py"
+old = '''        if self.attributes.has(decay.RECORD_ATTR):
+            return
+        used = self._raw_elapsed_game_hours()'''
+new = '''        used = self._raw_elapsed_game_hours()'''
+expect = [
+    "test_the_age_does_not_fall_when_the_rain_stops",
+    "test_the_stage_never_steps_back",
+    "test_an_expired_body_does_not_come_back",
+    "test_move_to_changes_the_pace_and_not_the_age",
+    "test_a_staff_tel_changes_the_pace_and_not_the_age",
+    "test_first_reading_is_the_old_products_then_only_more",
+    "test_a_later_reading_leaves_the_record_as_it_was",
+    "test_heat_does_not_open_early",
+    "test_cold_does_not_relock",
+    "test_raw_clock_is_the_unscaled_span",
+    "test_corpse_in_fastest_decay_is_open_before_it_expires",
+]
+
+[[mutant]]
+id = "DKM12"
+file = "typeclasses/corpse.py"
+old = '''            self._adopted()
+            decay.settle(self)'''
+new = '''            self._adopted()'''
+expect = [
+    "test_move_to_changes_the_pace_and_not_the_age",
+    "test_a_staff_tel_changes_the_pace_and_not_the_age",
+]
+
+[[mutant]]
+id = "DKM13"
+file = "world/decay.py"
+old = '''    return season * weather'''
+new = '''    return season'''
+expect = [
+    "test_the_line_with_a_body",
+    "test_help_death",
+    "test_the_numbers_behind_them",
+    "test_grace_below_the_fastest_expiry",
+    "test_the_fastest_rate_is_the_death_contracts",
+]
+
+[[mutant]]
+id = "DKM14"
+file = "tests/test_death_contract.py"
+old = '''            used=hours * death_contract.fastest_decay_modifier(),'''
+new = '''            used=0,'''
+expect = "test_corpse_in_fastest_decay_is_open_before_it_expires"
+
+[[mutant]]
+id = "DKM15"
+file = "world/decay.py"
+old = '''    name = SHELTERED if room.db.is_indoor else EXPOSED'''
+new = '''    name = EXPOSED'''
+expect = [
+    "test_rain_does_not_reach_a_body_under_a_roof",
+    "test_a_body_in_a_cellar_is_adopted_at_its_place",
+    "test_move_to_changes_the_pace_and_not_the_age",
+    "test_a_staff_tel_changes_the_pace_and_not_the_age",
+    "test_a_body_from_before_the_clock_moves_without_a_fault",
+]

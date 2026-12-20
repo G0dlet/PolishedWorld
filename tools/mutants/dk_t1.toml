@@ -47,7 +47,7 @@ modules = [
     "tests.test_decay.TestAClockSetBack",
     "tests.test_decay.TestTheStateSurvivesAFetch",
     "tests.test_decay.TestAScriptWithNoStateIsSeeded",
-    "tests.test_decay.TestTheTablesStandInTwoPlaces",
+    "tests.test_decay.TestTheContractReadsTheClock",   # renamed in DK-T3
     "tests.test_decay.TestAFaultInTheClockLeavesTheWeather",
 ]
 

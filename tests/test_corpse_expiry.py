@@ -43,6 +43,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 from commands.hunting_commands import CmdHarvest
 from typeclasses.corpse import Corpse
 from tests.test_activity_log import ActivityLogMixin
+from world import decay
 
 CHARACTER = "typeclasses.characters.Character"
 ROOM = "typeclasses.rooms.Room"
@@ -87,7 +88,7 @@ class _CorpseFixture:
         corpse = create_object(typeclass, key=key, location=location or self.room1)
         if expired:
             # Same expression as the in-game protocol.
-            corpse.db.death_time = 1
+            decay.age_by(corpse, 1000)
         # Precondition receipt: without it, a "nothing happened" assertion
         # could pass because the corpse was never expired to begin with.
         self.assertEqual(corpse.is_expired, expired)
