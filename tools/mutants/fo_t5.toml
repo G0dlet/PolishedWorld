@@ -1,0 +1,63 @@
+# FO-T5 -- `eat` reads the food (Food Decomposition §7; FOD4, Cooking CP14).
+# Run: python3 tools/mutate.py tools/mutants/fo_t5.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# clock is pinned; venison restores 15 and the eater starts at 50.
+#   FOM17 1 -- the freshest chosen: three alike of three ages eat the fresh
+#           first. Two alike of one age, and one good among ended ones, have
+#           no choice to get wrong.
+#   FOM18 3 -- off food eaten (the refusal gone): the third portion of three,
+#           three alike all off, and the full eater, who then hears *You
+#           aren't hungry.* in place of the refusal.
+#   FOM19 3 -- the half rounded up, 8 for 7: the three-ages test's sum, the
+#           turning test's 57, and the consume line's delta.
+#   FOM20 1 -- `stage` missing from the consume line.
+# Run (2026-12-21, sandbox, this spec, --parallel 2): FOM17 1, FOM18 3,
+# FOM19 3, FOM20 1; all four killed by the tests named, each count as
+# predicted. Baseline 11 OK in 9 s. Red before green: with these tests and
+# `eat` at 87320cd (the line constants added first, so the module imports),
+# 8 of 11 red -- two alike answer *More than one match*, the consume line
+# has no `stage`; the three that pin today's behaviour pass.
+
+modules = ["tests.test_eat_stage"]
+
+[[mutant]]
+id = "FOM17"
+file = "commands/consumption_commands.py"
+old = '''        return max(good, key=lambda obj: obj.age_hours)'''
+new = '''        return min(good, key=lambda obj: obj.age_hours)'''
+expect = ["test_turning_then_fresh_then_the_refusal"]
+
+[[mutant]]
+id = "FOM18"
+file = "commands/consumption_commands.py"
+old = '''        if stage == Food.OFF:
+            caller.msg(OFF_LINE)
+            return
+'''
+new = ''''''
+expect = [
+    "test_turning_then_fresh_then_the_refusal",
+    "test_none_is_eaten_or_deleted",
+    "test_off_food_is_refused_to_a_full_eater_for_what_it_is",
+]
+
+[[mutant]]
+id = "FOM19"
+file = "commands/consumption_commands.py"
+old = '''obj.restore_amount // 2'''
+new = '''-(-obj.restore_amount // 2)'''
+expect = [
+    "test_turning_then_fresh_then_the_refusal",
+    "test_seven_of_fifteen_and_both_lines_in_order",
+    "test_stage_and_delta",
+]
+
+[[mutant]]
+id = "FOM20"
+file = "commands/consumption_commands.py"
+old = '''            stage=Food.STAGE_NAMES[stage],
+'''
+new = ''''''
+expect = ["test_stage_and_delta"]

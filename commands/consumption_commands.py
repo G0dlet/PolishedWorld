@@ -17,6 +17,11 @@ from world import fatigue
 from world import water
 from typeclasses.consumables import Food, Drink
 
+# What `eat` says of a food's stage (Food Decomposition §3, FOD4): after the
+# food's own line for a turning one, and in its place for one that is off.
+TURNING_LINE = "It has begun to turn, and sits badly."
+OFF_LINE = "It stinks. You would be sick."
+
 
 class CmdEat(Command):
     """
@@ -24,6 +29,10 @@ class CmdEat(Command):
 
     Usage:
       eat <food>
+
+    Of several portions of one food, the oldest that is still good is
+    eaten first. A portion that has begun to turn sits badly and does
+    half the good. Food that has gone off is not eaten.
     """
 
     key = "eat"
@@ -33,13 +42,14 @@ class CmdEat(Command):
         caller = self.caller
         if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):   # S3.4
             return
-        if not self.args.strip():
+        query = self.args.strip()
+        if not query:
             caller.msg("Eat what?")
             return
 
-        obj = caller.search(self.args.strip())
+        obj = self._choose(query)
         if not obj:
-            return  # search() already messaged the caller
+            return  # nothing left to eat, and the caller has been told
 
         if not inherits_from(obj, Food):
             caller.msg(f"You can't eat {obj.get_display_name(caller)}.")
@@ -48,6 +58,13 @@ class CmdEat(Command):
         if not obj.pk:
             return  # already consumed (defensive; see notes)
 
+        # The food is read before the gauge (OQ-FO4, Adam, 2026-12-21): what
+        # is wrong with the thing is said even to a full eater.
+        stage = obj.stage
+        if stage == Food.OFF:
+            caller.msg(OFF_LINE)
+            return
+
         # Survival Loop S1.2b (OQ-S6, lock G1): food is not eaten into a full
         # gauge -- it would be deleted for nothing.
         hunger = caller.traits.hunger
@@ -55,27 +72,83 @@ class CmdEat(Command):
             caller.msg("You aren't hungry.")
             return
 
+        # Turning gives half, rounded down (FOD4; Cooking CP14).
+        restore = obj.restore_amount if stage == Food.FRESH else obj.restore_amount // 2
         item_key = obj.key  # read before delete(), for the event line
         hunger_before = caller.traits.hunger.current
-        caller.traits.hunger.current += obj.restore_amount  # auto-clamps to max
+        caller.traits.hunger.current += restore  # auto-clamps to max
         caller.msg(obj.consume_message.format(key=obj.get_display_name(caller)))
+        if stage == Food.TURNING:
+            caller.msg(TURNING_LINE)
         caller.location.msg_contents(
             f"$You() eats {obj.key}.", from_obj=caller, exclude=caller
         )
         obj.delete()
         # Launch Minimum L2.2: after the last write (the food deleted). The
         # field is `verb`, not `kind`: `kind` is reserved by record(). `delta`
-        # is what the gauge actually gained, after the trait's own clamp.
+        # is what the gauge actually gained, after the trait's own clamp;
+        # `stage` is the stage the food was eaten at (FO-T5).
         activity_log.record(
             "consume",
             caller,
             verb="eat",
             item=item_key,
             gauge="hunger",
+            stage=Food.STAGE_NAMES[stage],
             delta=caller.traits.hunger.current - hunger_before,
         )
         # W4.2: hunger moved, and the food left `carried`.
         client_state.push(caller, "survival", "char")
+
+    def _choose(self, query):
+        """
+        The one thing `eat` is about, or None when the caller has been told
+        why there is none (FOD4).
+
+        The search is asked quietly. No match, or a match of unlike things,
+        is asked again aloud, so the caller gets the game's own line and
+        list, as before. When every match is a `Food` of one key, the
+        portions are read: those past their end are ended, with one line,
+        and the oldest that is not off is chosen -- or an off one, which the
+        caller refuses. The pack commands take one of identical things by
+        searching stacked (`commands/inventory_commands.py`); `eat` cannot,
+        since its portions are alike in name and unlike in age.
+        """
+        caller = self.caller
+        found = caller.search(query, quiet=True)
+        if not found:
+            caller.search(query)
+            return None
+        if len(found) > 1 and not (
+            all(inherits_from(obj, Food) for obj in found)
+            and len({obj.key for obj in found}) == 1
+        ):
+            caller.search(query)
+            return None
+        foods = [obj for obj in found if inherits_from(obj, Food) and obj.pk]
+        ended = [obj for obj in foods if obj.is_expired]
+        if ended:
+            self._end(ended)
+        if len(found) == 1:
+            return None if ended else found[0]
+        left = [obj for obj in foods if obj.pk]
+        if not left:
+            return None
+        good = [obj for obj in left if obj.stage != Food.OFF]
+        if not good:
+            return left[0]
+        return max(good, key=lambda obj: obj.age_hours)
+
+    def _end(self, foods):
+        """
+        End the portions past their end that `eat` read, with one line for
+        them all (OQ-FO4 (b)). The line is `eat`'s until the bearer is told
+        by `crumble()` itself (FO-T6).
+        """
+        name = foods[0].get_display_name(self.caller)
+        for food in foods:
+            food.crumble()
+        self.caller.msg(Food.END_LINE.format(name=name))
 
 
 class CmdDrink(Command):

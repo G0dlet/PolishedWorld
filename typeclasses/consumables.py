@@ -52,6 +52,9 @@ class Food(Object):
     TURNING_AT = 1
     OFF_AT = 2
     ENDS_AT = 3
+    # What a reader says of a food past its end, as it is ended (FO-T5,
+    # OQ-FO4 (b)). No verb to agree with the name: berries and meat alike.
+    END_LINE = "There is nothing left of {name} but rot."
     DEFAULT_STAGE_LINES = (
         "It looks fresh.",
         "It has begun to turn.",
