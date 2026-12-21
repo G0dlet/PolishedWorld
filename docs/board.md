@@ -11,7 +11,6 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## Planned
 
-- Food that spoils, and drying and cooking it to keep it
 - Leather waterskins and buckets
 - The coast, and fishing
 - Magic
@@ -19,6 +18,7 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## In progress
 
+- Food that spoils, and drying and cooking it to keep it
 - The closed alpha
 - A wider world to explore
 
