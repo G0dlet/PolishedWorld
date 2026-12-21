@@ -91,6 +91,22 @@ See the `spawn` command and `evennia.prototypes.spawner.spawn` for more info.
 
 # --- Foraging: berries & berry bush ---
 
+# Food on the decay clock (Food Decomposition FO-T2, §3): `shelf_life` is the
+# effective game hours a food is fresh; it turns from 1x, is off from 2x and
+# has ended at 3x. One line per stage, shown at a look and never a number.
+MEAT_STAGE_LINES = (
+    "The flesh is firm.",
+    "It has begun to turn; the smell is sweetish.",
+    "It has gone off and stinks.",
+)
+BERRY_STAGE_LINES = (
+    "They are plump and firm.",
+    "They are soft and bruised.",
+    "They have gone to mould.",
+)
+RAW_MEAT_SHELF_LIFE = 24
+BERRY_SHELF_LIFE = 48
+
 BERRIES = {
     "prototype_key": "berries",
     "typeclass": "typeclasses.consumables.Food",
@@ -98,6 +114,8 @@ BERRIES = {
     "desc": "A small handful of wild berries, tart and faintly sweet.",
     "restore_amount": 10,
     "consume_message": "You eat the berries. Tart, but they take the edge off your hunger.",
+    "shelf_life": BERRY_SHELF_LIFE,
+    "stage_lines": BERRY_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
@@ -1176,8 +1194,8 @@ RABBIT_MEAT = {
     "key": "raw rabbit meat",
     "aliases": ["meat", "rabbit meat"],
     "desc": (
-        "A portion of raw, dark rabbit meat, still cool to the touch. Edible as "
-        "it is, though gamey and tough -- it would sit far better cooked."
+        "A portion of raw, dark rabbit meat. Edible as it is, though gamey "
+        "and tough -- it would sit far better cooked."
     ),
     # Modest restore on purpose: this is raw small-game. The future cooking step
     # (a recipe turning rabbit_meat -> cooked_meat) is where the larger hunger
@@ -1185,6 +1203,8 @@ RABBIT_MEAT = {
     # to db.restore_amount / db.consume_message, exactly what CmdEat reads.
     "restore_amount": 15,
     "consume_message": "You eat {key}. Gamey and tough raw, but it takes the edge off your hunger.",
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": MEAT_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
@@ -1203,6 +1223,8 @@ WOLF_MEAT = {
     # larger payoff waits for cooking.
     "restore_amount": 15,
     "consume_message": "You eat {key}. Rank and stringy raw, but it takes the edge off your hunger.",
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": MEAT_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
@@ -1224,6 +1246,8 @@ DEER_MEAT = {
     # portion, and the larger payoff waits for cooking.
     "restore_amount": 15,
     "consume_message": "You eat {key}. Lean and chewy raw, but it takes the edge off your hunger.",
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": MEAT_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 

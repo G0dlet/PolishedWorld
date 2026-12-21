@@ -1,0 +1,87 @@
+# FO-T2 -- a record, three stages and an end on every Food (Food
+# Decomposition §7; FOD2, FOD4).
+# Run: python3 tools/mutate.py tools/mutants/fo_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# clock is pinned (RecordMixin), so an age moves only by `decay.age_by` or by
+# a test's `at_hour`.
+#   FOM5  2 -- the adoption gives a shelf life of hours: the food with no
+#           record reads 24 at its first reading, and the food whose start
+#           failed is adopted turning. A food with a record never adopts.
+#   FOM6  2 -- `at_post_move` does not settle: the spawned meat keeps the
+#           spawn's exposed place in the pack, and the cellar's quarter never
+#           counts. The look test moves a spawn too, but reads stages by
+#           age_by alone, so it holds.
+#   FOM7  2 -- the turning bound at 3x: off is read first from 48, so turning
+#           is never reached; the bounds test at 25 and the look's second
+#           line read fresh.
+#   FOM8  1 -- the end at 2x: the bounds test's 49 has ended.
+#   FOM9  1 -- `crumble()` without the pk check: the second call reaches a
+#           deleted food.
+#   FOM10 1 -- berries with the meat's shelf life: the prototype test.
+# Run (2026-12-21, sandbox, this spec, --parallel 2): FOM5 2, FOM6 2, FOM7 2,
+# FOM8 1, FOM9 1, FOM10 1; all six killed by the tests named, each count as
+# predicted. Baseline 11 OK in 10 s. Red before green: with these tests and
+# the Food at fcee195, 13 errors and 1 failure (no `stage`, `shelf_life`,
+# `age_hours` or `crumble`; a look with no stage line).
+
+modules = ["tests.test_food_clock"]
+
+[[mutant]]
+id = "FOM5"
+file = "typeclasses/consumables.py"
+old = '''        if self.attributes.has(decay.RECORD_ATTR):
+            return
+        decay.start(self)'''
+new = '''        if self.attributes.has(decay.RECORD_ATTR):
+            return
+        decay.start(self, used=float(self.shelf_life))'''
+expect = [
+    "test_it_is_adopted_fresh_at_its_first_reading_and_only_once",
+    "test_the_food_is_made_and_read_later",
+]
+
+[[mutant]]
+id = "FOM6"
+file = "typeclasses/consumables.py"
+old = '''            self._adopted()
+            decay.settle(self)'''
+new = '''            self._adopted()'''
+expect = [
+    "test_a_spawned_food_moved_into_a_pack_reads_the_pack",
+    "test_the_drop_settles_and_the_cellar_counts_from_there",
+]
+
+[[mutant]]
+id = "FOM7"
+file = "typeclasses/consumables.py"
+old = '''    TURNING_AT = 1'''
+new = '''    TURNING_AT = 3'''
+expect = [
+    "test_each_bound_one_hour_each_side",
+    "test_the_line_follows_the_stage_and_holds_no_number",
+]
+
+[[mutant]]
+id = "FOM8"
+file = "typeclasses/consumables.py"
+old = '''    ENDS_AT = 3'''
+new = '''    ENDS_AT = 2'''
+expect = ["test_each_bound_one_hour_each_side"]
+
+[[mutant]]
+id = "FOM9"
+file = "typeclasses/consumables.py"
+old = '''        if not self.pk:
+            return False
+        room = decay.room_of(self)'''
+new = '''        room = decay.room_of(self)'''
+expect = ["test_twice_ends_it_once_with_one_line"]
+
+[[mutant]]
+id = "FOM10"
+file = "world/prototypes.py"
+old = '''    "shelf_life": BERRY_SHELF_LIFE,'''
+new = '''    "shelf_life": RAW_MEAT_SHELF_LIFE,'''
+expect = ["test_the_four_foods_numbers_and_lines"]

@@ -191,6 +191,7 @@ SITES = {
     "commands/work_commands.py": 1,         # work (paid path)
     "typeclasses/characters.py": 2,         # improve (attempt_skill_improvement), death (_record_death; DR-T4)
     "typeclasses/coin.py": 1,               # sweep (CoinPile.at_object_delete; Coin DL-T2)
+    "typeclasses/consumables.py": 1,        # crumble (Food.crumble; Food FO-T2)
     "typeclasses/creatures.py": 1,          # slay (_record_slay; DR-T5)
     "typeclasses/corpse.py": 1,             # crumble
     "world/barter.py": 1,                   # trade (_finish_and_clear)
