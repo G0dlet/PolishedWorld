@@ -567,6 +567,46 @@ WOLF = {
     "tags": [("wolf", "creature")],
 }
 
+ROE_DEER = {
+    "prototype_key": "roe_deer",
+    "typeclass": "typeclasses.creatures.Creature",
+    "key": "roe deer",
+    "aliases": ["deer"],
+    "desc": (
+        "A slight roe deer, brown along the back and pale at the rump, no "
+        "taller at the shoulder than a man's hip. It stands with one forefoot "
+        "raised, nostrils working at the air. Its ears turn toward each sound "
+        "before its head does."
+    ),
+    # siz 8 is the project's own (Forest Species FA5): the book's deer is a
+    # stag of SIZ 3D6+12 and a hind of 3D6+9 (Monsters of Legend p. 109), and
+    # a roe deer is about a third of that. With con 11: 10 General Hit
+    # Points, a Critical Wound rating of 5 and Resilience 43 (Creatures CE4,
+    # CE7; FA5) -- worked out, so no `resilience` is stored: the book's 58
+    # is the stag's. SIZ drives the harvest too: four of meat, two hides and
+    # two bones (FA7).
+    "siz": 8,
+    # The book's deer, CON 3D6, its average (Monsters of Legend p. 109).
+    "con": 11,
+    # Hide, 1 at every location the book gives; one figure, since General
+    # Hit Points have no locations (CE4, CE9).
+    "natural_ap": 1,
+    # Evade 70 %, 3 Combat Actions and Strike Rank +13: the book's deer,
+    # printed and not worked out (ML2; FA5). The fight reads them; the hunt
+    # does not, and rolls against `flee_skill`.
+    "evade": 70,
+    "combat_actions": 3,
+    "strike_rank": 13,
+    # The project's own (FA6), written here rather than left to the class's
+    # 30, at which a deer is exactly as easy as a rabbit and gives twice of
+    # everything. The hunt reads it alone; a club does not bring a deer down.
+    "flee_skill": 50,
+    # No `temper`, no `natural_weapons`, no `tactics`: it flees, and `hunt`
+    # takes it as quarry (RDD2).
+    "harvest_template": "roe_deer",
+    "tags": [("roe_deer", "creature")],
+}
+
 # --- Tailoring: woven cloth (intermediate material) + sewing tool ---
 # CLOTH is the middle of the tailoring chain: plant fibre -> cloth -> garment.
 # Its tag-key "cloth" is what garment recipes list in consumable_tags. Source =
@@ -1163,6 +1203,27 @@ WOLF_MEAT = {
     # larger payoff waits for cooking.
     "restore_amount": 15,
     "consume_message": "You eat {key}. Rank and stringy raw, but it takes the edge off your hunger.",
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# SOURCE: the harvest command, from the roe deer's template (Roe Deer
+# Decomposition RDD2). SINK: eaten (CmdEat), as rabbit_meat is.
+DEER_MEAT = {
+    "prototype_key": "deer_meat",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "raw venison",
+    # *meat* matches every meat carried, as the rabbit's and the wolf's do;
+    # *venison* names this one alone (RDD2).
+    "aliases": ["meat", "venison", "deer meat"],
+    "desc": (
+        "A portion of raw venison, dark red and fine in the grain. It smells "
+        "faintly of iron. Edible as it is, though chewy -- it would sit far "
+        "better cooked."
+    ),
+    # The rabbit's and the wolf's restore (RDD2): a raw portion is a raw
+    # portion, and the larger payoff waits for cooking.
+    "restore_amount": 15,
+    "consume_message": "You eat {key}. Lean and chewy raw, but it takes the edge off your hunger.",
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 

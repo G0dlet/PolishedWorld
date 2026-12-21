@@ -19,7 +19,12 @@ WHAT EACH CLASS PRESSURES
    counted; another species is not counted as this one (DRM9); a rabbit
    that lies OUT or DYING is counted (DRM10, a count that reads the state).
 3. TestEverySpeciesCarriesItsTag -- every creature prototype carries its own
-   key as a tag in the category `creature`, the tag the count reads.
+   key as a tag in the category `creature`, the tag the count reads; and
+   every row of `world.room_resources.CREATURES` names a prototype that
+   `search_prototype` finds by its exact key, whose typeclass is `Creature`
+   or a child of it and which carries that tag (Roe Deer Decomposition
+   RDD3, RD-T2: a row with no prototype behind it passes every other test,
+   and the spawner would ask for an animal it cannot make).
 4. TestARoomWaitsBeforeItIsFilled -- a room's `spawn_wait`, in real seconds
    of the server's runtime: the first tick that finds a species short writes
    its stamp in `spawn_missing_since` and fills nothing; a tick fills when the
@@ -34,7 +39,9 @@ WHAT EACH CLASS PRESSURES
 
 Red before green (DR-T2): against `47b43b6` a spawned rabbit's home is not the
 room, and a room whose rabbit was moved out is filled again. (DR-T3): against
-`6516114` a room with a wait is filled at the first tick.
+`6516114` a room with a wait is filled at the first tick. (RD-T2): on a
+scratch commit with the roe deer's row and without its prototype, the table's
+test fails on `roe_deer`.
 
 Time in class 4 is moved as `tests/test_wound_runtime.py` moves it: the wall
 clock stands still and `gametime.SERVER_RUNTIME` is set forward, so a script
@@ -53,10 +60,12 @@ from evennia.prototypes.prototypes import search_prototype
 from evennia.utils import create, gametime
 from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaTest
+from evennia.utils.utils import class_from_module
 
 from typeclasses.creatures import Creature
 from typeclasses.scripts import CreatureSpawnScript
 from world import creature_wounds
+from world.room_resources import CREATURES
 
 CREATURE = "typeclasses.creatures.Creature"
 ROOM = "typeclasses.rooms.Room"
@@ -179,6 +188,24 @@ class TestEverySpeciesCarriesItsTag(EvenniaTest):
             with self.subTest(prototype=proto["prototype_key"]):
                 tags = [tuple(tag[:2]) for tag in proto.get("tags", [])]
                 self.assertIn((proto["prototype_key"], "creature"), tags)
+
+    def test_every_row_of_the_creature_table_names_a_creature_prototype(self):
+        rows = [(biome, row[0]) for biome, table in CREATURES.items() for row in table]
+        self.assertIn(("forest", "roe_deer"), rows)  # vacuity guard
+        wrong = []
+        for biome, key in rows:
+            # `search_prototype` matches a part of a key too; the spawner wants this one.
+            found = [p for p in search_prototype(key, no_db=True) if p["prototype_key"] == key]
+            if len(found) != 1:
+                wrong.append((biome, key, f"{len(found)} prototypes"))
+                continue
+            proto = found[0]
+            typeclass = class_from_module(proto.get("typeclass", "")) if proto.get("typeclass") else None
+            if not (isinstance(typeclass, type) and issubclass(typeclass, Creature)):
+                wrong.append((biome, key, f"typeclass {proto.get('typeclass')}"))
+            if (key, "creature") not in [tuple(tag[:2]) for tag in proto.get("tags", [])]:
+                wrong.append((biome, key, "no species tag"))
+        self.assertEqual(wrong, [])
 
 
 class TestARoomWaitsBeforeItIsFilled(_SpawnRooms):

@@ -1,0 +1,111 @@
+# RD-T2 -- the roe deer's row, and the five cells written again (Roe Deer
+# Decomposition §7; RDD3; Forest Species FA8).
+# Run: python3 tools/mutate.py tools/mutants/rd_t2.toml --parallel 2
+#
+# Held to RD-T2's classes (lesson 845): the two classes of
+# tests/test_atlas_maps.py that work the plan out from the table --
+# TestTheCreatures and TestTheCommittedExtraction -- and the class of
+# tests/test_creature_spawn.py with the table's new test.
+#
+# Every mutant changes `CREATURES` alone, and the harness writes one file:
+# the five committed map modules stay as the unmutated table wrote them.
+# TestTheCommittedModules is left out for that reason (RD-T2's STOPP 0,
+# Adam, 2026-12-21): its drift test and `main --write` would kill each
+# mutant whatever the row's tests say, and its tests of 4115's module read
+# a file the mutant never reaches. Nothing is lost: on the unmutated tree
+# the drift test holds each module equal to what the generator writes from
+# the table, so a test of the plan under a mutant sees what a test of a
+# module written again would.
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as they stand (lesson 838), by asking
+# which test reads what each mutant changes; the plans' figures were worked
+# out from the generator with the mutated table, no test run. The test
+# database (lesson 848) is read by the table's test alone, through the
+# prototypes, and holds nothing of season or weather that it reads.
+# TestTheCreatures reads the table only in `test_the_table_is_read_by_default`,
+# which compares the made-up atlas's plan with the table's own names, and
+# every mutant still places each named row there; `4115 alone` and the
+# five are mutated alike; the deer has no range, so the dens' tests hold.
+#   RDM5 2 -- the row after the rabbit's: the peninsula's counts (rabbit
+#          (12, 84), deer (4, 34)) and the warrens taken (the wolf's alone).
+#   RDM6 2 -- a side of 8: the counts (55 deer, 80 warrens) and the
+#          warrens taken (five, three of them new).
+#   RDM7 2 -- the wait None: the set of (species, count, wait) and the two
+#          warrens taken, each (roe_deer, 1, None).
+#   RDM8 2 -- a count of 2: the same two tests, by the count.
+#   RDM9 3 -- the prototype misspelt `roe_dear`: the counts (its name, and
+#          83 warrens, since its blocks are offset by its name), the warrens
+#          taken (a deer at (25, 33) of 4114), and the table's test (no
+#          prototype `roe_dear`).
+# Run (2026-12-21, sandbox): RDM5 2, RDM6 2, RDM7 2, RDM8 2, RDM9 3; all
+# killed, as predicted. Baseline 27 OK in 7 s.
+
+modules = [
+    "tests.test_atlas_maps.TestTheCreatures",
+    "tests.test_atlas_maps.TestTheCommittedExtraction",
+    "tests.test_creature_spawn.TestEverySpeciesCarriesItsTag",
+]
+
+[[mutant]]
+id = "RDM5"
+file = "world/room_resources.py"
+old = '''        ("roe_deer", 10, 1, 1800, 0),
+        ("rabbit", 6, 2, None, 0),
+'''
+new = '''        ("rabbit", 6, 2, None, 0),
+        ("roe_deer", 10, 1, 1800, 0),
+'''
+expect = [
+    "test_the_creatures_in_4115_and_on_the_peninsula",
+    "test_the_warrens_an_earlier_row_took",
+]
+
+[[mutant]]
+id = "RDM6"
+file = "world/room_resources.py"
+old = '''        ("roe_deer", 10, 1, 1800, 0),
+'''
+new = '''        ("roe_deer", 8, 1, 1800, 0),
+'''
+expect = [
+    "test_the_creatures_in_4115_and_on_the_peninsula",
+    "test_the_warrens_an_earlier_row_took",
+]
+
+[[mutant]]
+id = "RDM7"
+file = "world/room_resources.py"
+old = '''        ("roe_deer", 10, 1, 1800, 0),
+'''
+new = '''        ("roe_deer", 10, 1, None, 0),
+'''
+expect = [
+    "test_the_creatures_in_4115_and_on_the_peninsula",
+    "test_the_warrens_an_earlier_row_took",
+]
+
+[[mutant]]
+id = "RDM8"
+file = "world/room_resources.py"
+old = '''        ("roe_deer", 10, 1, 1800, 0),
+'''
+new = '''        ("roe_deer", 10, 2, 1800, 0),
+'''
+expect = [
+    "test_the_creatures_in_4115_and_on_the_peninsula",
+    "test_the_warrens_an_earlier_row_took",
+]
+
+[[mutant]]
+id = "RDM9"
+file = "world/room_resources.py"
+old = '''        ("roe_deer", 10, 1, 1800, 0),
+'''
+new = '''        ("roe_dear", 10, 1, 1800, 0),
+'''
+expect = [
+    "test_the_creatures_in_4115_and_on_the_peninsula",
+    "test_the_warrens_an_earlier_row_took",
+    "test_every_row_of_the_creature_table_names_a_creature_prototype",
+]
