@@ -25,18 +25,15 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## Done
 
-- Survival: hunger, thirst, rest and keeping warm
+- Survival: hunger, thirst, rest, warmth and what you can carry
 - Seasons, weather and the thirteen-month calendar
 - Gathering and hunting
-- Crafting and tools
+- Crafting, tools and teaching recipes
 - Skills that grow with use
-- Learning and teaching recipes
 - Coin, trade and temple work
 - Character creation
-- Weight and carrying
 - Death and recovering your body
-- A webclient with panels beside the text
-- A better-looking webclient: frames, icons and pictures
+- A webclient with panels, frames, icons and pictures
 - Healing over time, real tiredness and drinking at the spring
 - Strangers known by how they look, and names given in play
 - Combat
