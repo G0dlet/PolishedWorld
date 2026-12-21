@@ -9,7 +9,7 @@ holds it equal to what the generator writes (`tests/test_atlas_maps.py`).
 The map's (0, 0) is the world's (2260, 979) (LSD3, LSD10). 540 rooms, 42 of
 them coast and 42 refusing a step; 34 edge nodes;
 196 resource nodes in `GRID_NODES`, laid by the seed (LSD14, LS-T6);
-28 rooms spawning creatures, 8 of them dens with a range (LSD15, LS-T7).
+38 rooms spawning creatures, 8 of them dens with a range (LSD15, LS-T7).
 """
 
 from world.maps.legend import EdgeNode
@@ -124,15 +124,19 @@ PROTOTYPES = {
     (3, 15): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2262.994", "creature_range", None)]},
     (3, 16): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2262.994", "creature_range", None)]},
     (3, 18): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None), ("alpha.range.knagoz_4117.2261.997", "creature_range", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
+    (3, 21): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (3, 23): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "west": "sea"}, None, "")]},
+    (4, 8): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (4, 15): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2262.994", "creature_range", None)]},
     (4, 24): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "west": "sea"}, None, "")]},
     (5, 16): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
+    (5, 24): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (5, 25): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "west": "sea"}, None, "")]},
     (6, 6): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (6, 26): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "west": "sea"}, None, "")]},
     (7, 23): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (7, 27): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "west": "sea"}, None, "")]},
+    (8, 10): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (8, 27): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (9, 5): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (9, 25): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
@@ -144,6 +148,8 @@ PROTOTYPES = {
     (11, 28): {"prototype_parent": ROOM, "key": "Shore", "tags": [("creature_spawn", "room_flag", None), ("alpha.range.knagoz_4117.2271.1007", "creature_range", None)], "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "west": "sea"}, None, ""), ("spawn_creatures", {"wolf": 1}, None, ""), ("spawn_wait", 21600, None, "")]},
     (12, 14): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2274.993", "creature_range", None)]},
     (12, 20): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
+    (12, 21): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
+    (12, 26): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (12, 27): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2271.1007", "creature_range", None)]},
     (12, 28): {"prototype_parent": ROOM, "key": "Shore", "tags": [("alpha.range.knagoz_4117.2271.1007", "creature_range", None)], "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (13, 3): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
@@ -176,10 +182,13 @@ PROTOTYPES = {
     (17, 19): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2277.997", "creature_range", None)]},
     (17, 20): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2277.997", "creature_range", None)]},
     (17, 25): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "east": "sea"}, None, "")]},
+    (18, 16): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (18, 17): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2277.997", "creature_range", None)]},
     (18, 18): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2277.997", "creature_range", None)]},
     (18, 19): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2277.997", "creature_range", None)]},
+    (18, 23): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (18, 24): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "east": "sea"}, None, "")]},
+    (19, 12): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (19, 15): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (19, 18): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2277.997", "creature_range", None)]},
     (19, 23): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "east": "sea"}, None, "")]},
@@ -227,7 +236,7 @@ PROTOTYPES = {
     (26, 13): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2285.992", "creature_range", None)]},
     (26, 14): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4117.2285.992", "creature_range", None)]},
     (26, 15): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "east": "sea"}, None, "")]},
-    (27, 13): {"prototype_parent": ROOM, "key": "Shore", "tags": [("alpha.range.knagoz_4117.2285.992", "creature_range", None)], "attrs": [("coast", True, None, ""), ("refused", {"east": "sea", "south": "sea"}, None, "")]},
+    (27, 13): {"prototype_parent": ROOM, "key": "Shore", "tags": [("creature_spawn", "room_flag", None), ("alpha.range.knagoz_4117.2285.992", "creature_range", None)], "attrs": [("coast", True, None, ""), ("refused", {"east": "sea", "south": "sea"}, None, ""), ("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (27, 14): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "east": "sea"}, None, "")]},
 }
 

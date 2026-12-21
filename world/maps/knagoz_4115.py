@@ -9,7 +9,7 @@ holds it equal to what the generator writes (`tests/test_atlas_maps.py`).
 The map's (0, 0) is the world's (2235, 981) (LSD3, LSD10). 404 rooms, 25 of
 them coast and 28 refusing a step; 56 edge nodes;
 125 resource nodes in `GRID_NODES`, laid by the seed (LSD14, LS-T6);
-15 rooms spawning creatures, 3 of them dens with a range (LSD15, LS-T7).
+19 rooms spawning creatures, 3 of them dens with a range (LSD15, LS-T7).
 """
 
 from world.maps.legend import EdgeNode
@@ -99,6 +99,7 @@ PROTOTYPES = {
     (6, 19): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (6, 20): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (7, 20): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
+    (8, 18): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (8, 20): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (9, 10): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (9, 18): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2246.999", "creature_range", None)]},
@@ -108,6 +109,7 @@ PROTOTYPES = {
     (10, 18): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2246.999", "creature_range", None)]},
     (10, 19): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2246.999", "creature_range", None)]},
     (10, 20): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
+    (11, 4): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (11, 7): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (11, 16): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2246.999", "creature_range", None)]},
     (11, 17): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2246.999", "creature_range", None)]},
@@ -139,12 +141,14 @@ PROTOTYPES = {
     (15, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (16, 15): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2249.996", "creature_range", None)]},
     (16, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
+    (17, 14): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (17, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (18, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (19, 5): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"rabbit": 2}, None, "")]},
     (19, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea"}, None, "")]},
     (20, 7): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2257.988", "creature_range", None)]},
     (20, 19): {"prototype_parent": ROOM, "key": "Shore", "attrs": [("coast", True, None, ""), ("refused", {"north": "sea", "east": "sea"}, None, "")]},
+    (21, 4): {"prototype_parent": ROOM, "tags": [("creature_spawn", "room_flag", None)], "attrs": [("spawn_creatures", {"roe_deer": 1}, None, ""), ("spawn_wait", 1800, None, "")]},
     (21, 6): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2257.988", "creature_range", None)]},
     (21, 7): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2257.988", "creature_range", None)]},
     (21, 8): {"prototype_parent": ROOM, "tags": [("alpha.range.knagoz_4115.2257.988", "creature_range", None)]},

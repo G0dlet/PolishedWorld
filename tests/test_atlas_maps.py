@@ -49,10 +49,13 @@ room picked by two rows keeps the earlier row's, since a room has one
 writes a spawning room's `creature_spawn` flag beside its
 `spawn_creatures` and its wait, and each range's tag,
 `alpha.range.<map>.<wx>.<wy>` after the den's world coordinate, on every
-room of the range. On the committed extraction 4115 has 12 warrens and 3
-dens, each den's range 13 rooms, no two ranges sharing a room, and none
-nearer the join than four steps; the five cells have 84 and 27 (4116
-losing one warren to a den).
+room of the range. On the committed extraction 4115 has 12 warrens, 3
+dens and 4 roe deer rooms, each den's range 13 rooms, no two ranges sharing
+a room, and none nearer the join than four steps; the five cells have 82,
+27 and 36. Three warrens are lost to an earlier row, each named by its
+map's coordinates: (3, 5) of 4116 to a den, and (15, 1) of 4114 and
+(8, 10) of 4116 to the deer (Roe Deer Decomposition RD-T2), so a later row
+that moves them is seen.
 
 The edge nodes (LS-T8; LSD9, LSD10, LSD16): on the two cells of
 `tests.grid_edge_atlas`, whose border steps, each map's edge nodes stand
@@ -606,9 +609,24 @@ class TestTheCommittedExtraction(unittest.TestCase):
         everywhere = collections.Counter(p for plan in self.five.values()
                                          for _, p, _, _ in plan.creatures)
         self.assertEqual({p: (here[p], everywhere[p]) for p in everywhere},
-                         {"rabbit": (12, 84), "wolf": (3, 27)})
+                         {"rabbit": (12, 82), "wolf": (3, 27), "roe_deer": (4, 36)})
         self.assertEqual({(p, c, w) for plan in self.five.values() for _, p, c, w in plan.creatures},
-                         {("rabbit", 2, None), ("wolf", 1, 21600)})
+                         {("rabbit", 2, None), ("wolf", 1, 21600), ("roe_deer", 1, 1800)})
+
+    def test_the_warrens_an_earlier_row_took(self):
+        # The rabbit's own blocks (a side of 6) whose room another row holds,
+        # by the map's coordinates: one to the wolf, two to the roe deer.
+        taken = {}
+        for name, plan in self.five.items():
+            held = {room: (p, c, w) for room, p, c, w in plan.creatures}
+            ox, oy = plan.origin
+            for room in atlas_maps.block_rooms(self.atlas, "forest", "rabbit", 6, plan.rooms,
+                                               atlas_maps.LEFT_OUT):
+                if held.get(room, ("rabbit",))[0] != "rabbit":
+                    taken[(name, room[0] - ox, room[1] - oy)] = held[room]
+        self.assertEqual(taken, {("knagoz_4114", 15, 1): ("roe_deer", 1, 1800),
+                                 ("knagoz_4116", 3, 5): ("wolf", 1, 21600),
+                                 ("knagoz_4116", 8, 10): ("roe_deer", 1, 1800)})
 
     def test_4115_alone_has_the_creatures_it_has_among_the_five(self):
         alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
@@ -955,8 +973,9 @@ class TestTheEdgeNodes(unittest.TestCase):
 # forest cell, now open and crossed by an edge node. LS-T7 adds the 48 that
 # spawn or lie in a range and differ in nothing else: 15 spawn and 39 lie in
 # the three ranges, 4 of them both (the dens and a warren), and 2 of the 50
-# refuse a step into the sea.
-OWN_PROTOTYPES_4115 = 28 + 48
+# refuse a step into the sea. RD-T2 adds the roe deer's 4, none of them in a
+# range, on the coast or refusing a step before.
+OWN_PROTOTYPES_4115 = 28 + 48 + 4
 
 
 class TestTheCommittedModules(unittest.TestCase):
@@ -1010,9 +1029,9 @@ class TestTheCommittedModules(unittest.TestCase):
         spawning = {here: {a[0]: a[1] for a in p["attrs"]} for here, p in own.items()
                     if ("creature_spawn", "room_flag", None) in p.get("tags", ())}
         self.assertEqual(collections.Counter(str(a["spawn_creatures"]) for a in spawning.values()),
-                         {"{'rabbit': 2}": 12, "{'wolf': 1}": 3})
+                         {"{'rabbit': 2}": 12, "{'wolf': 1}": 3, "{'roe_deer': 1}": 4})
         self.assertEqual(sorted(here for here, a in spawning.items() if "spawn_wait" in a),
-                         [(11, 18), (14, 15), (22, 7)])
+                         [(8, 18), (11, 4), (11, 18), (14, 15), (17, 14), (21, 4), (22, 7)])
         ranges = collections.Counter(t[0] for p in own.values() for t in p.get("tags", ())
                                      if t[1] == "creature_range")
         self.assertEqual(ranges, {"alpha.range.knagoz_4115.2246.999": 13,
