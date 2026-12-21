@@ -74,7 +74,9 @@ started must not read as fresh.
 carries, inside containers too, bounded as the walk out is, and leaves a
 thing with no record alone. It is the statue's book-keeping: a statue's
 factor, like any place, counts from the next settle, so the events that turn
-a character to stone and back call it (FO-T3; nothing calls it yet).
+a character to stone and back call it (`Character.turn_to_stone`,
+`at_post_puppet`; FO-T3). The death calls it on the body it fills, since
+that move runs no hooks (`at_character_death`): any container can be given.
 
 An event is what calls `settle`: a typeclass's `at_post_move`, which Evennia
 runs after every `move_to` and once at an object's first save. A raw
@@ -273,7 +275,9 @@ def settle_carried(char):
     """
     Settle everything `char` carries that has a record, containers included
     (FOD3): one call for a pack, on the events where its holder's term
-    changes. A thing with no record is left alone.
+    changes. `char` may be any container -- the death passes the body it
+    filled with a move that ran no hooks. A thing with no record is left
+    alone.
 
     Returns:
         int: how many things were settled.
