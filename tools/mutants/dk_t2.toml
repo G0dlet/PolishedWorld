@@ -22,6 +22,9 @@
 # DKM9 6; all four killed by the tests named, each count as predicted.
 # Baseline 31 OK in 15 s. Red before green: with DK-T1's module and these
 # tests, 14 error (`world.decay` has no `start`, `age`, `settle`, `place`).
+# Re-run at FO-T1 (2026-12-21, 39 tests): DKM6 6, DKM7 5, DKM8 2, DKM9 6, all
+# killed -- FO-T1's carried tests read the record too; DKM9's carried test is
+# now the chest's (`test_a_thing_in_a_chest_reads_the_chests_room`).
 
 modules = ["tests.test_decay"]
 
@@ -74,5 +77,5 @@ expect = [
     "test_a_raw_location_is_not_an_event",
     "test_age_by_adds_hours_and_reads_the_place_again",
     "test_the_cellar_is_sheltered_at_a_quarter",
-    "test_a_thing_carried_reads_its_carriers_room",
+    "test_a_thing_in_a_chest_reads_the_chests_room",
 ]

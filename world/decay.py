@@ -47,6 +47,21 @@ any other room 1. A thing in no room at all -- created with no location, or
 given `location = None` raw -- reads *exposed* at factor 1 (OQ-DK2): nowhere
 is never a cellar.
 
+The holder's term (Food Decomposition FOD2, FOD3; Storage DP1). The walk out
+to the room also notes the first body it passes (`is_body()`, asked of the
+thing and never its class, OQ-FO1): that body is the holder, and a thing
+with a holder has a place of its own whatever the room. Carried by a
+character with a player, or by a creature, it reads *sheltered* at factor 1:
+rain does not reach a pack, and since the row is the same in every room, a
+carrier who walks from the rain in under a roof runs no hook on what it
+carries and needs none. A thing carried indoors reads the same -- a cellar
+counts once the thing is put down, not while it is carried there. Carried
+by a statue (`is_statue`, a reading and not a flag) it reads *sheltered* at
+factor 0, so it does not age. Containers and corpses are no body and are
+walked through: food in a chest in a pack has the pack's holder, food in a
+chest on a floor reads the room, and food in a player's corpse rots at the
+room's pace.
+
 `start(obj, used=0.0)` writes the first record, and can give a thing an age at
 birth (meat after its corpse, a fish born older). `age(obj)` is a pure read.
 `settle(obj)` books the age to now and reads the place again: the one writer
@@ -54,6 +69,12 @@ of a record after its start. `age_by(obj, hours)` settles and adds hours, the
 one way a test or the game makes a thing older at once (DKD5). `age` and
 `settle` on a thing with no record raise ValueError: a thing that was never
 started must not read as fresh.
+
+`settle_carried(char)` settles every thing with a record that `char`
+carries, inside containers too, bounded as the walk out is, and leaves a
+thing with no record alone. It is the statue's book-keeping: a statue's
+factor, like any place, counts from the next settle, so the events that turn
+a character to stone and back call it (FO-T3; nothing calls it yet).
 
 An event is what calls `settle`: a typeclass's `at_post_move`, which Evennia
 runs after every `move_to` and once at an object's first save. A raw
@@ -93,6 +114,7 @@ _SECONDS_PER_GAME_HOUR = 3600
 RECORD_ATTR = "decay"
 COLD_STORAGE_FACTOR = 0.25          # a cellar's pace, as the corpse has it
 NEUTRAL_FACTOR = 1.0
+STATUE_FACTOR = 0.0                 # carried by a statue: frozen with it (FOD3)
 _MAX_DEPTH = 32                     # a guard on the walk to the outermost room
 
 
@@ -165,20 +187,50 @@ def room_of(obj):
     The outermost room `obj` is in, through any carrier or container; None
     when it is in no room at all.
     """
+    return _walk(obj)[0]
+
+
+def _walk(obj):
+    """
+    The way out from `obj` to its room, walked once: (room, holder).
+
+    `room` is as `room_of` gives it. `holder` is the first body passed on
+    the way (`_is_body`), None when nothing carries `obj`.
+    """
+    holder = None
     here = obj.location
     for _ in range(_MAX_DEPTH):
-        if here is None or here.location is None:
-            return here
+        if here is None:
+            return None, holder
+        if holder is None and _is_body(here):
+            holder = here
+        if here.location is None:
+            return here, holder
         here = here.location
-    return here
+    return here, holder
+
+
+def _is_body(here):
+    """
+    Whether `here` carries what is in it: a character or a creature
+    (`is_body()`, Close Combat ML-T14b; OQ-FO1). A method, so it is called;
+    a location with no `is_body` at all carries nothing.
+    """
+    is_body = getattr(here, "is_body", None)
+    return is_body is not None and bool(is_body())
 
 
 def place(obj):
     """
     Where `obj` is, as the clock reads it: (counter name, factor).
-    Indoors is sheltered, outdoors and nowhere exposed; a cellar is 0.25.
+    Carried, sheltered at 1, or 0 by a statue (the holder's term, FOD2,
+    FOD3); else indoors is sheltered, outdoors and nowhere exposed, and a
+    cellar is 0.25.
     """
-    room = room_of(obj)
+    room, holder = _walk(obj)
+    if holder is not None:
+        statue = getattr(holder, "is_statue", False)
+        return SHELTERED, STATUE_FACTOR if statue else NEUTRAL_FACTOR
     if room is None:
         return EXPOSED, NEUTRAL_FACTOR
     name = SHELTERED if room.db.is_indoor else EXPOSED
@@ -215,6 +267,30 @@ def settle(obj):
 def age_by(obj, hours):
     """Settle `obj`, then add `hours` effective hours to its age (DKD5)."""
     _write(obj, age(obj) + float(hours))
+
+
+def settle_carried(char):
+    """
+    Settle everything `char` carries that has a record, containers included
+    (FOD3): one call for a pack, on the events where its holder's term
+    changes. A thing with no record is left alone.
+
+    Returns:
+        int: how many things were settled.
+    """
+    settled = 0
+    level = list(char.contents)
+    for _ in range(_MAX_DEPTH):
+        if not level:
+            break
+        deeper = []
+        for thing in level:
+            if thing.attributes.has(RECORD_ATTR):
+                settle(thing)
+                settled += 1
+            deeper.extend(thing.contents)
+        level = deeper
+    return settled
 
 
 def _write(obj, used):
