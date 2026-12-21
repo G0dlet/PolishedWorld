@@ -13,13 +13,15 @@ command responsibilities separated.
 
 Food is on the decay clock (Food Decomposition FO-T2; FOD2, FOD4): every
 piece carries the clock's record (`world/decay.py`), and its age, read in
-three stages by its `shelf_life`, ends it at three times that. Nothing yet
-ends a food but a call to `crumble()`; `eat`, the sweep and `inventory`
-read it from FO-T5 and FO-T6.
+three stages by its `shelf_life`, ends it at three times that. A food is
+ended by a reading (FOD4): the room's sweep for what lies on a floor
+(`Room.sweep_expired`), `look` and `eat` for the one piece, and `inventory`
+for the pack (`read_pack`). Nothing ends in a move hook.
 """
 
 from evennia import AttributeProperty
 from evennia.utils import logger
+from evennia.utils.utils import inherits_from, iter_to_str
 
 from typeclasses.durable import DurableObject
 from typeclasses.objects import Object
@@ -55,6 +57,15 @@ class Food(Object):
     # What a reader says of a food past its end, as it is ended (FO-T5,
     # OQ-FO4 (b)). No verb to agree with the name: berries and meat alike.
     END_LINE = "There is nothing left of {name} but rot."
+    # What `inventory` tells once of what has turned in the pack (FO-T6;
+    # Decay DKP14); names listed, so no verb agrees with them.
+    PACK_LINES = {
+        1: "Something in your pack has begun to turn: {names}.",
+        2: "Something in your pack has gone off: {names}.",
+    }
+    # The room's one line for the food a sweep ends (OQ-FO5): no names, no
+    # count, however much there was. A corpse keeps its own line.
+    ROOM_LINE = "|xWhat food lay here has rotted away.|n"
     DEFAULT_STAGE_LINES = (
         "It looks fresh.",
         "It has begun to turn.",
@@ -69,6 +80,9 @@ class Food(Object):
     shelf_life = AttributeProperty(24, autocreate=True)
     # One line per stage, fresh to off, shown at a look (Tone Guide §5).
     stage_lines = AttributeProperty(DEFAULT_STAGE_LINES, autocreate=True)
+    # The stage its bearer was last told of at `inventory` (DKP14): told
+    # once. Not stored until it is first written.
+    stage_told = AttributeProperty(0, autocreate=False)
 
     def at_object_creation(self):
         """Start the clock's record where the food is made (FOD2)."""
@@ -140,11 +154,16 @@ class Food(Object):
         lines = self.stage_lines or self.DEFAULT_STAGE_LINES
         return lines[self.stage]
 
-    def crumble(self):
+    def crumble(self, tell=True):
         """
         End this food: the single writer of a food's end (P-2), as the
         corpse's `crumble()` is of a body's. Callers decide whether it has
         ended (`is_expired`); this carries the end out.
+
+        A food that is carried tells its bearer alone, `END_LINE`, never the
+        room (Decay DKP14). A reader that ends several at once -- `eat`,
+        `inventory`, the sweep -- or one that says the line itself -- `look`
+        -- passes `tell=False` and says one line of its own.
 
         One `crumble` line, with the food as its actor: `stage`, the stage's
         word, and `in_room`, the outermost room it lay in -- the reserved
@@ -161,6 +180,8 @@ class Food(Object):
         if not self.pk:
             return False
         room = decay.room_of(self)
+        bearer = decay.holder_of(self) if tell else None
+        line = END_LINE_FOR(self, bearer) if bearer is not None else None
         activity_log.record(
             "crumble",
             self,
@@ -168,12 +189,82 @@ class Food(Object):
             in_room=room.dbref if room is not None else None,
         )
         self.delete()
+        if line is not None:
+            bearer.msg(line)
         return True
 
     def return_appearance(self, looker, **kwargs):
-        """Append the stage's line to the food's description (FOD2)."""
+        """
+        Append the stage's line to the food's description (FOD2). A food past
+        its end is ended by the look, which shows `END_LINE` in place of the
+        description (FOD4; FO-T6 STOPP 0, point 3), as a look ends a player's
+        body (`PlayerCorpse.return_appearance`).
+        """
+        if self.is_expired:
+            line = END_LINE_FOR(self, looker)
+            self.crumble(tell=False)
+            return line
         appearance = super().return_appearance(looker, **kwargs)
         return f"{appearance}\n{self.stage_line()}"
+
+
+
+def END_LINE_FOR(food, looker):
+    """`Food.END_LINE` with the food's name as `looker` sees it."""
+    return Food.END_LINE.format(name=food.get_display_name(looker))
+
+
+def _names(foods, looker):
+    """Each name once, in the order met, as a list in words."""
+    names = []
+    for food in foods:
+        name = food.get_display_name(looker)
+        if name not in names:
+            names.append(name)
+    return iter_to_str(names, endsep=" and")
+
+
+def read_pack(holder):
+    """
+    Read every food `holder` carries, containers included (FOD4; Decay
+    DKP14), and return what to tell the holder before the list: one line
+    for what has ended, which is ended here, quietly; then one line for what
+    has turned, and one for what has gone off, since the holder was last
+    told (`stage_told`). Each food is told of a stage once. Bounded as the
+    walk out is (`decay._MAX_DEPTH`).
+
+    Returns:
+        list of str: the lines, in that order; empty when nothing is news.
+    """
+    foods = []
+    level = list(holder.contents)
+    for _ in range(decay._MAX_DEPTH):
+        if not level:
+            break
+        deeper = []
+        for thing in level:
+            if inherits_from(thing, Food) and thing.pk:
+                foods.append(thing)
+            deeper.extend(thing.contents)
+        level = deeper
+    lines = []
+    ended = [food for food in foods if food.is_expired]
+    if ended:
+        lines.append(Food.END_LINE.format(name=_names(ended, holder)))
+        for food in ended:
+            food.crumble(tell=False)
+    news = {Food.TURNING: [], Food.OFF: []}
+    for food in foods:
+        if not food.pk:
+            continue
+        stage = food.stage
+        if stage > food.stage_told:
+            news[stage].append(food)
+            food.stage_told = stage
+    for stage in (Food.TURNING, Food.OFF):
+        if news[stage]:
+            lines.append(Food.PACK_LINES[stage].format(names=_names(news[stage], holder)))
+    return lines
 
 
 class Drink(DurableObject, Object):

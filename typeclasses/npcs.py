@@ -2,11 +2,12 @@
 Ambient NPCs (BACKLOG Rev 44, feature/sweeper).
 
 Sweeper -- an old sweeper with a broom who wanders a tagged beat of rooms and
-"sweeps" by calling `Room.sweep_expired_corpses()`, the same path the
+"sweeps" by calling `Room.sweep_expired()`, the same path the
 puppeted-arrival hook uses. He makes no deletion decision of his own: he acts
-only where `is_expired` is already true, and every deletion goes through
-`Corpse.crumble()`, which also writes the only room line. A sweep that finds
-nothing says nothing.
+only where `is_expired` is already true, and every deletion goes through the
+thing's own `crumble()`: a corpse writes its own room line, and the food the
+sweep ends gets one line for the room (Food Decomposition FO-T6, OQ-FO5). A
+sweep that finds nothing says nothing.
 
 Why a timer, against the lazy-first principle: lazy evaluation fits *state
 that is read on demand* (store a timestamp, compute when looked at). The
@@ -66,7 +67,7 @@ class SweeperScript(Script):
 
 
 class Sweeper(ObjectParent, DefaultObject):
-    """An old sweeper who walks his beat and sweeps expired corpses."""
+    """An old sweeper who walks his beat and sweeps what has ended: corpses, food."""
 
     def at_object_creation(self):
         """Lock him in place for `get` and give him his one timer Script."""
@@ -122,11 +123,12 @@ class Sweeper(ObjectParent, DefaultObject):
         returns no exits and `None` has no sweep method, so both steps no-op.
 
         Returns:
-            int: corpses crumbled this tick (a receipt for tests and @py).
+            int: things ended this tick, corpses and food (a receipt for tests
+            and @py; OQ-FO5).
         """
         self.walk_beat()
         location = self.location
-        sweep = getattr(location, "sweep_expired_corpses", None)
+        sweep = getattr(location, "sweep_expired", None)
         if sweep is None:
             return 0
         return sweep()

@@ -77,6 +77,7 @@ from evennia.contrib.game_systems.containers.containers import CmdPut as Contrib
 from evennia.utils import crop, group_objects_by_key_and_desc, make_iter
 from evennia.utils.ansi import raw as raw_ansi
 
+from typeclasses.consumables import read_pack
 from world import encumbrance, gear
 
 # clothing.py:664 -- the contrib's line for an empty inventory, kept word for word.
@@ -152,6 +153,12 @@ class CmdInventory(ClothingCmdInventory):
 
     def func(self):
         caller = self.caller
+        # The pack is read first (Food Decomposition FO-T6; DKP14): what has
+        # ended goes, and what has turned since it was last told of is told
+        # once, before the list.
+        news = read_pack(caller)
+        if news:
+            caller.msg("\n".join(news))
         items = caller.contents
         if not items:
             caller.msg("\n".join([EMPTY, *self._useless()]))

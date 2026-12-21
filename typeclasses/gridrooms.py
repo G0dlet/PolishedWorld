@@ -45,7 +45,7 @@ class GridRoom(XYZRoom, Room):
       a room with a `biome` (Biome Fragments BF6, BF-T6).
     - From `Room`: `at_object_creation` (the default desc, the echo rate),
       `at_object_receive` and `at_object_leave` (the room panel pushes,
-      the creatures' turn and pursuit, the corpse sweep), and
+      the creatures' turn and pursuit, the sweep), and
       `get_display_exits`,
       `get_display_characters` and `get_display_things`, which the contrib
       does not define.

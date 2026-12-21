@@ -192,6 +192,15 @@ def room_of(obj):
     return _walk(obj)[0]
 
 
+def holder_of(obj):
+    """
+    The body that carries `obj`, however deep in containers: the first body
+    on the way out (`_is_body`), or None when nothing carries it. Who is told
+    when a carried thing ends (Food Decomposition FO-T6).
+    """
+    return _walk(obj)[1]
+
+
 def _walk(obj):
     """
     The way out from `obj` to its room, walked once: (room, holder).

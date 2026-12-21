@@ -142,12 +142,13 @@ class CmdEat(Command):
     def _end(self, foods):
         """
         End the portions past their end that `eat` read, with one line for
-        them all (OQ-FO4 (b)). The line is `eat`'s until the bearer is told
-        by `crumble()` itself (FO-T6).
+        them all (OQ-FO4 (b)): each is ended quietly (`crumble(tell=False)`),
+        since a bearer told by each would hear the line once a portion
+        (FO-T6 STOPP 0, point 2).
         """
         name = foods[0].get_display_name(self.caller)
         for food in foods:
-            food.crumble()
+            food.crumble(tell=False)
         self.caller.msg(Food.END_LINE.format(name=name))
 
 
