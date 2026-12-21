@@ -1,10 +1,11 @@
 # PolishedWorld — Food Decomposition (Decay Design's step 2, Cooking's slice 1: FO)
 
+> **Rev 2 · 2026-12-21** — docs only, on `main`, with README Rev 218: the status line, the *Shipped* lines of FO-T1–FO-T6, the answers to OQ-FO1–OQ-FO6 (§11), the meat's fresh line (§3) and five lesson candidates (§13). FOC1 is built: FO-T1–FO-T5 are on `feature/food` as `fcee195`, `1104911`, `d5bcf90`, `87320cd` and `6015654`, and FO-T6 is delivered with tree `965ee92`; nothing is merged. **Found building, and changed from Rev 1:** the death moves the pack into the body with `move_hooks=False`, so FO-T3 settles the body's contents too (a mutant of its own, FOM51); FO-T4's FOM16 is *every part started*, since the start after the move gives the same record and no test can tell; FOD4 names `look` as a reading that ends a food and no task built it, so FO-T6 does; the meat's fresh line is not of smell. Each was put to Adam at its task's STOPP 0 and taken as recommended (2026-12-21).
 > **Rev 1 · 2026-12-21** — first version, docs only, on `main`, with `docs/system_designs/PolishedWorld_Cooking_Design.md` Rev 5, `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 4, `docs/system_designs/PolishedWorld_Storage_Design.md` Rev 5, BACKLOG Rev 197, roadmap Rev 139, `docs/system_designs/HANDOFF.md` Rev 64 and README Rev 217. Written from a decomposition chat of eight questions (STOPP 0–7), each put with a recommendation and what it rejects; Adam's answer to each: as recommended. Source anchors read against `main` at `f8f6c30` (tree `b79b5e3`, Evennia 6.1.0); seven probes run in the cloud sandbox (§5). Committed on `01e5e92`, the roe deer's close, two commits later that change documents only. Nothing is built.
 > **Canonical:** `docs/PolishedWorld_Food_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Cooking_Design.md` §6 (E1–E3, E6–E8), CP1–CP3, CP5, CP7–CP9, CP11, CP14, CQ1, CQ2, CQ4, CQ6–CQ8, CQ11, CQ12 and §16; `docs/system_designs/PolishedWorld_Decay_Design.md` DKP5, DKP6, DKP13–DKP15 and §11; `docs/system_designs/PolishedWorld_Storage_Design.md` DP1–DP3 and §16 (slice 0); `docs/system_designs/PolishedWorld_Fishing_Design.md` FD3; `docs/PolishedWorld_Decay_Clock_Decomposition.md` §10, point 1; BACKLOG *Food spoilage* and *`eat` asks which of several identical portions*.
-**Status:** **NOT STARTED.** FOD1–FOD8 are locked (§2); OQ-FO1–OQ-FO12 are open, each a task's STOPP 0 (§11). No task is delivered.
+**Status:** **IN PROGRESS** (Rev 2). FOD1–FOD8 are locked (§2); OQ-FO1–OQ-FO6 are answered and OQ-FO7–OQ-FO12 open (§11). FOC1 is built: FO-T1–FO-T5 on `feature/food` as `fcee195`, `1104911`, `d5bcf90`, `87320cd` and `6015654`, FO-T6 delivered with tree `965ee92` (its SHA is the home clone's), not merged. FO-T7–FO-T14 are not started. FO-T7 is next, in a new chat (the cut after FO-T6).
 **Feature branch:** `feature/food` — one branch, one merge (FOD8). Create it with `git switch -c feature/food --no-track origin/main`, when FO-T1 writes code. FO-T14 goes on `main`.
 **Rough scope:** fourteen tasks, of which eleven write code (FO-T1–FO-T11), one is the suite, the mutants, the protocol and the merge (FO-T12), one is the box (FO-T13) and one writes documents (FO-T14). About eighteen to twenty-two hours: four or five sessions at 5 h/week. Two new typeclasses (`DryingRack`, `Fire`), two new commands (`build fire`, `feed fire`), one new craft discipline (`cooking`), four new recipes, seven new prototypes, one new counter on the weather script, and no migration step on any database (FOD2, FOD5).
 **Philosophy:** skynda långsamt — the sink and its two answers in one merge: food that ends, a rack that keeps it and a fire that makes it worth more, and nothing a player loses before the craft that saves it exists.
@@ -71,7 +72,7 @@ Each was put as one question with a recommendation and the alternatives it rejec
 
 672 hours is a game month, a real week (`server/conf/settings.py:55–63`); Cooking CQ2 asks that a kept food outlast a trade between two players who log in on different days.
 
-**Stage lines** (proposals). Meat: *It smells clean.* — *It has begun to turn; the smell is sweetish.* — *It has gone off and stinks.* Berries: *They are plump and firm.* — *They are soft and bruised.* — *They have gone to mould.* The class's default, the roasts' and the dried meats' are FO-T2's, FO-T11's and FO-T9's.
+**Stage lines** (proposals; *FO-T2, Adam, 2026-12-21: the meat's fresh line is* The flesh is firm. *— the wolf's description already has a rank smell — and the class's default is* It looks fresh. / It has begun to turn. / It has gone off.). Meat: *It smells clean.* — *It has begun to turn; the smell is sweetish.* — *It has gone off and stinks.* Berries: *They are plump and firm.* — *They are soft and bruised.* — *They have gone to mould.* The class's default, the roasts' and the dried meats' are FO-T2's, FO-T11's and FO-T9's.
 
 **`eat`.** Turning: the food's own `consume_message`, then *It has begun to turn, and sits badly.*; half the restore, rounded down. Off: *It stinks. You would be sick.*; nothing eaten, nothing deleted.
 
@@ -175,6 +176,7 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 - **Mutations (FOM1–FOM4):** the carried row reads the exposed counter; the statue's factor is 1; `settle_carried` stops at the first level; `settle_carried` raises on a thing with no record.
 - **In-game check:** none of its own — nothing reads it until FO-T2.
 - **Commit:** `feat(decay): what is carried has a place of its own (FOD2, FOD3)`
+- **Shipped (Rev 2):** `fcee195` on `feature/food`, tree `b9b8825`, parent `4a90321`; the branch made at `4a90321` with `--no-track`. **The choices at STOPP 0** (Adam, 2026-12-21, each as recommended): OQ-FO1, the walk asks `is_body()` of each location and never its class, so `world/decay.py` imports no typeclass, and a creature that carries is a holder at factor 1 (none carries today: no `move_to` or `location =` into one), pinned by a test; `TestThePlace`'s carried test, the one expected value the row changed among 867 tests in 31 modules (a throwaway prototype, lesson 183), re-aimed at a chest in the cellar so that DKM9 still has a test, its name followed in `tools/mutants/dk_t2.toml`; the board's food card moved to *In progress* on `main` with FO-T1 (`a54a90c`). `settle_carried` returns its count, and a location with no `is_body` carries nothing. FOM1–FOM4 killed, 7, 2, 1, 2 as predicted.
 
 ### Task FO-T2 — Food on the clock
 - **Goal:** every `Food` has a record, a stage read in words, and an end (FOD2, FOD4).
@@ -185,6 +187,7 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 - **Mutations (FOM5–FOM10):** the adoption gives hours used; `at_post_move` does not settle; the turning bound at 3×; `is_expired` at 2×; `crumble()` without the `pk` check; berries with the meat's `shelf_life`.
 - **In-game check:** `@spawn rabbit_meat`, `look meat`; `@py` with `decay.age_by` past 24 and past 48, a `look` after each.
 - **Commit:** `feat(food): a record, three stages and an end on every Food (FOD2)`
+- **Shipped (Rev 2):** `1104911`, tree `87640ab`, parent `fcee195`. **STOPP 0:** OQ-FO3, the trade's raw assignment left, since both packs read sheltered at 1 after FO-T1 and the frozen record is right, written in `at_post_move`'s docstring; one set of lines for the three meats (§3); *still cool to the touch* struck from the rabbit's description; the `crumble` line's fields `stage` and `in_room` (the outermost room: the reserved `room` names the pack), with no new kind. Found: `tests/test_activity_log.py`'s `SITES` census gained `typeclasses/consumables.py: 1`, the one expected value changed among 1681 tests in 56 modules, and not predicted at STOPP 0. FOM5–FOM10 killed, 2, 2, 2, 1, 1, 1 as predicted. Testing Reference's `crumble` row names the corpse alone (FO-T14).
 
 ### Task FO-T3 — The statue
 - **Goal:** what a logged-out character carries does not age, and ages again from the moment its player is back (FOD3; Decay DKP6).
@@ -195,6 +198,7 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 - **Mutations (FOM11–FOM13):** `turn_to_stone` does not settle; `at_post_puppet` does not settle; the settle in `at_post_unpuppet` before the wound's hold is asked.
 - **In-game check:** with a second account: a food aged to one hour short of turning, log out, wait, log in, `look` — fresh; the same food dropped first — turning.
 - **Commit:** `feat(food): stone does not rot (FOD3, DKP6)`
+- **Shipped (Rev 2):** `d5bcf90`, tree `20bdf07`, parent `1104911`. **STOPP 0:** OQ-FO2, the settle first in `turn_to_stone` and in `at_post_puppet`, each in its own `try`; `is_statue` reads True on all three roads (the unpuppet has no session and has asked the hold; `_stone_if_released` asks the same two things; a death has emptied the pack). **Found:** `at_character_death` moves the pack into the body with `move_hooks=False` (`typeclasses/characters.py:2362`), so food in a player's body kept the pack's place, against FOD3; one `settle_carried(corpse)` after the move loop, killed by its own mutant, numbered FOM51 at FO-T4. No expected value changed among 1184 tests in 37 modules; `test_names_statue_body` unedited. FOM11–FOM13 killed, 2, 1, 1 as predicted. In the game the pack held its age through 27 real minutes as a statue, and a food on the floor beside it aged 1.77 hours in ten.
 
 ### Task FO-T4 — The body's age
 - **Goal:** meat is born as old as the body it is cut from (FOD3; Cooking E3).
@@ -205,6 +209,7 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 - **Mutations (FOM14–FOM16):** `used` dropped at the start; the age read from `death_time`; the start after the move to the hands (the record's place is then the pack's, and the age the same — the mutant that shows whether a test reads the place).
 - **In-game check:** kill a rabbit, `@py` the body's age by 30 with `decay.age_by`, `harvest meat`, `look meat` — turning.
 - **Commit:** `feat(food): meat is as old as its body (FOD3, E3)`
+- **Shipped (Rev 2):** `87320cd`, tree `f1f4412`, parent `d5bcf90`. **STOPP 0:** the reader named `age_hours`, as `Food`'s is, read once inside the spawn's `try` so that a fault takes the refund road; `Food` known by its path (`_FOOD`). FOM16 is *every part started* in place of *the start after the move*, which gives the same record and which no test can tell from the code; FO-T3's death mutant renumbered FOM51, since FOM14–FOM16 are this task's. The gate (`max_stage: STALE`, under 48 hours) and raw meat's *off* at 48 meet, so meat is never born off. No expected value changed among 1068 tests in 40 modules; `test_harvest_guard` unedited. FOM14–FOM16 killed, 4, 4, 1 as predicted.
 
 ### Task FO-T5 — `eat` reads the food
 - **Goal:** `eat` takes the oldest good portion, gives half for a turning one and refuses one that is off (FOD4; Cooking CP14).
@@ -215,6 +220,7 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 - **Mutations (FOM17–FOM20):** the freshest chosen; off food eaten; the half rounded up; `stage` missing from the line.
 - **In-game check:** `inventory` first (lesson 71); three portions aged apart, `eat meat` three times, the order read from the lines.
 - **Commit:** `feat(eat): the oldest good portion, half for turning, none for off (FOD4, CP14)`
+- **Shipped (Rev 2):** `6015654`, tree `46db98e`, parent `87320cd`. **STOPP 0:** OQ-FO4 (a), the food read before the gauge, so an off food is refused to a full eater for what it is; (b) a piece past its end ended at the reading with *There is nothing left of {name} but rot.* (`Food.END_LINE`), once for all the alike pieces ended; the search asked quietly and, for no match or unlike things, again aloud for the game's own list. No expected value changed among 594 tests in 20 modules. FOM17–FOM20 killed, 1, 3, 3, 1 as predicted. In the game the protocol was run as `eat 1-venison`, which names a portion and so passes the choice by: the log's two `consume` lines read *fresh*, then *turning*. The plain `eat venison` was run in the sandbox with a real `get` (turning, fresh, refused) and is the first step of FO-T6's in-game check. BACKLOG's *`eat` asks which of several identical portions* is answered; the entry is closed at FO-T14.
 
 ### Task FO-T6 — The sweep and the pack
 - **Goal:** one sweep ends whatever is past its end, and a bearer is told once of what turns or rots in the pack (FOD4; Decay DKP13, DKP14).
@@ -225,6 +231,7 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 - **Mutations (FOM21–FOM25):** the sweep takes corpses alone; a line for each food; the bearer's line sent to the room; the told-once field never written; the sweep run for an arrival with no account.
 - **In-game check:** drop three berries, `@py` them past 144 with `decay.age_by`, walk out and in.
 - **Commit:** `feat(decay): one sweep for whatever has ended; the pack read at inventory (FOD4, E7)`
+- **Shipped (Rev 2):** delivered with tree `965ee92`, parent `6015654`; its SHA is the one the home clone's `git am` gives. **STOPP 0:** OQ-FO5, `sweep_expired` returns an int of everything ended, corpses and food, and the room's line is *What food lay here has rotted away.* with no names; `crumble(tell=True)` tells a carried food's bearer alone, and the readers that end several at once (`eat`, `inventory`, the sweep) end quietly and say one line; FOD4's `look` built here, as a look ends a player's body; OQ-FO6 pinned by a test. `read_pack` reads containers in the pack too, and tells a stage once (`stage_told`) in one line per stage with the names listed. The old name stood on 13 lines in four files (15 occurrences). No expected value changed among 757 tests in 27 modules; `test_corpse_expiry` and `test_sweeper` changed in the name alone. FOM21–FOM25 killed; FOM25 was predicted 1 and is 3, since `create_object` into the field is an arrival. The sweeper's stored `Script.desc` still says corpses: it is written at creation.
 
 ---
 
@@ -312,12 +319,12 @@ Every code task's targeted run is its own test file with `tests.test_decay`, `te
 
 Each is a task's STOPP 0, not a lock missing from §2.
 
-- **OQ-FO1** (FO-T1) — How the walk tells a character from a container: `is_body()` (`typeclasses/objects.py:60`), which a creature also answers, or the character's class. And whether a creature that carries is a holder.
-- **OQ-FO2** (FO-T3) — Where in `turn_to_stone` and `at_post_puppet` the settle stands, and whether `is_statue` already reads True at each of `turn_to_stone`'s three roads — the unpuppet, the wound's hold ending, and a death with no player (`:608`, `world/wounds.py:1076`, `typeclasses/characters.py:2434`).
-- **OQ-FO3** (FO-T2) — The trade's raw assignment (`world/barter.py:719`; Decay DKP15, DKQ9): left as the known hole, or both sides' offered food settled when a trade is finished. *Leaning: left, and written down — both parties are logged in and both places are a pack.*
-- **OQ-FO4** (FO-T5) — The order of the refusals in `eat`: *You aren't hungry.* before the food is read, or after. And what `eat` says when the one piece named is past its end.
-- **OQ-FO5** (FO-T6) — What `sweep_expired` returns, now that the sweeper's receipt counts more than corpses (`typeclasses/npcs.py:125`), and the room's one line for food.
-- **OQ-FO6** (FO-T6) — Food in a container that nobody takes it from: it ages, and ends at its own next reading. Whether a look into the container reads its contents waits for Storage (Decay DKQ8). Pinned by a test so that it is a choice and not an accident.
+- **OQ-FO1** (FO-T1) — How the walk tells a character from a container: `is_body()` (`typeclasses/objects.py:60`), which a creature also answers, or the character's class. And whether a creature that carries is a holder. **Answered (FO-T1, Adam, 2026-12-21):** `is_body()`; a creature that carries is a holder at factor 1.
+- **OQ-FO2** (FO-T3) — Where in `turn_to_stone` and `at_post_puppet` the settle stands, and whether `is_statue` already reads True at each of `turn_to_stone`'s three roads — the unpuppet, the wound's hold ending, and a death with no player (`:608`, `world/wounds.py:1076`, `typeclasses/characters.py:2434`). **Answered (FO-T3, Adam, 2026-12-21):** first in each hook, each in its own `try`; True on all three roads, and the death settles the body it fills, since that move runs no hooks.
+- **OQ-FO3** (FO-T2) — The trade's raw assignment (`world/barter.py:719`; Decay DKP15, DKQ9): left as the known hole, or both sides' offered food settled when a trade is finished. *Leaning: left, and written down — both parties are logged in and both places are a pack.* **Answered (FO-T2, Adam, 2026-12-21):** left; after FO-T1 both packs read sheltered at 1, so the frozen record is already right.
+- **OQ-FO4** (FO-T5) — The order of the refusals in `eat`: *You aren't hungry.* before the food is read, or after. And what `eat` says when the one piece named is past its end. **Answered (FO-T5, Adam, 2026-12-21):** the food first; *There is nothing left of {name} but rot.*, once, and `eat` goes on with the rest.
+- **OQ-FO5** (FO-T6) — What `sweep_expired` returns, now that the sweeper's receipt counts more than corpses (`typeclasses/npcs.py:125`), and the room's one line for food. **Answered (FO-T6, Adam, 2026-12-21):** an int of everything ended; *What food lay here has rotted away.*
+- **OQ-FO6** (FO-T6) — Food in a container that nobody takes it from: it ages, and ends at its own next reading. Whether a look into the container reads its contents waits for Storage (Decay DKQ8). Pinned by a test so that it is a choice and not an accident. **Pinned (FO-T6):** `test_a_food_in_a_chest_on_the_floor_is_not_swept`.
 - **OQ-FO7** (FO-T8, FO-T10) — The modules: `DryingRack` and `Fire` in `typeclasses/consumables.py`, or a module each; `build fire` and `feed fire` in `commands/consumption_commands.py` or a module of their own.
 - **OQ-FO8** (FO-T8, FO-T11) — The four recipes' durations, floors and counts of materials, read against the rung that follows `craft_duration` (`world/recipes.py:33`) and against Adam's open thought on recipe balance (2026-11-27).
 - **OQ-FO9** (FO-T9) — Which hook a `get … from` gives a container before the search, so that a piece dried at that reading can be named in the same command; and whether a rack dropped in a `GridRoom` lies there over an `evennia xyzgrid spawn`.
@@ -336,3 +343,15 @@ Each is a task's STOPP 0, not a lock missing from §2.
 5. **To Storage and Housing:** a container that remembers what it lost (DKQ8; OQ-FO6); who may take from a rack (Cooking CQ12); a hearth as the same `Fire` in a house's part (Housing BP7).
 6. **To *Temperature & exposure* and *Light & darkness*:** a lit fire in a room as a term (Cooking CP4), and smoke to the rooms beside it (CP2).
 7. **To BACKLOG:** *Dried berries* and *Sticks as fuel*, two entries added with this document (Rev 197).
+
+---
+
+## 13. Lesson candidates
+
+For the Lessons register at FO-T14.
+
+1. A step that names one of several alike things with its `N-` form passes by the choice the step was written to test: the protocol's `eat 1-venison` ate the fresh portion first, as asked, and only the log's `stage` field showed which (FO-T5).
+2. A move with `move_hooks=False` leaves whatever its hooks keep as it was: the death's move into the body left each food's record at the pack's place, and a grep for `move_hooks=False` belongs to any task whose state is kept in a move hook (FO-T3).
+3. Before a mutant is named, the record it leaves is compared with the record the code leaves: a start before the move and a start after it give the same record, and a mutant no test can kill measures nothing (FO-T4).
+4. A guard on a hook is passed by every creation into the room, not only by the test that names it: FOM25's count was 3, not 1, because `create_object` into the field is an arrival (FO-T6).
+5. A label range a decomposition gives a task is the task's: a mutant added beyond the plan takes a number after the range, not the next free one in it (FOM51, FO-T3 and FO-T4).
