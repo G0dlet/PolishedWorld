@@ -1,5 +1,6 @@
 # PolishedWorld — Storage, Granary & Pests Design Notes (where goods are kept, the place factor, cold rooms, the storage jar and its seal, the bulk bin, vermin and their answers)
 
+> **Rev 5 · 2026-12-21** — slice 0 is decomposed, docs only, with `docs/PolishedWorld_Food_Decomposition.md` Rev 1 (new), `docs/system_designs/PolishedWorld_Cooking_Design.md` Rev 5, `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 4, BACKLOG Rev 197, roadmap Rev 139, README Rev 217 and `docs/system_designs/HANDOFF.md` Rev 64. No proposal is rewritten; one dated note is added, at §16's slice 0.
 > **Rev 4 · 2026-12-20** — DQ7 answered, docs only, in DK-T5b (`docs/PolishedWorld_Decay_Clock_Decomposition.md` Rev 3), with BACKLOG Rev 195 and README Rev 213: the corpse is on the clock before any writer of the cellar flag ships, so DQ7 gains a dated answer and DP5 a pointer. No proposal changes; DP1's container and holder factors and DP4's walk are not built.
 > **Rev 3 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): the *Wilderness* line says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
@@ -236,7 +237,7 @@ A sealed jar in a cellar runs at a sixteenth of the open-room pace; nothing reac
 
 ## 16. Layers — a suggested order
 
-1. **Slice 0 — the place factor ships inside BACKLOG *Food spoilage*:** DP1–DP3 as part of the clock, with the room and statue factors only. No new objects.
+1. **Slice 0 — the place factor ships inside BACKLOG *Food spoilage*:** DP1–DP3 as part of the clock, with the room and statue factors only. No new objects. *(Rev 5, 2026-12-21: decomposed inside the food's decomposition, `docs/PolishedWorld_Food_Decomposition.md` FO-T1 and FO-T3. The holder's term is built as two rows of `decay.place()`: carried by a character with a player, the sheltered counter at factor 1; carried by a statue, factor 0. The room's rows stand as the clock built them. The container's factor, and a container that says what it lost (Decay DKQ8), are not in it — its OQ-FO6.)*
 2. **Slice 1 — the jar, with Pottery's first slice or right after it:** DP6, unsealed; its reader is the clock it slows.
 3. **Slice 2 — the seal, with Rendering's tallow:** DP7.
 4. **Slice 3 — the bin and vermin, together (DG6), with Farming's grain:** DP8–DP14 — the bin never ships without the mice, and the trap ships with them as their first answer; the cat with *animal taming*.
