@@ -1,0 +1,54 @@
+# FO-T4 -- meat is as old as its body (Food Decomposition §7; FOD3, Cooking E3).
+# Run: python3 tools/mutate.py tools/mutants/fo_t4.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# clock is pinned, and a body is aged with `decay.age_by`, which moves the
+# record and never `death_time`.
+#   FOM14 4 -- `used` dropped at the start: the meat of 30 and 47 hours, the
+#           critical's and the set-down meat are born at 0. The fresh body's
+#           meat is 0 either way; hide, bone and the reader are untouched.
+#   FOM15 4 -- the age read from `death_time` (`_raw_elapsed_game_hours`):
+#           the clock is pinned and age_by leaves `death_time`, so the same
+#           four read 0.
+#   FOM16 1 -- every part started, not only food (FO-T4 STOPP 0, point 2,
+#           in place of the decomposition's start after the move, which
+#           gives the same record and no test can tell): hide and bone.
+# Run (2026-12-21, sandbox, this spec, --parallel 2): FOM14 4, FOM15 4,
+# FOM16 1; all three killed by the tests named, each count as predicted.
+# Baseline 7 OK in 10 s. Red before green: with these tests and the harvest
+# at d5bcf90, 4 fail (meat born at 0) and 1 error (no `age_hours`).
+
+modules = ["tests.test_food_inheritance"]
+
+[[mutant]]
+id = "FOM14"
+file = "commands/hunting_commands.py"
+old = '''                        decay.start(obj, used=age)'''
+new = '''                        decay.start(obj)'''
+expect = [
+    "test_a_body_of_thirty_hours_gives_turning_meat",
+    "test_a_body_of_forty_seven_hours_gives_meat_an_hour_from_off",
+    "test_every_portion_carries_the_age",
+    "test_meat_set_down_carries_the_age",
+]
+
+[[mutant]]
+id = "FOM15"
+file = "commands/hunting_commands.py"
+old = '''                age = corpse.age_hours'''
+new = '''                age = corpse._raw_elapsed_game_hours()'''
+expect = [
+    "test_a_body_of_thirty_hours_gives_turning_meat",
+    "test_a_body_of_forty_seven_hours_gives_meat_an_hour_from_off",
+    "test_every_portion_carries_the_age",
+    "test_meat_set_down_carries_the_age",
+]
+
+[[mutant]]
+id = "FOM16"
+file = "commands/hunting_commands.py"
+old = '''                    if obj.is_typeclass(_FOOD, exact=False):
+                        decay.start(obj, used=age)'''
+new = '''                    decay.start(obj, used=age)'''
+expect = ["test_no_record_on_what_is_no_food"]

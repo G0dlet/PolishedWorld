@@ -1183,7 +1183,9 @@ TENT = {
 
 # --- Hunting: harvestable creature parts (H4.2) ---
 # SOURCE: the harvest command (H4.3) spawns these from a corpse, gated by skill
-# and decay. They are NOT spawned freely in the finished economy -- same as the
+# and decay. The three raw meats are born as old as the body they are cut
+# from (`Corpse.age_hours`; Food Decomposition FOD3, FO-T4); hide and bone
+# are no food and carry no clock. They are NOT spawned freely in the finished economy -- same as the
 # clothing prototypes above. SINKS: rabbit_meat -> eaten (CmdEat); raw_hide ->
 # consumed by the H5 tanning recipe into leather. Both prototype_keys are
 # referenced by world/harvest_templates.py's rabbit template.

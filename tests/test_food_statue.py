@@ -21,7 +21,7 @@ summer field, so sheltered runs at 2 and exposed in rain at 3.
   until the hold ends and it turns to stone (FOM13: the settle at the
   unpuppet, before the hold is asked, misses the wound's road).
 - TestAPlayersCorpse -- food that went into the body at a death reads the
-  room's pace (FOM14: the death does not settle).
+  room's pace (FOM51: the death does not settle).
 """
 
 from unittest import mock

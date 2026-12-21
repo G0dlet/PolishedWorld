@@ -13,10 +13,11 @@
 #   FOM13 1 -- the settle moved to `at_post_unpuppet`, before the hold is
 #           asked: a plain log-out is the same, but a body a wound holds is
 #           settled while it is no statue and never again at the stone.
-#   FOM14 1 -- the death does not settle the body: the food in it keeps the
+#   FOM51 1 -- the death does not settle the body: the food in it keeps the
 #           pack's sheltered counter.
 # Run (2026-12-21, sandbox, this spec, --parallel 2): FOM11 2, FOM12 1,
-# FOM13 1, FOM14 1; all four killed by the tests named, each count as
+# FOM13 1, FOM51 1 (run as FOM14; renumbered at FO-T4, whose FOM14 the
+# decomposition names); all four killed by the tests named, each count as
 # predicted. Baseline 5 OK in 9 s. Red before green: with these tests and the
 # characters at 1104911, 3 fail (60 for 20 twice, sheltered for exposed).
 
@@ -118,7 +119,7 @@ new = '''        fight.fight_left(self)
 expect = ["test_its_food_ages_until_it_turns_to_stone"]
 
 [[mutant]]
-id = "FOM14"
+id = "FOM51"
 file = "typeclasses/characters.py"
 old = '''                try:
                     decay.settle_carried(corpse)
