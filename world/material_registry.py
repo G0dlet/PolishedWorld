@@ -197,7 +197,8 @@ MATERIALS = {
     "raw_hide": {
         "prototype_key": "raw_hide", "category": RAW, "status": EXISTS,
         "blocked_on": "",
-        "source": "rabbit harvest (HARVEST_TEMPLATES)",
+        # The templates by their keys, which test (h) reads as whole words.
+        "source": "creature harvest (HARVEST_TEMPLATES: rabbit, wolf, roe_deer)",
         "sinks": ["leather recipe"],  # the DURABLE chain; distinct from fur (#1)
     },
     "fur": {
@@ -210,7 +211,8 @@ MATERIALS = {
     "bone": {
         "prototype_key": "bone", "category": RAW, "status": EXISTS,
         "blocked_on": "",
-        "source": "rabbit harvest (HARVEST_TEMPLATES)",
+        # The templates by their keys, which test (h) reads as whole words.
+        "source": "creature harvest (HARVEST_TEMPLATES: rabbit, wolf, roe_deer)",
         "sinks": [
             "bone needle recipe", "scrollcase recipe", "bone armour recipe",
             "spear recipe", "bone helm recipe", "target shield recipe",

@@ -1,0 +1,75 @@
+# RD-T1 -- the roe deer, its template and its venison (Roe Deer
+# Decomposition §6; RDD2; Forest Species FA5-FA7).
+# Run: python3 tools/mutate.py tools/mutants/rd_t1.toml --parallel 2
+#
+# Held to RD-T1's classes (lesson 845): tests/test_roe_deer.py whole.
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run against the tests as they stand (lesson 838), by asking
+# which test reads what each mutant changes. The sandbox's test database
+# (lesson 848): no test here pins season or weather, and none needs to --
+# the only clock read is `harvest`'s decay gate, and a body harvested at
+# age 0 is fresh in every season and weather. The hunt's dice are pinned
+# (`world.skillcheck.randint`) and the harvest's check is a plain success.
+#   RDM1 2 -- `flee_skill` left out: the deer reads the class's 30. The
+#          table's cell and the spied hunt ((30, 30), not (30, 50)). The won
+#          hunt still wins: 05 against 95 beats 30 as it beats 50. (First
+#          run: a third test, that the attribute was written, survived it --
+#          the class's autocreate writes 30 at creation -- and was removed.)
+#   RDM2 3 -- the wolf's template named: the table's cell, the won hunt's
+#          body (`creature_type` wolf), and the harvest (four `wolf_meat`,
+#          no `deer_meat`). The listing holds -- the wolf's parts carry the
+#          same three names.
+#   RDM3 5 -- SIZ 10: the table's cell, the figures (12, 6, 52), the won
+#          hunt's body (SIZ 10), and both tests of TestItsBody, whose setUp
+#          fails -- 15 on 12 General Hit Points is minus 3, short of a rating
+#          of 6, so the wound dice are asked and raise. (First run, before
+#          the dice were made to raise: 4 or 5 by the Resilience test, since
+#          a body at minus 3 can still die by it.)
+#   RDM4 1 -- the meat's divisor 4: two portions of venison, not four.
+
+modules = [
+    "tests.test_roe_deer",
+]
+
+[[mutant]]
+id = "RDM1"
+file = "world/prototypes.py"
+old = '''    "flee_skill": 50,
+'''
+new = ''''''
+expect = [
+    "test_the_fields_cell_by_cell",
+    "test_the_hunt_rolls_against_fifty",
+]
+
+[[mutant]]
+id = "RDM2"
+file = "world/prototypes.py"
+old = '''    "harvest_template": "roe_deer",'''
+new = '''    "harvest_template": "wolf",'''
+expect = [
+    "test_the_fields_cell_by_cell",
+    "test_a_won_hunt_leaves_a_roe_deer_corpse",
+    "test_meat_hide_and_bone_at_siz_eight",
+]
+
+[[mutant]]
+id = "RDM3"
+file = "world/prototypes.py"
+old = '''    "siz": 8,'''
+new = '''    "siz": 10,'''
+expect = [
+    "test_the_fields_cell_by_cell",
+    "test_its_figures_by_ce4_and_ce7",
+    "test_a_won_hunt_leaves_a_roe_deer_corpse",
+    "test_the_listing_names_three_parts",
+    "test_meat_hide_and_bone_at_siz_eight",
+]
+
+[[mutant]]
+id = "RDM4"
+file = "world/harvest_templates.py"
+old = '''            "yield_divisor": 2,        # SIZ 8 -> 4 portions'''
+new = '''            "yield_divisor": 4,        # SIZ 8 -> 4 portions'''
+expect = "test_meat_hide_and_bone_at_siz_eight"

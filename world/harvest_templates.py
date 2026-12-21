@@ -118,6 +118,34 @@ HARVEST_TEMPLATES = {
             "prototype": "bone",
         },
     },
+    # The roe deer (Forest Species FA7; Roe Deer Decomposition RDD2): the
+    # wolf's three parts with the wolf's divisors, and a meat of its own --
+    # at SIZ 8, four of venison, two hides and two bones. Its hide is
+    # `raw_hide`, as the wolf's is (HTP10). No fat: it waits for the decay
+    # clock's third step (FA7; a part enters a template after its sink, HTP3).
+    "roe_deer": {
+        "meat": {
+            "skill": "hunting",
+            "difficulty": 20,          # Easy, as the rabbit's and the wolf's
+            "yield_divisor": 2,        # SIZ 8 -> 4 portions
+            "max_stage": STALE,
+            "prototype": "deer_meat",
+        },
+        "hide": {
+            "skill": "craft",
+            "difficulty": 0,
+            "yield_divisor": 3,        # SIZ 8 -> 2 hides
+            "max_stage": STALE,
+            "prototype": "raw_hide",
+        },
+        "bone": {
+            "skill": "craft",
+            "difficulty": 0,
+            "yield_divisor": 4,        # SIZ 8 -> 2 bones
+            "max_stage": SKELETON,
+            "prototype": "bone",
+        },
+    },
 }
 
 
