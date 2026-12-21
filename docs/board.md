@@ -11,7 +11,6 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## Planned
 
-- Roe deer in the forest
 - Food that spoils, cooking it and keeping it cool
 - Leather waterskins and buckets
 - The coast, and fishing
@@ -37,3 +36,4 @@ a top-level bullet under one of them, and anything else is ignored.
 - Healing over time, real tiredness and drinking at the spring
 - Strangers known by how they look, and names given in play
 - Combat
+- Roe deer in the forest
