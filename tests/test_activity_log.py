@@ -184,6 +184,7 @@ PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
 SITES = {
     "commands/consumption_commands.py": 3,  # eat, drink, drink at a source (Survival Loop S1.1)
     "commands/crafting_commands.py": 6,     # dismantle, inscribe, scribe, learn x3
+    "commands/fire_commands.py": 2,         # craft (build fire), consume (feed fire); Food FO-T10
     "commands/foraging_commands.py": 1,     # forage
     "commands/healing_commands.py": 2,      # treat (_finish; Healing HL-T11), operate (_end_operation; HL-T12b)
     "commands/hunting_commands.py": 1,      # harvest
@@ -195,6 +196,7 @@ SITES = {
     "typeclasses/creatures.py": 1,          # slay (_record_slay; DR-T5)
     "typeclasses/corpse.py": 1,             # crumble
     "typeclasses/drying_rack.py": 1,        # craft (DryingRack._make_dried; Food FO-T9)
+    "typeclasses/fire.py": 1,               # crumble (Fire.crumble; Food FO-T10)
     "world/barter.py": 1,                   # trade (_finish_and_clear)
     "world/crafting_base.py": 1,            # craft (post_craft)
 }

@@ -523,7 +523,7 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
 
     def at_object_receive(self, moved_obj, source_location, move_type="move", **kwargs):
         """
-        Lazy sweep: end what has ended here -- corpses, food -- when a player
+        Lazy sweep: end what has ended here -- corpses, food, ash -- when a player
         arrives (Food Decomposition FO-T6).
 
         The third no-ticker trigger for corpse expiry, beside look and harvest.
@@ -600,18 +600,18 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
         sweep (Food Decomposition FO-T6; FOD4, Decay DKP13).
 
         Whatever lies here and has both `is_expired` and `crumble()` -- a
-        corpse, a food -- is ended by its own `crumble()`, the single writer
-        of its end. It decides nothing new: it acts only where `is_expired`
-        is already true. Only the room's own contents: a food in a chest on
-        the floor ends at its own next reading (OQ-FO6). A corpse says its own
-        line; the food ended here gets one line for the room, however much
-        (OQ-FO5). Callers decide *when* to sweep: the puppeted-arrival hook
-        above, the sweeper, and anything else that wants the same effect,
-        call this method rather than copying the loop.
+        corpse, a food, a fire's ash -- is ended by its own `crumble()`, the
+        single writer of its end. It decides nothing new: it acts only where
+        `is_expired` is already true. Only the room's own contents: a food in
+        a chest on the floor ends at its own next reading (OQ-FO6). A corpse
+        and a fire each say their own line; the food ended here gets one line
+        for the room, however much (OQ-FO5). Callers decide *when* to sweep:
+        the puppeted-arrival hook above, the sweeper, and anything else that
+        wants the same effect, call this method rather than copying the loop.
 
         Returns:
-            int: how many things ended, corpses and food together (a receipt
-            for callers and tests; OQ-FO5, Adam, 2026-12-21).
+            int: how many things ended, all kinds together (a receipt for
+            callers and tests; OQ-FO5, Adam, 2026-12-21).
         """
         swept = 0
         foods = 0

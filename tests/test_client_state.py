@@ -1124,6 +1124,10 @@ class TestPushCensus(EvenniaTest):
         # rule, after its last write; `_mend` pushes nothing (RELAYS).
         ("world/treatment.py", "first_aid", "push"): 1,
         ("world/treatment.py", "surgery", "push"): 1,
+        # Food FO-T10: the fire's name in the room's list follows its state
+        ("typeclasses/fire.py", "Fire.read", "push_room_soon"): 1,
+        ("typeclasses/fire.py", "Fire.kindle", "push_room_soon"): 1,
+        ("typeclasses/fire.py", "Fire.feed", "push_room_soon"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the

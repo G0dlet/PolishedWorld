@@ -2,6 +2,7 @@ from django.conf import settings
 from evennia import Command, GLOBAL_SCRIPTS
 from evennia.utils.utils import inherits_from
 
+from typeclasses import fire
 from world import client_state
 from world import sdesc as sdesc_rules
 from world.weather import WEATHER_STATES, broadcast_weather_change
@@ -38,6 +39,8 @@ class CmdWeather(Command):
             return
         script.set_weather(arg)
         broadcast_weather_change(arg)
+        # After the weather's own line, as at the script's wake (FO-T10).
+        fire.read_all()
         self.caller.msg(f"Weather set to: {arg}")
 
 

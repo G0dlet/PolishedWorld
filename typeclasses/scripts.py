@@ -186,6 +186,11 @@ class WeatherScript(Script):
             if new != old:
                 self.set_weather(new)
                 weather_logic.broadcast_weather_change(new)
+                # The rain that has just been heard puts out the fires it
+                # falls on (Food FO-T10). Imported here, as the racks are.
+                from typeclasses import fire
+
+                fire.read_all()
         except Exception:
             logger.log_trace()
 

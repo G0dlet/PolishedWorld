@@ -360,6 +360,7 @@ FLINT = {
     ),
     # tag-key "flint" is what recipes list in consumable_tags. SOURCE: the
     # flint_scatter node. SINK: StoneAxeRecipe knaps it into the axe head.
+    # `build fire` asks for one carried and does not spend it (Food FO-T10).
     "tags": [("flint", "crafting_material")],
     "enc": 0,   # Q6: too light to score (AoL lists flint and tinder as "—")
 }
@@ -412,7 +413,8 @@ WOOD = {
     "aliases": ["wood", "log"],
     "desc": "A length of green timber hacked from a living trunk, heavy and sound.",
     # tag-key "wood" -- one generic tag, species is flavour (AD2, DECISION #10).
-    # SOURCE: the tree node, axe required. SINK: ClubRecipe.
+    # SOURCE: the tree node, axe required. SINK: ClubRecipe and the other
+    # recipes that name it, and the fire (`build fire`, `feed fire`; FO-T10).
     "tags": [("wood", "crafting_material")],
     "enc": 1,   # Q6: at least the club it is shaped into (club ENC 1)
 }
