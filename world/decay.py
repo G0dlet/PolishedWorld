@@ -1,13 +1,20 @@
 """
 The decay clock (Decay Design DKP3-DKP5; Decay Clock Decomposition DK-T1).
 
-Two counters on the weather script, in effective game hours: the *sheltered*
-one runs at the season's rate alone, the *exposed* one at season x weather
-(DKP4). They only go forward. A thing that decays will read the counter its
+Two counters of rot on the weather script, in effective game hours: the
+*sheltered* one runs at the season's rate alone, the *exposed* one at season x
+weather (DKP4). They only go forward. A thing that decays reads the counter its
 place names and the counter's value when it was last settled (DK-T2), so its
 age is the difference -- never the whole span since its birth times the rate
 as it is now, which is the fault a corpse has today
 (BACKLOG *Decay time can run backwards when the weather turns*).
+
+A third counter, *drying*, goes forward only in weather that dries (Food
+Decomposition FOD5, FO-T7): at the exposed counter's rate when it is clear,
+at half of it in fog, and not at all in rain or snow (`DRYING_RATES`), so the
+season scales drying as it scales rot. It is no place's counter: `place()`
+never answers it, and no record reads it. What hangs to dry will compare it
+with its value when it was hung (FO-T8).
 
 One writer, `advance()` (DKD2). It books the span since the stamp at the rates
 frozen at the stamp, then reads the rates anew and freezes them. The weather
@@ -22,7 +29,12 @@ frozen rate: no write except the seeding below, O(1), exact between two wakes.
 
 The state is three Attributes on the weather script (`STATE_ATTRIBUTES`),
 seeded at first use, so a weather script that already exists on a database
-needs nothing run on it.
+needs nothing run on it. A script seeded before the drying counter has two of
+the three: the one that is missing reads 0, and so does its frozen rate, until
+the next `advance()` writes all three. Not the rate as it is now: the weather's
+setter writes the new weather before it calls `advance()`, so the span up to
+the change would be booked at the new weather's rate, and a reading made
+before a rain would fall when the rain began.
 
 The stamp is in absolute game seconds (`world.gametime_utils`), the clock a
 corpse's `death_time` is in; it stands still while the server is down. The
@@ -99,10 +111,16 @@ from world import gametime_utils
 SEASON_RATES = {"winter": 0.5, "summer": 2.0}       # spring/autumn -> 1.0
 WEATHER_RATES = {"raining": 1.5, "snowing": 0.5}    # clear/foggy   -> 1.0
 
-# The counters' names. A decaying thing's record will carry one of these.
+# What the weather leaves of the exposed rate for drying (FOD5). Every weather
+# is named (tests/test_decay.py holds it to `weather.WEATHER_STATES`); one with
+# no row dries nothing, so a new wet weather cannot dry meat by default.
+DRYING_RATES = {"clear": 1.0, "foggy": 0.5, "raining": 0.0, "snowing": 0.0}
+
+# The counters' names. A decaying thing's record carries one of the first two.
 SHELTERED = "sheltered"
 EXPOSED = "exposed"
-COUNTERS = (SHELTERED, EXPOSED)
+DRYING = "drying"
+COUNTERS = (SHELTERED, EXPOSED, DRYING)
 
 # The state, as Attributes on the weather script (named in its docstring).
 COUNTERS_ATTR = "decay_counters"    # {name: effective game hours}
@@ -132,26 +150,30 @@ def fastest_rate():
 
 def rates(season=None, weather=None):
     """
-    The two counters' rates as season and weather stand (or as given).
+    The three counters' rates as season and weather stand (or as given).
 
     Returns:
-        dict: {SHELTERED: season rate, EXPOSED: season rate x weather rate}.
+        dict: {SHELTERED: season rate, EXPOSED: season rate x weather rate,
+            DRYING: the exposed rate x what the weather leaves for drying}.
     """
     if season is None:
         season = gametime_utils.get_season()
     if weather is None:
         weather = _weather()
     season_rate = SEASON_RATES.get(season, 1.0)
+    exposed_rate = season_rate * WEATHER_RATES.get(weather, 1.0)
     return {
         SHELTERED: season_rate,
-        EXPOSED: season_rate * WEATHER_RATES.get(weather, 1.0),
+        EXPOSED: exposed_rate,
+        DRYING: exposed_rate * DRYING_RATES.get(weather, 0.0),
     }
 
 
 def advance(script=None):
     """
     Book the span since the stamp at the frozen rates, then freeze the rates
-    as they stand now. The one writer of the counters (DKD2).
+    as they stand now. The one writer of the counters (DKD2). A counter or a
+    frozen rate the script does not have yet is 0, and all three are written.
 
     Does not swallow exceptions: its callers on the weather script catch a
     fault apart from the weather's roll and write (OQ-DK1).
@@ -165,7 +187,10 @@ def advance(script=None):
     frozen = script.attributes.get(RATES_ATTR)
     script.attributes.add(
         COUNTERS_ATTR,
-        {name: float(counters[name]) + span * float(frozen[name]) for name in COUNTERS},
+        {
+            name: float(counters.get(name, 0.0)) + span * float(frozen.get(name, 0.0))
+            for name in COUNTERS
+        },
     )
     script.attributes.add(STAMP_ATTR, max(int(stamp), now))
     script.attributes.add(RATES_ATTR, rates(weather=script.db.current_weather or "clear"))
@@ -175,13 +200,14 @@ def counter(name, script=None):
     """
     The counter `name` as of now: its booked value plus the span since the
     stamp at the frozen rate. Seeds the state at first use; otherwise no write.
+    A counter the script does not have yet reads 0 until the next `advance()`.
     """
     script = script or _script()
     now = gametime_utils.get_absolute_gametime()
     _seed(script, now)
     span = _span(script.attributes.get(STAMP_ATTR), now)
-    booked = float(script.attributes.get(COUNTERS_ATTR)[name])
-    return booked + span * float(script.attributes.get(RATES_ATTR)[name])
+    booked = float(script.attributes.get(COUNTERS_ATTR).get(name, 0.0))
+    return booked + span * float(script.attributes.get(RATES_ATTR).get(name, 0.0))
 
 
 def room_of(obj):

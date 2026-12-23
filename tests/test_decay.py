@@ -1,5 +1,6 @@
 """
-The decay clock's two counters (Decay Clock Decomposition DK-T1; DKD2, OQ-DK1).
+The decay clock's counters (Decay Clock Decomposition DK-T1; DKD2, OQ-DK1),
+and the third, the drying one (Food Decomposition FO-T7; FOD5).
 
 `world/decay.py` keeps a sheltered and an exposed counter on the weather
 script, in effective game hours. One function writes them, `advance()`, which
@@ -34,6 +35,20 @@ both writers use. Each class presses on one mistake:
 - TestAFaultInTheClockLeavesTheWeather -- OQ-DK1 (Adam, 2026-12-20): a fault
   in `advance()` is caught apart from the roll, so the weather still turns
   (DKM16, the clock put back inside the roll's `try`).
+
+The drying counter (Food Decomposition FO-T7; FOD5):
+
+- TestTheDryingCounter -- the rain or the fog read at the wrong rate (FOM26,
+  FOM27), or the season left out (FOM28): a hundred hours of each weather in
+  each season, against numbers typed here. The table must name every weather
+  there is: a new one asks for a decision, and until then dries nothing.
+- TestTheDryingCounterStandsAndGoes -- a counter that falls when the weather
+  or the season turns.
+- TestAScriptWithTwoCounters -- a database from before the third counter: the
+  missing counter raised on (FOM29); the two that are there losing something
+  at the next `advance()`; and a missing frozen rate read as the rate now
+  (FOM52), which is the new weather's when the setter calls `advance()` and
+  so makes a reading fall (Adam, 2026-12-23: a missing rate is 0).
 
 An item's record (DK-T2; DKD3, DKD5, OQ-DK2), on a plain Object:
 
@@ -86,7 +101,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.admin_commands import CmdWeather
 from typeclasses.characters import Character
-from world import death_contract, decay, gametime_utils
+from world import death_contract, decay, gametime_utils, weather
 
 NOW = 10_000_000          # absolute game seconds; far from 0 on purpose
 HOUR = 3600
@@ -291,6 +306,99 @@ class TestAFaultInTheClockLeavesTheWeather(ClockMixin, EvenniaTest):
         self.assertEqual(self.script.db.current_weather, "foggy")
         self.assertEqual(self.script.db.previous_weather, "clear")
         self.assertTrue(trace.called)
+
+
+class DryingMixin(ClockMixin):
+    def drying(self):
+        return decay.counter("drying", self.script)
+
+
+class TestTheDryingCounter(DryingMixin, EvenniaTest):
+    def test_a_hundred_hours_of_each_weather_in_each_season(self):
+        expected = {
+            ("spring", "clear"): 100.0, ("spring", "foggy"): 50.0,
+            ("spring", "raining"): 0.0, ("spring", "snowing"): 0.0,
+            ("summer", "clear"): 200.0, ("summer", "foggy"): 100.0,
+            ("summer", "raining"): 0.0, ("summer", "snowing"): 0.0,
+            ("autumn", "clear"): 100.0, ("autumn", "foggy"): 50.0,
+            ("autumn", "raining"): 0.0, ("autumn", "snowing"): 0.0,
+            ("winter", "clear"): 50.0, ("winter", "foggy"): 25.0,
+            ("winter", "raining"): 0.0, ("winter", "snowing"): 0.0,
+        }
+        read = {}
+        for season, state in expected:
+            for key in decay.STATE_ATTRIBUTES:
+                self.script.attributes.remove(key)
+            self.season = season
+            self.at_hour(0)
+            self.script.set_weather(state)
+            self.at_hour(100)
+            read[season, state] = round(self.drying(), 6)
+        self.assertEqual(read, expected)
+
+    def test_the_table_names_every_weather(self):
+        self.assertEqual(set(decay.DRYING_RATES), set(weather.WEATHER_STATES))
+
+    def test_a_weather_with_no_row_dries_nothing(self):
+        self.assertEqual(decay.rates("summer", "hailing")["drying"], 0.0)
+
+
+class TestTheDryingCounterStandsAndGoes(DryingMixin, EvenniaTest):
+    def test_it_never_falls_when_the_weather_or_the_season_turns(self):
+        decay.advance(self.script)
+        self.at_hour(10)                        # ten clear hours of summer
+        self.assertAlmostEqual(self.drying(), 20.0)
+        self.script.set_weather("raining")
+        self.assertAlmostEqual(self.drying(), 20.0)
+        self.at_hour(20)
+        self.assertAlmostEqual(self.drying(), 20.0)
+        self.script.set_weather("foggy")
+        self.at_hour(30)
+        self.assertAlmostEqual(self.drying(), 30.0)
+        self.season = "winter"
+        self.script.set_weather("clear")
+        self.assertAlmostEqual(self.drying(), 30.0)
+        self.at_hour(40)
+        self.assertAlmostEqual(self.drying(), 35.0)
+
+
+class TestAScriptWithTwoCounters(DryingMixin, EvenniaTest):
+    def setUp(self):
+        super().setUp()
+        self.script.attributes.add(
+            decay.COUNTERS_ATTR, {"sheltered": 100.0, "exposed": 200.0})
+        self.script.attributes.add(decay.STAMP_ATTR, NOW)
+        self.script.attributes.add(
+            decay.RATES_ATTR, {"sheltered": 2.0, "exposed": 2.0})
+
+    def test_the_third_reads_zero_and_the_read_writes_nothing(self):
+        self.at_hour(2)
+        self.assertEqual(self.drying(), 0.0)
+        self.assertEqual(
+            set(self.script.attributes.get(decay.COUNTERS_ATTR)),
+            {"sheltered", "exposed"})
+
+    def test_the_two_lose_nothing_at_the_next_wake(self):
+        self.at_hour(2)
+        decay.advance(self.script)
+        self.assertAlmostEqual(self.sheltered(), 104.0)
+        self.assertAlmostEqual(self.exposed(), 204.0)
+        self.assertEqual(
+            set(self.script.attributes.get(decay.COUNTERS_ATTR)),
+            {"sheltered", "exposed", "drying"})
+
+    def test_the_third_goes_forward_from_the_next_wake(self):
+        self.at_hour(2)
+        decay.advance(self.script)
+        self.assertEqual(self.drying(), 0.0)
+        self.at_hour(5)
+        self.assertAlmostEqual(self.drying(), 6.0)
+
+    def test_the_first_turn_of_the_weather_does_not_lower_a_reading(self):
+        self.at_hour(2)
+        before = self.drying()
+        self.script.set_weather("raining")
+        self.assertGreaterEqual(self.drying(), before)
 
 
 OBJECT = "typeclasses.objects.Object"

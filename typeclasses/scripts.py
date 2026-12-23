@@ -120,10 +120,12 @@ class WeatherScript(Script):
     State (persistent Attributes):
         db.current_weather  (str): the active global weather state.
         db.previous_weather (str): the state before the last change.
-        db.decay_counters (dict): the decay clock's two counters, sheltered
-            and exposed, in effective game hours (world/decay.py, DKD2).
+        db.decay_counters (dict): the decay clock's three counters,
+            sheltered, exposed and drying, in effective game hours
+            (world/decay.py, DKD2, FOD5). A script from before the third
+            holds two until its next wake.
         db.decay_stamp      (int): absolute game seconds they were booked to.
-        db.decay_rates     (dict): the two rates frozen at that stamp.
+        db.decay_rates     (dict): the counters' rates frozen at that stamp.
 
     The weather has one setter, `set_weather`; both writers (the wake and
     the admin command `weather`) use it, so the decay clock books every
