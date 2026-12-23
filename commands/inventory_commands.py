@@ -21,6 +21,9 @@ one the cmdset did not have.
                   contrib's own refusal line when the container's
                   `at_pre_put_in` (Container, or ObjectParent for anything
                   else) has already said why (W4.2 Q2).
+                  A container may order the stack it takes from
+                  (`put_order`) and word the line (`put_line`); the drying
+                  rack does both (typeclasses/drying_rack.py, FO-T8).
     CmdDrop       Evennia's `drop` (general.py:485), with a number (PJD10).
     CmdGive       Evennia's `give` (general.py:545), with a number (PJD10),
                   stopping at the first move the receiver refuses.
@@ -96,6 +99,10 @@ CONTRIB_REFUSAL = "This can't be picked up."
 # containers.py:280 -- what the contrib's CmdPut says when the container's
 # at_pre_put_in refuses.
 PUT_REFUSAL = "You can't put that there."
+
+# The room's line for a `put`, the contrib's (containers.py:290). A container
+# with a `put_line` of its own is read instead.
+PUT_LINE = "$You() $conj(put) {name} in {container}."
 
 # PJ-T5's STOPP 0, val 2 -- a typed 0 moves nothing. PJ-T6's STOPP 0, val 1
 # -- the line says why, then asks: Evennia's "Get what?" (general.py) asked of
@@ -298,6 +305,7 @@ class CmdPut(ContribCmdPut):
 
     Usage:
       put [<number>] <obj> in <container>
+      put [<number>] <obj> on <container>
 
     Puts something you carry into a container you carry or one nearby.
     With a number, puts in that many of the same thing: 'put 5 bullet in
@@ -305,6 +313,9 @@ class CmdPut(ContribCmdPut):
     container holds ENC, not a number of things: a sack holds 10, a
     saddlebag 15 and a backpack 20. What is inside still counts toward the
     ENC you carry. A container never goes inside another container.
+
+    Fresh raw meat is hung to dry with 'put meat on rack', on a drying rack
+    that stands outdoors. A rack holds six pieces.
     """
 
     # W4.2 Q2. A project at_pre_put_in that refuses says why and sets
@@ -347,7 +358,8 @@ class CmdPut(ContribCmdPut):
             location=caller,
             nofound_string=f"You aren't carrying {self.args}.",
             multimatch_string=f"You carry more than one {self.args}:",
-            stacked=self.number or 1,
+            # every alike thing: the container may choose among them below
+            stacked=len(caller.contents) or 1,
         )
         if not objs:
             return
@@ -356,6 +368,10 @@ class CmdPut(ContribCmdPut):
         container = caller.search(self.rhs)
         if not container:
             return
+
+        if hasattr(container, "put_order"):
+            objs = container.put_order(objs)
+        objs = objs[:self.number or 1]
 
         if not container.access(caller, "get_from"):
             if container.db.put_err_msg:
@@ -383,7 +399,7 @@ class CmdPut(ContribCmdPut):
 
         name = _counted(moved, len(objs), self.number, caller)
         caller.location.msg_contents(
-            "$You() $conj(put) {name} in {container}.",
+            getattr(container, "put_line", PUT_LINE),
             from_obj=caller,
             mapping={"name": name, "container": _numbered(container)},
         )

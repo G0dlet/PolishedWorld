@@ -1181,6 +1181,21 @@ TENT = {
     "enc": 2,   # AoL p. 29: Tent, 4 person, ENC 2
 }
 
+DRYING_RACK = {
+    "prototype_key": "drying_rack",
+    "typeclass": "typeclasses.drying_rack.DryingRack",
+    "key": "drying rack",
+    "aliases": ["rack"],
+    "desc": (
+        "A rough frame of sticks lashed at the corners with twine, with bars "
+        "across it to hang strips of meat from. It wants open sky and a dry "
+        "wind."
+    ),
+    # SOURCE: DryingRackRecipe (stick x4 + twine x2). SINK: none in this slice
+    # (a rack does not wear; Cooking §13 would have it).
+    "enc": 2,   # as the tent: no row of its own in the books
+}
+
 # --- Hunting: harvestable creature parts (H4.2) ---
 # SOURCE: the harvest command (H4.3) spawns these from a corpse, gated by skill
 # and decay. The three raw meats are born as old as the body they are cut
@@ -1252,6 +1267,16 @@ DEER_MEAT = {
     "stage_lines": MEAT_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
+
+# What each raw meat becomes on the drying rack: (raw, dried), prototype keys
+# (Food Decomposition FOD5). The rack hangs what has a row here and nothing
+# else; the dried prototypes are FO-T9's. A tuple of pairs and not a dict:
+# Evennia reads every dict at this module's level as a prototype.
+DRIED_FORMS = (
+    ("rabbit_meat", "dried_rabbit"),
+    ("wolf_meat", "dried_wolf"),
+    ("deer_meat", "dried_venison"),
+)
 
 RAW_HIDE = {
     "prototype_key": "raw_hide",

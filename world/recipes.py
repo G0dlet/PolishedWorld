@@ -14,7 +14,7 @@ Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowle
   common / ungated (inherit requires_knowledge = False) -- survival, tool and
     weapon recipes nobody has to LEARN: twine, waterskin, stone knife, bone needle,
     stone axe, club, sling bullet, sling, quarterstaff, spear, bow, milling stones,
-    target shield, bandage.
+    target shield, bandage, drying rack.
     Not having to learn a recipe is not the same as being able to make it: the
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
@@ -685,6 +685,24 @@ class TentRecipe(MongooseCraftRecipe):
     tool_tag = "needle"
     craft_duration = 45
     min_skill = 60                               # E.1 rung 60 (AC5.1)
+
+
+class DryingRackRecipe(MongooseCraftRecipe):
+    """Lash four sticks into a frame with twine: a rack to dry meat on (FO-T8).
+
+    Ungated, tool-free and at floor 0: food rots for everyone, so a character
+    who knows nothing can still keep meat (Food Decomposition OQ-FO8; Adam,
+    2026-12-23). The rung is the ladder's own for twenty seconds. Quality is
+    stamped and changes nothing: a rack dries at the weather's pace.
+    """
+
+    name = "drying rack"
+    discipline = "woodwork"
+    consumable_tags = ["stick", "stick", "stick", "stick", "twine", "twine"]
+    output_prototypes = ["drying_rack"]
+    tool_tag = None                     # lashed by hand: no tool, no penalty
+    craft_duration = 20
+    min_skill = 0                       # E.1 rung 0, the rung of 20 s
 
 
 class StoneKnifeRecipe(MongooseCraftRecipe):

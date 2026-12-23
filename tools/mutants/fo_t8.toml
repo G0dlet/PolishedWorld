@@ -1,0 +1,115 @@
+# FO-T8 -- the drying rack (Food Decomposition §8; FOD5, CP11).
+# Run: python3 tools/mutate.py tools/mutants/fo_t8.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+# FOM30-FOM34 are the document's; FOM56-FOM60 are this task's own.
+#   FOM30 1 -- the indoor refusal gone: the rack in the cellar.
+#   FOM31 2 -- turning meat hung (off still refused): the 24-hour piece, and
+#           the three asked for with one turning, which then all hang.
+#   FOM32 1 -- the cap at seven: the seventh piece.
+#   FOM33 1 -- a loaded rack taken up.
+#   FOM34 1 -- the stamp from the exposed counter: 19 for 10.
+#   FOM56 2 -- the container's order never asked: the pack's first is the
+#           turning piece, so the oldest that may hang and the number both
+#           stop at once.
+#   FOM57 2 -- the freshest first: the oldest that may hang, and the order the
+#           two were hung in.
+#   FOM58 1 -- the stamp left on what is taken down.
+#   FOM59 1 -- the carried refusal gone. The bearer's own `is_indoor` is
+#           unset, so the piece hangs in the hands.
+#   FOM60 2 -- a turning piece not sorted after the fresh: the oldest of all
+#           is the turning one, first again.
+# Run (2026-12-23, sandbox, this spec, --parallel 2): all ten killed, eight
+# counts as predicted. FOM56 and FOM60 gave 3, not 2: the test of the last
+# fresh hour leaves its refused 24-hour piece in the pack, ahead of the
+# 23-hour one, so it reads the order too. Baseline 22 OK in 17 s. Red before
+# green: with the prototype on `Container` and no recipe, 19 of 22 red.
+
+modules = ["tests.test_drying_rack"]
+
+[[mutant]]
+id = "FOM30"
+file = "typeclasses/drying_rack.py"
+old = '''        if place.db.is_indoor:'''
+new = '''        if False:'''
+expect = ["test_a_rack_indoors"]
+
+[[mutant]]
+id = "FOM31"
+file = "typeclasses/drying_rack.py"
+old = '''        if thing.stage != Food.FRESH:
+            return'''
+new = '''        if thing.stage == Food.OFF:
+            return'''
+expect = [
+    "test_the_last_fresh_hour_and_the_first_turning_one",
+    "test_a_number_hangs_what_may_and_then_says_why_it_stopped",
+]
+
+[[mutant]]
+id = "FOM32"
+file = "typeclasses/drying_rack.py"
+old = '''        if len(self.contents) >= self.MAX_PIECES:'''
+new = '''        if len(self.contents) > self.MAX_PIECES:'''
+expect = ["test_a_seventh_piece"]
+
+[[mutant]]
+id = "FOM33"
+file = "typeclasses/drying_rack.py"
+old = '''        return not self.contents and super()'''
+new = '''        return super()'''
+expect = ["test_loaded_it_stays_and_empty_it_comes"]
+
+[[mutant]]
+id = "FOM34"
+file = "typeclasses/drying_rack.py"
+old = '''decay.counter(decay.DRYING)'''
+new = '''decay.counter(decay.EXPOSED)'''
+expect = ["test_the_drying_counter_and_who_hung_it"]
+
+[[mutant]]
+id = "FOM56"
+file = "commands/inventory_commands.py"
+old = '''            objs = container.put_order(objs)'''
+new = '''            pass'''
+expect = [
+    "test_the_last_fresh_hour_and_the_first_turning_one",
+    "test_the_oldest_that_may_hang",
+    "test_a_number_hangs_what_may_and_then_says_why_it_stopped",
+]
+
+[[mutant]]
+id = "FOM57"
+file = "typeclasses/drying_rack.py"
+old = '''thing.stage != Food.FRESH, -thing.age_hours)'''
+new = '''thing.stage != Food.FRESH, thing.age_hours)'''
+expect = [
+    "test_the_oldest_that_may_hang",
+    "test_a_number_hangs_what_may_and_then_says_why_it_stopped",
+]
+
+[[mutant]]
+id = "FOM58"
+file = "typeclasses/drying_rack.py"
+old = '''        moved_obj.attributes.remove(HUNG_ATTR)'''
+new = '''        pass'''
+expect = ["test_it_is_gone_when_the_piece_is_taken_down"]
+
+[[mutant]]
+id = "FOM59"
+file = "typeclasses/drying_rack.py"
+old = '''        if place is None or place.location is not None:'''
+new = '''        if place is None:'''
+expect = ["test_a_carried_rack"]
+
+[[mutant]]
+id = "FOM60"
+file = "typeclasses/drying_rack.py"
+old = '''            return (thing.stage != Food.FRESH, -thing.age_hours)'''
+new = '''            return (False, -thing.age_hours)'''
+expect = [
+    "test_the_last_fresh_hour_and_the_first_turning_one",
+    "test_the_oldest_that_may_hang",
+    "test_a_number_hangs_what_may_and_then_says_why_it_stopped",
+]

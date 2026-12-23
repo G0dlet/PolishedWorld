@@ -2,7 +2,7 @@
 AC5.1 / E.1: pin the recipe catalogue's declared Craft-skill ladder.
 
 Each test guards a different failure mode. The declaration test catches a recipe
-that silently inherits the base floor or drifts from the locked 29-recipe table.
+that silently inherits the base floor or drifts from the locked table.
 The catalogue-shape test catches a missing zero rung, a lowered ceiling, or a
 progression gap too wide for the trivial band, read live from `trivial_band()`
 as the E.2 gate reads it; its override twin proves the read is live, and the
@@ -34,6 +34,7 @@ LADDER = {
     "bone needle": 0,
     "stone axe": 0,
     "waterskin": 0,
+    "drying rack": 0,
     "cloth": 20,
     "bandage": 20,
     "leather": 20,
@@ -104,8 +105,8 @@ class TestMinSkillLadder(EvenniaTestCase):
         self.recipes = dict(_RECIPE_CLASSES)
 
     def test_every_recipe_declares_its_rung(self):
-        self.assertEqual(len(LADDER), 36)
-        self.assertEqual(len(self.recipes), 36)
+        self.assertEqual(len(LADDER), 37)
+        self.assertEqual(len(self.recipes), 37)
         self.assertEqual(set(self.recipes), set(LADDER))
         for name, expected in LADDER.items():
             with self.subTest(recipe=name):
