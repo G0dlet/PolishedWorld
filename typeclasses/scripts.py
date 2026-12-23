@@ -169,6 +169,16 @@ class WeatherScript(Script):
             decay.advance(self)
         except Exception:
             logger.log_trace()
+        # The racks are read at every wake too, before the weather turns: meat
+        # that got dry since the last one is dried before a rain can count
+        # against it (FO-T9). Imported here, so that this module, which Evennia
+        # loads at its start, does not pull in the food and the containers.
+        try:
+            from typeclasses import drying_rack
+
+            drying_rack.read_all()
+        except Exception:
+            logger.log_trace()
         try:
             season = gametime_utils.get_season()
             old = self.db.current_weather

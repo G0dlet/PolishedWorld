@@ -1,0 +1,151 @@
+# FO-T9 -- dried meat (Food Decomposition §8; FOD5 as amended 2026-12-23).
+# Run: python3 tools/mutate.py tools/mutants/fo_t9.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+# FOM35-FOM39 are the document's; FOM61-FOM65 are this task's own.
+#   FOM35 1 -- a piece that went off dried anyway: the wet spell.
+#   FOM36 1 -- the dried piece born with the raw one's hours: fresh, a month.
+#   FOM37 6 -- the hours read on the exposed counter: fog, the rain that only
+#           delays, the wet spell, the wake that ends nothing (it dries), and
+#           the two that wait for what has rotted away.
+#   FOM38 2 -- the whole rack done when one piece is: five hours apart, and
+#           how far each has come.
+#   FOM39 4 -- the read on `look` alone: `get dried` unseen, `get` that tells
+#           what rotted, and the two that take the dried piece down with `get`.
+#   FOM61 19 -- twenty-four hours needed, the document's first number: all that
+#           dries at twelve. The late reading dries still, 88 hours past.
+#   FOM62 1 -- the hours past dry counted against it: the late reading.
+#   FOM63 3 -- the weather's wake reads no rack: the unseen rack, the fault in
+#           one rack, and the log line, which is written at a wake.
+#   FOM64 1 -- the look that ends a piece without a word.
+#   FOM65 1 -- the rack as the actor whoever hung it.
+# Run (2026-12-23, sandbox, this spec, --parallel 2): all ten killed, every
+# count as predicted. Baseline 26 OK in 18 s. Red before green: with the
+# prototypes, `NEEDED` and `dry_by` in place and `read_all` empty, 25 of 26
+# red; the 26th holds that the wake ends nothing.
+
+modules = ["tests.test_drying"]
+
+[[mutant]]
+id = "FOM35"
+file = "typeclasses/drying_rack.py"
+old = '''        return piece.age_hours - over < piece.OFF_AT * float(piece.shelf_life)'''
+new = '''        return True'''
+expect = ["test_it_hangs_and_is_never_dried"]
+
+[[mutant]]
+id = "FOM36"
+file = "typeclasses/drying_rack.py"
+old = '''        except Exception:
+            logger.log_trace(f"DryingRack: {piece.dbref} was not dried")
+            return
+'''
+new = '''        except Exception:
+            logger.log_trace(f"DryingRack: {piece.dbref} was not dried")
+            return
+        decay.age_by(dried, piece.age_hours)
+'''
+expect = ["test_it_is_fresh_and_keeps_a_month"]
+
+[[mutant]]
+id = "FOM37"
+file = "typeclasses/drying_rack.py"
+old = '''        return decay.counter(decay.DRYING) - float('''
+new = '''        return decay.counter(decay.EXPOSED) - float('''
+expect = [
+    "test_fog_takes_twice_as_long",
+    "test_rain_only_delays_it",
+    "test_it_hangs_and_is_never_dried",
+    "test_it_ends_nothing",
+    "test_what_has_rotted_away_is_told_once",
+    "test_get_says_what_has_rotted_away",
+]
+
+[[mutant]]
+id = "FOM38"
+file = "typeclasses/drying_rack.py"
+old = '''        for piece in list(self.contents):
+            if self._is_done(piece):'''
+new = '''        done = any(self._is_done(piece) for piece in self.contents)
+        for piece in list(self.contents):
+            if done:'''
+expect = [
+    "test_two_hung_five_hours_apart_are_done_five_hours_apart",
+    "test_how_far_each_has_come",
+]
+
+[[mutant]]
+id = "FOM39"
+file = "typeclasses/drying_rack.py"
+old = '''        line = self.read()
+        if line:
+            getter.msg(line)'''
+new = '''        return'''
+expect = [
+    "test_get_dried_before_anyone_has_looked",
+    "test_get_says_what_has_rotted_away",
+    "test_it_is_not_hung_again",
+    "test_eat_takes_the_raw_and_saves_the_dried",
+]
+
+[[mutant]]
+id = "FOM61"
+file = "typeclasses/drying_rack.py"
+old = '''NEEDED = 12
+'''
+new = '''NEEDED = 24
+'''
+expect = [
+    "test_clear_weather_in_spring",
+    "test_fog_takes_twice_as_long",
+    "test_summer_takes_half",
+    "test_rain_only_delays_it",
+    "test_a_piece_hung_near_the_end_of_its_fresh_hours",
+    "test_the_protocols_expression_is_twelve_clear_hours",
+    "test_a_rack_no_one_looks_at_through_the_rain_after",
+    "test_a_fault_in_one_rack_leaves_the_rest",
+    "test_two_hung_five_hours_apart_are_done_five_hours_apart",
+    "test_every_meat_becomes_its_own_dried_form",
+    "test_it_is_fresh_and_keeps_a_month",
+    "test_it_is_not_hung_again",
+    "test_eat_takes_the_raw_and_saves_the_dried",
+    "test_get_dried_before_anyone_has_looked",
+    "test_how_far_each_has_come",
+    "test_the_weather_is_nothing_to_meat_that_is_dry",
+    "test_who_hung_it_and_where_the_rack_stands",
+    "test_a_piece_no_ones_hands_hung_is_the_racks",
+    "test_the_raw_piece_is_still_there",
+]
+
+[[mutant]]
+id = "FOM62"
+file = "typeclasses/drying_rack.py"
+old = '''        return piece.age_hours - over < '''
+new = '''        return piece.age_hours < '''
+expect = ["test_hours_past_dry_do_not_count_against_it"]
+
+[[mutant]]
+id = "FOM63"
+file = "typeclasses/scripts.py"
+old = '''            drying_rack.read_all()'''
+new = '''            pass'''
+expect = [
+    "test_a_rack_no_one_looks_at_through_the_rain_after",
+    "test_a_fault_in_one_rack_leaves_the_rest",
+    "test_who_hung_it_and_where_the_rack_stands",
+]
+
+[[mutant]]
+id = "FOM64"
+file = "typeclasses/drying_rack.py"
+old = '''        return f"{line}\n{appearance}" if line else appearance'''
+new = '''        return appearance'''
+expect = ["test_what_has_rotted_away_is_told_once"]
+
+[[mutant]]
+id = "FOM65"
+file = "typeclasses/drying_rack.py"
+old = '''            piece.attributes.get(HUNG_ATTR)["by"] or self,'''
+new = '''            self,'''
+expect = ["test_who_hung_it_and_where_the_rack_stands"]

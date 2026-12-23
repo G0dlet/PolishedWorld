@@ -24,6 +24,8 @@ one the cmdset did not have.
                   A container may order the stack it takes from
                   (`put_order`) and word the line (`put_line`); the drying
                   rack does both (typeclasses/drying_rack.py, FO-T8).
+                  `get ... from` lets one ready itself before the search
+                  (`before_get_from`): the rack dries what is done (FO-T9).
     CmdDrop       Evennia's `drop` (general.py:485), with a number (PJD10).
     CmdGive       Evennia's `give` (general.py:545), with a number (PJD10),
                   stopping at the first move the receiver refuses.
@@ -248,6 +250,8 @@ class CmdGet(CmdContainerGet):
                 else:
                     self.msg("You can't get things from that.")
                 return
+            if hasattr(location, "before_get_from"):
+                location.before_get_from(caller)
 
         objs = caller.search(self.lhs, location=location, stacked=self.number or 1)
         if not objs:

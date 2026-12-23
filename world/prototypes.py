@@ -104,7 +104,13 @@ BERRY_STAGE_LINES = (
     "They are soft and bruised.",
     "They have gone to mould.",
 )
+DRIED_STAGE_LINES = (
+    "It is hard and dry.",
+    "It has gone soft and smells stale.",
+    "It is furred with mould.",
+)
 RAW_MEAT_SHELF_LIFE = 24
+DRIED_MEAT_SHELF_LIFE = 672     # one game month of 28 days
 BERRY_SHELF_LIFE = 48
 
 BERRIES = {
@@ -1201,8 +1207,8 @@ DRYING_RACK = {
 # and decay. The three raw meats are born as old as the body they are cut
 # from (`Corpse.age_hours`; Food Decomposition FOD3, FO-T4); hide and bone
 # are no food and carry no clock. They are NOT spawned freely in the finished economy -- same as the
-# clothing prototypes above. SINKS: rabbit_meat -> eaten (CmdEat); raw_hide ->
-# consumed by the H5 tanning recipe into leather. Both prototype_keys are
+# clothing prototypes above. SINKS: rabbit_meat -> eaten (CmdEat), or
+# dried on the rack (FO-T9); raw_hide -> consumed by the H5 tanning recipe into leather. Both prototype_keys are
 # referenced by world/harvest_templates.py's rabbit template.
 
 RABBIT_MEAT = {
@@ -1226,7 +1232,8 @@ RABBIT_MEAT = {
 }
 
 # SOURCE: the harvest command, from the wolf's template (Dangerous Rooms
-# DRD9). SINK: eaten (CmdEat), as rabbit_meat is.
+# DRD9). SINK: eaten (CmdEat), as rabbit_meat is,
+# or dried on the rack (FO-T9).
 WOLF_MEAT = {
     "prototype_key": "wolf_meat",
     "typeclass": "typeclasses.consumables.Food",
@@ -1246,7 +1253,8 @@ WOLF_MEAT = {
 }
 
 # SOURCE: the harvest command, from the roe deer's template (Roe Deer
-# Decomposition RDD2). SINK: eaten (CmdEat), as rabbit_meat is.
+# Decomposition RDD2). SINK: eaten (CmdEat), as rabbit_meat is,
+# or dried on the rack (FO-T9).
 DEER_MEAT = {
     "prototype_key": "deer_meat",
     "typeclass": "typeclasses.consumables.Food",
@@ -1270,13 +1278,67 @@ DEER_MEAT = {
 
 # What each raw meat becomes on the drying rack: (raw, dried), prototype keys
 # (Food Decomposition FOD5). The rack hangs what has a row here and nothing
-# else; the dried prototypes are FO-T9's. A tuple of pairs and not a dict:
-# Evennia reads every dict at this module's level as a prototype.
+# else. A tuple of pairs and not a dict: Evennia reads every dict at this
+# module's level as a prototype.
 DRIED_FORMS = (
     ("rabbit_meat", "dried_rabbit"),
     ("wolf_meat", "dried_wolf"),
     ("deer_meat", "dried_venison"),
 )
+
+# SOURCE: the drying rack (typeclasses/drying_rack.py, FO-T9), from the raw
+# meat of the same animal. SINK: eaten (CmdEat). Each keeps a game month fresh,
+# in the open or in a pack, and restores more than raw and less than roast (§3).
+# *dried meat* names all three. *meat* and *venison* stay the raw meat's own
+# aliases, so `eat venison` with both in the pack eats the raw and saves the
+# dried (FO-T9 STOPP 0, val 6).
+DRIED_RABBIT = {
+    "prototype_key": "dried_rabbit",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "dried rabbit meat",
+    "aliases": ["dried meat", "dried rabbit"],
+    "desc": (
+        "Thin strips of rabbit meat, dried stiff and nearly black. They "
+        "weigh next to nothing."
+    ),
+    "restore_amount": 20,
+    "consume_message": "You eat {key}. It takes long chewing, and tastes of wind and iron.",
+    "shelf_life": DRIED_MEAT_SHELF_LIFE,
+    "stage_lines": DRIED_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+DRIED_WOLF = {
+    "prototype_key": "dried_wolf",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "dried wolf meat",
+    "aliases": ["dried meat", "dried wolf"],
+    "desc": (
+        "Strips of wolf meat dried as hard as old leather. Little is left of "
+        "the rank smell."
+    ),
+    "restore_amount": 20,
+    "consume_message": "You eat {key}. It is tough as leather, but it stays down.",
+    "shelf_life": DRIED_MEAT_SHELF_LIFE,
+    "stage_lines": DRIED_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+DRIED_VENISON = {
+    "prototype_key": "dried_venison",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "dried venison",
+    "aliases": ["dried meat"],
+    "desc": (
+        "Dark strips of venison, dried along the grain until they snap "
+        "rather than bend."
+    ),
+    "restore_amount": 20,
+    "consume_message": "You eat {key}. It is lean and hard, and the taste grows as you chew.",
+    "shelf_life": DRIED_MEAT_SHELF_LIFE,
+    "stage_lines": DRIED_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
 
 RAW_HIDE = {
     "prototype_key": "raw_hide",
