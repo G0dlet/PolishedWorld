@@ -21,12 +21,18 @@ The hook runs where the contrib calls it -- `CmdPut` (`put <item> in <bag>`,
 capacity check, as in the contrib. Each refusal says why and sets
 `putter.ndb._put_refused`, so `CmdPut` drops the contrib's second line
 (W4.2 Q2).
+
+What lies in a container is where the container is, and Evennia runs no hook
+on it when the container moves. `at_post_move` settles whatever in it has a
+decay record (Food Decomposition FO-T7b), so a sack of meat set down in a
+cellar keeps the cellar's pace, and loses it when it is carried out.
 """
 
 from evennia.contrib.game_systems.containers.containers import ContribContainer
+from evennia.utils import logger
 from evennia.utils.utils import inherits_from
 
-from world import encumbrance
+from world import decay, encumbrance
 
 
 class Container(ContribContainer):
@@ -40,6 +46,19 @@ class Container(ContribContainer):
     `capacity` is the contrib's `AttributeProperty` (default 20), set per
     prototype in `world/prototypes.py`.
     """
+
+    def at_post_move(self, source_location, move_type="move", **kwargs):
+        """
+        Settle what is held on the decay clock (FO-T7b): its age so far is
+        booked at the old place's pace. As in `Food.at_post_move`, a fault is
+        logged and never raised, since `move_to` would answer that a move
+        already made had failed (objects.py:1331).
+        """
+        super().at_post_move(source_location, move_type=move_type, **kwargs)
+        try:
+            decay.settle_carried(self)
+        except Exception:
+            logger.log_trace(f"Container.at_post_move: decay settle failed for {self.dbref}")
 
     def at_pre_put_in(self, putter, target, **kwargs):
         """

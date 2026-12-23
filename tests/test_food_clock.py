@@ -23,6 +23,10 @@ protocol uses too (DKD5).
   its first reading, once: adoption with hours used (FOM5).
 - TestAFoodSetDownInACellar -- the move settles, so the cellar's quarter
   counts from the drop (FOM6).
+- TestAFoodInASackThatMoves -- the sack settles what it holds (FO-T7b): the
+  sack's own hook gone (FOM55) leaves the food on the clock of the place the
+  sack left, at the open's pace in a cellar and at the cellar's in the open.
+  A fault there is logged, and the move is not said to have failed.
 - TestCrumble -- twice ends it once, with one line naming the stage and the
   room it lay in (FOM9).
 - TestAFaultInTheClock -- a fault in `decay.start` is logged; the food is
@@ -42,6 +46,7 @@ from typeclasses.consumables import Food
 from world import decay
 
 FOOD = "typeclasses.consumables.Food"
+SACK = "typeclasses.containers.Container"
 
 # Transcribed from Food Decomposition §3 and FO-T2's STOPP 0 (Adam,
 # 2026-12-21), not imported: a changed number must fail here.
@@ -164,6 +169,50 @@ class TestAFoodSetDownInACellar(FoodMixin, EvenniaTest):
         self.assertEqual(food.db.decay["factor"], decay.COLD_STORAGE_FACTOR)
         self.at_hour(44)
         self.assertAlmostEqual(food.age_hours, 28.0)
+
+
+class TestAFoodInASackThatMoves(FoodMixin, EvenniaTest):
+    """In summer rain: 3 an hour in the open, 2 in a pack, a half in a cellar."""
+
+    def setUp(self):
+        super().setUp()
+        self.script.set_weather("raining")
+
+    def sack_with_food(self, location):
+        sack = create_object(SACK, key="sack", location=location)
+        return sack, self.food(sack)
+
+    def test_a_sack_taken_up_from_the_field(self):
+        sack, food = self.sack_with_food(self.field)
+        self.at_hour(10)
+        self.assertAlmostEqual(food.age_hours, 30.0)
+        self.assertTrue(sack.move_to(self.char1, quiet=True))
+        self.assertAlmostEqual(food.age_hours, 30.0)
+        self.at_hour(20)
+        self.assertAlmostEqual(food.age_hours, 50.0)
+
+    def test_a_sack_set_down_in_a_cellar(self):
+        sack, food = self.sack_with_food(self.field)
+        self.at_hour(10)
+        sack.move_to(self.cellar, quiet=True)
+        self.at_hour(20)
+        self.assertAlmostEqual(food.age_hours, 35.0)
+
+    def test_a_sack_carried_out_of_a_cellar_leaves_the_cold_behind(self):
+        sack, food = self.sack_with_food(self.cellar)
+        self.at_hour(10)
+        self.assertAlmostEqual(food.age_hours, 5.0)
+        sack.move_to(self.field, quiet=True)
+        self.at_hour(20)
+        self.assertAlmostEqual(food.age_hours, 35.0)
+
+    def test_a_fault_is_logged_and_the_move_stands(self):
+        sack, food = self.sack_with_food(self.field)
+        with mock.patch.object(decay, "settle_carried", side_effect=RuntimeError("clock")), \
+                mock.patch("typeclasses.containers.logger.log_trace") as trace:
+            self.assertTrue(sack.move_to(self.char1, quiet=True))
+        self.assertTrue(trace.called)
+        self.assertEqual(sack.location, self.char1)
 
 
 class TestCrumble(FoodMixin, EvenniaTest):
