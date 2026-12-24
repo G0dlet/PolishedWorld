@@ -21,8 +21,8 @@
 #   DKM4 1 -- the admin command writes the Attribute raw again: its test
 #          reads 22, not 23.
 #   DKM5 2 -- the span's floor removed: both tests of the clock set back.
-#   DKM16 1 -- the clock put back inside the roll's try (OQ-DK1 undone): the
-#          wake's fault test keeps the weather clear.
+#   DKM16 1 -- the clock's own try at the wake gone (OQ-DK1 undone): the
+#          wake's fault test meets the fault, and the weather never turns.
 #   DKM17 7 -- the setter advances before the write, as the decomposition's
 #          §6 first worded it: the new weather's rate is frozen only at the
 #          next wake, so the rain's first hundred hours read 200, the reads
@@ -35,6 +35,10 @@
 # 2026-12-20) and DKM17 the setter's order; DKM1-DKM5 are §6's. DKM16 and
 # DKM17 were first numbered DKM6 and DKM7, which §6 gives DK-T2 (DKM6-DKM9)
 # and DK-T3 (DKM10-DKM15); renamed before DK-T2.
+# Re-aimed at FO-T12 (2026-12-24), when two strings matched nothing: FO-T7
+# reads a missing rate as 0 (DKM2), and FO-T9 reads the racks between the
+# clock and the roll (DKM16, until then the clock moved into the roll's try).
+# Run again there: all seven killed, each count as above.
 
 # The run is held to DK-T1's ten classes: DK-T2's record tests read the
 # counters too, and would add to every count above.
@@ -65,7 +69,7 @@ expect = [
 [[mutant]]
 id = "DKM2"
 file = "world/decay.py"
-old = '''    return booked + span * float(script.attributes.get(RATES_ATTR)[name])'''
+old = '''    return booked + span * float(script.attributes.get(RATES_ATTR).get(name, 0.0))'''
 new = '''    return booked'''
 expect = [
     "test_the_rain_stopping_does_not_lower_the_exposed_counter",
@@ -126,11 +130,9 @@ old = '''        try:
             decay.advance(self)
         except Exception:
             logger.log_trace()
-        try:
-            season = gametime_utils.get_season()'''
-new = '''        try:
-            decay.advance(self)
-            season = gametime_utils.get_season()'''
+        # The racks are read at every wake too'''
+new = '''        decay.advance(self)
+        # The racks are read at every wake too'''
 expect = ["test_the_wake_still_turns_the_weather"]
 
 [[mutant]]

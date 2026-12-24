@@ -25,6 +25,8 @@
 # predicted. Baseline 11 OK in 10 s. Red before green: with these tests and
 # the Food at fcee195, 13 errors and 1 failure (no `stage`, `shelf_life`,
 # `age_hours` or `crumble`; a look with no stage line).
+# Run again at FO-T12 (2026-12-24, 15 tests): all six killed. FOM8 is 2 and not
+# 1: since FO-T6 a look ends a food past its end, so the look's test sees it.
 
 modules = ["tests.test_food_clock"]
 

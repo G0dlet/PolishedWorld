@@ -25,6 +25,9 @@
 # fresh hour leaves its refused 24-hour piece in the pack, ahead of the
 # 23-hour one, so it reads the order too. Baseline 22 OK in 17 s. Red before
 # green: with the prototype on `Container` and no recipe, 19 of 22 red.
+# Re-aimed at FO-T12 (2026-12-24): FO-T9's `dried_hours` reads the drying
+# counter too, so FOM34's string matched twice and would have been skipped.
+# It now names the stamp alone. Run again there: all ten killed, FOM34 1.
 
 modules = ["tests.test_drying_rack"]
 
@@ -64,8 +67,8 @@ expect = ["test_loaded_it_stays_and_empty_it_comes"]
 [[mutant]]
 id = "FOM34"
 file = "typeclasses/drying_rack.py"
-old = '''decay.counter(decay.DRYING)'''
-new = '''decay.counter(decay.EXPOSED)'''
+old = '''{"drying": decay.counter(decay.DRYING), "by": by}'''
+new = '''{"drying": decay.counter(decay.EXPOSED), "by": by}'''
 expect = ["test_the_drying_counter_and_who_hung_it"]
 
 [[mutant]]
