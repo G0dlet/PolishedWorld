@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 201 · 2026-12-24** — **one entry added and two annotated**, docs only, in the commit that writes VS-T1's and VS-T2's *Shipped* lines (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 3), with README Rev 224. BACKLOG was searched for *not in the game yet*, *read in combat*, *chargen* beside *combat*, and `chargen_menu` before anything was written (lesson 699): no entry owns the sentence. **Added:** *Character creation says combat is not in the game yet* (Professions & Chargen), found in VS-T1's rehearsal. **Annotated:** *Three searches at a task's STOPP 0, in one tool* and *The recipe visibility gate has no test*, both built on `feature/water-vessels` and closed with its merge (VS-T6). 230 entries.
 > **Rev 200 · 2026-12-24** — **one entry DONE, one annotated and one added**, docs only, in the commit that closes the food (`docs/PolishedWorld_Food_Decomposition.md` Rev 7, FO-T14c), with Lessons Rev 48, Testing Reference Rev 48, roadmap Rev 140, `docs/system_designs/HANDOFF.md` Rev 65, `docs/board.md` and README Rev 223. Rev 199 searched the triggers for the files the slice changed under `world/`, `commands/` and `typeclasses/`; this Rev for those under `tests/` and `tools/`. **DONE:** *Two test docstrings count what the code no longer has* (FO-T8 mended the second and did not say so). **Annotated:** *The mutant specs' `old`s that match other than once* (counted again, 182 of 751). **Added:** *Three searches at a task's STOPP 0, in one tool* (Tooling & Process), whose trigger is the next slice's first STOPP 0. 229 entries.
 > **Rev 199 · 2026-12-24** — **two entries DONE, one DONE in part, six annotated and one added**, docs only, in FO-T14b, the second of the food's three documents commits (`docs/PolishedWorld_Food_Decomposition.md` Rev 6), with the System Map Rev 26, the Source/Sink Ledger Rev 11, the Evennia Reference Rev 60, README Rev 222, and the Cooking, Decay, Storage, Fishing, Forest, Rendering, Water, Pottery, Farming, Temperature, Light and Foraging design notes, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed). The entries were searched twice: their text for the slice's words, and every *Trigger* for the files the slice changed. **DONE:** *`eat` asks which of several identical portions* (FO-T5) and *Duplicate `MongooseCraftRecipe` import in `recipes.py`* (mended by `cb60434` in October and never closed). **DONE in part:** *Food spoilage*, (1)–(3) and drying. **Annotated:** *Dried berries* and *Sticks as fuel* (half of each trigger is here), *Eating and drinking past full* (its trigger came and the form it rides on was not built), *Weather inertia, and Legend's four independent axes* (the rack's margin rests on today's roll), *Decay for an item that lies* (what step 3 finds ready) and *`commands/hunting_commands.py`'s docstring says creatures do not fight back* (its trigger came and was missed). **Added:** *The activity report does not show what is eaten, or what a `crumble` was* (Tooling & Process). Read and not reached: *`typeclasses/objects.py` points at a corpse line that moved* (the slice did not touch the file), *`CmdCraftGated` recipe-resolver duplication*, *Repair, disassemble and hunt have no command tests of their own* (FO-T4 changed `harvest` alone), *Counted goods* and *Survival loop tuning*. 228 entries.
 > **Rev 198 · 2026-12-24** — **one entry added**, docs only, with `docs/PolishedWorld_Food_Decomposition.md` Rev 4 and README Rev 220. BACKLOG's entry names were searched for *craft*, *recipe*, *identical*, *multimatch*, *stack*, *ingredient* and *material*, and its text for *more than one match* and *identical*, before anything was written (lesson 699): two entries are near and neither owns it, *`eat` asks which of several identical portions*, which is about `eat`, and *A multimatch lists every candidate as 1- and hides the caller*, which is about unlike things. **Added:** *A craft asks which of several identical materials*, at the end of *Crafting & Tools* (Food Decomposition FO-T11; Adam, 2026-12-24, as recommended). *Food spoilage* and *`eat` asks which of several identical portions* are left for the food's close (FO-T14), since nothing of it is merged. 227 entries.
@@ -1650,6 +1651,15 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   nothing else changes.
 - **Origin:** Character creation CC3.3 (B22), 2026-10-29.
 - **Status:** BLOCKED (a reason for fixtures to mirror chargen)
+
+### Character creation says combat is not in the game yet
+- **What:** Under the derived values on the confirmation, `COMBAT_SENTENCE` (`world/chargen_menu.py:133`) reads *These three are read in combat, which is not in the game yet.* It was true when BD-T7 wrote it, and has not been since Stage 5's close combat merged (`bdf70be`). `tests/test_chargen_menu.py:36` holds the sentence word for word, so the suite passes on it.
+- **Why it matters:** It is among the first things a new player reads, and it is wrong about the game's largest system.
+- **Why deferred:** Found while a skin was carried through a server's reload (VS-T1), on a branch about water.
+- **Smallest fix:** The sentence says what the three are for, without *not yet*: *These three are read in a fight.* The constant and its copy in the test change together.
+- **Trigger:** the next commit that changes `world/chargen_menu.py`, or the first account for someone who is not staff, whichever comes first.
+- **Origin:** Water Vessels Decomposition VS-T1, the rehearsal in the sandbox, 2026-12-24.
+- **Status:** OPEN
 
 ---
 
@@ -5742,6 +5752,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   refused for the one, listed and shown for the other. A test of either view
   alone cannot see the two drift apart.
 - **Origin:** Epic A TA2.3 (T29), 2026-10-15.
+- **Annotation (2026-12-24, Water Vessels Decomposition Rev 3, VS-T2):** the trigger is reached, by a learned recipe added to the catalogue, and the test is written in the shape above (`8702f39` on `feature/water-vessels`): four tests and four mutants. The list had been held in part, by tests that count a discipline's recipes; the detail's refusal and the hint line by none. Closed with the merge.
 - **Status:** OPEN
 
 ### ⚠️ `at_server_start` ticker re-adds wipe every other persistent ticker
@@ -6236,6 +6247,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **To decide then:** whether a trigger that names a symbol and not a file (`CmdEat`, `roll_weather`) is searched for too, from the names in the files' diff; and whether the older 182 `old`s, the entry below, are left out of the second list unless asked for.
 - **Trigger:** VS-T1's STOPP 0, so that the water vessels are the first slice to use it.
 - **Origin:** Food Decomposition FO-T14c, reading the slice's lesson candidates against the register, 2026-12-24.
+- **Annotation (2026-12-24, Water Vessels Decomposition Rev 3, VS-T1):** built as `tools/due.py` on `feature/water-vessels` (`ec91b19`), 32 tests and twelve mutants. Decided at VS-T1's STOPP 0 (Adam, as recommended): a trigger that names a symbol is searched for too, through the names the given files *define* — a diff does not exist at a STOPP 0 — and only names with an underscore or a capital first, since every name gave eighteen entries on the food's 55 files and these seven; the older mutants are shown, not hidden, since 151 of the 182 aim at files that are gone and the rest are at most nine in a file. Run on every file it gives the 182 of 751 counted by hand. It found *The recipe visibility gate has no test* due the first time it was run. Closed with the merge.
 - **Status:** OPEN
 
 ### The mutant specs' `old`s that match other than once
