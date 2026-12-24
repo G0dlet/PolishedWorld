@@ -108,6 +108,15 @@ class DurableObject:
             color = "|r"
         return f"Condition: {color}{cond}%|n"
 
+    def contents_line(self):
+        """
+        What the thing holds, in one line for `look`; nothing for most.
+
+        A hook: a vessel says how full it is (`WaterVessel`, Water Vessels
+        VS-T4b).
+        """
+        return ""
+
     def get_display_desc(self, looker, **kwargs):
         """Append the condition line to this object's description on `look`.
 
@@ -126,10 +135,13 @@ class DurableObject:
         Gear GR23: a weapon or a piece of armour says what it is, in one line
         from `world.gear.describe`, between the description and the condition
         (GR-T11). Imported here, not at the top: `world.gear` imports this
-        module. The condition line stays last.
+        module. A thing that holds something says what (`contents_line`) after
+        that. The condition line stays last.
         """
         from world import gear
 
         base = super().get_display_desc(looker, **kwargs)
-        parts = (base, gear.describe(self, looker), self.condition_line())
+        parts = (
+            base, gear.describe(self, looker), self.contents_line(), self.condition_line(),
+        )
         return "\n\n".join(part for part in parts if part)

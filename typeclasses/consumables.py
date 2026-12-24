@@ -26,7 +26,7 @@ from evennia.utils.utils import inherits_from, iter_to_str
 
 from typeclasses.durable import DurableObject
 from typeclasses.objects import Object
-from world import activity_log, decay
+from world import activity_log, decay, water
 
 
 class Food(Object):
@@ -316,6 +316,10 @@ class WaterVessel(DurableObject, Object):
         if self.is_empty():
             return None
         return self.water_kind or "fresh"
+
+    def contents_line(self):
+        """How full it is, and of what, for `look` (VS-T4b)."""
+        return water.fullness_line(self.charges, self.max_charges, self.held_kind())
 
     def pour_out(self):
         """Empty the vessel: no sips left and no kind. Wears nothing (SL3)."""

@@ -39,12 +39,14 @@ expect = [
     "test_each_armour_line",
 ]
 
+# Water Vessels VS-T4b: a thing's contents have a line between the two; the
+# same fault, the condition read before the item's line, re-pointed there.
 [[mutant]]
 id = "GRM40"
 file = "typeclasses/durable.py"
-old = '''        parts = (base, gear.describe(self, looker), self.condition_line())
+old = '''            base, gear.describe(self, looker), self.contents_line(), self.condition_line(),
 '''
-new = '''        parts = (base, self.condition_line(), gear.describe(self, looker))
+new = '''            base, self.condition_line(), gear.describe(self, looker), self.contents_line(),
 '''
 expect = [
     "test_a_club_reads_description_line_condition",

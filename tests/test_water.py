@@ -2,6 +2,7 @@
 Survival Loop S1.1: drinking at a water source (decomposition SL2).
 S1.2: the kind of water on sources and in vessels, and `empty` (SL3).
 S1.3: the vessel wears on `condition` and is not mended (SL4, SL5).
+VS-T4b: `look` says how full a vessel is, and of what.
 Water Vessels VS-T1: a vessel that carries water, and the one made to be drunk
 from (VSD2); VS-T3b: what is spilled drinking straight from the first.
 
@@ -489,3 +490,70 @@ class TestAPlainVessel(ActivityLogMixin, EvenniaCommandTest):
                      "consume_message"):
             with self.subTest(name=name):
                 self.assertTrue(cup.attributes.has(name))
+
+
+class TestHowFull(EvenniaTest):
+    """
+    VS-T4b: the words, written by hand for each vessel's own draughts, so a
+    bound that slips by one is seen: a player pours and drinks by them.
+    """
+
+    FULL = "It is full of fresh water."
+    NEARLY = "It is nearly full of fresh water."
+    MORE = "It is more than half full of fresh water."
+    HALF = "It is half full of fresh water."
+    LESS = "It is less than half full of fresh water."
+    LITTLE = "It holds a little fresh water."
+    EMPTY = "It is empty."
+
+    def test_each_draught_of_each_vessel(self):
+        for capacity, words in (
+                (5, [self.EMPTY, self.LITTLE, self.LESS, self.MORE, self.NEARLY, self.FULL]),
+                (8, [self.EMPTY] + [self.LITTLE] * 2 + [self.LESS, self.HALF, self.MORE]
+                    + [self.NEARLY] * 2 + [self.FULL]),
+                (20, [self.EMPTY] + [self.LITTLE] * 5 + [self.LESS] * 4 + [self.HALF]
+                     + [self.MORE] * 4 + [self.NEARLY] * 5 + [self.FULL])):
+            for held, line in enumerate(words):
+                with self.subTest(capacity=capacity, held=held):
+                    self.assertEqual(water.fullness_line(held, capacity, "fresh"), line)
+
+    def test_the_kind_is_named_as_refill_names_it(self):
+        self.assertEqual(water.fullness_line(4, 8, "brine"), "It is half full of brine.")
+
+
+class TestLookSaysHowFull(EvenniaCommandTest):
+    """VS-T4b: where the line stands, and on what."""
+
+    character_typeclass = "typeclasses.characters.Character"
+
+    def look(self, thing, caller=None):
+        return self.call(CmdRoomLook(), thing.key, caller=caller or self.char1)
+
+    def test_between_the_description_and_the_condition(self):
+        for prototype, held, line in (("leather_bucket", 10, "It is half full of fresh water."),
+                                      ("waterskin", 0, "It is empty.")):
+            with self.subTest(prototype=prototype):
+                vessel = spawn(prototype)[0]
+                vessel.location = self.char1
+                vessel.charges, vessel.condition = held, 64
+                out = self.look(vessel)
+                self.assertLess(out.index(vessel.db.desc[:30]), out.index(line))
+                self.assertLess(out.index(line), out.index("Condition: 64%"))
+
+    def test_a_vessel_of_brine_says_so(self):
+        skin = spawn("waterskin")[0]
+        skin.location = self.char1
+        skin.charges, skin.water_kind = 5, "brine"
+        self.assertIn("It is full of brine.", self.look(skin))
+
+    def test_whoever_looks_reads_it(self):
+        bucket = spawn("leather_bucket")[0]
+        bucket.location = self.room1
+        self.assertIn("It is empty.", self.look(bucket, caller=self.char2))
+
+    def test_a_thing_that_holds_no_water_says_nothing_of_it(self):
+        knife = spawn("stone_knife")[0]
+        knife.location = self.char1
+        out = self.look(knife)
+        self.assertIn("Condition:", out)   # receipt: the same readout ran
+        self.assertNotIn("empty", out)
