@@ -19,10 +19,10 @@ Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowle
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
     character must LEARN before crafting: cloth, leather, linen shirt, leather boots,
-    leather waterskin, breeches, robe, hood, reversible clothes, linen cuirass,
-    sack, backpack, scrollcase, saddlebag, shoes, bandolier, bone armour, tent,
-    soft leather trews, bone helm, hard leather vambraces, hard leather hauberk,
-    healer's kit.
+    leather waterskin, leather bucket, breeches, robe, hood, reversible clothes,
+    linen cuirass, sack, backpack, scrollcase, saddlebag, shoes, bandolier, bone
+    armour, tent, soft leather trews, bone helm, hard leather vambraces, hard
+    leather hauberk, healer's kit.
   Rationale: survival/tools stay ungated so no one can be locked out of staying
   alive or making a first tool; refinement/goods are where the learn-buy-sell-teach
   economy (Stage 3 B/C/D) has something to trade. The flag is declaration only --
@@ -76,6 +76,13 @@ _LEATHER_WATERSKIN_STATS_BY_BAND = {   # the gourd's draughts x 1.6 (VSD5)
     SERVICEABLE: (8, 80),
     POOR: (6, 48),
     SHODDY: (5, 24),
+}
+
+_LEATHER_BUCKET_STATS_BY_BAND = {      # the gourd's draughts x 4 (VSD5)
+    SUPERIOR: (24, 96),
+    SERVICEABLE: (20, 80),
+    POOR: (16, 48),
+    SHODDY: (12, 24),
 }
 
 
@@ -269,6 +276,22 @@ class LeatherWaterskinRecipe(MongooseCraftRecipe):
 
     def _finalize_item(self, obj, outcome):
         _apply_vessel_quality(obj, _LEATHER_WATERSKIN_STATS_BY_BAND)
+
+
+class LeatherBucketRecipe(MongooseCraftRecipe):
+    """Stitch two pieces of leather round a hoop of stick into a bucket."""
+
+    name = "leather bucket"
+    discipline = "leatherwork"
+    requires_knowledge = True              # refined good -> learnable
+    consumable_tags = ["leather", "leather", "stick", "stick", "twine"]
+    output_prototypes = ["leather_bucket"]
+    tool_tag = "needle"                    # OPTIONAL, as the leather waterskin's
+    craft_duration = 40
+    min_skill = 40                         # E.1 rung 40, by the ladder's rule for 40 s
+
+    def _finalize_item(self, obj, outcome):
+        _apply_vessel_quality(obj, _LEATHER_BUCKET_STATS_BY_BAND)
 
 
 class LinenShirtRecipe(MongooseCraftRecipe):

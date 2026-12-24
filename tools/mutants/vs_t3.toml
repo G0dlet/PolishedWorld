@@ -1,0 +1,73 @@
+# VS-T3 -- the leather bucket (Water Vessels Decomposition §7; VSD2, VSD5,
+# OQ-VS3).
+# Run: python3 tools/mutate.py tools/mutants/vs_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the run by asking which test
+# reads what each mutant changes:
+#   VSM10  3 -- the bucket is a Drink: what the craft makes, the refusal of a
+#               full one, and the empty one's line, which is then `drink`'s own
+#   VSM11  1 -- a serviceable bucket holds the skin's eight: the table's test
+#   VSM12  3 -- one stick: the recipe's detail, and the two crafts, which bring
+#               two and are refused for the one too many
+#   VSM13  1 -- ENC 1: what the craft makes
+#   VSM13b 3 -- the bare refusal again: both of the bucket's lines, and VS-T1's
+#               pail in tests.test_water
+#   VSM13c 1 -- an empty bucket is told to be poured from
+# VSM13b and VSM13c are not in the decomposition: they are OQ-VS3's answer.
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all six killed by the
+# tests named, each count as predicted; baseline 75 OK in 37 s. Red before
+# green: 9 failures and 13 errors in 44 tests.
+
+modules = ["tests.test_leather_vessels", "tests.test_water"]
+
+[[mutant]]
+id = "VSM10"
+file = "world/prototypes.py"
+old = '''    "typeclass": "typeclasses.consumables.WaterVessel",
+    "key": "leather bucket",'''
+new = '''    "typeclass": "typeclasses.consumables.Drink",
+    "key": "leather bucket",'''
+expect = ["test_one_who_has_learned_it_makes_a_vessel_not_drunk_from",
+          "test_drink_says_why_and_what_to_do_and_takes_nothing"]
+
+[[mutant]]
+id = "VSM11"
+file = "world/recipes.py"
+old = '''    SERVICEABLE: (20, 80),'''
+new = '''    SERVICEABLE: (8, 80),'''
+expect = "test_the_make_decides_draughts_condition_and_fills"
+
+[[mutant]]
+id = "VSM12"
+file = "world/recipes.py"
+old = '''    consumable_tags = ["leather", "leather", "stick", "stick", "twine"]'''
+new = '''    consumable_tags = ["leather", "leather", "stick", "twine"]'''
+expect = ["test_what_the_recipe_asks_for",
+          "test_one_who_has_learned_it_makes_a_vessel_not_drunk_from"]
+
+[[mutant]]
+id = "VSM13"
+file = "world/prototypes.py"
+old = '''    "enc": 2,   # Water Design VP4: the full bucket's weight, one number (VSD3)'''
+new = '''    "enc": 1,'''
+expect = "test_one_who_has_learned_it_makes_a_vessel_not_drunk_from"
+
+[[mutant]]
+id = "VSM13b"
+file = "commands/consumption_commands.py"
+old = '''            if inherits_from(obj, WaterVessel):
+'''
+new = '''            if False:
+'''
+expect = ["test_drink_says_why_and_what_to_do_and_takes_nothing",
+          "test_drink_refuses_it_and_takes_nothing"]
+
+[[mutant]]
+id = "VSM13c"
+file = "commands/consumption_commands.py"
+old = '''                if obj.is_empty():
+                    caller.msg(f"The {name} is empty.")
+                    return
+'''
+new = ''
+expect = "test_an_empty_bucket_is_only_empty"

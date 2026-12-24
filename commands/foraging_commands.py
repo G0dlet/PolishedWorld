@@ -179,14 +179,14 @@ class CmdForage(Command):
 
 class CmdRefill(Command):
     """
-    Refill a drink container from a nearby water source.
+    Fill a vessel you carry from a nearby water source.
 
     Usage:
-        refill <container>
+        refill <vessel>
 
-    If you are at a spring, stream or other source of water, tops up a
-    refillable container you are carrying (a waterskin, for instance) to full.
-    If it holds other water, empty it first.
+    At a spring, a stream or another source of water, this fills a vessel you
+    are carrying, a waterskin or a bucket for instance, to the brim. If it
+    holds other water, empty it first.
     """
 
     key = "refill"

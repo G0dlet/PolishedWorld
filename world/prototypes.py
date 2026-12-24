@@ -321,6 +321,26 @@ LEATHER_WATERSKIN = {
     "enc": 1,   # AoL's adventuring kit: Water Flask (full), ENC 1 (VSD3)
 }
 
+LEATHER_BUCKET = {
+    "prototype_key": "leather_bucket",
+    # A plain WaterVessel: filled, carried and emptied, and not drunk from
+    # (VSD2), so it has no restore_amount.
+    "typeclass": "typeclasses.consumables.WaterVessel",
+    "key": "leather bucket",
+    "aliases": ["bucket"],
+    "desc": (
+        "Two pieces of leather stitched into a deep pail. One stick is bent "
+        "round the mouth to hold it open, another lashed across it for a "
+        "handle. Full, it drags at the arm."
+    ),
+    # SOURCE: LeatherBucketRecipe (leather x2 + stick x2 + twine). SINK: every
+    # refill wears it, as the skins.
+    "charges": 0,            # crafted empty
+    "max_charges": 20,       # a serviceable make's; the recipe writes the band's
+    "refillable": True,
+    "enc": 2,   # Water Design VP4: the full bucket's weight, one number (VSD3)
+}
+
 KNIFE = {
     "prototype_key": "knife",
     "typeclass": "typeclasses.tools.Tool",

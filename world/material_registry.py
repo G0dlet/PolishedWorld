@@ -130,7 +130,8 @@ MATERIALS = {
         "prototype_key": "stick", "category": RAW, "status": EXISTS,
         "blocked_on": "",
         "source": "stick_deadfall (ResourceNode)",
-        "sinks": ["stone knife recipe", "stone axe recipe"],
+        "sinks": ["stone knife recipe", "stone axe recipe", "drying rack recipe",
+                  "leather bucket recipe"],
     },
     "flint": {
         "prototype_key": "flint", "category": RAW, "status": EXISTS,
@@ -270,7 +271,8 @@ MATERIALS = {
         "source": "TwineRecipe (fiber x3)",
         "sinks": [
             "waterskin recipe", "stone axe recipe", "spear recipe", "bow recipe",
-            "tent recipe", "healer's kit recipe", "leather waterskin recipe",
+            "tent recipe", "healer's kit recipe", "drying rack recipe",
+            "leather waterskin recipe", "leather bucket recipe",
             "lashing/binding",
         ],
     },
@@ -302,7 +304,8 @@ MATERIALS = {
             "bone armour recipe", "soft leather trews recipe",
             "hard leather vambraces recipe", "hard leather hauberk recipe",
             "target shield recipe", "healer's kit recipe",
-            "leather waterskin recipe", "saddles",
+            "bone helm recipe", "leather waterskin recipe",
+            "leather bucket recipe", "saddles",
         ],
     },
     "pigment": {
@@ -401,7 +404,7 @@ TOOLS = {
         "used_by": [
             "garment recipes (optional)", "backpack, saddlebag (optional)",
             "tent (optional)", "healer's kit (optional)",
-            "leather waterskin (optional)",
+            "leather waterskin, leather bucket (optional)",
         ],
     },
     "grindstone": {

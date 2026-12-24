@@ -194,6 +194,18 @@ class CmdDrink(Command):
             return
 
         if not inherits_from(obj, Drink):
+            if inherits_from(obj, WaterVessel):
+                # Water Vessels OQ-VS3: a bucket holds water, so a bare refusal
+                # reads as a fault. Say why, and what to do instead.
+                name = obj.get_display_name(caller)
+                if obj.is_empty():
+                    caller.msg(f"The {name} is empty.")
+                    return
+                caller.msg(
+                    f"You would spill more than you drank. Pour from the {name} "
+                    "into something smaller first."
+                )
+                return
             caller.msg(f"You can't drink from {obj.get_display_name(caller)}.")
             return
 

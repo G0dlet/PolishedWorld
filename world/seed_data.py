@@ -479,4 +479,6 @@ SCROLLS = (
     # seeded before them gets exactly theirs on its next seed_world().
     {"seed_id": "alpha.scroll.leather_waterskin",
      "recipe": "leather waterskin", "room": "alpha.room.temple"},
+    {"seed_id": "alpha.scroll.leather_bucket",
+     "recipe": "leather bucket", "room": "alpha.room.temple"},
 )

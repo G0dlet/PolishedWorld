@@ -451,7 +451,8 @@ class TestAVesselNotDrunkFrom(ActivityLogMixin, EvenniaCommandTest):
     def test_drink_refuses_it_and_takes_nothing(self):
         self.pail.charges = 3
         self.char1.traits.thirst.current = 10
-        self.call(CmdDrink(), "testpail", "You can't drink from testpail.", caller=self.char1)
+        self.call(CmdDrink(), "testpail", "You would spill more than you drank. Pour from the "
+                  "testpail into something smaller first.", caller=self.char1)
         self.assertEqual((self.pail.charges, self.char1.traits.thirst.current), (3, 10))
         self.assertEqual(self.activity_records("consume"), [])
 
