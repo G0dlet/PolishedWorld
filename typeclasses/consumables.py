@@ -361,6 +361,31 @@ class WaterVessel(DurableObject, Object):
         self.apply_wear(self.REFILL_WEAR)
         return True
 
+    def room_left(self):
+        """How many draughts more the vessel would take."""
+        return self.max_charges - self.charges
+
+    def pour_into(self, other):
+        """
+        Pour into `other`: as much as it has room for, or all there is.
+
+        The caller has already refused an empty vessel, a full one, unlike
+        kinds and a spent `other` (`pour`, VSD6), so nothing is asked here.
+        `other` takes the kind and wears as at a source: without that a
+        bucket would be a refill that costs a skin nothing. This vessel wears
+        nothing, as when it is emptied.
+
+        Args:
+            other (WaterVessel): the vessel filled.
+        """
+        moved = min(self.charges, other.room_left())
+        other.water_kind = self.held_kind()
+        other.charges += moved
+        self.charges -= moved
+        if self.is_empty():
+            self.pour_out()  # SL3: the kind goes with the last draught
+        other.apply_wear(other.REFILL_WEAR)
+
 
 class Drink(WaterVessel):
     """

@@ -66,6 +66,10 @@ KNOWN = {
         ["source.get_display_name()"],
     ("commands/consumption_commands.py", "CmdEmpty.func"):
         ["obj.get_display_name()"],
+    # Two vessels at the pour, one where it splits (Water Vessels VS-T4).
+    ("commands/consumption_commands.py", "CmdPour.func"):
+        ["source.get_display_name()", "target.get_display_name()",
+         "target.get_display_name()"],
     ("commands/foraging_commands.py", "CmdForage.func"):
         ["node.get_display_name()"],
     ("commands/foraging_commands.py", "CmdRefill.func"):

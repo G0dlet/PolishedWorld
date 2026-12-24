@@ -8,6 +8,8 @@ is needed. Condition buffs (starving/dehydrated) are cleared by the survival
 ticker on its next pass once the gauge is back above zero.
 """
 
+import re
+
 from evennia.utils.utils import inherits_from
 from commands.command import Command
 from world import timed_actions
@@ -332,6 +334,106 @@ class CmdEmpty(Command):
             from_obj=caller,
             exclude=caller,
         )
+
+
+class CmdPour(Command):
+    """
+    Pour water from one container into another.
+
+    Usage:
+      pour <container> into <container>
+
+    Pours as much as the second has room for, or all the first holds.
+    You must carry both. Water of another kind is not mixed: empty the
+    container first.
+
+    The container you fill wears as it does at a source. The one you pour
+    from does not.
+    """
+
+    key = "pour"
+    help_category = "survival"
+
+    # "<from> into <to>"; `in` is read too, as `put` has it. Either side may
+    # be missing, and func() asks for what is.
+    _WORDS = re.compile(r"^(?P<source>.*?)\b(?:into|in)\b(?P<target>.*)$", re.IGNORECASE)
+
+    def func(self):
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        words = self._WORDS.match(self.args.strip())
+        source_name = (words["source"] if words else self.args).strip()
+        target_name = words["target"].strip() if words else ""
+        if not source_name:
+            caller.msg("Pour what into what?")
+            return
+
+        source = caller.search(source_name, candidates=caller.contents)
+        if not source:
+            return
+        source_shown = source.get_display_name(caller)
+        if not self._is_vessel(source):
+            caller.msg(f"You can't pour from the {source_shown}.")
+            return
+        if not target_name:
+            caller.msg(f"Pour the {source_shown} into what? To pour it out, use 'empty'.")
+            return
+
+        target = caller.search(target_name, candidates=caller.contents)
+        if not target:
+            return
+        target_shown = target.get_display_name(caller)
+        if not self._is_vessel(target):
+            caller.msg(f"You can't pour water into the {target_shown}.")
+            return
+        if target is source:
+            caller.msg(f"You can't pour the {source_shown} into itself.")
+            return
+        if source.is_empty():
+            caller.msg(f"The {source_shown} is empty.")
+            return
+        held = target.held_kind()
+        if held is not None and held != source.held_kind():
+            caller.msg(f"The {target_shown} holds {water.kind_word(held)}. Empty it first.")
+            return
+        if target.room_left() <= 0:
+            caller.msg(f"The {target_shown} is already full.")
+            return
+
+        # A spent vessel gives out when it is filled again, as at a source,
+        # and before anything moves: the last fill was still drunk (VSD6).
+        if target.is_broken:
+            caller.msg(
+                f"The worn {target_shown} splits apart as you pour, ruined beyond use. "
+                f"The water stays in the {source_shown}."
+            )
+            caller.location.msg_contents(
+                f"$Your() worn {target.get_display_name()} splits apart.",
+                from_obj=caller,
+                exclude=caller,
+            )
+            target.delete()
+            return
+
+        # No line in the activity log and no push, as `empty`: water from a
+        # source is free, and no panel shows what a vessel holds.
+        source.pour_into(target)
+        line = f"You pour from the {source_shown} into the {target_shown}"
+        line += " until it is full." if target.room_left() <= 0 else "."
+        if source.is_empty():
+            line += f" The {source_shown} runs dry."
+        caller.msg(line)
+        caller.location.msg_contents(
+            f"$You() pours from the {source.get_display_name()} into the "
+            f"{target.get_display_name()}.",
+            from_obj=caller,
+            exclude=caller,
+        )
+
+    @staticmethod
+    def _is_vessel(obj):
+        return inherits_from(obj, WaterVessel) and obj.refillable
 
 
 class CmdRest(Command):
