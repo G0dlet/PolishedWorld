@@ -1,5 +1,6 @@
 # PolishedWorld — Storage, Granary & Pests Design Notes (where goods are kept, the place factor, cold rooms, the storage jar and its seal, the bulk bin, vermin and their answers)
 
+> **Rev 6 · 2026-12-24** — **slice 0 is built**, docs only, in FO-T14b, with BACKLOG Rev 199, Food Decomposition Rev 6 and README Rev 222, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed). Dated notes at DP1, DP2 and DP16, at §16's slice 0 and *Prerequisites*, and at §17's row for food. No proposal is rewritten.
 > **Rev 5 · 2026-12-21** — slice 0 is decomposed, docs only, with `docs/PolishedWorld_Food_Decomposition.md` Rev 1 (new), `docs/system_designs/PolishedWorld_Cooking_Design.md` Rev 5, `docs/system_designs/PolishedWorld_Decay_Design.md` Rev 4, BACKLOG Rev 197, roadmap Rev 139, README Rev 217 and `docs/system_designs/HANDOFF.md` Rev 64. No proposal is rewritten; one dated note is added, at §16's slice 0.
 > **Rev 4 · 2026-12-20** — DQ7 answered, docs only, in DK-T5b (`docs/PolishedWorld_Decay_Clock_Decomposition.md` Rev 3), with BACKLOG Rev 195 and README Rev 213: the corpse is on the clock before any writer of the cellar flag ships, so DQ7 gains a dated answer and DP5 a pointer. No proposal changes; DP1's container and holder factors and DP4's walk are not built.
 > **Rev 3 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): the *Wilderness* line says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
@@ -119,9 +120,9 @@ Proposed phases; each is something someone can sell.
 
 ## 6. The place factor
 
-**DP1 — One factor: room × container × holder.** Cooking CP8 gives every food an anchor on a global spoilage index and a *place factor*; this document names its parts. The factor is the product of the room's (open 1, cellar 0.25 — the cold-storage multiplier the corpse already uses, `typeclasses/corpse.py:104`), the container's (none, a sack or a bin 1; a jar 0.5; a sealed jar 0.25) and the holder's (a statue 0, Cooking CP9). It is BACKLOG *Food spoilage*'s room-flag-or-container question answered with *both*, in the shared module that entry asks for (`world/decay.py`). Season and weather stay on the index, not on the place, so a jar in a summer cellar still feels the summer.
+**DP1 — One factor: room × container × holder.** Cooking CP8 gives every food an anchor on a global spoilage index and a *place factor*; this document names its parts. The factor is the product of the room's (open 1, cellar 0.25 — the cold-storage multiplier the corpse already uses, `typeclasses/corpse.py:104`), the container's (none, a sack or a bin 1; a jar 0.5; a sealed jar 0.25) and the holder's (a statue 0, Cooking CP9). It is BACKLOG *Food spoilage*'s room-flag-or-container question answered with *both*, in the shared module that entry asks for (`world/decay.py`). Season and weather stay on the index, not on the place, so a jar in a summer cellar still feels the summer. *(Rev 6, 2026-12-24: the room's and the holder's terms are built, `decay.place()` in `world/decay.py`. A thing that is carried reads the holder's term alone, so food in a pack ages at factor 1 in a cellar too; the cellar counts once the food is put down. The container's term is not built.)*
 
-**DP2 — Every change of factor is an event, and every event advances the anchor first.** Cooking CP8 makes moves and log-ins events; storage adds three. A food's anchor is advanced at the old factor before the new one applies when it is put in or taken out of a container (a move), when its jar is sealed or unsealed (DP7), and when its room's cold-storage flag changes (DP4) — the last walks the room's contents and their containers once. The clock stays monotone, and reading stays O(1).
+**DP2 — Every change of factor is an event, and every event advances the anchor first.** Cooking CP8 makes moves and log-ins events; storage adds three. A food's anchor is advanced at the old factor before the new one applies when it is put in or taken out of a container (a move), when its jar is sealed or unsealed (DP7), and when its room's cold-storage flag changes (DP4) — the last walks the room's contents and their containers once. The clock stays monotone, and reading stays O(1). *(Rev 6, 2026-12-24: a move and a log-in are built as events, and a container that is itself moved settles what it holds (FO-T7b). A change of the cellar flag is not one yet: nothing in the game writes the flag.)*
 
 **DP3 — The factors, on one table** (DQ11):
 
@@ -193,7 +194,7 @@ A sealed jar in a cellar runs at a sixteenth of the open-room pace; nothing reac
 
 ## 12. Offline and the world
 
-**DP16 — The statue is a larder, bounded by a back.** Cooking CP9 stops the clock on what a logged-out character carries, for the reason Armageddon taught (Cooking §2.1): goods given between players who are never online together must not rot between them. It also makes a second character, left logged out, a stasis store — Achaea's preservation bag in another coat (§2.1). Proposed: accept it, because it is bounded by what one body can carry — and whether a statue can be robbed is Rest NQ5's question, left to *stealth, locks & theft* and *law/crime/bounties* — and watch it through the activity report at the economy milestone (DQ2). Bins and jars keep ageing and losing to vermin while their owner is away, on the slopes above (DG2).
+**DP16 — The statue is a larder, bounded by a back.** Cooking CP9 stops the clock on what a logged-out character carries, for the reason Armageddon taught (Cooking §2.1): goods given between players who are never online together must not rot between them. It also makes a second character, left logged out, a stasis store — Achaea's preservation bag in another coat (§2.1). Proposed: accept it, because it is bounded by what one body can carry — and whether a statue can be robbed is Rest NQ5's question, left to *stealth, locks & theft* and *law/crime/bounties* — and watch it through the activity report at the economy milestone (DQ2). Bins and jars keep ageing and losing to vermin while their owner is away, on the slopes above (DG2). *(Rev 6, 2026-12-24: built, FO-T3; nothing is recorded of it yet, DQ2.)*
 
 ---
 
@@ -237,13 +238,13 @@ A sealed jar in a cellar runs at a sixteenth of the open-room pace; nothing reac
 
 ## 16. Layers — a suggested order
 
-1. **Slice 0 — the place factor ships inside BACKLOG *Food spoilage*:** DP1–DP3 as part of the clock, with the room and statue factors only. No new objects. *(Rev 5, 2026-12-21: decomposed inside the food's decomposition, `docs/PolishedWorld_Food_Decomposition.md` FO-T1 and FO-T3. The holder's term is built as two rows of `decay.place()`: carried by a character with a player, the sheltered counter at factor 1; carried by a statue, factor 0. The room's rows stand as the clock built them. The container's factor, and a container that says what it lost (Decay DKQ8), are not in it — its OQ-FO6.)*
+1. **Slice 0 — the place factor ships inside BACKLOG *Food spoilage*:** DP1–DP3 as part of the clock, with the room and statue factors only. No new objects. *(Rev 5, 2026-12-21: decomposed inside the food's decomposition, `docs/PolishedWorld_Food_Decomposition.md` FO-T1 and FO-T3. The holder's term is built as two rows of `decay.place()`: carried by a character with a player, the sheltered counter at factor 1; carried by a statue, factor 0. The room's rows stand as the clock built them. The container's factor, and a container that says what it lost (Decay DKQ8), are not in it — its OQ-FO6.)* *(Rev 6, 2026-12-24: **built** — FO-T1 and FO-T3, merged as `39b8b11`, tagged `alpha-20261224`, not deployed.)*
 2. **Slice 1 — the jar, with Pottery's first slice or right after it:** DP6, unsealed; its reader is the clock it slows.
 3. **Slice 2 — the seal, with Rendering's tallow:** DP7.
 4. **Slice 3 — the bin and vermin, together (DG6), with Farming's grain:** DP8–DP14 — the bin never ships without the mice, and the trap ships with them as their first answer; the cat with *animal taming*.
 5. **Cellars (DP4)** whenever staff author one or Housing's parts are decomposed.
 
-**Prerequisites:** BACKLOG *Food spoilage* (1)–(3) for everything; Pottery's pit for the jar; Rendering's tallow for the seal; a bulk good worth storing — grain, or dried food in quantity — for the bin. **Not prerequisites:** Stage 5, the webclient, the economy milestone.
+**Prerequisites:** BACKLOG *Food spoilage* (1)–(3) for everything; Pottery's pit for the jar; Rendering's tallow for the seal; a bulk good worth storing — grain, or dried food in quantity — for the bin. **Not prerequisites:** Stage 5, the webclient, the economy milestone. *(Rev 6, 2026-12-24: *Food spoilage* (1)–(3) are built, and dried meat is a food worth storing.)*
 
 ---
 
@@ -251,7 +252,7 @@ A sealed jar in a cellar runs at a sixteenth of the open-room pace; nothing reac
 
 | Need | Seam | Where |
 |---|---|---|
-| Food | `Food`, `restore_amount`, no age | `typeclasses/consumables.py:19–25` |
+| Food | `Food`, `restore_amount`, no age *(Rev 6, 2026-12-24: it has one — `shelf_life`, `stage` and the record `db.decay`)* | `typeclasses/consumables.py:19–25` |
 | Cold-storage flag | read by the corpse, set by nothing; season and weather tables | `typeclasses/corpse.py:104`, `:49–50`, `:92–106` |
 | Expiry | `crumble()`; the room-entry sweep | `typeclasses/corpse.py:166`; `typeclasses/rooms.py:358`, `:391` |
 | Containers | `Container`, capacity in ENC, no nesting | `typeclasses/containers.py:32`, `:44` |

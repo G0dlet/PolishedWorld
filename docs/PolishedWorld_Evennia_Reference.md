@@ -1,5 +1,6 @@
 # PolishedWorld Evennia Reference
 
+> **Rev 60 · 2026-12-24** — two dated notes (docs only, on `main`, in FO-T14b, Food Decomposition Rev 6, with README Rev 222), both from the food and both read in the `v6.1.0` wheel: §11.12, an object whose class cannot be imported keeps its path and has its class back when the code is back; §11.29, every dict at the top level of a prototype module is read as a prototype.
 > **Rev 59 · 2026-12-20** — **the location is set before `at_object_creation` runs** (docs only, on `main`, in DK-T5b, Decay Clock Decomposition Rev 3, with README Rev 213). Found by DK-T3's probe and read again in the `v6.1.0` wheel: `create_object` builds the object with `db_location` (`evennia/objects/manager.py:710`) before its first save (`:734`) runs `at_first_save`, which calls `at_object_creation` (`objects.py:1939`), sets the location again only if the hook changed it (`:1956–1958`), and then calls `at_post_move(None)` (`:1976`). §11.31's line that `at_first_save` *sets the location* gains a dated note; nothing else changes. *(DK-T3's commit message cites `manager.py:97`, which is in `get_object_with_account`.)*
 > **Rev 58 · 2026-12-20** — **a password changed from the shell does not hold against a running server, and what the Game Index client sends** (docs only, on `main`, in the commit that closes L6.3, Launch Minimum Rev 8, with Lessons Rev 45 and README Rev 206). Two facts from L6.3, read at `v6.1.0` and in the sandbox: §16.9 and §16.10, new. Nothing else changes.
 > **Rev 57 · 2026-12-20** — **an exit carries its room's Z tag, and the Server's shutdown is run from `SIGINT`** (docs only, on `main`, in the commit that closes the large surfaces, `docs/PolishedWorld_Large_Surfaces_Decomposition.md` Rev 14, LS-T12, with Lessons Rev 44 and README Rev 205). Two facts that were candidates for the Lessons register and are not working rules, each read at `v6.1.0`. §14.1 gains a paragraph: a spawned `XYZExit` carries the three `room_*` tags of the room it leaves, so a count by the Z tag counts a map's exits with its rooms (LS-T11's candidate 18). §33 gains a point from L6.2's restore rehearsal (Alpha Runbook §6): the Server runs its `shutdown` from `SIGINT` and registers no `before shutdown` trigger, so on `SIGTERM` its reactor stops without the shutdown hooks. Candidate 4, two commands that share a key or an alias are one to a merge, is §14.16 already (Rev 56).
@@ -1163,6 +1164,8 @@ the survival ticker every tick — not as an error in `characters.py`. First dia
 A clean compile rules the module out. Don't debug the code that happens to crash; find the
 module that won't load.
 
+*(Rev 60: the fallback changes the object in memory and not its row. `set_class_from_typeclass` (`evennia/typeclasses/models.py:286–295`) tries `db_typeclass_path`, falls back to the default class and leaves the path as it stood, so the object has its own class again in the next process that can import it, with its Attributes and contents. That is what a deploy taken back does to a class the older code lacks: tried with a rack and a fire over the food's tag and back (Food Decomposition FO-T14a; Alpha Runbook §7). What the older code writes in the meantime is another matter — it rewrote a script's dict without the key it did not know. A traceback is logged each time.)*
+
 ### 11.13 `return_appearance` lists contents via the `{things}` slot
 
 `DefaultObject.return_appearance` fills its `appearance_template` with
@@ -1680,7 +1683,7 @@ Verified against `v6.1.0`, `evennia/prototypes/prototypes.py`.
 through `homogenize_prototype()` (lines 254, 262) before storing it, and
 `search_prototype()` returns copies of those stored dicts. With `no_db=True`
 it skips the database prototypes and returns module prototypes only — the
-same set the spawner resolves a `prototype_key` against. Two things differ
+same set the spawner resolves a `prototype_key` against. *(Rev 60: "every dict" is meant to the letter. With no `PROTOTYPE_LIST` in the module, each dict at its top level is taken for a prototype, and one with no `prototype_key` is given its variable's name as one (`_prototypes_from_module`, `prototypes.py:223–263`). A lookup table that is a dict becomes a prototype nobody wrote, with no error; `DRIED_FORMS` in `world/prototypes.py` is a tuple of pairs for that reason, Food Decomposition FO-T8.)* Two things differ
 from the dict you wrote:
 
 - **Tags arrive as 3-tuples** `(key, category, data)` (lines 120–131). A bare

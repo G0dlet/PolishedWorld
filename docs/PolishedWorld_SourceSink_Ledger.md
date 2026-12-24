@@ -1,5 +1,6 @@
 # PolishedWorld — Source / Sink Ledger
 
+> **Rev 11 · 2026-12-24** — **food has a second sink, time, and three things are made of it** (Food Decomposition FO-T14b; docs only, on `main`, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed)). **The snapshot is rendered again and is not Rev 4's any more:** EXISTS is 16 and was 13, since FO-T11 gave the registry `raw_rabbit`, `raw_venison` and `raw_wolf`, the roasts' ingredients. The **Food** row gains a dated note, and three rows are new: *Dried meat and the roasts*, *Drying rack* and *Fire*. **One made thing has no sink:** the drying rack does not wear, and a player who has one needs no second; it is written in the audit, and it is Decay Design's step 3 that would end it.
 > **Rev 10 · 2026-12-21** — **a third species, the roe deer, is a source of what the wolf gives, and of one food** (Roe Deer Decomposition RD-T5; `f8f6c30`, PR #53, tagged `alpha-20261221` and deployed). The snapshot was rendered at `1e5f9ce`, after the roe deer's merge, and is Rev 4's word for word — RD adds no material and no tool: the deer gives `raw_hide` and `bone`, which exist, and `deer_meat`, a food, which the registry does not hold — so it is not rewritten. One dated note, the words kept: the **Food** row — `deer_meat` (*raw venison*) from the roe deer's template (RD-T1); the sink is `eat`, as before. The registry's `source` for `raw_hide` and `bone` names the three templates by key since RD-T1 (`world/material_registry.py:201`, `:215`), and BACKLOG *The registry's `raw_hide` and `bone` name the rabbit alone* is DONE; the snapshot prints no `source`, so it shows none of it. The **Corpse** row stands: the deer's body is made by the same `Creature.at_death`. No row added.
 > **Rev 9 · 2026-12-14** — **the fight's module under its own name** (Combat Closeout Decomposition CO-T10b; docs only, on `main`, after the close-out's merge `9ba64d2`, PR #45, tagged `alpha-20261214`). Three cells — *Close weapons and the shield*, *The sling and its bullet* and *Bow* — say `fight.exchange` and `fight.cannot_shoot`, with one dated note above the finished-goods ledger; the Rev lines keep `melee`. Read for whether the close-out touched a source or a sink: it did not — its one change to play, DR14, is what a creature knows of a body (CO-T6). No snapshot was rendered: between `909de70` and `9ba64d2` `world/material_registry.py` is unchanged and `world/prototypes.py` changed only in three comments, which name the fight's module (CO-T7).
 > **Rev 8 · 2026-12-12** — **the first goods whose one sink is their use: the sling's bullet, spent by every shot** (Projectiles Decomposition PJ-T27b; `909de70`, PR #43, tagged `alpha-20261212`). The snapshot was rendered after the projectiles merge, at `6c68b40`, whose code is `909de70`'s, and is Rev 4's word for word — PJ adds no material and no tool: clay was there, and its `sinks` already name *sling bullet recipe* — so it is not rewritten. The **Finished-goods ledger** gains the sling and its bullet, which it had never named: the sling worn by 1 at every loosing (PJ10 (1)) and struck by a fumble's *Damage Weapon*, mended with leather and a knife; the bullet made from one lump of clay in a batch that follows the craft's quality (PJ7 (3), PJD9) and deleted by the shot, hit or miss (PJ9; `melee.exchange`). **`[SINK BLOCKED]`** gains the bow: made from wood and twine and held as a weapon, it has no use, since no arrow exists (BACKLOG *Arrows: a feather, a bird, a fletcher*). **The material registry is read and not changed:** it holds the tag-keys recipes match on, and the bullet is matched by none, so `sling_bullet` has no entry, as no finished good has; clay's sinks and the comment *no stone sling bullet (B7)* are true (`world/material_registry.py:125`, `:145`). No BACKLOG entry.
@@ -45,10 +46,10 @@ python -m world.material_registry --ledger
 ```
 
 Snapshot @ Rev 4 (`main` after the healing merge, `d70b3b9`) — the command's full
-output, pasted untrimmed *(Rev 7: rendered again at `6e520bf`, after the dangerous rooms merge, and the same to the character)* *(Rev 8: rendered again at `6c68b40`, after the projectiles merge, and the same to the character)* *(Rev 10: rendered again at `1e5f9ce`, after the roe deer's merge, and the same to the character)*:
+output, pasted untrimmed *(Rev 7: rendered again at `6e520bf`, after the dangerous rooms merge, and the same to the character)* *(Rev 8: rendered again at `6c68b40`, after the projectiles merge, and the same to the character)* *(Rev 10: rendered again at `1e5f9ce`, after the roe deer's merge, and the same to the character)* *(Rev 11: rendered again at `1f493ee`, after the food's merge, and **changed**: the block below is that one, with the three raw meats)*:
 
 ```
-EXISTS (13) -- committed & live -- generators may reference
+EXISTS (16) -- committed & live -- generators may reference
   bandage
   bone
   clay
@@ -58,6 +59,9 @@ EXISTS (13) -- committed & live -- generators may reference
   gourd
   leather
   raw_hide
+  raw_rabbit
+  raw_venison
+  raw_wolf
   stick
   stone
   twine
@@ -134,7 +138,10 @@ Items spawned as end products. The registry does not track these — this does.
 | Item / class | Source (creation site) | Sink | Status |
 |---|---|---|---|
 | Crafted items (garments, tools, waterskin…) | `crafting_base.py::do_craft` → `spawn(*output_prototypes)` | disassemble → `target.delete()`; repair total-fail → `obj.delete()`; wear→break (lingers) | `[EXISTS]` |
-| Food | forage / craft *(Rev 7: and harvest — `rabbit_meat` from the rabbit's template and, since Stage 5 slice DR, `wolf_meat` from the wolf's (`world/harvest_templates.py`, DRD9); the registry holds no food, so this row is where a meat's source is written)* *(Rev 10: and, since the roe deer (RD-T1), `deer_meat` from the roe deer's template)* | eat → `consumption_commands.py::delete()` | `[EXISTS]` |
+| Food | forage / craft *(Rev 7: and harvest — `rabbit_meat` from the rabbit's template and, since Stage 5 slice DR, `wolf_meat` from the wolf's (`world/harvest_templates.py`, DRD9); the registry holds no food, so this row is where a meat's source is written)* *(Rev 10: and, since the roe deer (RD-T1), `deer_meat` from the roe deer's template)* *(Rev 11: the registry holds the three raw meats now, as the roasts' ingredients; the berries it does not)* | eat → `consumption_commands.py::delete()` *(Rev 11: and time — every `Food` ages on the decay clock and ends at three times its `shelf_life`, `Food.crumble()`, read by the room's sweep, `look`, `eat` and `inventory`; raw meat after 72 effective game hours, berries after 144. Off food cannot be eaten, so from twice the shelf life time is its only sink. Raw meat has a third: a roast or a rack)* | `[EXISTS]` |
+| Dried meat and the roasts *(Rev 11)* — `dried_rabbit`, `dried_wolf`, `dried_venison`; `roast_rabbit`, `roast_wolf`, `roast_venison` | the drying rack, one for one from a raw meat that hung twelve drying hours (`typeclasses/drying_rack.py`); `craft` over a lit fire, one for one, every roll giving one (`world/cooking.py`) | eat → `delete()`, 20 for dried and 30 for a roast against raw meat's 15; time, 2,016 effective hours for dried and 216 for a roast | `[EXISTS]` |
+| Drying rack *(Rev 11)* | `DryingRackRecipe`: 4 `stick`, 2 `twine`, floor 0, no tool | **none:** it does not wear, and `disassemble` refuses what an ungated recipe made | `[EXISTS]`, no sink |
+| Fire *(Rev 11)* | `build fire`: 2 `wood`; `feed fire`: 1 `wood` for two game hours — **the first sink for wood that is not a made thing** | burns out, or rain and snow put it out; its ash is swept six game hours later, `Fire.crumble()`, and leaves nothing. The flint is carried and not used up, so the registry's *fire-starting* is a use and not a sink | `[EXISTS]` |
 | Drink (charge-based) | craft (waterskin) | drink decrements charges → delete at 0 | `[EXISTS]` |
 | Scroll | `inscribe` → `spawn("scroll")`, consumes 1 cloth | `learn` → `delete()` (one-shot read) | `[EXISTS]` |
 | Book | `scribe` → `spawn("book")`, consumes 2 cloth + 1 twine | `learn` wears it (G.3) → break (lingers), as crafted items | `[EXISTS]` |
@@ -193,11 +200,13 @@ The per-batch version of this already exists — the integrity checklist in
 - **`[SINK BLOCKED]` finished goods:** swords/armour/lanterns — gated on Stage 5
   combat + glassblowing. Tracked, not built.
 - **Fountains (sink, no source):** none in built systems.
+- **A made thing with no sink** *(Rev 11)*: the drying rack. It costs four sticks and two twine once and dries for ever, which bounds what the rack adds to the demand for twine at one for each player who wants one. Written down at FO-T8 (`world/prototypes.py`, `DRYING_RACK`) and left to Decay Design's step 3, where what stands out in the weather wears (Food Decomposition §12, point 4).
 - **Items that lie on a floor have no sink yet** *(Rev 6)*. Until Stage 5 slice
   DL a body that crumbled deleted everything it held — the one end for an item
   nobody used. DL1 (Adam's decision) leaves it in the room, for whoever finds
   it, and the sink is to be wear and weather on what lies out (BACKLOG *Decay
-  for an item that lies*; Combat Design OQ-DL1). Until then a floor only gathers.
+  for an item that lies*; Combat Design OQ-DL1). Until then a floor only gathers. *(Rev 11: food
+  is the first that ends where it lies, and a fire's ash; nothing else does yet.)*
 - **Currency is a pegged, single-mint currency board — its source/sink is owned
   by the economy docs, not this ledger** (delegated the same way materials are
   delegated to the registry). The canonical treatment lives in

@@ -1,5 +1,6 @@
 # PolishedWorld — Forest & Fuel Design Notes (fuel and burn time, green and seasoned wood, regrowth, felling, the charcoal clamp)
 
+> **Rev 5 · 2026-12-24** — one dated note, docs only, in FO-T14b, with BACKLOG Rev 199, Food Decomposition Rev 6 and README Rev 222, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed): *Prerequisites* says that Cooking's fire and the drying counter are built, and where the fire differs from YP1's table and cap. No proposal is rewritten.
 > **Rev 4 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): the *Wilderness* line says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 3 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 5 (CO-T4a): 2 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
@@ -264,7 +265,7 @@ This answers half of registry open decision 7 (`world/material_registry.py:505`)
 4. **Slice 4, with the metallurgy epic's first slice:** the clamp and charcoal (YP8, YP9); registry open decision 7 left to pottery.
 5. **Later:** ash, with its first sink (YP10); dung cakes with Farming's pen; peat with bog ground and a spade (*digging & earthworks*); species (DECISION #10); planting new stands (YQ12); woodland rights (YQ11); forest as wilderness terrain (Stage 6).
 
-**Prerequisites:** slice 1 needs Cooking's fire; slice 2 needs the growing index (Farming GP2); slice 3 needs nothing new beyond the timed-action slot; slice 4 needs a consumer.
+**Prerequisites:** slice 1 needs Cooking's fire; slice 2 needs the growing index (Farming GP2); slice 3 needs nothing new beyond the timed-action slot; slice 4 needs a consumer. *(Rev 5, 2026-12-24: slice 1's fire is built (Food Decomposition FO-T10, `typeclasses/fire.py`), and it is simpler than YP1 and YP3 have it: `wood` alone burns, two game hours a length with no green or seasoned; **the cap is twelve hours and not eight** (YQ6); a stick is no fuel (BACKLOG *Sticks as fuel*); and it goes out when rain or snow begins. The drying counter YP3 stamps wood with exists, `decay.counter(decay.DRYING)`, and it is scaled by the season: an hour of clear weather counts two in summer and a half in winter.)*
 
 ---
 

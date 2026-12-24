@@ -1,5 +1,6 @@
 # PolishedWorld — Temperature & Exposure Design Notes (cold, heat, wet, shelter)
 
+> **Rev 5 · 2026-12-24** — one dated note, docs only, in FO-T14b, with BACKLOG Rev 199, Food Decomposition Rev 6 and README Rev 222, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed): slice 3 says that the fire it reads is built, and that the fire gives no warmth yet. No proposal is rewritten.
 > **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 2 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left.
 > **Rev 3 · 2026-11-16** — one note on KP7, docs only, with `docs/PolishedWorld_Combat_Decomposition.md` Rev 12 (Names DONE; merged as `c4ac47a`, PR #31): the short description shows wet from *wet*, not *damp*, through a reader that waits for this note's slice 2. Nothing else changes.
 > **Rev 2 · 2026-11-08** — moved, docs only, with roadmap Rev 60, BACKLOG Rev 85 and README Rev 39: from `docs/` to `docs/system_designs/`, together with the fourteen other one-system design notes and the series handoff, `docs/system_designs/HANDOFF.md`. The *Canonical* line and every path to a design note outside a Rev line now name the new folder; no content changed. Rev lines keep the paths they were written with, since changelog lines are left exactly as written.
@@ -246,7 +247,7 @@ Both change garment wear through the shared regime (J6), which is intended: a ga
 
 1. **Slice 1 (the smallest real thing):** the worded state and its lines (KP1, KP2); the reserve and its backfill (KP3); *Exposed* (KP4); night and the summer day (KP5); respawn (J7). Nothing here waits on another system.
 2. **Slice 2:** wet and rain protection (KP7); dry shelter as soon as Housing's tent rung exists (KP6).
-3. **Slice 3, with Cooking slice 1:** the fire as a warmth term (KP8).
+3. **Slice 3, with Cooking slice 1:** the fire as a warmth term (KP8). *(Rev 5, 2026-12-24: Cooking's slice 1 is built, and the fire is a warmth term to nobody yet: `Fire` has no `radiant_warmth()`. `fire_in(room)` finds a room's fire, and `is_lit` and `hours_left` say how it burns (`typeclasses/fire.py`, Food Decomposition FO-T10). So this slice needs its reader and one method.)*
 4. **Slice 4, with *Weather inertia* part (2):** wind chill (KP9).
 
 **Prerequisites:** none for slice 1. **Not prerequisites:** Stage 5 (frostbite and location damage wait for hit locations), the webclient (its `survival` panel can show the state when both exist), *Fatigue-exhaustion consequence* (KP-L2 is honest without it, only quieter). *(2026-12-13, CO-T4: hit locations and the location policy exist (slice BD; Combat Design WO5); frostbite is not built.)*

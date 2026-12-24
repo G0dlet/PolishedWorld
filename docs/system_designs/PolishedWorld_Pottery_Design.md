@@ -1,5 +1,6 @@
 # PolishedWorld — Pottery, Kilns & Stations Design Notes (clay shaped and dried, the pit firing, the kiln, what fired clay makes, and one contract for every station)
 
+> **Rev 6 · 2026-12-24** — one dated note, docs only, in FO-T14b, with BACKLOG Rev 199, Food Decomposition Rev 6 and README Rev 222, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed): *Prerequisites* says that both of slice 1's are built, and that the drying counter is scaled by the season. No proposal is rewritten.
 > **Rev 5 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): the *Wilderness* line says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 2 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left.
 > **Rev 3 · 2026-12-12** — three dated notes, docs only, in the first half of slice PJ's close-out (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 31, PJ-T27a; merged as `909de70`, PR #43, tagged `alpha-20261212`): PJ changed the sun-dried bullet's recipe — a batch that follows the craft's outcome — and a sling now shoots, so PQ16's *not until something shoots them* is met. Nothing of this note's own changes.
@@ -255,7 +256,7 @@ The pot is the ware five readers wait for: Rendering ZP3 and Water VP5 both wrot
 3. **Slice 3 — bricks and the kiln, with the first ware a pit cannot fire:** the crucible (metallurgy), glaze or tiles (PP5, PP6, PP12). The firing-station verbs are already written for the pit.
 4. **The station contract (PP7–PP9)** is written down by whichever ships first — the loom (Textiles' slice 3), the kiln, or the metallurgy epic's forge.
 
-**Prerequisites:** slice 1 needs a way to light a fire and the drying index; slice 2 needs one of the pot's readers; slice 3 needs a ware that needs a kiln. **Not prerequisites:** Stage 5, the webclient, the economy milestone.
+**Prerequisites:** slice 1 needs a way to light a fire and the drying index; slice 2 needs one of the pot's readers; slice 3 needs a ware that needs a kiln. **Not prerequisites:** Stage 5, the webclient, the economy milestone. *(Rev 6, 2026-12-24: both are built, so slice 1 waits for nothing — `build fire` with two lengths of wood and a flint, and the counter `drying` (Food Decomposition FO-T10, FO-T7; `decay.counter(decay.DRYING)`). The counter is scaled by the season: an hour of clear weather counts two in summer and a half in winter, which PQ7's span is to be set against. It stands still in rain and is the same indoors and out.)*
 
 ---
 
