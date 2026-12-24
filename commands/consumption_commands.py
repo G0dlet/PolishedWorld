@@ -15,7 +15,7 @@ from world import activity_log
 from world import client_state
 from world import fatigue
 from world import water
-from typeclasses.consumables import Food, Drink
+from typeclasses.consumables import Drink, Food, WaterVessel
 
 # What `eat` says of a food's stage (Food Decomposition §3, FOD4): after the
 # food's own line for a turning one, and in its place for one that is off.
@@ -300,7 +300,7 @@ class CmdEmpty(Command):
             return
 
         name = obj.get_display_name(caller)
-        if not inherits_from(obj, Drink) or not obj.refillable:
+        if not inherits_from(obj, WaterVessel) or not obj.refillable:
             caller.msg(f"You can't empty the {name}.")
             return
         if obj.is_empty():

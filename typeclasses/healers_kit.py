@@ -6,7 +6,7 @@ The healer's kit (Healing decomposition HL-T6; locks HL3, HL9).
 A leather satchel stocked for surgery (Legend p. 114). It is what `operate`
 needs carried, and it wears once per operation, won or lost (HL9, 6): the
 wearing is surgery's (HL-T12), the amount is the kit's own, as a vessel's
-refill wear is the vessel's (typeclasses.consumables.Drink).
+refill wear is the vessel's (typeclasses.consumables.WaterVessel).
 
 Its start condition is set by the craft's quality, as a garment's is
 (world/recipes.py, _apply_quality_condition): 100, 90, 70 or 50, which at

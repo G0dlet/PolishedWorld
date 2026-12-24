@@ -2,6 +2,7 @@
 Survival Loop S1.1: drinking at a water source (decomposition SL2).
 S1.2: the kind of water on sources and in vessels, and `empty` (SL3).
 S1.3: the vessel wears on `condition` and is not mended (SL4, SL5).
+Water Vessels VS-T1: a vessel that carries water, and one drunk from (VSD2).
 
 `world/water.py` holds the room scan that `drink` and `refill` share. Bare
 `drink`, or `drink <source>`, gives three draughts at once and never touches
@@ -30,6 +31,7 @@ from tests.test_activity_log import ActivityLogMixin
 from world import activity_log, activity_report, water
 
 DRINK = "typeclasses.consumables.Drink"
+VESSEL = "typeclasses.consumables.WaterVessel"
 NODE = "typeclasses.resources.ResourceNode"
 OBJ = "typeclasses.objects.Object"
 PUSH = "commands.consumption_commands.client_state.push"
@@ -421,3 +423,67 @@ class TestVesselWear(EvenniaCommandTest):
     def test_other_durables_stay_mendable(self):
         self.assertTrue(DurableObject.mendable)
         self.assertFalse(Drink.mendable)
+
+
+class TestAVesselNotDrunkFrom(ActivityLogMixin, EvenniaCommandTest):
+    """
+    A plain `WaterVessel` is filled, worn, emptied and never drunk from
+    (Water Vessels VSD2, VS-T1). Each command is asked by itself, so a
+    command left asking for a `Drink` falls alone. The `Drink` beneath it is
+    held by every class above, which VS-T1 did not change.
+    """
+
+    character_typeclass = "typeclasses.characters.Character"
+
+    def setUp(self):
+        super().setUp()
+        _spring(self.room1)
+        self.pail = create_object(VESSEL, key="testpail", location=self.char1)
+
+    def test_refill_fills_it_and_wears_it_as_any_vessel(self):
+        self.pail.charges = 0
+        self.call(CmdRefill(), "testpail", "You fill the testpail with cool, clear water.",
+                  caller=self.char1)
+        self.assertEqual(self.pail.charges, self.pail.max_charges)
+        self.assertEqual(self.pail.water_kind, "fresh")
+        self.assertEqual(self.pail.condition, 92)
+
+    def test_drink_refuses_it_and_takes_nothing(self):
+        self.pail.charges = 3
+        self.char1.traits.thirst.current = 10
+        self.call(CmdDrink(), "testpail", "You can't drink from testpail.", caller=self.char1)
+        self.assertEqual((self.pail.charges, self.char1.traits.thirst.current), (3, 10))
+        self.assertEqual(self.activity_records("consume"), [])
+
+    def test_empty_pours_it_out(self):
+        self.pail.charges = 3
+        self.pail.water_kind = "fresh"
+        self.call(CmdEmpty(), "testpail", "You upend the testpail and let it run out.",
+                  caller=self.char1)
+        self.assertEqual((self.pail.charges, self.pail.water_kind), (0, None))
+
+    def test_repair_refuses_it_and_keeps_the_materials(self):
+        self.pail.condition = 40
+        cloth, twine = spawn("cloth", "twine")
+        cloth.location = twine.location = self.char1
+        self.call(CmdRepair(), "testpail", "You can't mend testpail.", caller=self.char1)
+        self.assertTrue(cloth.pk and twine.pk)
+        self.assertEqual(self.pail.condition, 40)
+
+    def test_it_carries_no_draughts_worth(self):
+        # What a sip gives, and its line, are the drunk-from vessel's alone.
+        for name in ("restore_amount", "consume_message"):
+            with self.subTest(name=name):
+                self.assertFalse(self.pail.attributes.has(name))
+                self.assertFalse(hasattr(self.pail, name))
+
+    def test_a_drink_is_a_vessel_and_keeps_its_stored_path(self):
+        # The path is what a database holds of a skin made before VS-T1: it
+        # must go on naming `Drink`, or that skin needs a migration (VSD2).
+        cup = create_object(DRINK, key="testcup", location=self.char1)
+        self.assertTrue(cup.is_typeclass(VESSEL, exact=False))
+        self.assertEqual(cup.db_typeclass_path, DRINK)
+        for name in ("charges", "max_charges", "refillable", "restore_amount",
+                     "consume_message"):
+            with self.subTest(name=name):
+                self.assertTrue(cup.attributes.has(name))

@@ -59,9 +59,10 @@ from world.crafting_quality import (
 # classification itself lives in crafting_quality (single source of truth).
 
 _WATERSKIN_STATS_BY_BAND = {   # band -> (max_charges, start condition)
-    # Start condition on DurableObject's axis; at Drink.REFILL_WEAR (8) a fill
-    # these are 12 / 10 / 6 / 3 refills, the lifespans the durability counter
-    # had before Survival Loop SL4 (tests/test_water.py pins the division).
+    # Start condition on DurableObject's axis; at WaterVessel.REFILL_WEAR (8)
+    # a fill these are 12 / 10 / 6 / 3 refills, the lifespans the durability
+    # counter had before Survival Loop SL4 (tests/test_water.py pins the
+    # division).
     SUPERIOR: (6, 96),
     SERVICEABLE: (5, 80),
     POOR: (4, 48),
@@ -151,7 +152,7 @@ class WaterskinRecipe(MongooseCraftRecipe):
 
     def _finalize_item(self, obj, outcome):
         # Quality -> capacity (draughts) + start condition (its lifespan in
-        # refills at Drink.REFILL_WEAR a fill, SL4),
+        # refills at WaterVessel.REFILL_WEAR a fill, SL4),
         # classified through the shared band helper so this recipe never
         # hard-codes a raw threshold. This replaces the old >=125 branch.
         #

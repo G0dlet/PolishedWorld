@@ -213,8 +213,8 @@ class CmdRefill(Command):
         if not container:
             return  # search() already messaged the caller
 
-        # 3. Validate: a refillable Drink.
-        if not container.is_typeclass("typeclasses.consumables.Drink", exact=False):
+        # 3. Validate: a refillable vessel, drunk from or not.
+        if not container.is_typeclass("typeclasses.consumables.WaterVessel", exact=False):
             caller.msg(f"You can't fill the {container.get_display_name(caller)} with water.")
             return
         if not container.refillable:
@@ -247,8 +247,8 @@ class CmdRefill(Command):
             return
 
         # 6. Refill with the source's kind. refill() returns False if already
-        #    full; a fill wears the container Drink.REFILL_WEAR on `condition`
-        #    (SL4).
+        #    full; a fill wears the container WaterVessel.REFILL_WEAR on
+        #    `condition` (SL4).
         if not container.refill(source.water_kind):
             caller.msg(f"The {container.get_display_name(caller)} is already full.")
             return

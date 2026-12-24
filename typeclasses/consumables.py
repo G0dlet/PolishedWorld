@@ -1,10 +1,11 @@
 """
-Consumable item typeclasses: Food and Drink.
+Consumable item typeclasses: Food, WaterVessel and Drink.
 
-Food is single-use (consumed entirely on eat). Drink is charge-based and
-refillable (a waterskin holds several sips and can be refilled at a water
-source). Per-item values use AttributeProperty so builders can inspect them
-with `examine` and override them per prototype.
+Food is single-use (consumed entirely on eat). A WaterVessel carries water,
+several draughts of one kind, and can be refilled at a water source; a Drink
+is the WaterVessel one drinks from (a waterskin). Per-item values use
+AttributeProperty so builders can inspect them with `examine` and override
+them per prototype.
 
 Gauge restoration is applied by the eat/drink commands (Task 4.2): Food ->
 hunger, Drink -> thirst. These typeclasses only carry the data + a small
@@ -267,8 +268,14 @@ def read_pack(holder):
     return lines
 
 
-class Drink(DurableObject, Object):
-    """A charge-based, refillable drink container that restores thirst."""
+class WaterVessel(DurableObject, Object):
+    """
+    A vessel that carries water: draughts of one kind, filled and poured out.
+
+    It is not drunk from: `drink` asks for a `Drink`, below. `refill` and
+    `empty` ask for this class (Water Vessels VSD2), so a vessel of either
+    kind is filled, worn and emptied by the same rules.
+    """
 
     # Survival Loop SL4/SL5. Wear per refill on DurableObject's 0-100 axis: a
     # crafted skin starts at 96/80/48/24 by band (world/recipes.py), which is
@@ -276,14 +283,11 @@ class Drink(DurableObject, Object):
     REFILL_WEAR = 8
     mendable = False
 
-    # How much thirst one sip restores.
-    restore_amount = AttributeProperty(15, autocreate=True)
     # Sips remaining and capacity.
     charges = AttributeProperty(5, autocreate=True)
     max_charges = AttributeProperty(5, autocreate=True)
     # Whether this container can be refilled at a water source.
     refillable = AttributeProperty(True, autocreate=True)
-    consume_message = AttributeProperty("You drink from {key}.", autocreate=True)
     # Survival Loop SL3: the kind of water inside ("fresh"; brine is Water
     # slice 3). None on a vessel filled before kinds existed reads as fresh
     # through held_kind() -- no backfill.
@@ -332,3 +336,16 @@ class Drink(DurableObject, Object):
         # so the last fill is still drunk.
         self.apply_wear(self.REFILL_WEAR)
         return True
+
+
+class Drink(WaterVessel):
+    """
+    A vessel one drinks from: a sip restores thirst.
+
+    A skin made before `WaterVessel` existed is stored under this class's
+    path and is one without a migration (Water Vessels VSD2).
+    """
+
+    # How much thirst one sip restores.
+    restore_amount = AttributeProperty(15, autocreate=True)
+    consume_message = AttributeProperty("You drink from {key}.", autocreate=True)
