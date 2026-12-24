@@ -1,0 +1,59 @@
+# The recipe visibility gate (BACKLOG *The recipe visibility gate has no
+# test*), taken before VS-T2, whose recipe is one it hides.
+# Run: python3 tools/mutate.py tools/mutants/recipe_gate.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the run:
+#   RGM1  8 -- the list shows every recipe: the not-learned and the hint
+#              tests, and six older ones that count a discipline's recipes
+#              for someone who has not learned them all
+#   RGM2  1 -- the detail opens for anyone: the not-learned test
+#   RGM3  8 -- the detail refuses a learned recipe too: the learned test, and
+#              seven older ones that open the leather's detail once learned
+#   RGM4  1 -- the hint stands when nothing is hidden
+# So the list had been held in part, by the counts; the detail's refusal and
+# the hint had not, by any test (RGM2, RGM4).
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all four killed; RGM2,
+# RGM3 and RGM4 as predicted, RGM1 9 and not 8 -- the fresh character at
+# Craft 20 reads the list of what cannot be crafted yet, where every hidden
+# recipe now stood. Baseline 33 OK in 20 s. There is no red before green:
+# the gate has held since Recipe Knowledge, and the mutants are the proof
+# that the tests can fall.
+
+modules = ["tests.test_recipes_command"]
+
+[[mutant]]
+id = "RGM1"
+file = "commands/crafting_commands.py"
+old = '''        elif getattr(caller, "knows_recipe", None) and caller.knows_recipe(rname):
+'''
+new = '''        elif True:
+'''
+expect = ["test_who_has_not_learned_it_is_told_of_it_by_neither",
+          "test_the_hint_stands_while_something_is_hidden_and_no_longer"]
+
+[[mutant]]
+id = "RGM2"
+file = "commands/crafting_commands.py"
+old = '''            if advanced and not knows:
+'''
+new = '''            if False:
+'''
+expect = "test_who_has_not_learned_it_is_told_of_it_by_neither"
+
+[[mutant]]
+id = "RGM3"
+file = "commands/crafting_commands.py"
+old = '''            if advanced and not knows:
+'''
+new = '''            if advanced:
+'''
+expect = "test_who_has_learned_it_is_shown_it_by_both"
+
+[[mutant]]
+id = "RGM4"
+file = "commands/crafting_commands.py"
+old = '''        if hidden > 0:
+'''
+new = '''        if hidden >= 0:
+'''
+expect = "test_the_hint_stands_while_something_is_hidden_and_no_longer"

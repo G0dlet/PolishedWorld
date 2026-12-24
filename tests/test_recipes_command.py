@@ -13,6 +13,9 @@ Covered:
 * routine work (Trivial Work T3.1) -- the `(routine)` tag on the bare list and
   the "Teaches you:" line in `recipes <name>`, both read on `.current` through
   routine_for; per viewer, and never on a scroll
+* the visibility gate -- a recipe not learned is hidden by the list and
+  refused by the detail, and one that is learned is shown by both (BACKLOG
+  *The recipe visibility gate has no test*)
 
 Counts are seeded with recipe_mastery.add, not driven crafts: the command only
 reads the count, and crafts driven through self.call are slow and have their
@@ -110,6 +113,52 @@ class TestRecipesSummary(_RecipesTestBase):
                 self.assertIn(f"{rank} Leatherworker", out)
                 for other in {"Apprentice", "Journeyman", "Master"} - {rank}:
                     self.assertNotIn(other, out)
+
+
+class TestTheVisibilityGate(_RecipesTestBase):
+    """
+    One rule, *common, or learned by this caller*, is written twice: in the
+    list (`_visible_recipes`) and in the detail (`_show_detail`). Two
+    characters ask both of one recipe, one who has learned it and one who has
+    not, so either copy moving alone is seen. What the gate keeps is the
+    recipe's ingredients, which the learn, buy and teach economy trades in.
+    """
+
+    WHISPER = "Whispers speak of crafts beyond your knowing."
+
+    def setUp(self):
+        super().setUp()
+        self.char1.learn_recipe(BACKPACK)
+        self.assertFalse(self.char2.knows_recipe(BACKPACK))  # the premise
+
+    def asked_by(self, caller, args=""):
+        return self.call(CmdRecipes(), args, caller=caller)
+
+    def test_who_has_not_learned_it_is_told_of_it_by_neither(self):
+        self.assertNotIn(BACKPACK, self.asked_by(self.char2))
+        detail = self.asked_by(self.char2, BACKPACK)
+        self.assertIn("You don't know the recipe for 'backpack'. Seek someone who does.",
+                      detail)
+        self.assertNotIn("leather", detail)
+
+    def test_who_has_learned_it_is_shown_it_by_both(self):
+        self.assertIn(BACKPACK, self.asked_by(self.char1))
+        detail = self.asked_by(self.char1, BACKPACK)
+        self.assertIn("2x leather", detail)
+        self.assertNotIn("You don't know", detail)
+
+    def test_a_common_recipe_is_shown_to_anyone_by_both(self):
+        self.assertFalse(self.char2.knows_recipe(WATERSKIN))
+        self.assertIn(WATERSKIN, self.asked_by(self.char2))
+        self.assertIn("1x gourd", self.asked_by(self.char2, WATERSKIN))
+
+    def test_the_hint_stands_while_something_is_hidden_and_no_longer(self):
+        self.assertIn(self.WHISPER, self.asked_by(self.char2))
+        _load_recipes()
+        for name, cls in _RECIPE_CLASSES.items():
+            if getattr(cls, "requires_knowledge", False):
+                self.char2.learn_recipe(name)
+        self.assertNotIn("Whispers", self.asked_by(self.char2))
 
 
 class TestRecipesDiscipline(_RecipesTestBase):
