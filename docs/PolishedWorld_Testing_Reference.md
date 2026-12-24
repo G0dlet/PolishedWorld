@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 48 · 2026-12-24** — **The food** (`docs/PolishedWorld_Food_Decomposition.md` Rev 7, FO-T14c; merged as `39b8b11`, PR #54, tagged `alpha-20261224`, not deployed). New **§44**, in §42's form: the suite run at home, what the ten test modules pin, the three shared expressions that move time and what each cannot show, the mutants with three older specs mended, the protocol as FO-T12 ran it with one real wait, and an older database read and a road back tried. §18.1's table gains what a `crumble`, a `consume` and a `craft` line are since the slice. The facts are the FO slice's, sent here at FO-T14c.
 > **Rev 47 · 2026-12-21** — **The roe deer** (`docs/PolishedWorld_Roe_Deer_Decomposition.md` Rev 3, RD-T5; merged as `f8f6c30`, PR #53, tagged `alpha-20261221` and deployed). New **§43**, in §41's form: the suite counted in the sandbox and run at home, its one failure `main`'s and not the branch's (the dev board, mended in `927c700`), the merge's tree from `merge-tree`, what the tests pin — the deer's fields by value, its hunt, its body with the wound dice raising, its venison, the peninsula's counts, every row of `CREATURES` naming a prototype by its exact key — the mutants, a spec of generated data run against the plan's classes, and the protocol as RD-T3 and RD-T4 ran it. The facts are the RD slice's, sent here at RD-T5.
 > **Rev 46 · 2026-12-20** — **The decay clock** (`docs/PolishedWorld_Decay_Clock_Decomposition.md` Rev 4, DK-T5c; merged as `ccefc03`, PR #52, tagged `alpha-20261220-2`, not deployed). New **§42**, in §41's form: the suite counted in the sandbox and run at home, the merge's tree from `merge-tree`, what the tests pin — the BACKLOG entry's case red on the old code, the writers through one setter, the record that holds the place, the adoption, the contract's words as strings — a body's age given with `decay.age_by` and not with `death_time`, the mutants, a spec's `modules` that name classes, and the protocol as DK-T4 ran it. Dated notes at §18.2 (L2.2b's *Crumble*) and §34.3 (DL-T6's form), whose `death_time = 1` no longer ages a body since `ccefc03`: each line stands as it was run. The facts are the DK slice's, sent here at DK-T5c.
 > **Rev 45 · 2026-12-20** — **L6.3 on the box** (`docs/PolishedWorld_Launch_Minimum_Decomposition.md` Rev 8; run on `alpha-20261220` from the home machine). New **§18.10**: the protocol as it was run on the alpha's box — the unit read before and after a reload, the scrolls counted by their seed tags, accounts from a file, moderation from two staff accounts, the smoke test from two phones read as a before and an after, and the audit — with what trips a step. Nothing else changes.
@@ -1133,14 +1134,14 @@ From `docs/PolishedWorld_Launch_Minimum_Decomposition.md` (§12 has every task's
 | kind | written by | fields |
 | --- | --- | --- |
 | gather | `forage`, `harvest` | `command`, `node`, `prototype`, `yields` (list), `success`; harvest also `part` (on a clean take and a botch, not on a plain failure) |
-| craft | `post_craft` | `recipe`, `consumed`, `product`, `quality`, `tier`, `duration` |
+| craft | `post_craft` *(Rev 48: and `build fire`, and the drying rack when a piece gets dry)* | `recipe`, `consumed`, `product`, `quality`, `tier`, `duration` *(Rev 48: a fire and a dried piece have `quality`, `tier` and `duration` null; the actor of a dried piece is who hung it, or the rack, and it has `in_room`, where the rack stands)* |
 | dismantle | `disassemble` | `target`, `recipe`, `learned` |
 | repair | `repair` | `item`, `consumed`, `tier`, `before`, `after` |
 | knowledge | `inscribe`, `scribe`, `learn` ×3 | `verb` (inscribe/scribe/learn/teach), `recipe` (scribe: a list), `medium` (scroll/book/lesson), `carrier` or `counterpart`; inscribe and scribe `consumed`; scribe `condition`; a book's `crumbled` |
 | trade | `_finish_and_clear` | `part_a`, `part_b` (`[dbref, key]`), `a_items`, `b_items` (keys), `a_copper`, `b_copper` (agreed gross); the actor is `part_a` |
 | work | `_finish_task` | `task`, `copper`, `treasury` (paid path only) |
-| consume | `eat`, `drink` | `verb`, `item`, `gauge`, `delta` (the gain after the clamp); drink `charges_left` |
-| crumble | `Corpse.crumble` | the corpse is the actor; `owner` (id or null), `lost` |
+| consume | `eat`, `drink` *(Rev 48: and `feed fire`)* | `verb`, `item`, `gauge`, `delta` (the gain after the clamp); drink `charges_left` *(Rev 48: eat `stage`, *fresh* or *turning*; `feed` has `verb` and `item` alone)* |
+| crumble | `Corpse.crumble` *(Rev 48: and `Food.crumble` and `Fire.crumble`)* | the corpse is the actor; `owner` (id or null), `lost` *(Rev 48: three things write the kind, each its own actor, told apart by their fields: a corpse as here; a food `stage` and `in_room`; a fire's ash `put_out_by`, the weather or null, and `hours_lost`)* |
 | improve | `attempt_skill_improvement` | `skill`, `old`, `new`, `xp` (only when a tick fired) |
 
 ### 18.2 L2.2b — the circulation sites (home, 2026-11-01)
@@ -2146,6 +2147,51 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 - **A hunt planned with its odds** (lesson 602): seven `hunt roe deer` at Adam's Hunting gave flights and stalemates and no kill, FA6's 50 at work, so the protocol raises Hunting for one hunt with `trait.mod = 150 - t.current` and puts it back, read back as `mod` 0.
 - **Harvest, then eat with the whole harvest in hand** (lesson 858): 4 of meat, 2 hides, 2 or 3 bones; *Lean and chewy raw*.
 - **The rabbits of a warren that became a deer room** are read by a line of dbref, room and home, written with no `;` and each `lambda` on its own parameter, and proven through `CmdPy` on `tests.grid_creature_map`'s warren before it is typed on the box; what it read at home and on the box is in BACKLOG *A creature whose home no longer names its species*.
+
+## 44. The food
+
+*(Food Decomposition, Decay Design's step 2 and Cooking's slice 1, FO-T1–FO-T12, 2026-12-21 – 2026-12-24; merged as `39b8b11`, PR #54, tagged `alpha-20261224`, not deployed — the water vessels' VS-T5 takes it to the box. New tests, 166 in nine modules: `tests/test_food_clock.py` (15), `test_food_statue.py` (5), `test_food_inheritance.py` (7), `test_eat_stage.py` (11), `test_food_sweep.py` (12), `test_drying_rack.py` (22), `test_drying.py` (26), `test_fire.py` (39) and `test_roast.py` (29); and `tests/test_decay.py` from 30 to 47. Changed: `test_activity_log`, `test_client_state`, `test_corpse_expiry`, `test_min_skill_ladder`, `test_recipe_mastery` and `test_sweeper`, none with a test more or less. The mutants' records `tools/mutants/fo_t1.toml`–`fo_t11.toml` and `fo_t7b.toml`; FO-T12 has none of its own.)*
+
+### 44.1 Running it
+
+- **The suite:** 5 470, +183 on the roe deer's 5 287 (§43.1), and +183 by a static count of `def test_` in `tests/` (5 258 → 5 441). Run whole on Adam's machine on the branch's tip, `2bf923d`: `Ran 5470 tests in 659.999s`, `OK (skipped=1)`, `ForkTestRunner` with `--parallel auto`, the `settings.py` line stashed. The merge's tree differs from the branch's in four documents, so it was not run again; `test_dev_board` and `test_activity_report` were run on it. The skip is still §40.1's.
+- **A task's targeted run** is its own module with `tests.test_decay`, `tests.test_corpse_clock` and what a search of the tests for the changed names gives; for FO-T8 and FO-T11 that was 91 and 86 modules. Two counts of the recipe catalogue follow every new recipe: `test_min_skill_ladder` and `test_recipe_mastery`.
+
+### 44.2 What the tests pin
+
+- **A record from birth, and a place of its own for what is carried** (`TestAFoodIsBornOnTheClock`; `test_decay`'s `TestACarriedThing`): a pack reads the sheltered counter at 1 in any room, so a carrier who walks in from the rain needs no hook. A food with no record is adopted once, fresh (`TestAFoodWithNoRecord`).
+- **The statue** (`test_food_statue`): the pack holds its age through the stone while a food on the floor beside it goes on; a gift to a statue stops; a player's corpse is settled after the death's move, which runs no hooks.
+- **Meat as old as its body** (`test_food_inheritance`): one for one from the body's age on the clock, on every meat part; hide and bone carry no record.
+- **`eat`** (`test_eat_stage`): the oldest portion that is not off; half for turning, seven of fifteen; an off food refused to a full eater for what it is; unlike foods under one word asked about; pieces past their end ended with one line.
+- **One sweep** (`test_food_sweep`): one line to the room for all its food, the bearer alone told of a pack, once for each stage; a food in a chest on a floor is not swept (`test_a_food_in_a_chest_on_the_floor_is_not_swept`, OQ-FO6), pinned so that it is a choice.
+- **The drying counter** (`test_decay`'s `TestTheDryingCounter` and the two after it): it stands still in rain and snow, runs at half in fog and with the season, and every weather in `WEATHER_STATES` has a row; a script from before it, with two counters, loses nothing of them.
+- **The rack** (`test_drying_rack`, `test_drying`): what may hang and each refusal's own line; the stamp set on arrival and taken off when the piece leaves; twelve drying hours in each weather and season; hours past dry not counted against a piece (`TestALateReading`); a rack no one looks at through the rain after (`TestTheWeathersWake`); a dried piece named in the same `get` that dried it.
+- **The fire** (`test_fire`): rain puts it out as the weather turns, by the wake and by the admin's command, and a reading is the net; under a roof it is left alone; its cap, its words by what is left, its ash.
+- **The roasts** (`test_roast`): the fire asked for at the start and again at the end, the meat untouched if it has gone out; the roast born at the share of its life the meat had used; the oldest good portion taken when none is named.
+
+### 44.3 Moving time
+
+- **Three expressions, each shared by the tests and the protocol,** beside the thing it moves: `decay.age_by(obj, hours)` makes a thing older; `drying_rack.dry_by(piece, hours)` is that many hours of clear weather for a piece that hangs, dried and older; `fire.burn_by(fire, hours)` lets a fire have burned or lain cold.
+- **Each moves its thing past the weather.** `dry_by` dries in any weather, so it cannot show that rain stops the drying; `burn_by` meets no rain. Those take a test that turns the weather and moves the clock (`ClockMixin`, `DryingMixin`), or real time in play (lesson 868).
+- **`Fire` is made cold.** One made with `create_object` and never given `kindle()` reads as ash of long ago and ends at the first look; `build fire` is the road.
+
+### 44.4 The mutants
+
+- **Twelve specs, FOM1–FOM77,** the document's numbers first and each task's own after the range. At FO-T12 all seventy-seven were killed on the tip, with DKM1–DKM17 again, 94 of 94, each by the tests expected. `FOM8` falls to two and not the one in its header, since `look` ends a food (FO-T6).
+- **Three specs had stopped matching on the branch and nobody had seen it:** `FOM34` twice since FO-T9, `DKM2` not at all since FO-T7 and `DKM16` since FO-T9, each `SKIPPED` without a fault. They were re-aimed in `8b79ce4`. Every `old` of every spec is counted when production code changes, §41.3's script (lesson 657). 182 of the 751 in the 157 specs still match other than once, none of them this slice's, as before it (BACKLOG *The mutant specs' `old`s that match other than once*).
+
+### 44.5 The protocol
+
+- **Played at home in twenty minutes** (FO-T12, 2026-12-24, 18.01–18.22, summer), tried through in the sandbox first: a hunt, a body cut sixteen hours old, the rack, the fire, a roast, rain, a log-out, the pack and a sweep. Its figures are in the decomposition's FO-T12 *Shipped* line.
+- **One real wait carries everything that needs one:** 704 seconds of summer rain, with meat on the ground as the control. It aged by 2.35 hours and the exposed counter with it, while the drying counter stood and the pack of a character logged out moved by the seconds of the log-in alone.
+- **A step that is to show which portion is taken names none of them:** `eat venison`, never `eat 1-venison` (lesson 862). A step that waits for a refusal by a lock says `quell` first.
+- **The activity report shows little of it:** `consume` has no view and `crumble` counts three kinds of thing as one, so `stage`, `put_out_by` and `hours_lost` are read with `tail` (BACKLOG *The activity report does not show what is eaten, or what a `crumble` was*).
+
+### 44.6 An older database, and the road back
+
+- **A database from the box's tag is made by starting that tag,** in a clone of its own with `EVENNIA_SUPERUSER_USERNAME`, `_PASSWORD` and `_EMAIL` set, and spawning what the older code would have made; then `git checkout` of the newer tag over the same `server/evennia.db3`. Each step runs as `evennia shell -c`, a process of its own, so nothing is left in memory from the code before. That is not a running server's reload, and says so in the runbook.
+- **`CmdPy` by hand is run to its end,** `list(cmd.func())`, and needs a session to send an error to (§36.3; Evennia Reference §32); without either it answers nothing, which looks like an empty answer.
+- **What it showed** is in Alpha Runbook §7, *The food on a running database*.
 
 ## Domain quick-refs
 

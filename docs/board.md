@@ -18,7 +18,6 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## In progress
 
-- Food that spoils, and drying and cooking it to keep it
 - The closed alpha
 - A wider world to explore
 
@@ -37,3 +36,4 @@ a top-level bullet under one of them, and anything else is ignored.
 - Strangers known by how they look, and names given in play
 - Combat
 - Roe deer in the forest
+- Food that spoils, and drying and cooking it to keep it
