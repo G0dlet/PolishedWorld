@@ -270,7 +270,8 @@ MATERIALS = {
         "source": "TwineRecipe (fiber x3)",
         "sinks": [
             "waterskin recipe", "stone axe recipe", "spear recipe", "bow recipe",
-            "tent recipe", "healer's kit recipe", "lashing/binding",
+            "tent recipe", "healer's kit recipe", "leather waterskin recipe",
+            "lashing/binding",
         ],
     },
     "cloth": {
@@ -300,7 +301,8 @@ MATERIALS = {
             "saddlebag recipe", "bandolier recipe", "sling recipe",
             "bone armour recipe", "soft leather trews recipe",
             "hard leather vambraces recipe", "hard leather hauberk recipe",
-            "target shield recipe", "healer's kit recipe", "saddles",
+            "target shield recipe", "healer's kit recipe",
+            "leather waterskin recipe", "saddles",
         ],
     },
     "pigment": {
@@ -399,6 +401,7 @@ TOOLS = {
         "used_by": [
             "garment recipes (optional)", "backpack, saddlebag (optional)",
             "tent (optional)", "healer's kit (optional)",
+            "leather waterskin (optional)",
         ],
     },
     "grindstone": {

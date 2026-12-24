@@ -1,0 +1,73 @@
+# VS-T2 -- the leather waterskin (Water Vessels Decomposition §7; VSD4, VSD5).
+# Run: python3 tools/mutate.py tools/mutants/vs_t2.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the run by asking which test
+# reads what each mutant changes:
+#   VSM5  1 -- a serviceable skin holds the gourd's five: the table's test. The
+#              skin in use is a spawn, whose eight is the prototype's.
+#   VSM6  3 -- no start condition: the table's test, the fumble at the bench,
+#              and the gourd's own in tests.test_water, since the two share
+#              `_apply_vessel_quality`
+#   VSM7  2 -- open to anyone: the unlearned crafter makes one, and the scroll
+#              names a recipe nobody has to learn
+#   VSM8  2 -- the alias `skin` dropped: the player is not asked, and one skin
+#              alone is not found by it
+#   VSM9  7 -- the scroll's row gone: the recipe has no source, and six counts
+#              in TestScrollSeed
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all five killed; four as
+# predicted, VSM8 1 and not 2 -- one skin alone is found by `skin` through
+# *leather skin* too, so only the question between two needs the alias.
+# Baseline 78 OK in 45 s. Red before green: 8 failures and 13 errors in 29 tests.
+
+modules = [
+    "tests.test_leather_vessels",
+    "tests.test_water",
+    "tests.test_recipe_sources",
+    "tests.test_seeding.TestScrollSeed",
+]
+
+[[mutant]]
+id = "VSM5"
+file = "world/recipes.py"
+old = '''    SERVICEABLE: (8, 80),'''
+new = '''    SERVICEABLE: (5, 80),'''
+expect = "test_the_make_decides_draughts_condition_and_fills"
+
+[[mutant]]
+id = "VSM6"
+file = "world/recipes.py"
+old = '''    obj.db.max_charges, obj.condition = stats_by_band[band]
+'''
+new = '''    obj.db.max_charges = stats_by_band[band][0]
+'''
+expect = ["test_the_make_decides_draughts_condition_and_fills",
+          "test_a_craft_goes_through_the_table",
+          "test_the_recipe_writes_the_start_condition"]
+
+[[mutant]]
+id = "VSM7"
+file = "world/recipes.py"
+old = '''    requires_knowledge = True              # refined good -> learnable; the gourd stays free
+'''
+new = '''    requires_knowledge = False
+'''
+expect = ["test_one_who_has_not_learned_it_keeps_the_ingredients",
+          "test_every_scroll_row_names_a_knowledge_gated_recipe"]
+
+[[mutant]]
+id = "VSM8"
+file = "world/prototypes.py"
+old = '''    "aliases": ["skin", "leather skin"],'''
+new = '''    "aliases": ["leather skin"],'''
+expect = ["test_skin_is_both_and_the_player_is_asked",
+          "test_skin_alone_is_enough_with_one_carried"]
+
+[[mutant]]
+id = "VSM9"
+file = "world/seed_data.py"
+old = '''    {"seed_id": "alpha.scroll.leather_waterskin",
+     "recipe": "leather waterskin", "room": "alpha.room.temple"},
+'''
+new = ''
+expect = ["test_every_knowledge_gated_recipe_has_a_source",
+          "test_a_database_seeded_before_the_vessels_gets_exactly_theirs"]

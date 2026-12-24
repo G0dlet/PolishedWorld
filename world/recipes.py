@@ -19,10 +19,10 @@ Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowle
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
     character must LEARN before crafting: cloth, leather, linen shirt, leather boots,
-    breeches, robe, hood, reversible clothes, linen cuirass, sack, backpack,
-    scrollcase, saddlebag, shoes, bandolier, bone armour, tent, soft leather
-    trews, bone helm, hard leather vambraces, hard leather hauberk, healer's
-    kit.
+    leather waterskin, breeches, robe, hood, reversible clothes, linen cuirass,
+    sack, backpack, scrollcase, saddlebag, shoes, bandolier, bone armour, tent,
+    soft leather trews, bone helm, hard leather vambraces, hard leather hauberk,
+    healer's kit.
   Rationale: survival/tools stay ungated so no one can be locked out of staying
   alive or making a first tool; refinement/goods are where the learn-buy-sell-teach
   economy (Stage 3 B/C/D) has something to trade. The flag is declaration only --
@@ -68,6 +68,37 @@ _WATERSKIN_STATS_BY_BAND = {   # band -> (max_charges, start condition)
     POOR: (4, 48),
     SHODDY: (3, 24),
 }
+
+_LEATHER_WATERSKIN_STATS_BY_BAND = {   # the gourd's draughts x 1.6 (VSD5)
+    # The gourd's start conditions: leather buys how much a skin holds, not
+    # how many fills it lasts.
+    SUPERIOR: (10, 96),
+    SERVICEABLE: (8, 80),
+    POOR: (6, 48),
+    SHODDY: (5, 24),
+}
+
+
+def _apply_vessel_quality(obj, stats_by_band):
+    """
+    Shared vessel _finalize_item body: quality -> draughts, start condition
+    (its lifespan in refills at WaterVessel.REFILL_WEAR a fill, SL4) and the
+    superior alias. A vessel is made empty, whatever its prototype says.
+
+    A plain module-level function, NOT a CraftingRecipe subclass, so Evennia's
+    _load_recipes() never registers it as a phantom recipe (same reason as
+    _apply_quality_condition).
+
+    Args:
+        obj (WaterVessel): the crafted vessel, its quality stamped.
+        stats_by_band (dict): band -> (max_charges, start condition).
+    """
+    band = quality_band(obj.db.quality)
+    obj.db.max_charges, obj.condition = stats_by_band[band]
+    obj.db.charges = 0
+    alias = band_alias(band, obj.key)
+    if alias:
+        obj.aliases.add(alias)
 
 
 # Band -> start condition on the 0-100 wear axis, for garments and for the
@@ -151,10 +182,9 @@ class WaterskinRecipe(MongooseCraftRecipe):
     min_skill = 0                          # E.1 rung 0: survival bootstrap, never floored (AC5.1)
 
     def _finalize_item(self, obj, outcome):
-        # Quality -> capacity (draughts) + start condition (its lifespan in
-        # refills at WaterVessel.REFILL_WEAR a fill, SL4),
-        # classified through the shared band helper so this recipe never
-        # hard-codes a raw threshold. This replaces the old >=125 branch.
+        # Quality -> capacity (draughts) + start condition, classified through
+        # the shared band helper so this recipe never hard-codes a raw
+        # threshold. This replaces the old >=125 branch.
         #
         # ⚠️ SUPERSEDED (Stage 4.5, D.2). The removal was originally justified as
         # "max craft quality is 110 (skill cap 100 -> crit_score 10), so no craft
@@ -167,12 +197,7 @@ class WaterskinRecipe(MongooseCraftRecipe):
         # quietly rewritten: this is the fifth claim in this epic to be undone by
         # a mechanism changing underneath it, and the first caught before it went
         # false rather than after.
-        band = quality_band(obj.db.quality)
-        obj.db.max_charges, obj.condition = _WATERSKIN_STATS_BY_BAND[band]
-        obj.db.charges = 0                              # crafted empty regardless
-        alias = band_alias(band, obj.key)              # "superior waterskin" only
-        if alias:
-            obj.aliases.add(alias)                              # crafted empty regardless
+        _apply_vessel_quality(obj, _WATERSKIN_STATS_BY_BAND)
 
 
 class ClothRecipe(MongooseCraftRecipe):
@@ -228,6 +253,22 @@ class LeatherRecipe(MongooseCraftRecipe):
     tool_tag = "knife"                            # OPTIONAL: knife scrapes/cuts the hide (baseline 0); absent = -20
     craft_duration = 45                           # involved work (soak/scrape/tan); overrides base 30
     min_skill = 20                               # E.1 rung 20 (AC5.1)
+
+
+class LeatherWaterskinRecipe(MongooseCraftRecipe):
+    """Fold and stitch a piece of leather into a waterskin, tied with twine."""
+
+    name = "leather waterskin"
+    discipline = "leatherwork"
+    requires_knowledge = True              # refined good -> learnable; the gourd stays free
+    consumable_tags = ["leather", "twine"]
+    output_prototypes = ["leather_waterskin"]
+    tool_tag = "needle"                    # OPTIONAL: needle eases stitching (baseline 0); improvised -20
+    craft_duration = 40                    # cut & stitch, as shoes (one leather)
+    min_skill = 40                         # E.1 rung 40, by the ladder's rule for 40 s
+
+    def _finalize_item(self, obj, outcome):
+        _apply_vessel_quality(obj, _LEATHER_WATERSKIN_STATS_BY_BAND)
 
 
 class LinenShirtRecipe(MongooseCraftRecipe):
