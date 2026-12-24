@@ -17,6 +17,8 @@
 # Run (2026-12-24, sandbox, this spec, --parallel 2): all six killed by the
 # tests named, each count as predicted; baseline 75 OK in 37 s. Red before
 # green: 9 failures and 13 errors in 44 tests.
+# Since VS-T3b: four mutants, and VSM10 is predicted 4 -- the craft, and three
+# that read a spill a Drink does not make.
 
 modules = ["tests.test_leather_vessels", "tests.test_water"]
 
@@ -27,8 +29,8 @@ old = '''    "typeclass": "typeclasses.consumables.WaterVessel",
     "key": "leather bucket",'''
 new = '''    "typeclass": "typeclasses.consumables.Drink",
     "key": "leather bucket",'''
-expect = ["test_one_who_has_learned_it_makes_a_vessel_not_drunk_from",
-          "test_drink_says_why_and_what_to_do_and_takes_nothing"]
+expect = ["test_one_who_has_learned_it_makes_a_plain_vessel",
+          "test_one_draught_is_drunk_three_are_spilled_and_the_line_says_so"]
 
 [[mutant]]
 id = "VSM11"
@@ -43,31 +45,15 @@ file = "world/recipes.py"
 old = '''    consumable_tags = ["leather", "leather", "stick", "stick", "twine"]'''
 new = '''    consumable_tags = ["leather", "leather", "stick", "twine"]'''
 expect = ["test_what_the_recipe_asks_for",
-          "test_one_who_has_learned_it_makes_a_vessel_not_drunk_from"]
+          "test_one_who_has_learned_it_makes_a_plain_vessel"]
 
 [[mutant]]
 id = "VSM13"
 file = "world/prototypes.py"
 old = '''    "enc": 2,   # Water Design VP4: the full bucket's weight, one number (VSD3)'''
 new = '''    "enc": 1,'''
-expect = "test_one_who_has_learned_it_makes_a_vessel_not_drunk_from"
+expect = "test_one_who_has_learned_it_makes_a_plain_vessel"
 
-[[mutant]]
-id = "VSM13b"
-file = "commands/consumption_commands.py"
-old = '''            if inherits_from(obj, WaterVessel):
-'''
-new = '''            if False:
-'''
-expect = ["test_drink_says_why_and_what_to_do_and_takes_nothing",
-          "test_drink_refuses_it_and_takes_nothing"]
-
-[[mutant]]
-id = "VSM13c"
-file = "commands/consumption_commands.py"
-old = '''                if obj.is_empty():
-                    caller.msg(f"The {name} is empty.")
-                    return
-'''
-new = ''
-expect = "test_an_empty_bucket_is_only_empty"
+# VSM13b (the bare refusal) and VSM13c (an empty bucket told to be poured
+# from) aimed at the refusal VS-T3b took away; what stands there now is held
+# by vs_t3b.toml.

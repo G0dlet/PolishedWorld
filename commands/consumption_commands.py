@@ -165,6 +165,9 @@ class CmdDrink(Command):
     from cupped hands. Name a container you carry, a waterskin for
     instance, to drink from it instead; a container is never chosen
     for you.
+
+    A bucket can be drunk from too, but most of what you tip out is
+    spilled.
     """
 
     key = "drink"
@@ -193,19 +196,7 @@ class CmdDrink(Command):
             self._drink_from_source(obj)
             return
 
-        if not inherits_from(obj, Drink):
-            if inherits_from(obj, WaterVessel):
-                # Water Vessels OQ-VS3: a bucket holds water, so a bare refusal
-                # reads as a fault. Say why, and what to do instead.
-                name = obj.get_display_name(caller)
-                if obj.is_empty():
-                    caller.msg(f"The {name} is empty.")
-                    return
-                caller.msg(
-                    f"You would spill more than you drank. Pour from the {name} "
-                    "into something smaller first."
-                )
-                return
+        if not inherits_from(obj, WaterVessel):
             caller.msg(f"You can't drink from {obj.get_display_name(caller)}.")
             return
 
@@ -213,7 +204,7 @@ class CmdDrink(Command):
             return
 
         if obj.is_empty():
-            caller.msg(f"{obj.get_display_name(caller)} is empty.")
+            caller.msg(f"The {obj.get_display_name(caller)} is empty.")
             return
 
         # Survival Loop S1.2b (OQ-S6, lock F1): as at the source, a draught is
@@ -224,10 +215,12 @@ class CmdDrink(Command):
             return
 
         thirst_before = caller.traits.thirst.current
-        caller.traits.thirst.current += obj.restore_amount  # auto-clamps to max
-        obj.charges -= 1
-        if obj.is_empty():
-            obj.pour_out()  # SL3: the kind goes with the last draught
+        # A draught from a vessel not made to be drunk from is worth the same
+        # as a default skin's, and spills others with it (VSD2, amended).
+        made_for_it = inherits_from(obj, Drink)
+        worth = obj.restore_amount if made_for_it else water.DRAUGHT
+        caller.traits.thirst.current += worth  # auto-clamps to max
+        spilled = obj.take_draught()
         # Launch Minimum L2.2: after the last write, before the first message.
         activity_log.record(
             "consume",
@@ -238,9 +231,20 @@ class CmdDrink(Command):
             delta=caller.traits.thirst.current - thirst_before,
             charges_left=obj.charges,
         )
-        caller.msg(obj.consume_message.format(key=obj.get_display_name(caller)))
+        name = obj.get_display_name(caller)
+        if made_for_it:
+            caller.msg(obj.consume_message.format(key=name))
+        else:
+            line = f"You tip the {name} and drink."
+            if spilled:
+                share = "Most" if spilled > 1 else "Half"
+                line += (
+                    f" {share} of it goes down your front. Pour it into "
+                    "something smaller and you would lose none."
+                )
+            caller.msg(line)
         if obj.is_empty():
-            caller.msg(f"{obj.get_display_name(caller)} runs dry.")
+            caller.msg(f"The {name} runs dry.")
         client_state.push(caller, "survival")   # W4.2
 
     def _drink_from_source(self, source):

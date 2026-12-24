@@ -34,12 +34,8 @@ old = '''is_typeclass("typeclasses.consumables.WaterVessel", exact=False)'''
 new = '''is_typeclass("typeclasses.consumables.Drink", exact=False)'''
 expect = "test_refill_fills_it_and_wears_it_as_any_vessel"
 
-[[mutant]]
-id = "VSM3"
-file = "commands/consumption_commands.py"
-old = '''        if not inherits_from(obj, Drink):'''
-new = '''        if not inherits_from(obj, WaterVessel):'''
-expect = "test_drink_refuses_it_and_takes_nothing"
+# VSM3 (`drink` asks for WaterVessel) is what the code says since VS-T3b, and
+# its opposite is VSM22 in vs_t3b.toml.
 
 [[mutant]]
 id = "VSM4"

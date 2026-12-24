@@ -3,8 +3,9 @@ The leather vessels (Water Vessels Decomposition VC2; VSD4, VSD5).
 
 VS-T2: a tanner's leather and a length of twine become a skin of eight
 draughts, learned from a scroll. VS-T3: two pieces of leather, two sticks and
-twine become a bucket of twenty that is not drunk from (VSD2). Each class
-names the mistake it presses on:
+twine become a bucket of twenty. VS-T3b: drunk from straight, the bucket spills
+three draughts for each one swallowed (VSD2, amended). Each class names the
+mistake it presses on:
 
     TestTheRecipe        the recipe asks for the wrong things, is open to
                          anyone, or leaves its ingredients behind.
@@ -17,8 +18,11 @@ names the mistake it presses on:
     TestTheBucketsRecipe the bucket asks for the wrong things, is open to
                          anyone, or is made as a thing one drinks from.
     TestTheBucketsBands  the bucket borrows the skin's numbers.
-    TestTheBucketInUse   the bucket gives a draught, says no more than *no*
-                         when it is asked for one, or does not carry water.
+    TestTheBucketInUse   the bucket does not carry water.
+    TestDrinkingFromTheBucket
+                         the spill is not taken, is taken from someone who
+                         does not drink, or is not told; or the bucket is a
+                         better thing to drink from than the gourd.
 
 The numbers are written by hand from VSD5's table, not read from the recipe
 (lesson 74). The scroll and the count of recipes are held by
@@ -182,7 +186,7 @@ class TestTheBucketsRecipe(_VesselBase):
         self.assertFalse(self.make(BUCKET, *things))
         self.assertTrue(all(thing.pk for thing in things))
 
-    def test_one_who_has_learned_it_makes_a_vessel_not_drunk_from(self):
+    def test_one_who_has_learned_it_makes_a_plain_vessel(self):
         self.char1.learn_recipe(BUCKET)
         *materials, needle = self.carry(*BUCKET_THINGS)
         (bucket,) = self.make(BUCKET, *materials, needle)
@@ -213,36 +217,81 @@ class TestTheBucketsBands(_VesselBase):
         self.assertEqual((bucket.max_charges, bucket.condition, bucket.charges), (12, 24, 0))
 
 
-class TestTheBucketInUse(ActivityLogMixin, _VesselBase):
-    """OQ-VS3: `drink` says why it will not, and what to do instead."""
+class TestTheBucketInUse(_VesselBase):
+
+    def test_filled_at_the_spring_and_emptied(self):
+        spawn("spring")[0].location = self.room1
+        (bucket,) = self.carry("leather_bucket")
+        self.assertEqual((bucket.charges, bucket.max_charges), (0, 20))
+        self.call(CmdRefill(), "bucket", "You fill the leather bucket", caller=self.char1)
+        self.assertEqual((bucket.charges, bucket.condition), (20, 92))
+        self.call(CmdEmpty(), "bucket", "You upend the leather bucket", caller=self.char1)
+        self.assertEqual((bucket.charges, bucket.condition), (0, 92))
+
+
+class TestDrinkingFromTheBucket(ActivityLogMixin, _VesselBase):
+    """VS-T3b: one draught swallowed, three over the side, and it is said."""
+
+    ADVICE = "Pour it into something smaller and you would lose none."
 
     def setUp(self):
         super().setUp()
-        spawn("spring")[0].location = self.room1
         (self.bucket,) = self.carry("leather_bucket")
-        self.char1.traits.thirst.current = 10
+        self.bucket.water_kind = "fresh"
+        self.thirst = self.char1.traits.thirst
+        self.thirst.current = 10
 
-    def test_filled_at_the_spring_and_emptied(self):
-        self.assertEqual((self.bucket.charges, self.bucket.max_charges), (0, 20))
-        self.call(CmdRefill(), "bucket", "You fill the leather bucket", caller=self.char1)
-        self.assertEqual((self.bucket.charges, self.bucket.condition), (20, 92))
-        self.call(CmdEmpty(), "bucket", "You upend the leather bucket", caller=self.char1)
-        self.assertEqual((self.bucket.charges, self.bucket.condition), (0, 92))
+    def drink(self):
+        """What the drinker reads, the panel's push left out of it."""
+        with mock.patch("commands.consumption_commands.client_state.push"):
+            return self.call(CmdDrink(), "bucket", caller=self.char1)
 
-    def test_drink_says_why_and_what_to_do_and_takes_nothing(self):
+    def test_one_draught_is_drunk_three_are_spilled_and_the_line_says_so(self):
         self.bucket.charges = 20
-        out = self.call(CmdDrink(), "bucket", caller=self.char1)
-        self.assertEqual(out, "You would spill more than you drank. Pour from the leather "
-                              "bucket into something smaller first.")
-        self.assertEqual((self.bucket.charges, self.char1.traits.thirst.current), (20, 10))
-        self.assertEqual(self.activity_records("consume"), [])
+        self.assertEqual(self.drink(), "You tip the leather bucket and drink. Most of it goes "
+                                       "down your front. " + self.ADVICE)
+        self.assertEqual((self.bucket.charges, self.thirst.current), (16, 25))
+        self.assertEqual(self.bucket.condition, 100)   # drinking wears nothing
+        (entry,) = self.activity_records("consume")
+        self.assertEqual((entry["item"], entry["delta"], entry["charges_left"]),
+                         ("leather bucket", 15, 16))
+
+    def test_drunk_from_straight_it_lasts_as_long_as_a_gourd_of_its_make(self):
+        # The gourd's draughts by band, written by hand (SL4): what the price
+        # was set by, and what a new capacity or a new spill would upset.
+        for holds, gourd in ((24, 6), (20, 5), (16, 4), (12, 3)):
+            with self.subTest(holds=holds):
+                self.bucket.max_charges = self.bucket.charges = holds
+                drunk = 0
+                # Bounded: a `drink` that takes nothing must fail, not hang.
+                while not self.bucket.is_empty() and drunk <= holds:
+                    self.thirst.current = 10
+                    self.drink()
+                    drunk += 1
+                self.assertEqual(drunk, gourd)
+                self.assertIsNone(self.bucket.held_kind())
+
+    def test_no_more_is_spilled_than_there_is(self):
+        dry = "\nThe leather bucket runs dry."
+        for held, line in (
+                (2, "You tip the leather bucket and drink. Half of it goes down your front. "
+                    + self.ADVICE + dry),
+                (1, "You tip the leather bucket and drink." + dry)):
+            with self.subTest(held=held):
+                self.bucket.charges, self.thirst.current = held, 10
+                self.assertEqual(self.drink(), line)
+                self.assertEqual((self.bucket.charges, self.thirst.current), (0, 25))
+
+    def test_one_who_is_not_thirsty_spills_nothing(self):
+        self.bucket.charges = 20
+        self.thirst.current = self.thirst.max
+        self.assertEqual(self.drink(), "You aren't thirsty.")
+        self.assertEqual(self.bucket.charges, 20)
 
     def test_an_empty_bucket_is_only_empty(self):
-        # Nothing to spill and nothing to pour, so the advice would be wrong.
-        out = self.call(CmdDrink(), "bucket", caller=self.char1)
-        self.assertEqual(out, "The leather bucket is empty.")
+        self.assertEqual(self.drink(), "The leather bucket is empty.")
 
-    def test_a_thing_that_holds_no_water_keeps_the_old_line(self):
+    def test_a_thing_that_holds_no_water_is_refused(self):
         self.carry("leather")
         self.call(CmdDrink(), "piece of leather", "You can't drink from piece of leather.",
                   caller=self.char1)

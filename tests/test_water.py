@@ -2,7 +2,8 @@
 Survival Loop S1.1: drinking at a water source (decomposition SL2).
 S1.2: the kind of water on sources and in vessels, and `empty` (SL3).
 S1.3: the vessel wears on `condition` and is not mended (SL4, SL5).
-Water Vessels VS-T1: a vessel that carries water, and one drunk from (VSD2).
+Water Vessels VS-T1: a vessel that carries water, and the one made to be drunk
+from (VSD2); VS-T3b: what is spilled drinking straight from the first.
 
 `world/water.py` holds the room scan that `drink` and `refill` share. Bare
 `drink`, or `drink <source>`, gives three draughts at once and never touches
@@ -425,12 +426,12 @@ class TestVesselWear(EvenniaCommandTest):
         self.assertFalse(Drink.mendable)
 
 
-class TestAVesselNotDrunkFrom(ActivityLogMixin, EvenniaCommandTest):
+class TestAPlainVessel(ActivityLogMixin, EvenniaCommandTest):
     """
-    A plain `WaterVessel` is filled, worn, emptied and never drunk from
-    (Water Vessels VSD2, VS-T1). Each command is asked by itself, so a
-    command left asking for a `Drink` falls alone. The `Drink` beneath it is
-    held by every class above, which VS-T1 did not change.
+    A plain `WaterVessel` is filled, worn, emptied, and drunk from at the
+    price of what is spilled (Water Vessels VSD2, VS-T1, VS-T3b). Each
+    command is asked by itself, so a command left asking for a `Drink` falls
+    alone. The `Drink` beneath it is held by every class above.
     """
 
     character_typeclass = "typeclasses.characters.Character"
@@ -448,13 +449,12 @@ class TestAVesselNotDrunkFrom(ActivityLogMixin, EvenniaCommandTest):
         self.assertEqual(self.pail.water_kind, "fresh")
         self.assertEqual(self.pail.condition, 92)
 
-    def test_drink_refuses_it_and_takes_nothing(self):
-        self.pail.charges = 3
+    def test_drink_takes_one_draught_and_spills_three(self):
+        self.pail.charges = 5
         self.char1.traits.thirst.current = 10
-        self.call(CmdDrink(), "testpail", "You would spill more than you drank. Pour from the "
-                  "testpail into something smaller first.", caller=self.char1)
-        self.assertEqual((self.pail.charges, self.char1.traits.thirst.current), (3, 10))
-        self.assertEqual(self.activity_records("consume"), [])
+        self.call(CmdDrink(), "testpail", "You tip the testpail and drink.", caller=self.char1)
+        self.assertEqual((self.pail.charges, self.char1.traits.thirst.current),
+                         (1, 10 + water.DRAUGHT))
 
     def test_empty_pours_it_out(self):
         self.pail.charges = 3
@@ -472,7 +472,8 @@ class TestAVesselNotDrunkFrom(ActivityLogMixin, EvenniaCommandTest):
         self.assertEqual(self.pail.condition, 40)
 
     def test_it_carries_no_draughts_worth(self):
-        # What a sip gives, and its line, are the drunk-from vessel's alone.
+        # What a sip gives, and its line, belong to the vessel made to be drunk
+        # from; a draught from any other is worth `water.DRAUGHT`.
         for name in ("restore_amount", "consume_message"):
             with self.subTest(name=name):
                 self.assertFalse(self.pail.attributes.has(name))

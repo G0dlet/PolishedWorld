@@ -112,5 +112,5 @@ class TestConsumeIsLogged(ActivityLogMixin, EvenniaCommandTest):
     def test_an_empty_container_writes_nothing(self):
         skin = create_object("typeclasses.consumables.Drink", key="logskin", location=self.char1)
         skin.charges = 0
-        self.call(CmdDrink(), "logskin", "logskin is empty.", caller=self.char1)
+        self.call(CmdDrink(), "logskin", "The logskin is empty.", caller=self.char1)
         self.assertEqual(self.activity_records(), [])

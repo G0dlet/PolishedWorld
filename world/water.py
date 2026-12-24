@@ -12,7 +12,8 @@ A source is a `ResourceNode` with `is_water_source` set: the seeded spring
 
 # One draught from a vessel: `Drink.restore_amount`'s default. It is written
 # out here because an AttributeProperty cannot be read off the class (its
-# __get__ needs an instance); tests/test_water.py pins the two together.
+# __get__ needs an instance); tests/test_water.py pins the two together. It is
+# also what a draught drunk straight from a bucket is worth.
 DRAUGHT = 15
 
 # Drinking at the source is three draughts at once (SL2, Water VQ8). Tuned by

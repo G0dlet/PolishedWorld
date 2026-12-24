@@ -323,8 +323,8 @@ LEATHER_WATERSKIN = {
 
 LEATHER_BUCKET = {
     "prototype_key": "leather_bucket",
-    # A plain WaterVessel: filled, carried and emptied, and not drunk from
-    # (VSD2), so it has no restore_amount.
+    # A plain WaterVessel (VSD2): drunk from straight it spills three draughts
+    # for each one swallowed, and it has no restore_amount of its own.
     "typeclass": "typeclasses.consumables.WaterVessel",
     "key": "leather bucket",
     "aliases": ["bucket"],

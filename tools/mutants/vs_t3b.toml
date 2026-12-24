@@ -1,0 +1,80 @@
+# VS-T3b -- a bucket drunk from straight spills three draughts for each one
+# swallowed (Water Vessels Decomposition VSD2, amended 2026-12-24).
+# Run: python3 tools/mutate.py tools/mutants/vs_t3b.toml --parallel 2
+#
+# Numbered after the decomposition's range, VSM1-VSM21, which is its tasks'.
+# Predicted fail counts, in tests, written before the run by asking which test
+# reads what each mutant changes:
+#   VSM22 6 -- `drink` asks for a Drink again: the pail, and the bucket's one
+#              draught, its comparison with the gourd, its last draughts, the
+#              one who is not thirsty and the empty bucket
+#   VSM23 4 -- nothing is spilled: the pail, the one draught, the comparison
+#              and the last draughts
+#   VSM24 3 -- a skin spills too: the leather skin in use, and the gourd's two
+#              tests that count what one draught leaves
+#   VSM25 1 -- more is spilled than there is: the last draughts' lines
+#   VSM26 2 -- a draught is worth three: the pail and the one draught
+#   VSM27 2 -- the advice is not given: the one draught and the last draughts
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all six killed, five as
+# predicted; VSM26 3 and not 2, since the last draughts' test reads the thirst
+# too. Baseline 78 OK in 36 s. Red before green: seven tests of 39.
+
+modules = ["tests.test_leather_vessels", "tests.test_water"]
+
+[[mutant]]
+id = "VSM22"
+file = "commands/consumption_commands.py"
+old = '''        if not inherits_from(obj, WaterVessel):
+'''
+new = '''        if not inherits_from(obj, Drink):
+'''
+expect = ["test_drink_takes_one_draught_and_spills_three",
+          "test_one_draught_is_drunk_three_are_spilled_and_the_line_says_so"]
+
+[[mutant]]
+id = "VSM23"
+file = "typeclasses/consumables.py"
+old = '''    DRINK_SPILL = 3
+'''
+new = '''    DRINK_SPILL = 0
+'''
+expect = "test_drunk_from_straight_it_lasts_as_long_as_a_gourd_of_its_make"
+
+[[mutant]]
+id = "VSM24"
+file = "typeclasses/consumables.py"
+old = '''    DRINK_SPILL = 0
+    # How much thirst one sip restores.
+'''
+new = '''    # How much thirst one sip restores.
+'''
+expect = ["test_made_empty_filled_and_drunk_from",
+          "test_a_draught_that_leaves_some_keeps_the_kind"]
+
+[[mutant]]
+id = "VSM25"
+file = "typeclasses/consumables.py"
+old = '''        spilled = min(self.DRINK_SPILL, self.charges - 1)
+'''
+new = '''        spilled = self.DRINK_SPILL
+'''
+expect = "test_no_more_is_spilled_than_there_is"
+
+[[mutant]]
+id = "VSM26"
+file = "commands/consumption_commands.py"
+old = '''        worth = obj.restore_amount if made_for_it else water.DRAUGHT
+'''
+new = '''        worth = obj.restore_amount if made_for_it else water.SOURCE_RESTORE
+'''
+expect = "test_drink_takes_one_draught_and_spills_three"
+
+[[mutant]]
+id = "VSM27"
+file = "commands/consumption_commands.py"
+old = '''                    f" {share} of it goes down your front. Pour it into "
+                    "something smaller and you would lose none."
+'''
+new = '''                    f" {share} of it goes down your front."
+'''
+expect = "test_one_draught_is_drunk_three_are_spilled_and_the_line_says_so"
