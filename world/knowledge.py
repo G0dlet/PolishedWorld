@@ -268,6 +268,9 @@ def render_recipe_detail(cls, extra_lines=None):
         needs = ", ".join(f"{qty}x {tag}" for tag, qty in counts.items())
     else:
         needs = "nothing"
+    # And what is asked for that is not carried: a roast's fire (Food FO-T11).
+    if getattr(cls, "card_needs", None):
+        needs = f"{needs}, and {cls.card_needs}"
 
     # Tool: a single optional tag or None. Tools are never hard-required --
     # absence only costs the -20 improvised modifier -- so we say "optional".

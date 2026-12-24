@@ -109,7 +109,13 @@ DRIED_STAGE_LINES = (
     "It has gone soft and smells stale.",
     "It is furred with mould.",
 )
+ROAST_STAGE_LINES = (
+    "It smells of smoke and fat.",
+    "The fat has gone dull, and it smells stale.",
+    "It has gone off and stinks.",
+)
 RAW_MEAT_SHELF_LIFE = 24
+ROAST_SHELF_LIFE = 72           # three game days
 DRIED_MEAT_SHELF_LIFE = 672     # one game month of 28 days
 BERRY_SHELF_LIFE = 48
 
@@ -1209,8 +1215,9 @@ DRYING_RACK = {
 # and decay. The three raw meats are born as old as the body they are cut
 # from (`Corpse.age_hours`; Food Decomposition FOD3, FO-T4); hide and bone
 # are no food and carry no clock. They are NOT spawned freely in the finished economy -- same as the
-# clothing prototypes above. SINKS: rabbit_meat -> eaten (CmdEat), or
-# dried on the rack (FO-T9); raw_hide -> consumed by the H5 tanning recipe into leather. Both prototype_keys are
+# clothing prototypes above. SINKS: rabbit_meat -> eaten (CmdEat),
+# dried on the rack (FO-T9), or roasted over a fire (FO-T11); raw_hide -> consumed by the H5 tanning recipe into
+# leather. Both prototype_keys are
 # referenced by world/harvest_templates.py's rabbit template.
 
 RABBIT_MEAT = {
@@ -1222,20 +1229,20 @@ RABBIT_MEAT = {
         "A portion of raw, dark rabbit meat. Edible as it is, though gamey "
         "and tough -- it would sit far better cooked."
     ),
-    # Modest restore on purpose: this is raw small-game. The future cooking step
-    # (a recipe turning rabbit_meat -> cooked_meat) is where the larger hunger
-    # payoff should live, so this is left with headroom. Plain top-level keys map
+    # Modest restore on purpose: this is raw small-game, and the larger hunger
+    # payoff is the roast's (ROAST_RABBIT, FO-T11). Plain top-level keys map
     # to db.restore_amount / db.consume_message, exactly what CmdEat reads.
     "restore_amount": 15,
     "consume_message": "You eat {key}. Gamey and tough raw, but it takes the edge off your hunger.",
     "shelf_life": RAW_MEAT_SHELF_LIFE,
     "stage_lines": MEAT_STAGE_LINES,
+    "tags": [("raw_rabbit", "crafting_material")],
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
 # SOURCE: the harvest command, from the wolf's template (Dangerous Rooms
 # DRD9). SINK: eaten (CmdEat), as rabbit_meat is,
-# or dried on the rack (FO-T9).
+# dried on the rack (FO-T9), or roasted over a fire (FO-T11).
 WOLF_MEAT = {
     "prototype_key": "wolf_meat",
     "typeclass": "typeclasses.consumables.Food",
@@ -1246,17 +1253,18 @@ WOLF_MEAT = {
         "Edible as it is, though stringy -- it would want long cooking."
     ),
     # The rabbit's restore (DRD9): a raw portion is a raw portion, and the
-    # larger payoff waits for cooking.
+    # larger payoff is the roast's (FO-T11).
     "restore_amount": 15,
     "consume_message": "You eat {key}. Rank and stringy raw, but it takes the edge off your hunger.",
     "shelf_life": RAW_MEAT_SHELF_LIFE,
     "stage_lines": MEAT_STAGE_LINES,
+    "tags": [("raw_wolf", "crafting_material")],
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
 # SOURCE: the harvest command, from the roe deer's template (Roe Deer
 # Decomposition RDD2). SINK: eaten (CmdEat), as rabbit_meat is,
-# or dried on the rack (FO-T9).
+# dried on the rack (FO-T9), or roasted over a fire (FO-T11).
 DEER_MEAT = {
     "prototype_key": "deer_meat",
     "typeclass": "typeclasses.consumables.Food",
@@ -1270,11 +1278,12 @@ DEER_MEAT = {
         "better cooked."
     ),
     # The rabbit's and the wolf's restore (RDD2): a raw portion is a raw
-    # portion, and the larger payoff waits for cooking.
+    # portion, and the larger payoff is the roast's (FO-T11).
     "restore_amount": 15,
     "consume_message": "You eat {key}. Lean and chewy raw, but it takes the edge off your hunger.",
     "shelf_life": RAW_MEAT_SHELF_LIFE,
     "stage_lines": MEAT_STAGE_LINES,
+    "tags": [("raw_venison", "crafting_material")],
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
@@ -1339,6 +1348,59 @@ DRIED_VENISON = {
     "consume_message": "You eat {key}. It is lean and hard, and the taste grows as you chew.",
     "shelf_life": DRIED_MEAT_SHELF_LIFE,
     "stage_lines": DRIED_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# SOURCE: the three roast recipes (world/recipes.py, FO-T11), from the raw meat
+# of the same animal over a lit fire. SINK: eaten (CmdEat). Each restores twice
+# what the raw portion does and keeps three times as long, and is born as far
+# gone as its meat was (world/cooking.py). *roast* names all three; *meat* and
+# *venison* stay the raw meat's own, as for the dried.
+ROAST_RABBIT = {
+    "prototype_key": "roast_rabbit",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "roast rabbit",
+    "aliases": ["roast"],
+    "desc": (
+        "A portion of rabbit roasted over an open fire, dark at the edges. "
+        "The meat pulls away in strands."
+    ),
+    "restore_amount": 30,
+    "consume_message": "You eat {key}. It is tender under the crust, and leaves your fingers greasy.",
+    "shelf_life": ROAST_SHELF_LIFE,
+    "stage_lines": ROAST_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+ROAST_WOLF = {
+    "prototype_key": "roast_wolf",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "roast wolf",
+    "aliases": ["roast"],
+    "desc": (
+        "A heavy cut of wolf meat, roasted nearly black. Most of the rank "
+        "smell went up with the smoke."
+    ),
+    "restore_amount": 30,
+    "consume_message": "You eat {key}. It takes some chewing, but the fire has tamed it.",
+    "shelf_life": ROAST_SHELF_LIFE,
+    "stage_lines": ROAST_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+ROAST_VENISON = {
+    "prototype_key": "roast_venison",
+    "typeclass": "typeclasses.consumables.Food",
+    "key": "roast venison",
+    "aliases": ["roast"],
+    "desc": (
+        "A thick cut of venison, browned by the fire and still dark red "
+        "along the middle."
+    ),
+    "restore_amount": 30,
+    "consume_message": "You eat {key}. It is lean and rich, and gone too soon.",
+    "shelf_life": ROAST_SHELF_LIFE,
+    "stage_lines": ROAST_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 

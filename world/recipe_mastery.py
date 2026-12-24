@@ -84,6 +84,7 @@ DISCIPLINES = (
     ("stonework", "Stoneworker"),
     ("bonework", "Boneworker"),
     ("woodwork", "Woodworker"),
+    ("cooking", "Cook"),            # Food FO-T11
 )
 """The craft disciplines as (name, label), in display order (MD6, OQ1)."""
 

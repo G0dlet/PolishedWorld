@@ -6,15 +6,15 @@ CRAFT_RECIPE_MODULES. Recipes subclass MongooseCraftRecipe (world/crafting_base.
 to inherit Legend skill resolution, quality and tool modifiers. A recipe's
 craft_duration is how long the `craft` command waits before the craft resolves.
 
-NOTE: MongooseCraftRecipe is imported, not defined here. callables_from_module()
-only registers classes whose __module__ is this module, so the imported base is
+NOTE: MongooseCraftRecipe and RoastRecipe are imported, not defined here. callables_from_module()
+only registers classes whose __module__ is this module, so an imported base is
 not picked up as a phantom recipe.
 
 Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowledge):
   common / ungated (inherit requires_knowledge = False) -- survival, tool and
     weapon recipes nobody has to LEARN: twine, waterskin, stone knife, bone needle,
     stone axe, club, sling bullet, sling, quarterstaff, spear, bow, milling stones,
-    target shield, bandage, drying rack.
+    target shield, bandage, drying rack, and the three roasts.
     Not having to learn a recipe is not the same as being able to make it: the
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
@@ -41,6 +41,7 @@ disassemble's modifier (commands/crafting_commands.py) and the recipe displays.
 tests/test_min_skill_ladder.py pins the ladder.
 """
 
+from world.cooking import RoastRecipe
 from world.crafting_base import MongooseCraftRecipe
 from world.crafting_quality import (
     quality_band,
@@ -856,3 +857,49 @@ class SlingBulletRecipe(MongooseCraftRecipe):
 # --- Future garments (one-liners once their materials have a source) ---
 # class WoolTunicRecipe(MongooseCraftRecipe):   # needs a "wool" source (shearing)
 # class FurCloakRecipe(MongooseCraftRecipe):    # needs "fur" (no fur source yet)
+
+
+# --- Roasts (Food Decomposition FO-T11) ------------------------------------
+# One raw portion each, over a lit fire in the room (world/cooking.py). Ungated,
+# tool-free and at floor 0, on the rack's own rung: food rots for everyone
+# (OQ-FO8; Adam, 2026-12-24). `craft roast rabbit` with no *from* takes the
+# oldest portion that is not off.
+
+
+class RoastRabbitRecipe(RoastRecipe):
+    """Roast a portion of raw rabbit meat over a fire."""
+
+    name = "roast rabbit"
+    discipline = "cooking"
+    consumable_tags = ["raw_rabbit"]
+    consumable_names = ["raw rabbit meat"]
+    output_prototypes = ["roast_rabbit"]
+    output_names = ["roast rabbit"]
+    craft_duration = 20
+    min_skill = 0                       # E.1 rung 0, the rung of 20 s
+
+
+class RoastWolfRecipe(RoastRecipe):
+    """Roast a portion of raw wolf meat over a fire."""
+
+    name = "roast wolf"
+    discipline = "cooking"
+    consumable_tags = ["raw_wolf"]
+    consumable_names = ["raw wolf meat"]
+    output_prototypes = ["roast_wolf"]
+    output_names = ["roast wolf"]
+    craft_duration = 20
+    min_skill = 0                       # E.1 rung 0, the rung of 20 s
+
+
+class RoastVenisonRecipe(RoastRecipe):
+    """Roast a portion of raw venison over a fire."""
+
+    name = "roast venison"
+    discipline = "cooking"
+    consumable_tags = ["raw_venison"]
+    consumable_names = ["raw venison"]
+    output_prototypes = ["roast_venison"]
+    output_names = ["roast venison"]
+    craft_duration = 20
+    min_skill = 0                       # E.1 rung 0, the rung of 20 s
