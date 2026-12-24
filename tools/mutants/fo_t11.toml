@@ -1,0 +1,116 @@
+# FO-T11 -- the roasts (Food Decomposition §9; FOD6, OQ-FO8, OQ-FO11).
+# Run: python3 tools/mutate.py tools/mutants/fo_t11.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+# FOM46-FOM50 are the document's; FOM73-FOM77 are this task's own.
+#   FOM46 5 -- no fire asked for: none here, a cold one, the rain, the fire
+#           swept, and craft() reached without the command.
+#   FOM47 2 -- a cold fire accepted: the cold one, and the rain.
+#   FOM48 1 -- the roast born fresh: the shares.
+#   FOM49 3 -- meat that is off roasted: at the start, at the end, and before
+#           the fire is asked for.
+#   FOM50 2 -- the fire asked for once and not again: the rain, and the fire
+#           swept.
+#   FOM73 1 -- hours for hours and not share for share.
+#   FOM74 1 -- the youngest taken.
+#   FOM75 1 -- the oldest taken though it is off.
+#   FOM76 5 -- the choice of the first start kept: chosen again at the end,
+#           and the four that roast more than once.
+#   FOM77 3 -- only meat that is off, and it is said to be missing: FOM49's
+#           three.
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all ten killed, every
+# count as predicted. Baseline 29 OK in 25 s. Red before green: with nothing
+# written but the tests, 27 of 29 red; the two green hold that a recipe that
+# chooses nothing gets the usage line, and that craft() makes no roast without
+# a fire.
+
+modules = ["tests.test_roast"]
+
+[[mutant]]
+id = "FOM46"
+file = "world/cooking.py"
+old = '''        room = self.crafter.location
+'''
+new = '''        return
+'''
+expect = ["test_none_and_one_in_the_next_room", "test_a_cold_one", "test_the_rain_takes_it_before_the_act_ends", "test_it_is_gone_before_the_act_ends", "test_craft_itself_asks_and_not_only_the_command"]
+
+[[mutant]]
+id = "FOM47"
+file = "world/cooking.py"
+old = '''        if not fire.is_lit:'''
+new = '''        if False:'''
+expect = ["test_a_cold_one", "test_the_rain_takes_it_before_the_act_ends"]
+
+[[mutant]]
+id = "FOM48"
+file = "world/cooking.py"
+old = '''        decay.age_by(obj, meat.age_hours * float(obj.shelf_life) / float(meat.shelf_life))'''
+new = '''        pass'''
+expect = ["test_the_share_used_is_the_share_it_is_born_with"]
+
+[[mutant]]
+id = "FOM49"
+file = "world/cooking.py"
+old = '''        if meat.stage == Food.OFF:'''
+new = '''        if False:'''
+expect = ["test_meat_that_is_off", "test_meat_that_goes_off_before_the_act_ends", "test_off_is_said_before_the_fire"]
+
+[[mutant]]
+id = "FOM50"
+file = "world/cooking.py"
+old = '''        room = self.crafter.location
+        fire = fire_in(room) if room else None
+        if fire is None:
+            self._refuse(self.NO_FIRE)
+        if not fire.is_lit:
+            self._refuse(self.COLD_FIRE)
+'''
+new = '''        if self.crafter.ndb.fire_seen:
+            return
+        room = self.crafter.location
+        fire = fire_in(room) if room else None
+        if fire is None:
+            self._refuse(self.NO_FIRE)
+        if not fire.is_lit:
+            self._refuse(self.COLD_FIRE)
+        self.crafter.ndb.fire_seen = True
+'''
+expect = ["test_the_rain_takes_it_before_the_act_ends", "test_it_is_gone_before_the_act_ends"]
+
+[[mutant]]
+id = "FOM73"
+file = "world/cooking.py"
+old = '''meat.age_hours * float(obj.shelf_life) / float(meat.shelf_life)'''
+new = '''meat.age_hours'''
+expect = ["test_the_share_used_is_the_share_it_is_born_with"]
+
+[[mutant]]
+id = "FOM74"
+file = "world/cooking.py"
+old = '''        return [max(good, key=lambda meat: meat.age_hours)]'''
+new = '''        return [min(good, key=lambda meat: meat.age_hours)]'''
+expect = ["test_the_oldest_that_is_not_off"]
+
+[[mutant]]
+id = "FOM75"
+file = "world/cooking.py"
+old = '''        good = [meat for meat in meats if meat.stage != Food.OFF]'''
+new = '''        good = list(meats)'''
+expect = ["test_the_oldest_that_is_not_off"]
+
+[[mutant]]
+id = "FOM76"
+file = "world/cooking.py"
+old = '''        return [max(good, key=lambda meat: meat.age_hours)]'''
+new = '''        crafter.ndb.pick = crafter.ndb.pick or max(good, key=lambda meat: meat.age_hours)
+        return [crafter.ndb.pick]'''
+expect = ["test_it_is_chosen_again_at_the_end", "test_the_oldest_that_is_not_off", "test_each_on_every_tier", "test_the_share_used_is_the_share_it_is_born_with", "test_a_short_name_and_the_fire_named_as_a_tool"]
+
+[[mutant]]
+id = "FOM77"
+file = "world/cooking.py"
+old = '''            return meats[:1]'''
+new = '''            return []'''
+expect = ["test_meat_that_is_off", "test_meat_that_goes_off_before_the_act_ends", "test_off_is_said_before_the_fire"]

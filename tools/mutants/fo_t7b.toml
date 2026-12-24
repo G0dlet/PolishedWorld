@@ -1,0 +1,22 @@
+# FO-T7b -- a container settles what it holds when it moves (Food
+# Decomposition; found at FO-T8's STOPP 0, 2026-12-23).
+# Run: python3 tools/mutate.py tools/mutants/fo_t7b.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run. The number is this task's own, outside the document's.
+#   FOM55 4 -- the settle gone: the sack taken up, set down in the cellar and
+#           carried out of it, and the fault that is then never met.
+
+modules = ["tests.test_food_clock"]
+
+[[mutant]]
+id = "FOM55"
+file = "typeclasses/containers.py"
+old = '''            decay.settle_carried(self)'''
+new = '''            pass'''
+expect = [
+    "test_a_sack_taken_up_from_the_field",
+    "test_a_sack_set_down_in_a_cellar",
+    "test_a_sack_carried_out_of_a_cellar_leaves_the_cold_behind",
+    "test_a_fault_is_logged_and_the_move_stands",
+]

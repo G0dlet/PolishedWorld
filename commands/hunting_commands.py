@@ -23,6 +23,7 @@ from world.skillcheck import (
 )
 from world.harvest_templates import get_template, get_part, compute_yield
 from world import activity_log
+from world import decay
 from world import creature_wounds
 from world import fatigue
 from world import fight
@@ -41,6 +42,9 @@ NO_QUARRY = "{name} is no quarry. It would turn on you."
 # Reconciliation HR-T1; HRD4 (1), (3), OQ-HR2): why there was no chase, in a
 # line of its own before `at_death`'s *You fell*. `{name}` as in NO_QUARRY.
 HELPLESS_QUARRY = "{name} lies senseless and cannot run. There is nothing to stalk."
+
+# Known by its path, as the corpse knows the coin pile: no import of the class.
+_FOOD = "typeclasses.consumables.Food"
 
 
 class CmdHunt(Command):
@@ -366,6 +370,9 @@ class CmdHarvest(Command):
 
         # 8. Decay gate: soft parts pass only while the corpse is fresh enough.
         #    Blocked by world-state, not by the player's effort -> free bailout.
+        #    Meat passes while the body is no worse than stale, under 48 hours,
+        #    and is born as old as the body (step 10), so it is never born off:
+        #    raw meat is off from 48 (Food Decomposition FOD3).
         if corpse.decay_stage > part["max_stage"]:
             caller.msg(
                 f"The {part_name} of {corpse_label} is too far gone to be worth taking."
@@ -401,8 +408,17 @@ class CmdHarvest(Command):
             corpse.db.harvested[part_name] = True
             spawned = []
             try:
+                # The body's age, read once: every food cut from it is born
+                # this old (FOD3; Cooking E3), before the move to the hands,
+                # so that move settles it at its first place. A hide or a bone
+                # is no food and gets no record. A fault here takes the spawn's
+                # road below: the claim refunded, the partial spawn binned.
+                age = corpse.age_hours
                 for _ in range(qty):
                     spawned.append(spawn(part["prototype"])[0])
+                for obj in spawned:
+                    if obj.is_typeclass(_FOOD, exact=False):
+                        decay.start(obj, used=age)
             except Exception:
                 # Refund the claim and bin any partial spawns. Technical failure
                 # -> no cooldown penalty (mirrors CmdForage's spawn-fail path).

@@ -120,10 +120,12 @@ class WeatherScript(Script):
     State (persistent Attributes):
         db.current_weather  (str): the active global weather state.
         db.previous_weather (str): the state before the last change.
-        db.decay_counters (dict): the decay clock's two counters, sheltered
-            and exposed, in effective game hours (world/decay.py, DKD2).
+        db.decay_counters (dict): the decay clock's three counters,
+            sheltered, exposed and drying, in effective game hours
+            (world/decay.py, DKD2, FOD5). A script from before the third
+            holds two until its next wake.
         db.decay_stamp      (int): absolute game seconds they were booked to.
-        db.decay_rates     (dict): the two rates frozen at that stamp.
+        db.decay_rates     (dict): the counters' rates frozen at that stamp.
 
     The weather has one setter, `set_weather`; both writers (the wake and
     the admin command `weather`) use it, so the decay clock books every
@@ -167,6 +169,16 @@ class WeatherScript(Script):
             decay.advance(self)
         except Exception:
             logger.log_trace()
+        # The racks are read at every wake too, before the weather turns: meat
+        # that got dry since the last one is dried before a rain can count
+        # against it (FO-T9). Imported here, so that this module, which Evennia
+        # loads at its start, does not pull in the food and the containers.
+        try:
+            from typeclasses import drying_rack
+
+            drying_rack.read_all()
+        except Exception:
+            logger.log_trace()
         try:
             season = gametime_utils.get_season()
             old = self.db.current_weather
@@ -174,6 +186,11 @@ class WeatherScript(Script):
             if new != old:
                 self.set_weather(new)
                 weather_logic.broadcast_weather_change(new)
+                # The rain that has just been heard puts out the fires it
+                # falls on (Food FO-T10). Imported here, as the racks are.
+                from typeclasses import fire
+
+                fire.read_all()
         except Exception:
             logger.log_trace()
 

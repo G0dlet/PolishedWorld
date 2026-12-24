@@ -1,0 +1,150 @@
+# FO-T10 -- the fire (Food Decomposition §9; FOD6 as amended 2026-12-23).
+# Run: python3 tools/mutate.py tools/mutants/fo_t10.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+# FOM40-FOM45 are the document's; FOM66-FOM72 are this task's own.
+#   FOM40 1 -- the flint used up: two lengths and a flint.
+#   FOM41 2 -- the roof not asked for: the build in a cellar under rain, and
+#           the indoor fire that burns on.
+#   FOM42 2 -- no cap: past it, and the length that would not all fit.
+#   FOM43 1 -- a reading that is not written: fair weather lights it again.
+#   FOM44 2 -- the fire in the room not seen: the second one, and the cold one
+#           lit again, which would be a new fire beside the old.
+#   FOM45 4 -- the wood kept: the build, the cap's count, the cold one lit
+#           again, and the log, where a third feed finds wood.
+#   FOM66 1 -- a length taken whenever there is any room: the one that would
+#           not all fit.
+#   FOM67 1 -- the wake reads no fire.
+#   FOM68 1 -- the admin's command reads no fire.
+#   FOM69 2 -- five hours cold and not six: the sweep, and the one the rain
+#           put out.
+#   FOM70 1 -- the hours lost not written: the log.
+#   FOM71 1 -- the fire put out before the rain is heard, at the wake.
+#   FOM72 1 -- a fire lit again still says the rain put it out.
+# Run (2026-12-23, sandbox, this spec, --parallel 2): all thirteen killed,
+# every count as predicted. Baseline 39 OK in 24 s. Red before green: with the
+# numbers, `burn_by` and a bare `Fire` in place and no command in the set, 36
+# of 38 red; the two green hold that nothing is said of a cold fire and that
+# one out stays out. The 39th, a fire found by what the room calls it, was
+# written after.
+
+modules = ["tests.test_fire"]
+
+[[mutant]]
+id = "FOM40"
+file = "commands/fire_commands.py"
+old = '''        for length in wood:
+            length.delete()
+'''
+new = '''        for length in wood + _carried(caller, "flint"):
+            length.delete()
+'''
+expect = ["test_two_lengths_and_a_flint"]
+
+[[mutant]]
+id = "FOM41"
+file = "typeclasses/fire.py"
+old = '''    if room is None or room.db.is_indoor:'''
+new = '''    if room is None:'''
+expect = ["test_an_indoor_fire_burns_on", "test_rain_over_a_cellar"]
+
+[[mutant]]
+id = "FOM42"
+file = "typeclasses/fire.py"
+old = '''        if self.hours_left + WOOD_HOURS > CAP_HOURS:'''
+new = '''        if False:'''
+expect = ["test_to_the_cap_and_past_it", "test_a_length_that_would_not_all_fit_is_not_spent"]
+
+[[mutant]]
+id = "FOM43"
+file = "typeclasses/fire.py"
+old = '''        """Game hours it has left to burn, 0 when it is out."""
+        self.read()
+'''
+new = '''        """Game hours it has left to burn, 0 when it is out."""
+        if wet_over(self.location):
+            return 0
+'''
+expect = ["test_a_reading_in_the_rain_is_for_good"]
+
+[[mutant]]
+id = "FOM44"
+file = "commands/fire_commands.py"
+old = '''        fire = fires.fire_in(room)
+        if fire and fire.is_lit:'''
+new = '''        fire = None
+        if fire and fire.is_lit:'''
+expect = ["test_a_second_fire", "test_a_cold_fire_is_lit_again"]
+
+[[mutant]]
+id = "FOM45"
+file = "commands/fire_commands.py"
+old = '''        for length in wood:
+            length.delete()
+'''
+new = '''        for length in wood:
+            pass
+'''
+expect = ["test_two_lengths_and_a_flint", "test_to_the_cap_and_past_it", "test_a_cold_fire_is_lit_again", "test_a_build_and_a_feed"]
+
+[[mutant]]
+id = "FOM66"
+file = "typeclasses/fire.py"
+old = '''        if self.hours_left + WOOD_HOURS > CAP_HOURS:'''
+new = '''        if self.hours_left >= CAP_HOURS:'''
+expect = ["test_a_length_that_would_not_all_fit_is_not_spent"]
+
+[[mutant]]
+id = "FOM67"
+file = "typeclasses/scripts.py"
+old = '''                fire.read_all()
+'''
+new = '''                pass
+'''
+expect = ["test_the_wake_puts_it_out_after_the_rains_own_line"]
+
+[[mutant]]
+id = "FOM68"
+file = "commands/admin_commands.py"
+old = '''        fire.read_all()
+'''
+new = ''''''
+expect = ["test_the_command_puts_it_out_after_the_rains_own_line"]
+
+[[mutant]]
+id = "FOM69"
+file = "typeclasses/fire.py"
+old = '''COLD_HOURS = 6'''
+new = '''COLD_HOURS = 5'''
+expect = ["test_six_hours_cold_it_is_swept_and_not_before", "test_one_the_rain_put_out_is_cold_from_then"]
+
+[[mutant]]
+id = "FOM70"
+file = "typeclasses/fire.py"
+old = '''        self.hours_lost = (self.burns_until - now) / HOUR
+'''
+new = ''''''
+expect = ["test_the_end_says_what_the_rain_took"]
+
+[[mutant]]
+id = "FOM71"
+file = "typeclasses/scripts.py"
+old = '''                self.set_weather(new)
+                weather_logic.broadcast_weather_change(new)
+'''
+new = '''                self.set_weather(new)
+                from typeclasses import fire as early
+
+                early.read_all()
+                weather_logic.broadcast_weather_change(new)
+'''
+expect = ["test_the_wake_puts_it_out_after_the_rains_own_line"]
+
+[[mutant]]
+id = "FOM72"
+file = "typeclasses/fire.py"
+old = '''        self.put_out_by = None
+'''
+new = ''''''
+expect = ["test_a_cold_fire_is_lit_again"]

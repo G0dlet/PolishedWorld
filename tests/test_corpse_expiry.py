@@ -23,7 +23,7 @@ Each class pressures one bug:
   with no room sweeps its pile, a refused move goes home and is never deleted.
 - TestRoomSweep -- the lazy sweep: expired corpses only, puppeted arrivals
   only, and wired into `move_to` for real.
-- TestSweepMethod -- `Room.sweep_expired_corpses()` called directly, as any
+- TestSweepMethod -- `Room.sweep_expired()` called directly, as any
   non-hook caller does: its count must be crumbles that happened, not
   candidates seen, because callers and in-game protocols read it as a receipt.
 
@@ -278,13 +278,13 @@ class TestRoomSweep(_CorpseFixture, EvenniaTest):
 
 
 class TestSweepMethod(_CorpseFixture, EvenniaTest):
-    """`Room.sweep_expired_corpses()`: the one home of the sweep loop."""
+    """`Room.sweep_expired()`: the one home of the sweep loop."""
 
     def test_count_is_expired_corpses_only(self):
         ids = [self.make_corpse(f"oldcorpse{n}").id for n in range(2)]
         fresh = self.make_corpse("newcorpse", expired=False)
 
-        swept = self.room1.sweep_expired_corpses()
+        swept = self.room1.sweep_expired()
 
         self.assertEqual(swept, 2)
         self.assertEqual([exists(i) for i in ids], [False, False])
@@ -293,7 +293,7 @@ class TestSweepMethod(_CorpseFixture, EvenniaTest):
     def test_nothing_to_sweep_returns_zero(self):
         fresh = self.make_corpse("newcorpse", expired=False)
 
-        swept = self.room1.sweep_expired_corpses()
+        swept = self.room1.sweep_expired()
 
         self.assertEqual(swept, 0)
         # Independent receipt that the loop saw a candidate and spared it.
@@ -304,7 +304,7 @@ class TestSweepMethod(_CorpseFixture, EvenniaTest):
 
         # A crumble that reports it did nothing must not be counted.
         with mock.patch.object(Corpse, "crumble", return_value=False) as crumble:
-            swept = self.room1.sweep_expired_corpses()
+            swept = self.room1.sweep_expired()
 
         crumble.assert_called_once()
         self.assertEqual(swept, 0)

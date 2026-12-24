@@ -1,0 +1,72 @@
+# FO-T6 -- one sweep for whatever has ended; the pack read at inventory
+# (Food Decomposition §7; FOD4, Cooking E7, Decay DKP13, DKP14).
+# Run: python3 tools/mutate.py tools/mutants/fo_t6.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# clock is pinned; a food of 80 hours has ended.
+#   FOM21 3 -- the sweep takes corpses alone: the ten foods (0 for 10), the
+#           corpse and the food (1 for 2), and the player's arrival.
+#   FOM22 1 -- a line for each food: the ten foods hear ten lines. The corpse
+#           and its one food hear two either way.
+#   FOM23 1 -- the bearer's line sent to the room: the bearer test. The
+#           pack's readers end quietly and are untouched.
+#   FOM24 1 -- `stage_told` never written: the turning told twice.
+#   FOM25 1 -- the sweep run for an arrival with no account: the creature's.
+# Run (2026-12-21, sandbox, this spec, --parallel 2): FOM21 3, FOM22 1,
+# FOM23 1, FOM24 1, FOM25 3; all five killed. FOM25's count was predicted 1
+# and is 3: with the guard gone every arrival sweeps, and `create_object`
+# into the field is an arrival, so the ten foods and the corpse's food are
+# swept as the tests make them (lesson 183 at a mutant's scale: a hook is
+# passed through by every creation, not only by the test that names it).
+# Baseline 12 OK in 9 s. Red before green: with these tests at 6015654,
+# 10 of 12 red -- `Room.sweep_expired` does not exist (4 errors), and no
+# reader ends or tells; a creature's arrival and a fresh pack pass.
+
+modules = ["tests.test_food_sweep"]
+
+[[mutant]]
+id = "FOM21"
+file = "typeclasses/rooms.py"
+old = '''            if not callable(crumble) or getattr(type(obj), "is_expired", None) is None:'''
+new = '''            if not obj.is_typeclass("typeclasses.corpse.Corpse", exact=False):'''
+expect = [
+    "test_ten_foods_one_line",
+    "test_a_corpse_and_a_food_both_go_and_the_corpse_has_its_line",
+    "test_a_players_arrival_sweeps",
+]
+
+[[mutant]]
+id = "FOM22"
+file = "typeclasses/rooms.py"
+old = '''        if foods:
+            from typeclasses.consumables import Food
+            self.msg_contents(Food.ROOM_LINE)'''
+new = '''        from typeclasses.consumables import Food
+        for _ in range(foods):
+            self.msg_contents(Food.ROOM_LINE)'''
+expect = ["test_ten_foods_one_line"]
+
+[[mutant]]
+id = "FOM23"
+file = "typeclasses/consumables.py"
+old = '''            bearer.msg(line)'''
+new = '''            bearer.location.msg_contents(line)'''
+expect = ["test_the_bearer_is_told_and_the_room_is_not"]
+
+[[mutant]]
+id = "FOM24"
+file = "typeclasses/consumables.py"
+old = '''            food.stage_told = stage
+'''
+new = ''''''
+expect = ["test_a_turning_is_told_once_and_not_twice"]
+
+[[mutant]]
+id = "FOM25"
+file = "typeclasses/rooms.py"
+old = '''        if not moved_obj.has_account:
+            return
+        self.sweep_expired()'''
+new = '''        self.sweep_expired()'''
+expect = ["test_a_creatures_arrival_does_not"]

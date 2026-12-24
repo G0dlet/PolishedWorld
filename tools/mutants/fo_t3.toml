@@ -1,0 +1,130 @@
+# FO-T3 -- stone does not rot (Food Decomposition §7; FOD3, Decay DKP6).
+# Run: python3 tools/mutate.py tools/mutants/fo_t3.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. Summer
+# rain on the field: sheltered 2, exposed 3. The floor and the gift pass on
+# the module at 1104911 as well (FO-T1 and FO-T2 carry them); they hold the
+# statue's term in place, and no mutant here is aimed at them.
+#   FOM11 2 -- `turn_to_stone` does not settle: the pack through the stone
+#           reads 60 at hour 30, and the body a wound held reads 60 too.
+#   FOM12 1 -- `at_post_puppet` does not settle: the pack reads 20 at hour 35,
+#           still at the statue's factor.
+#   FOM13 1 -- the settle moved to `at_post_unpuppet`, before the hold is
+#           asked: a plain log-out is the same, but a body a wound holds is
+#           settled while it is no statue and never again at the stone.
+#   FOM51 1 -- the death does not settle the body: the food in it keeps the
+#           pack's sheltered counter.
+# Run (2026-12-21, sandbox, this spec, --parallel 2): FOM11 2, FOM12 1,
+# FOM13 1, FOM51 1 (run as FOM14; renumbered at FO-T4, whose FOM14 the
+# decomposition names); all four killed by the tests named, each count as
+# predicted. Baseline 5 OK in 9 s. Red before green: with these tests and the
+# characters at 1104911, 3 fail (60 for 20 twice, sheltered for exposed).
+
+modules = ["tests.test_food_statue"]
+
+[[mutant]]
+id = "FOM11"
+file = "typeclasses/characters.py"
+old = '''        try:
+            decay.settle_carried(self)
+        except Exception:
+            logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
+'''
+new = ''''''
+expect = [
+    "test_the_age_it_left_with_and_ageing_from_the_log_in",
+    "test_its_food_ages_until_it_turns_to_stone",
+]
+
+[[mutant]]
+id = "FOM12"
+file = "typeclasses/characters.py"
+old = '''        try:
+            decay.settle_carried(self)
+        except Exception:
+            logger.log_trace(f"at_post_puppet: settling the pack of {self.dbref} failed")
+'''
+new = ''''''
+expect = ["test_the_age_it_left_with_and_ageing_from_the_log_in"]
+
+[[mutant]]
+id = "FOM13"
+file = "typeclasses/characters.py"
+old = '''        fight.fight_left(self)
+        if wounds.holds_body(self):
+            return
+        self.turn_to_stone()
+
+    def turn_to_stone(self, announce=True):
+        """
+        The statue begins (Wounds WN-T10, choice B): with `announce`, the line
+        and the room's push. Called by
+        `at_post_unpuppet` when nothing holds the body, by the wound module
+        when a hold ends on a body with no player, and quietly by
+        `at_character_death` for a body that died with no player -- it comes
+        to the temple without a word, and the death pushes the rooms.
+
+        A statue is a snapshot (HL10, Healing HL-T3): nothing is stamped here
+        and nothing is credited at the next puppet, so the body comes back
+        with the wounds and the `db.heal_progress` it left with. A stamp of
+        time away stored before HL is left where it is, unread.
+
+        What the statue carries does not age (Food Decomposition FOD3; Decay
+        DKP6): the pack is settled first, on every road here, so each thing
+        with a decay record books its age to now and reads the statue's
+        factor 0 from here on (`decay.settle_carried`). A settle is not a
+        stamp of time away: nothing is read back at the puppet but the
+        record, which has not moved. `is_statue` reads True on each road --
+        the unpuppet has no session and asked the hold, the wound's road asks
+        the same two things, and a death has emptied the pack (OQ-FO2). A
+        fault in the clock is logged and stops no log-out.
+        """
+        try:
+            decay.settle_carried(self)
+        except Exception:
+            logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
+'''
+new = '''        fight.fight_left(self)
+        decay.settle_carried(self)
+        if wounds.holds_body(self):
+            return
+        self.turn_to_stone()
+
+    def turn_to_stone(self, announce=True):
+        """
+        The statue begins (Wounds WN-T10, choice B): with `announce`, the line
+        and the room's push. Called by
+        `at_post_unpuppet` when nothing holds the body, by the wound module
+        when a hold ends on a body with no player, and quietly by
+        `at_character_death` for a body that died with no player -- it comes
+        to the temple without a word, and the death pushes the rooms.
+
+        A statue is a snapshot (HL10, Healing HL-T3): nothing is stamped here
+        and nothing is credited at the next puppet, so the body comes back
+        with the wounds and the `db.heal_progress` it left with. A stamp of
+        time away stored before HL is left where it is, unread.
+
+        What the statue carries does not age (Food Decomposition FOD3; Decay
+        DKP6): the pack is settled first, on every road here, so each thing
+        with a decay record books its age to now and reads the statue's
+        factor 0 from here on (`decay.settle_carried`). A settle is not a
+        stamp of time away: nothing is read back at the puppet but the
+        record, which has not moved. `is_statue` reads True on each road --
+        the unpuppet has no session and asked the hold, the wound's road asks
+        the same two things, and a death has emptied the pack (OQ-FO2). A
+        fault in the clock is logged and stops no log-out.
+        """
+'''
+expect = ["test_its_food_ages_until_it_turns_to_stone"]
+
+[[mutant]]
+id = "FOM51"
+file = "typeclasses/characters.py"
+old = '''                try:
+                    decay.settle_carried(corpse)
+                except Exception:'''
+new = '''                try:
+                    pass
+                except Exception:'''
+expect = ["test_food_that_went_into_the_body_reads_the_rooms_pace"]

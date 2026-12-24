@@ -140,6 +140,11 @@ class MongooseCraftRecipe(CraftingRecipe):
     # counts the list. Set by a recipe that overrides _products_for.
     card_output = None
 
+    # What a recipe needs that is not carried, for the card's Needs line
+    # ("a lit fire in the room"; Food FO-T11). The recipe's own pre_craft asks
+    # for it; this only tells the reader. None: nothing.
+    card_needs = None
+
     # Tool-wear sink (Component D). A completed craft nicks the used tool's
     # condition by this much (Task D.1). Overridable per recipe; a fumble-scaled
     # variant (tool_wear_on_fumble) is deferred to a later balance pass (§13).
@@ -309,6 +314,27 @@ class MongooseCraftRecipe(CraftingRecipe):
         translate quality into concrete stats (charges, durability, ...).
         """
         pass
+
+    @classmethod
+    def choose_inputs(cls, crafter):
+        """
+        The ingredients `craft <recipe>` takes when the player names none
+        (Food FO-T11), or None for a recipe that does not choose, which is
+        every recipe but the roasts: the player is then told to name them.
+
+        For a recipe whose alike ingredients differ in something the name
+        does not show. Asked at the start and again at the end, so what is
+        chosen is what is there when it counts. An empty list is an answer:
+        the contrib then says what is missing. A recipe that chooses is given
+        no tools.
+
+        Args:
+            crafter (Object): whoever crafts.
+
+        Returns:
+            list or None: the objects to use.
+        """
+        return None
 
     # ------------------------------------------------------------------
     # lifecycle overrides

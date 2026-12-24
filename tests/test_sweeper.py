@@ -8,7 +8,7 @@ Each class pressures one bug:
   reaching the tick. Unit tests cannot reload the server; whether the timer
   survives `reload` is receipted in-game only (it is what the ticker failed).
 - TestSweeperTick -- a second writer creeping in: the tick must reach
-  `Room.sweep_expired_corpses()` (not a copied loop), crumble only expired
+  `Room.sweep_expired()` (not a copied loop), crumble only expired
   corpses, and add no line of its own. Also the `location=None` crash.
 - TestSweeperBeat -- wandering off the beat or through locked exits, and
   noisy moves. Moves are passages, so the move call itself is asserted
@@ -128,7 +128,7 @@ class TestSweeperTick(_SweeperFixture, EvenniaTest):
         fresh = self.make_corpse("newcorpse", expired=False)
 
         with mock.patch.object(
-            self.room1, "sweep_expired_corpses", wraps=self.room1.sweep_expired_corpses
+            self.room1, "sweep_expired", wraps=self.room1.sweep_expired
         ) as sweep:
             swept = self.sweeper.at_sweeper_tick()
 
@@ -151,7 +151,7 @@ class TestSweeperTick(_SweeperFixture, EvenniaTest):
         seen = self.capture(self.char1)
 
         with mock.patch.object(
-            self.room1, "sweep_expired_corpses", wraps=self.room1.sweep_expired_corpses
+            self.room1, "sweep_expired", wraps=self.room1.sweep_expired
         ) as sweep:
             swept = self.sweeper.at_sweeper_tick()
 

@@ -179,6 +179,16 @@ class Corpse(ObjectParent, DefaultObject):
         return decay.age(self)
 
     @property
+    def age_hours(self):
+        """
+        The body's age on the decay clock, in effective game hours: the
+        public reader of `_elapsed_game_hours`, adopting a body from before
+        the clock first. `harvest` gives every food it cuts this age (Food
+        Decomposition FOD3; Cooking E3), read once per harvest.
+        """
+        return self._elapsed_game_hours()
+
+    @property
     def decay_stage(self):
         """Decay stage 0 (fresh) .. 3 (skeleton), computed on demand. No ticker."""
         hours = self._elapsed_game_hours()

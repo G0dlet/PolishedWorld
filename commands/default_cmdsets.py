@@ -23,6 +23,7 @@ from commands.world_commands import CmdRoomLook, CmdTime
 from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdRest
+from commands.fire_commands import CmdBuildFire, CmdFeedFire
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
 from commands.healing_commands import CmdOperate, CmdTreat
@@ -118,6 +119,10 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
 
         self.add(CmdForage())
         self.add(CmdRefill())
+        # Food FO-T10: two keys of two words each; no other command begins
+        # with *build* or *feed*.
+        self.add(CmdBuildFire())
+        self.add(CmdFeedFire())
         self.add(CmdHunt())
         self.add(CmdHarvest())
         # Healing HL-T10: First Aid between players, and on oneself (HL8).

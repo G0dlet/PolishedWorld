@@ -59,6 +59,9 @@ from world import gametime_utils
 from world import weather as weather_logic
 
 
+# Known by its path, as the corpse knows the coin pile: no import of the class.
+_FOOD = "typeclasses.consumables.Food"
+
 class Room(ObjectParent, ExtendedRoom, DefaultRoom):
     """
     Extended Room with seasonal and time-of-day descriptions.
@@ -520,10 +523,11 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
 
     def at_object_receive(self, moved_obj, source_location, move_type="move", **kwargs):
         """
-        Lazy corpse sweep: crumble expired corpses when a player arrives.
+        Lazy sweep: end what has ended here -- corpses, food, ash -- when a player
+        arrives (Food Decomposition FO-T6).
 
         The third no-ticker trigger for corpse expiry, beside look and harvest.
-        The sweep itself lives in `sweep_expired_corpses()`; this hook only
+        The sweep itself lives in `sweep_expired()`; this hook only
         decides *who* may trigger it. The arriving player is already in the
         room here (`move_to` sets the location before calling this hook), so
         they see the crumble line before the room description.
@@ -559,7 +563,7 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
             creature_turn.look_about_soon(self)
         if not moved_obj.has_account:
             return
-        self.sweep_expired_corpses()
+        self.sweep_expired()
 
     def at_object_leave(self, moved_obj, target_location, move_type="move", **kwargs):
         """
@@ -590,29 +594,43 @@ class Room(ObjectParent, ExtendedRoom, DefaultRoom):
             creature_turn.left(moved_obj, self, kwargs.get("exit_obj"))
             distance.strike(moved_obj, self)
 
-    def sweep_expired_corpses(self):
+    def sweep_expired(self):
         """
-        Crumble every expired corpse in this room; the one home of the sweep.
+        End everything in this room that has ended; the one home of the
+        sweep (Food Decomposition FO-T6; FOD4, Decay DKP13).
 
-        It decides nothing new -- it acts only where `is_expired` is already
-        true -- and hands every deletion to `Corpse.crumble()`, the single
-        writer. Callers decide *when* to sweep: the puppeted-arrival hook
-        above, and anything else that wants the same effect, call this
-        method rather than copying the loop.
+        Whatever lies here and has both `is_expired` and `crumble()` -- a
+        corpse, a food, a fire's ash -- is ended by its own `crumble()`, the
+        single writer of its end. It decides nothing new: it acts only where
+        `is_expired` is already true. Only the room's own contents: a food in
+        a chest on the floor ends at its own next reading (OQ-FO6). A corpse
+        and a fire each say their own line; the food ended here gets one line
+        for the room, however much (OQ-FO5). Callers decide *when* to sweep:
+        the puppeted-arrival hook above, the sweeper, and anything else that
+        wants the same effect, call this method rather than copying the loop.
 
         Returns:
-            int: how many corpses crumbled (a receipt for callers and tests).
+            int: how many things ended, all kinds together (a receipt for
+            callers and tests; OQ-FO5, Adam, 2026-12-21).
         """
         swept = 0
+        foods = 0
         # Iterate a copy: crumble() changes self.contents. Re-check each
         # candidate just before acting -- pk, then location, then expiry, in
         # that order, because is_expired raises on an already-deleted corpse.
+        # `is_expired` is asked of the class, so no property runs to ask.
         for obj in list(self.contents):
-            if not obj.is_typeclass("typeclasses.corpse.Corpse", exact=False):
+            crumble = getattr(obj, "crumble", None)
+            if not callable(crumble) or getattr(type(obj), "is_expired", None) is None:
                 continue
             if obj.pk and obj.location == self and obj.is_expired:
-                if obj.crumble():
+                is_food = obj.is_typeclass(_FOOD, exact=False)
+                if (crumble(tell=False) if is_food else crumble()):
                     swept += 1
+                    foods += is_food
+        if foods:
+            from typeclasses.consumables import Food
+            self.msg_contents(Food.ROOM_LINE)
         return swept
 
 

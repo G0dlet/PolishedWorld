@@ -26,6 +26,7 @@ from evennia.contrib.game_systems.crafting.crafting import (
     CraftingValidationError,
     _load_recipes,
     _RECIPE_CLASSES,
+    craft,
 )
 
 from world.skillcheck import skill_check
@@ -177,6 +178,10 @@ class CmdCraftGated(CmdCraft):
 
     Usage:
       craft <recipe> from <ingredient>, ... [using <tool>, ...]
+      craft <roast>
+
+    A roast needs a lit fire where you stand. Name no meat, and the oldest
+    piece you carry that is still good goes over the fire.
 
     Crafting takes time. You set to work at once and the item is made when
     you finish; nothing is used up until then. Moving away stops the work,
@@ -196,9 +201,29 @@ class CmdCraftGated(CmdCraft):
     teaches you.
     """
 
-    # key/locks/parse are inherited from CmdCraft. func() is the START half of
+    # key/locks are inherited from CmdCraft. func() is the START half of
     # a timed craft (Epic A, TA2.1); the COMPLETION half is the module-level
     # _complete_craft below, which runs the contrib's own func().
+
+    # True when the player named no ingredient and the recipe chooses its own
+    # (`MongooseCraftRecipe.choose_inputs`; Food FO-T11). Set by parse().
+    chooses = False
+
+    def parse(self):
+        """
+        The contrib's parse, and one form it does not have: a recipe alone,
+        for a recipe that chooses its own ingredients. The contrib reads a
+        name only with *from* or *using* after it, so for any other recipe
+        `craft <recipe>` stays what it was: no recipe, and the usage line.
+        """
+        super().parse()
+        if any(self.ingredients):
+            return
+        name = self.recipe or self.args
+        cls = _resolve_recipe(name) if name else None
+        if cls is not None and cls.choose_inputs(self.caller) is not None:
+            self.recipe = name
+            self.chooses = True
 
     def func(self):
         """
@@ -316,7 +341,7 @@ class CmdCraftGated(CmdCraft):
         """
         caller = self.caller
 
-        ingredients = []
+        ingredients = cls.choose_inputs(caller) if self.chooses else []
         for ingr_key in self.ingredients:
             if not ingr_key:
                 continue
@@ -362,7 +387,10 @@ def _complete_craft(caller, cmd, marker):
     Then the contrib's func, reached past our override, runs exactly as an
     instant craft used to: it searches the inventory again (an ingredient given
     away during the wait is simply not found), runs every gate in pre_craft,
-    rolls and consumes -- all in this one tick.
+    rolls and consumes -- all in this one tick. A craft whose recipe chooses
+    (`cmd.chooses`) has no names to search for: the recipe chooses again, and
+    the contrib's craft() runs the same gates on what it chose. post_craft
+    has then delivered the product, so nothing is placed here.
     """
     if not timed_actions.claim(caller, marker):
         return
@@ -373,7 +401,10 @@ def _complete_craft(caller, cmd, marker):
     # unhandled, and the player hears nothing. So do both here by hand. The
     # slot is already empty: a crash can never leave the crafter busy.
     try:
-        super(CmdCraftGated, cmd).func()
+        if cmd.chooses:
+            craft(caller, cmd.recipe, *_resolve_recipe(cmd.recipe).choose_inputs(caller))
+        else:
+            super(CmdCraftGated, cmd).func()
     except Exception:
         logger.log_trace(f"craft: completion of {cmd.recipe!r} raised.")
         caller.msg("Something went wrong as you finished your crafting.")
@@ -460,7 +491,8 @@ class CmdRecipes(Command):
     takes to craft, and what it produces. Recipes you have not learned stay
     hidden -- their ingredients are part of what you learn, buy, or are taught.
 
-    The disciplines are weaving, leatherwork, stonework, bonework and woodwork.
+    The disciplines are weaving, leatherwork, stonework, bonework, woodwork and
+    cooking.
     Every five successful crafts of one recipe add +5 to its roll, up to +20,
     and once you have made a learned recipe five times you can inscribe, scribe
     or teach it. Your best single recipe in a discipline earns you a title:

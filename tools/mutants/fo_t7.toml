@@ -1,0 +1,97 @@
+# FO-T7 -- the drying counter (Food Decomposition §8; FOD5).
+# Run: python3 tools/mutate.py tools/mutants/fo_t7.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes.
+# FOM26-FOM29 are the document's; FOM52-FOM54 are this task's own.
+#   FOM26 2 -- rain dries as clear weather does: the table of a hundred hours,
+#           and the ten hours of rain. The two-counter script's first turn
+#           reads right after the setter, with no span, and is untouched.
+#   FOM27 2 -- the fog's rate 1: the table, and the ten hours of fog.
+#   FOM28 3 -- the season left out: the table, the ten clear hours of summer,
+#           and the third counter's three hours from the next wake.
+#   FOM29 2 -- the missing counter raised on in `counter()`: the two tests
+#           that read the third before a wake.
+#   FOM52 2 -- a missing frozen rate read as the rate now in `counter()`, the
+#           document's rule until 2026-12-23: the reading of zero, and the
+#           reading that falls when the rain begins.
+#   FOM53 1 -- the same in `advance()`: the span before the first wake booked
+#           at the weather after it; the third is not 0 at that wake.
+#   FOM54 2 -- the missing counter raised on in `advance()`: the two tests
+#           that call it. The setter logs a fault and goes on (OQ-DK1), so the
+#           first turn of the weather still reads 0.
+# Run (2026-12-23, sandbox, this spec, --parallel 2): all seven killed, every
+# count as predicted. Baseline 47 OK in 23 s. Red before green: with these
+# tests at 4859c2a and an empty DRYING_RATES, all 8 new tests red, six of them
+# `KeyError: 'drying'`.
+
+modules = ["tests.test_decay"]
+
+[[mutant]]
+id = "FOM26"
+file = "world/decay.py"
+old = '''"raining": 0.0, "snowing": 0.0}'''
+new = '''"raining": 1.0, "snowing": 0.0}'''
+expect = [
+    "test_a_hundred_hours_of_each_weather_in_each_season",
+    "test_it_never_falls_when_the_weather_or_the_season_turns",
+]
+
+[[mutant]]
+id = "FOM27"
+file = "world/decay.py"
+old = '''"foggy": 0.5, "raining"'''
+new = '''"foggy": 1.0, "raining"'''
+expect = [
+    "test_a_hundred_hours_of_each_weather_in_each_season",
+    "test_it_never_falls_when_the_weather_or_the_season_turns",
+]
+
+[[mutant]]
+id = "FOM28"
+file = "world/decay.py"
+old = '''        DRYING: exposed_rate * DRYING_RATES.get(weather, 0.0),'''
+new = '''        DRYING: DRYING_RATES.get(weather, 0.0),'''
+expect = [
+    "test_a_hundred_hours_of_each_weather_in_each_season",
+    "test_it_never_falls_when_the_weather_or_the_season_turns",
+    "test_the_third_goes_forward_from_the_next_wake",
+]
+
+[[mutant]]
+id = "FOM29"
+file = "world/decay.py"
+old = '''    booked = float(script.attributes.get(COUNTERS_ATTR).get(name, 0.0))'''
+new = '''    booked = float(script.attributes.get(COUNTERS_ATTR)[name])'''
+expect = [
+    "test_the_third_reads_zero_and_the_read_writes_nothing",
+    "test_the_first_turn_of_the_weather_does_not_lower_a_reading",
+]
+
+[[mutant]]
+id = "FOM52"
+file = "world/decay.py"
+old = '''    return booked + span * float(script.attributes.get(RATES_ATTR).get(name, 0.0))'''
+new = '''    return booked + span * float(
+        script.attributes.get(RATES_ATTR).get(name, rates(weather=_weather())[name]))'''
+expect = [
+    "test_the_third_reads_zero_and_the_read_writes_nothing",
+    "test_the_first_turn_of_the_weather_does_not_lower_a_reading",
+]
+
+[[mutant]]
+id = "FOM53"
+file = "world/decay.py"
+old = '''span * float(frozen.get(name, 0.0))'''
+new = '''span * float(frozen.get(name, rates()[name]))'''
+expect = ["test_the_third_goes_forward_from_the_next_wake"]
+
+[[mutant]]
+id = "FOM54"
+file = "world/decay.py"
+old = '''            name: float(counters.get(name, 0.0)) + span'''
+new = '''            name: float(counters[name]) + span'''
+expect = [
+    "test_the_two_lose_nothing_at_the_next_wake",
+    "test_the_third_goes_forward_from_the_next_wake",
+]

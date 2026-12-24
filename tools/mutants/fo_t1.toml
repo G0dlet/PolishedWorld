@@ -1,0 +1,74 @@
+# FO-T1 -- what is carried has a place of its own (Food Decomposition §7;
+# FOD2, FOD3, OQ-FO1).
+# Run: python3 tools/mutate.py tools/mutants/fo_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run by asking which test reads what each mutant changes. The
+# field is room1 (outdoors), the cellar room2 (indoors, cold), summer; char1
+# has a player, char2 none.
+#   FOM1 7 -- the holder's row reads the exposed counter: the four
+#          TestACarriedThing tests (three place tuples, and the rain's 30 for
+#          the season's 20); the statue's place tuple, and the carrier turning
+#          to stone, which reads 30 at hour 10; and the pack settled from the
+#          field, whose record keeps the exposed counter. A thing with no
+#          record and a thing on the floor are never settled.
+#   FOM2 2 -- the statue's factor is 1: the statue's place tuple, and the
+#          carrier turning to stone, which reads 60 at hour 30 for 20.
+#   FOM3 1 -- `settle_carried` stops at the pack's first level: the chest's
+#          thing is not settled, so 1 is settled and not 2. The chest with no
+#          record is not reached either, which is the bare test's 0 as before.
+#   FOM4 2 -- `settle_carried` settles a thing with no record and so raises:
+#          the empty chest in the first test, the bare stone in the second. A
+#          pack holding only recorded things, and an empty pack, pass.
+# Run (2026-12-21, sandbox, this spec, --parallel 2): FOM1 7, FOM2 2, FOM3 1,
+# FOM4 2; all four killed by the tests named, each count as predicted.
+# Baseline 39 OK in 18 s. Red before green: with these tests and the module
+# at 4a90321, 6 fail (the old place) and 3 error (no `settle_carried`); the
+# re-aimed chest test passes on both, as a chest on a floor read its room.
+
+modules = ["tests.test_decay"]
+
+[[mutant]]
+id = "FOM1"
+file = "world/decay.py"
+old = '''        return SHELTERED, STATUE_FACTOR if statue else NEUTRAL_FACTOR'''
+new = '''        return EXPOSED, STATUE_FACTOR if statue else NEUTRAL_FACTOR'''
+expect = [
+    "test_a_thing_carried_in_the_rain_ages_at_the_season_alone",
+    "test_a_thing_carried_into_a_cellar_reads_no_cellar",
+    "test_a_thing_in_a_chest_in_the_pack_reads_its_carrier",
+    "test_a_creature_that_carries_is_a_holder",
+    "test_a_thing_carried_by_a_statue_does_not_age",
+    "test_a_carrier_turning_to_stone_and_back_keeps_its_age",
+    "test_it_reaches_a_thing_in_a_chest_in_the_pack",
+]
+
+[[mutant]]
+id = "FOM2"
+file = "world/decay.py"
+old = '''        return SHELTERED, STATUE_FACTOR if statue else NEUTRAL_FACTOR'''
+new = '''        return SHELTERED, NEUTRAL_FACTOR'''
+expect = [
+    "test_a_thing_carried_by_a_statue_does_not_age",
+    "test_a_carrier_turning_to_stone_and_back_keeps_its_age",
+]
+
+[[mutant]]
+id = "FOM3"
+file = "world/decay.py"
+old = '''            deeper.extend(thing.contents)'''
+new = '''            pass'''
+expect = ["test_it_reaches_a_thing_in_a_chest_in_the_pack"]
+
+[[mutant]]
+id = "FOM4"
+file = "world/decay.py"
+old = '''            if thing.attributes.has(RECORD_ATTR):
+                settle(thing)
+                settled += 1'''
+new = '''            settle(thing)
+            settled += 1'''
+expect = [
+    "test_it_reaches_a_thing_in_a_chest_in_the_pack",
+    "test_it_leaves_a_thing_with_no_record_alone",
+]

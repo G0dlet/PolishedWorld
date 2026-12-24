@@ -201,6 +201,25 @@ MATERIALS = {
         "source": "creature harvest (HARVEST_TEMPLATES: rabbit, wolf, roe_deer)",
         "sinks": ["leather recipe"],  # the DURABLE chain; distinct from fur (#1)
     },
+    # The three meats, each its own tag: a roast is of one animal (Food FO-T11).
+    "raw_rabbit": {
+        "prototype_key": "rabbit_meat", "category": RAW, "status": EXISTS,
+        "blocked_on": "",
+        "source": "creature harvest (HARVEST_TEMPLATES: rabbit)",
+        "sinks": ["roast rabbit recipe", "eaten raw", "drying rack"],
+    },
+    "raw_wolf": {
+        "prototype_key": "wolf_meat", "category": RAW, "status": EXISTS,
+        "blocked_on": "",
+        "source": "creature harvest (HARVEST_TEMPLATES: wolf)",
+        "sinks": ["roast wolf recipe", "eaten raw", "drying rack"],
+    },
+    "raw_venison": {
+        "prototype_key": "deer_meat", "category": RAW, "status": EXISTS,
+        "blocked_on": "",
+        "source": "creature harvest (HARVEST_TEMPLATES: roe_deer)",
+        "sinks": ["roast venison recipe", "eaten raw", "drying rack"],
+    },
     "fur": {
         "prototype_key": "fur", "category": RAW, "status": DATA,
         "blocked_on": "",

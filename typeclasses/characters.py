@@ -30,6 +30,7 @@ from world import room_text
 from world import survival_ticker
 from world import timed_actions
 from world import activity_log
+from world import decay
 from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
@@ -644,7 +645,21 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         and nothing is credited at the next puppet, so the body comes back
         with the wounds and the `db.heal_progress` it left with. A stamp of
         time away stored before HL is left where it is, unread.
+
+        What the statue carries does not age (Food Decomposition FOD3; Decay
+        DKP6): the pack is settled first, on every road here, so each thing
+        with a decay record books its age to now and reads the statue's
+        factor 0 from here on (`decay.settle_carried`). A settle is not a
+        stamp of time away: nothing is read back at the puppet but the
+        record, which has not moved. `is_statue` reads True on each road --
+        the unpuppet has no session and asked the hold, the wound's road asks
+        the same two things, and a death has emptied the pack (OQ-FO2). A
+        fault in the clock is logged and stops no log-out.
         """
+        try:
+            decay.settle_carried(self)
+        except Exception:
+            logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
         # Note: we deliberately do NOT call super() in at_post_unpuppet.
         # Default behavior would set self.location = None, which would
         # break the statue logout system.
@@ -682,7 +697,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         (tests/test_room_look.py TestHookMro). Without a location the look
         and the arrival line are left out instead of raising. Nothing is
         credited for the time away (HL10): a statue heals nothing.
+
+        The pack is settled first (Food Decomposition FOD3): what was carried
+        through the stone reads the player's factor 1 again from here, with
+        the age it left with. First, so that a fault further on does not skip
+        it; in its own `try`, so that a fault in the clock stops no log-in
+        (OQ-FO2).
         """
+        try:
+            decay.settle_carried(self)
+        except Exception:
+            logger.log_trace(f"at_post_puppet: settling the pack of {self.dbref} failed")
         self.msg(_("\nYou become |c{name}|n.\n").format(name=self.key))
         if self.location is not None:
             room_text.room_look(self, self.location)
@@ -2369,6 +2394,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                         logger.log_trace(
                             f"at_character_death: failed to move {obj} to corpse"
                         )
+                # The move above runs without hooks, so what has a decay record
+                # still reads the pack's place: settle the body's contents, and
+                # they read the room's pace from here (Food Decomposition FOD3;
+                # FO-T3 STOPP 0, point 2). A fault is logged and stops no death.
+                try:
+                    decay.settle_carried(corpse)
+                except Exception:
+                    logger.log_trace(
+                        f"at_character_death: settling the body of {self} failed"
+                    )
                 # Then the coin, as `help death` says it: everything carried
                 # goes in, and so does the purse (DL2, DLD12, DLD13). With no
                 # corpse this is never reached and the wallet stays, which is
