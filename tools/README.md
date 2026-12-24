@@ -48,6 +48,21 @@ which Mermaid removes before it parses; the stretch of text it quotes is
 what finds the place. To move a version, change it in the script, in a
 commit of its own, and run the map through it.
 
+## `due.py` — what a task's files make due
+
+    python3 tools/due.py world/recipes.py world/prototypes.py   # from the repository root
+
+The first line of a task's STOPP 0, and run again before its commit. Given
+the files the task will change, it prints the BACKLOG entries not DONE
+whose *Trigger* names one of them, or a name defined in one; the mutants
+that aim at one of them and do not match exactly once; and the places where
+the System Map cites one of them by line number, each with the line that
+stands there now. It reports and never gates: status 0 whatever it finds, 1
+only when the BACKLOG, the map or the specs' folder cannot be read. The
+standard library alone (Python 3.11, for `tomllib`). What it does not see —
+a trigger in words, a folder, a pattern — stands in its docstring. Its
+tests are `tests/test_due.py`.
+
 ## `atlas_probe.py` — a map generator's Full export, measured
 
     python3 -I tools/atlas_probe.py path/to/Full.json             # the report
