@@ -17,7 +17,6 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## In progress
 
-- Leather waterskins and buckets
 - The closed alpha
 - A wider world to explore
 
@@ -37,3 +36,4 @@ a top-level bullet under one of them, and anything else is ignored.
 - Combat
 - Roe deer in the forest
 - Food that spoils, and drying and cooking it to keep it
+- Leather waterskins and buckets

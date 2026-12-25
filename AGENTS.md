@@ -1,5 +1,6 @@
 # AGENTS.md — PolishedWorld
 
+> **Rev 17 · 2026-12-25** — three typeclasses that §3's table lacked, though it says that no other exists: **`Container`**, which the sack, the backpack and the saddlebag have, and **`HealersKit`** and **`DryingRack`**, one prototype each and none for you to author. `Object`'s row no longer names containers. Found at the water vessels' close (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b); every typeclass `world/prototypes.py` names has a row now.
 > **Rev 16 · 2026-12-25** — the water vessels, after their merge `31a838d` (PR #55; `docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 6, VSD2, VS-T6a). §3's table gains **`WaterVessel`**, and `Drink`'s row says what sets the two apart: whether the vessel is made to be drunk from. Neither has a field that says so; the typeclass is the choice. Nothing else changes.
 > **Rev 15 · 2026-12-12** — projectiles, after Stage 5's slice PJ (`docs/PolishedWorld_Projectiles_Decomposition.md` Rev 32, PJ-T27b; Combat Design PJ7, PJ8, PJ9). §3 gains two paragraphs: **ammunition** reads a row of its own in `world/gear.py`'s `AMMUNITION` (`kind`, `spent`), as a launcher's `WEAPONS` row names the kind it takes in `ammunition` — both Claude's/Adam's, so an ammunition prototype without its row is a **FLAG**; and goods made or carried in numbers carry their **plural as aliases**, since the counted `get`, `put`, `drop` and `give` find identical things by key or alias. §4 gains a rule: a recipe whose count follows the craft's outcome overrides **`_products_for`** and sets **`card_output`**, which is code and not yours — a brief that asks for one is a **FLAG**; a fixed count still repeats the key in `output_prototypes`. No field of a room's seed is yours, so `start_distance` gets no rule.
 > **Rev 14 · 2026-12-08** — dangerous rooms, after Stage 5's slice DR (`docs/PolishedWorld_Dangerous_Rooms_Decomposition.md` Rev 30, DR-T27a; Combat Design DR4, DR6, DR8, DR11). §3.4's example gains the rabbit's **`strike_rank`**, and a rule for the five fields a creature that fights carries — **`temper`**, **`natural_weapons`**, **`athletics`**, **`leaps`** and **`tactics`** — each the book's or Adam's, never yours: a temper is a design choice and a **FLAG**. §3's table and §6's checklist say the same, and §5 gains HTP1's sentence: a part named in a template always yields, so absence is the way to say no.
@@ -282,7 +283,8 @@ Only these `typeclass` strings exist — never use any other without FLAGging:
 
 | typeclass | Use for | Required / common keys |
 |---|---|---|
-| `typeclasses.objects.Object` | inert items, materials, containers | `tags` |
+| `typeclasses.objects.Object` | inert items and materials | `tags` |
+| `typeclasses.containers.Container` | what other things are put in, as the sack and the backpack; it refuses another container | `capacity`, the ENC it holds, with the book's page |
 | `typeclasses.tools.Tool` | crafting tools that wear down (an `Object` with `condition`) | `tags` (`crafting_tool`) |
 | `typeclasses.weapons.Weapon` | weapons and shields that are not tools (an `Object` with `condition`); only with a row in `world/gear.py` (below) | `repair_materials`, `repair_tool_tag` |
 | `typeclasses.consumables.Food` | edible | `restore_amount`, `consume_message` |
@@ -291,6 +293,8 @@ Only these `typeclass` strings exist — never use any other without FLAGging:
 | `typeclasses.clothing.ClothingWithBuffs` | wearables | `clothing_type`, `warmth` |
 | `typeclasses.creatures.Creature` | huntable fauna | `siz`, `con`, `harvest_template`, `evade` and `combat_actions` (both or neither), `strike_rank`; for one that fights `temper`, `natural_weapons`, `athletics`, `leaps` and `tactics` (§3.4), optional `natural_ap`, `resilience`, `flee_skill` (§3.4) |
 | `typeclasses.resources.ResourceNode` | gatherable node | `resource_type`, `max_yield`, `regen_interval`, `available`, `yield_prototype` |
+| `typeclasses.healers_kit.HealersKit` | the healer's kit — the existing `healers_kit` prototype only; never author one | — |
+| `typeclasses.drying_rack.DryingRack` | the drying rack — the existing `drying_rack` prototype only; never author one | — |
 | `typeclasses.scroll.Scroll` | recipe scrolls — the existing `scroll` prototype only; never author one | — |
 | `typeclasses.books.Book` | recipe books — the existing `book` prototype only; never author one | — |
 

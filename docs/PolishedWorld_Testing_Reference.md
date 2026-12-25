@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 50 · 2026-12-25** — **The water vessels** (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b; merged as `31a838d`, PR #55, tagged `alpha-20261225` and deployed). New **§45**, in §42's form: the suite run at home, what the tests pin, the mutants with `tools/due.py` beside them, the protocol at home and on the box, and a road back that is walked and not looked at. §18.1's `consume` row says what a draught from a bucket writes. The facts are the VS slice's, sent here at VS-T6b.
 > **Rev 49 · 2026-12-25** — two dated notes, docs only, in VS-T6a (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 6), with BACKLOG Rev 204 and README Rev 227: §42's clock and §44's food, both written as *not deployed*, are on the box, since 2026-12-21 and 2026-12-25. The vessels' own section comes with the slice's close, VS-T6b.
 > **Rev 48 · 2026-12-24** — **The food** (`docs/PolishedWorld_Food_Decomposition.md` Rev 7, FO-T14c; merged as `39b8b11`, PR #54, tagged `alpha-20261224`, not deployed). New **§44**, in §42's form: the suite run at home, what the ten test modules pin, the three shared expressions that move time and what each cannot show, the mutants with three older specs mended, the protocol as FO-T12 ran it with one real wait, and an older database read and a road back tried. §18.1's table gains what a `crumble`, a `consume` and a `craft` line are since the slice. The facts are the FO slice's, sent here at FO-T14c.
 > **Rev 47 · 2026-12-21** — **The roe deer** (`docs/PolishedWorld_Roe_Deer_Decomposition.md` Rev 3, RD-T5; merged as `f8f6c30`, PR #53, tagged `alpha-20261221` and deployed). New **§43**, in §41's form: the suite counted in the sandbox and run at home, its one failure `main`'s and not the branch's (the dev board, mended in `927c700`), the merge's tree from `merge-tree`, what the tests pin — the deer's fields by value, its hunt, its body with the wound dice raising, its venison, the peninsula's counts, every row of `CREATURES` naming a prototype by its exact key — the mutants, a spec of generated data run against the plan's classes, and the protocol as RD-T3 and RD-T4 ran it. The facts are the RD slice's, sent here at RD-T5.
@@ -1141,7 +1142,7 @@ From `docs/PolishedWorld_Launch_Minimum_Decomposition.md` (§12 has every task's
 | knowledge | `inscribe`, `scribe`, `learn` ×3 | `verb` (inscribe/scribe/learn/teach), `recipe` (scribe: a list), `medium` (scroll/book/lesson), `carrier` or `counterpart`; inscribe and scribe `consumed`; scribe `condition`; a book's `crumbled` |
 | trade | `_finish_and_clear` | `part_a`, `part_b` (`[dbref, key]`), `a_items`, `b_items` (keys), `a_copper`, `b_copper` (agreed gross); the actor is `part_a` |
 | work | `_finish_task` | `task`, `copper`, `treasury` (paid path only) |
-| consume | `eat`, `drink` *(Rev 48: and `feed fire`)* | `verb`, `item`, `gauge`, `delta` (the gain after the clamp); drink `charges_left` *(Rev 48: eat `stage`, *fresh* or *turning*; `feed` has `verb` and `item` alone)* |
+| consume | `eat`, `drink` *(Rev 48: and `feed fire`)* | `verb`, `item`, `gauge`, `delta` (the gain after the clamp); drink `charges_left` *(Rev 50: from a bucket it falls by four a draught, one drunk and three spilled; a fill and a `pour` write no line)* *(Rev 48: eat `stage`, *fresh* or *turning*; `feed` has `verb` and `item` alone)* |
 | crumble | `Corpse.crumble` *(Rev 48: and `Food.crumble` and `Fire.crumble`)* | the corpse is the actor; `owner` (id or null), `lost` *(Rev 48: three things write the kind, each its own actor, told apart by their fields: a corpse as here; a food `stage` and `in_room`; a fire's ash `put_out_by`, the weather or null, and `hours_lost`)* |
 | improve | `attempt_skill_improvement` | `skill`, `old`, `new`, `xp` (only when a tick fired) |
 
@@ -2193,6 +2194,43 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 - **A database from the box's tag is made by starting that tag,** in a clone of its own with `EVENNIA_SUPERUSER_USERNAME`, `_PASSWORD` and `_EMAIL` set, and spawning what the older code would have made; then `git checkout` of the newer tag over the same `server/evennia.db3`. Each step runs as `evennia shell -c`, a process of its own, so nothing is left in memory from the code before. That is not a running server's reload, and says so in the runbook.
 - **`CmdPy` by hand is run to its end,** `list(cmd.func())`, and needs a session to send an error to (§36.3; Evennia Reference §32); without either it answers nothing, which looks like an empty answer.
 - **What it showed** is in Alpha Runbook §7, *The food on a running database*.
+
+## 45. The water vessels
+
+*(Water Vessels Decomposition, Water Design's slice 2, VS-T1–VS-T5, 2026-12-24 – 2026-12-25; merged as `31a838d`, PR #55, tagged `alpha-20261225` and deployed on `pw-alpha`, with the food in it. New tests, 80 in three modules: `tests/test_leather_vessels.py` (22), `tests/test_pour.py` (26) and `tests/test_due.py` (32: the tool of §45.3, no game in it). Grown: `tests/test_water.py` from 50 to 62, `test_recipes_command` from 29 to 33, `test_names_room_messages` from 25 to 27 and `test_seeding` from 88 to 89. Changed with none more or less: `test_activity_sites`, `test_full_gauges`, `test_min_skill_ladder`, `test_names_census` and `test_recipe_mastery`. The mutants' records `tools/mutants/vs_t1.toml`–`vs_t4.toml`, `vs_t3b.toml` and `vs_t4b.toml`, with `recipe_gate.toml` and `due.toml`; VS-T5 has none.)*
+
+### 45.1 Running it
+
+- **The suite:** 5 569, +99 on the food's 5 470 (§44.1), and +99 by a static count of `def test_` in `tests/` (5 441 → 5 540). Run whole on Adam's machine on the branch's tip, `ffbbf42`: `Ran 5569 tests in 671.623s`, `OK (skipped=1)`, `ForkTestRunner` with `--parallel auto`, the `settings.py` line stashed. The merge adds three documents to the tip, so it was not run again. The skip is still §40.1's.
+- **A task's targeted run** is `tests.test_water`, `tests.test_leather_vessels`, `tests.test_pour`, what a search of the tests for the changed names gives, **and every census that walks the source**: VS-T4 wrote two room lines in an old file, and only `tests/test_names_census.py` saw it (lesson 499).
+
+### 45.2 What the tests pin
+
+- **Two classes by one difference** (`test_water`'s `TestAPlainVessel`): a plain `WaterVessel` is filled, worn and emptied as a `Drink` is, is not mended, and has no `restore_amount`; a `Drink` keeps its stored path, so a skin from before needs no migration.
+- **The two recipes** (`test_leather_vessels`): what each asks for, that who has not learned it keeps the ingredients, and the bands' draughts, condition and fills. `skin` with both skins carried asks which, and `waterskin` alone is the gourd (`TestWhichSkin`).
+- **What a bucket drunk from costs** (`TestDrinkingFromTheBucket`): the test that holds the number is a comparison, a bucket of each make against the gourd's draughts, so it falls for a new spill and for a new capacity alike. Its loop is bounded (lesson 870).
+- **`pour`** (`test_pour`): as much as there is room for, or all there is; the vessel filled wears as at a source and the other not at all, so that a skin filled from a bucket lasts no longer than one filled at a spring; unlike kinds are refused either way; a spent vessel splits and the water stays where it was; no line in the activity log and no push.
+- **How full, in words** (`test_water`'s `TestHowFull`, `TestLookSaysHowFull`): every draught of a vessel of 5, 8 and 20 has its sentence written out, the kind named, and the line stands between the description and the condition.
+- **The recipes' visibility gate** (`test_recipes_command`'s `TestTheVisibilityGate`): each of two characters, one who has learned a recipe and one who has not, asks both the list and the detail, since a test of either cannot see the two drift apart.
+- **The seed** (`test_seeding`): 22 scrolls on a new database, and exactly the vessels' two on one seeded before them.
+
+### 45.3 The mutants, and `tools/due.py`
+
+- **Six specs, 34 mutants:** VSM1–VSM21 are the document's numbers and VSM22–VSM34 the tasks' own after the range, with `VSM4b` beside them and without `VSM3`, which aimed at `drink`'s refusal of the bucket and was taken out when the refusal was. Each was run at its own task and all were killed; the whole was not run again at the merge.
+- **`python3 tools/due.py <files>`** prints what a change makes due: BACKLOG triggers, mutants whose `old` no longer matches once, and System Map lines. It is the first line of a STOPP 0 and is run again before the commit. In this slice it found the gate's missing test at VS-T2, and `GRM40` of the gear slice at VS-T4b before the change that would have moved it.
+- **It reads and does not judge:** at the close it gives `DRM99`, which has matched nothing since the projectiles, and a BACKLOG entry about another class's `get_display_desc`. Each line is read.
+
+### 45.4 The protocol
+
+- **Played at home at each task, and whole on the box** (VS-T5, 2026-12-25; Alpha Runbook §7, *The water vessels on a running database*): a gourd from before the tag filled, drunk from and emptied, 8 less on its condition; a bucket filled at the Brook and poured a room away; `drink bucket`.
+- **`look` is the reading,** not `py`: *It is more than half full of fresh water.* Until VS-T4b the steps read the draughts with `py`, which was the sign that a player could not know them (lesson 872).
+- **Two pairs of alike things are typed by number:** `craft leather bucket from 1-leather, 2-leather, 1-stick, 2-stick, twine using needle`.
+- **A scroll is placed with `reseed_scroll`,** not with a whole `seed_world()`, which holds the server for minutes.
+
+### 45.5 The road back, walked
+
+- **The trial of a road back walks out of the room** with the new thing standing in it, on the old code, and not only looks at the thing (lesson 869). A class the old code lacks gives Evennia's own `DefaultObject`, and no one can leave a room it stands in. The two lines that mend it are the runbook's, *The road back from the vessels*, and a tag with a new class for a thing that can stand in a room adds its path to the first.
+- **The older database** is made as §44.6 says.
 
 ## Domain quick-refs
 
