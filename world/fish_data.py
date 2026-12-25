@@ -3,7 +3,8 @@ The fish: one row a species (Fishing Design FD4; Fishing Decomposition FID7,
 FI-T7). The eight of the sea's shore, which is the only water the game has.
 
 This module is pure data: no Evennia imports, no logic. `world/fishing.py`
-reads it. A new species is a new row and, from FI-T8, a prototype.
+reads it. A new species is a new row here and a prototype of the same key in
+`world/prototypes.py` (FI-T8).
 
 THE FIELDS
 ----------

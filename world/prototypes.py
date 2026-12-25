@@ -114,6 +114,11 @@ ROAST_STAGE_LINES = (
     "The fat has gone dull, and it smells stale.",
     "It has gone off and stinks.",
 )
+FISH_STAGE_LINES = (
+    "The flesh is firm, and it smells of the sea.",
+    "It has begun to turn; the eyes have sunk and gone dull.",
+    "It has gone soft and stinks.",
+)
 RAW_MEAT_SHELF_LIFE = 24
 ROAST_SHELF_LIFE = 72           # three game days
 DRIED_MEAT_SHELF_LIFE = 672     # one game month of 28 days
@@ -1325,6 +1330,145 @@ DEER_MEAT = {
     "shelf_life": RAW_MEAT_SHELF_LIFE,
     "stage_lines": MEAT_STAGE_LINES,
     "tags": [("raw_venison", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
+# length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
+# no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat);
+# the roast and the rack are FI-T9's. Each prototype's key is its species' in
+# `world/fish_data.py`. A look adds the size, the harm and the stage, a line
+# each (`Fish`), so no description speaks of them.
+FISH_CONSUME_MESSAGE = (
+    "You eat {key} raw. It is cold and slippery, but it takes the edge off your hunger."
+)
+
+MACKEREL = {
+    "prototype_key": "mackerel",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "mackerel",
+    "aliases": ["fish"],
+    "desc": (
+        "A mackerel, its blue-green back barred with black and its belly "
+        "white. The skin is smooth, with scales too fine to feel."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+GARFISH = {
+    "prototype_key": "garfish",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "garfish",
+    "aliases": ["fish"],
+    "desc": (
+        "A long, thin fish with a beak like a bird's, set with small teeth. "
+        "The bones inside are green, which puts some people off."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+FLOUNDER = {
+    "prototype_key": "flounder",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "flounder",
+    "aliases": ["fish"],
+    "desc": (
+        "A flatfish, brown and rough on the upper side and blank white "
+        "beneath. Both eyes sit on the same side of its crooked face."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+POLLACK = {
+    "prototype_key": "pollack",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "pollack",
+    "aliases": ["fish"],
+    "desc": (
+        "A pollack, dark along the back and dull brass down the sides. The "
+        "lower jaw juts out past the upper."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+SEA_BASS = {
+    "prototype_key": "sea_bass",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "sea bass",
+    "aliases": ["fish"],
+    "desc": (
+        "A sea bass, with hard silver scales and a row of spines along its "
+        "back. The spines go straight into a careless hand."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+GREY_MULLET = {
+    "prototype_key": "grey_mullet",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "grey mullet",
+    "aliases": ["fish"],
+    "desc": (
+        "A grey mullet, thick in the body, with dark lines along its scales "
+        "from head to tail. The mouth is small and blunt, and it smells "
+        "faintly of mud."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+COD = {
+    "prototype_key": "cod",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "cod",
+    "aliases": ["fish"],
+    "desc": (
+        "A cod, with a mottled back and a single soft barbel under its chin. "
+        "The head is heavy, and most of it is mouth."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+CONGER = {
+    "prototype_key": "conger",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "conger",
+    "aliases": ["fish", "eel"],
+    "desc": (
+        "A grey eel as thick as an arm, without a scale on it. The skin is "
+        "slick with slime, and the jaws are set hard."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 

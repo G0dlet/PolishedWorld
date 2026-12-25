@@ -22,7 +22,9 @@ the wrong thing. These tests make the registry answer to the code:
   (e)  every recipe input (consumable_tags, tool_tag) is an EXISTS entry.
   (f)  every EXISTS prototype_key has a source in code: a node's
        yield_prototype, a harvest part in a template some prototype's
-       harvest_template names, or a recipe's output_prototypes.
+       harvest_template names, or a recipe's output_prototypes -- or is a
+       named debt in AWAITING_SOURCE, which a twin test holds unpaid
+       (Fishing FI-T8).
 
   (g)  every item prototype carries a non-negative int `enc` (AD8): every
        prototype whose typeclass is not a ResourceNode or a Creature --
@@ -78,6 +80,7 @@ its tool_tag, so without the branch (d) fails on it.
 """
 
 import re
+from pathlib import Path
 
 from evennia.contrib.game_systems.crafting.crafting import (
     _load_recipes,
@@ -117,8 +120,19 @@ MIN_CREATURE_SOURCES = 2
 # consumes it. Each entry names the task that pays it.
 # test_c_debts_are_not_yet_paid fails the day a recipe consumes the material,
 # and the entry is removed in that commit: the exemption cannot outlive its
-# reason. Empty since HL-T6: the healer's kit consumes the bandage.
-AWAITING_CONSUMER = {}
+# reason. The healer's kit paid the bandage's (HL-T6); the fish's is the
+# roast's.
+AWAITING_CONSUMER = {"raw_fish": "FI-T9"}
+
+# (f)'s debts (Fishing FI-T8): an EXISTS material whose prototype can be made,
+# by a function no command calls yet. Each entry names the task that pays it
+# and how a command would name the function.
+# test_f_debts_are_not_yet_paid fails the day one does; the entry goes in that
+# commit, and _sourced_prototype_keys() learns the new road.
+AWAITING_SOURCE = {
+    "raw_fish": ("FI-T16", r"\bfishing\.land\b|from world\.fishing import\b.*\bland\b"),
+}
+COMMANDS = Path(__file__).resolve().parent.parent / "commands"
 
 # (i): a status-group header and an entry line, as render_ledger() writes them.
 LEDGER_HEADER = re.compile(r"^(TOOLS )?(EXISTS|DATA|BLOCKED|DECISION) \((\d+)\) -- ")
@@ -301,10 +315,31 @@ class TestMaterialRegistry(EvenniaTestCase):
     def test_f_every_exists_prototype_has_a_source(self):
         for section, _category, label in SECTIONS:
             for key, entry in section.items():
-                if entry["status"] != reg.EXISTS:
+                if entry["status"] != reg.EXISTS or key in AWAITING_SOURCE:
                     continue
                 with self.subTest(label=label, key=key, proto=entry["prototype_key"]):
                     self.assertIn(entry["prototype_key"], self.sourced)
+
+    def test_f_debts_are_not_yet_paid(self):
+        """Each AWAITING_SOURCE entry is EXISTS, and no command makes it.
+
+        The day a command names the function this fails, and the entry goes.
+        """
+        sources = {path.name: path.read_text() for path in COMMANDS.glob("*.py")}
+        self.assertIn("hunting_commands.py", sources)   # receipt: they were read
+        for key, (task, call) in AWAITING_SOURCE.items():
+            with self.subTest(material=key, paid_by=task):
+                self.assertEqual(reg.MATERIALS[key]["status"], reg.EXISTS)
+                self.assertNotIn(reg.MATERIALS[key]["prototype_key"], self.sourced)
+                callers = [name for name, text in sources.items() if re.search(call, text)]
+                self.assertEqual(callers, [])
+
+    def test_f_a_call_would_be_seen(self):
+        """The pattern that watches for the fish's first caller (fixture)."""
+        _task, call = AWAITING_SOURCE["raw_fish"]
+        self.assertRegex("    fish, down = fishing.land(caller, catch, damage)", call)
+        self.assertRegex("from world.fishing import eligible, land", call)
+        self.assertNotRegex("from world.fishing import measure", call)
 
     def test_g_every_item_prototype_carries_enc(self):
         items = [p for p in self.prototypes if _is_item(p)]

@@ -1,12 +1,12 @@
 """
-Fishing: which fish is there, how willing it is, and how large (Fishing
-Decomposition FID7, FI-T7). The table is `world/fish_data.py`.
+Fishing: which fish is there, how willing it is, how large, and the fish
+itself (Fishing Decomposition FID7, FID11; FI-T7, FI-T8). The table is
+`world/fish_data.py`.
 
-This module is the one that makes a catch. So far it makes the numbers alone:
-the fish as an item is FI-T8's, and the wait and the strike are FI-T14's and
-FI-T15's. Nothing here rolls the bite or reads the world; a caller hands in
-the season, the time and the weather, so each function can be tested without
-a running game.
+This module is the one that makes a catch: `measure` its numbers, and `land`
+the item. The wait and the strike are FI-T14's and FI-T15's. Nothing here
+rolls the bite or reads the world; a caller hands in the season, the time and
+the weather, so each function can be tested without a running game.
 
 HOW A FISH IS CHOSEN
 --------------------
@@ -31,11 +31,25 @@ SIZ 8, a roe deer, 16 to 32 kg meets the book's 28. It is for fish; a
 person's SIZ is the book's. Arms of Legend's kit, for fish of *SIZ 2 or
 less*, then holds half a kilo where the book's line gives it seven, which
 the kit's own task has to weigh.
+
+WHAT A FISH IS WORTH
+--------------------
+Its fill is one of three, by SIZ (`FILL`; FID11, FI-T8's STOPP 0): a small
+one feeds as a handful of berries, a middling one a little more than a
+portion of raw meat (15), and a large one, above SIZ 4, as the two portions
+of a rabbit.
+
+Its harm is time (Fishing Design FD3). `HARM` is the share of the fresh span
+used up at the catch, and does nothing else: a torn fish feeds as a whole one
+does while it is fresh.
 """
 
 import random
 from bisect import bisect_left
 
+from evennia.prototypes.spawner import spawn
+
+from world import decay
 from world.fish_data import SPECIES
 
 # What the hour, or the weather, that a species likes adds to the bite test.
@@ -43,6 +57,16 @@ LIKED = 20
 
 # The heaviest fish in kilograms at SIZ 1, 2, 3 ... 7; anything above is 8.
 SIZ_LADDER = (0.25, 0.5, 1, 2, 4, 8, 16)
+
+# The three bands of size, the largest SIZ in the first two, and how much
+# hunger a fish of each restores.
+SMALL, MIDDLING, LARGE = "small", "middling", "large"
+SMALL_TO, MIDDLING_TO = 2, 4
+FILL = {SMALL: 10, MIDDLING: 20, LARGE: 30}
+
+# How hard the catch was on the fish, and the share of its fresh span
+# (`shelf_life`) that has gone when it is landed.
+HARM = {"whole": 0.0, "bruised": 0.25, "torn": 0.5}
 
 
 def eligible(water, season, skill):
@@ -136,3 +160,50 @@ def measure(species):
         "weight_kg": weight,
         "siz": siz_of(weight),
     }
+
+
+def band_of(siz):
+    """SMALL, MIDDLING or LARGE, by a fish's SIZ."""
+    if siz <= SMALL_TO:
+        return SMALL
+    if siz <= MIDDLING_TO:
+        return MIDDLING
+    return LARGE
+
+
+def land(angler, catch, damage):
+    """
+    Make the fish of a catch and put it in the angler's hands.
+
+    The species' key is its prototype's. The clock starts with the hours the
+    harm has used, before the move, as meat's does with its body's
+    (`commands/hunting_commands.py`), so the move settles it where it lands.
+
+    A fault before the move deletes the half-made fish and is raised again:
+    what the caller has claimed for it is the caller's to give back. A
+    `damage` that `HARM` does not name is a KeyError, and nothing is spawned.
+
+    Args:
+        angler (Character): who gets it, or whose feet it lies at.
+        catch (dict): what `measure` returned.
+        damage (str): a key of `HARM`.
+
+    Returns:
+        tuple: the fish, and what `Character.receive_or_set_down` set down --
+            the fish in a list, or an empty list when it is in the hands. The
+            caller says so after its own line.
+    """
+    used = HARM[damage]
+    fish = spawn(catch["species"])[0]
+    try:
+        fish.species = catch["species"]
+        fish.length_cm = catch["length_cm"]
+        fish.weight_kg = catch["weight_kg"]
+        fish.siz = catch["siz"]
+        fish.damage = damage
+        fish.restore_amount = FILL[band_of(catch["siz"])]
+        decay.start(fish, used=used * fish.shelf_life)
+    except Exception:
+        fish.delete()
+        raise
+    return fish, angler.receive_or_set_down([fish])

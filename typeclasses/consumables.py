@@ -1,5 +1,5 @@
 """
-Consumable item typeclasses: Food, WaterVessel and Drink.
+Consumable item typeclasses: Food, Fish, WaterVessel and Drink.
 
 Food is single-use (consumed entirely on eat). A WaterVessel carries water,
 several draughts of one kind, and can be refilled at a water source; a Drink
@@ -26,7 +26,7 @@ from evennia.utils.utils import inherits_from, iter_to_str
 
 from typeclasses.durable import DurableObject
 from typeclasses.objects import Object
-from world import activity_log, decay, water
+from world import activity_log, decay, fishing, water
 
 
 class Food(Object):
@@ -208,6 +208,54 @@ class Food(Object):
         appearance = super().return_appearance(looker, **kwargs)
         return f"{appearance}\n{self.stage_line()}"
 
+
+
+class Fish(Food):
+    """
+    A caught fish (Fishing Design FD3; Fishing Decomposition FID11): a food
+    that knows its species, its size and how hard the catch was on it.
+
+    `world.fishing.land` writes every field, and what the fish restores, once,
+    at the catch. `damage` is no wear: a fish has no `condition`. It is hours
+    already used when the clock started, so the clock alone says how fresh the
+    fish is, and the harm's line at a look says why it will not keep.
+
+    A look says the size and the harm in words, each on a line between the
+    description and the stage. The centimetres and the kilograms are for the
+    log: no text in the game counts in them, since every food is ENC 0. The
+    name says neither, so that two of a species stack and `eat` can choose
+    between them.
+    """
+
+    # What each of `fishing.FILL`'s bands looks like.
+    SIZE_LINES = {
+        fishing.SMALL: "There is little on it, a few mouthfuls.",
+        fishing.MIDDLING: "It is a fair size, with a decent meal on it.",
+        fishing.LARGE: "It is a heavy one, with as much meat on it as a rabbit.",
+    }
+    # A whole fish has no line.
+    HARM_LINES = {
+        "bruised": "It is bruised along one side, and will not keep as well.",
+        "torn": "The hook has torn it open, and it will not keep long.",
+    }
+
+    # The catch, as `fishing.measure` drew it. None on a fish that was spawned
+    # and never landed, which says nothing of its size.
+    species = AttributeProperty(None, autocreate=False)
+    length_cm = AttributeProperty(None, autocreate=False)
+    weight_kg = AttributeProperty(None, autocreate=False)
+    siz = AttributeProperty(None, autocreate=False)
+    # A key of `fishing.HARM`.
+    damage = AttributeProperty("whole", autocreate=False)
+
+    def get_display_desc(self, looker, **kwargs):
+        """The description, then the size and the harm, a line each."""
+        lines = [super().get_display_desc(looker, **kwargs)]
+        if self.siz is not None:
+            lines.append(self.SIZE_LINES[fishing.band_of(self.siz)])
+        if self.damage in self.HARM_LINES:
+            lines.append(self.HARM_LINES[self.damage])
+        return "\n".join(lines)
 
 
 def END_LINE_FOR(food, looker):

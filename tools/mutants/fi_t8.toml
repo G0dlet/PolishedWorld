@@ -1,0 +1,66 @@
+# FI-T8 -- a fish as food, on the clock (Fishing Decomposition §8; FID11, FD3).
+# Run: python3 tools/mutate.py tools/mutants/fi_t8.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM22 6 -- `damage` is not read, every fish is born fresh: the bruised and
+#         the torn age, the torn one at the feet, the order's twelve hours,
+#         the turned fish that is eaten for half, and the harm's stages at a
+#         look.
+#   FIM23 3 -- every fish has the middling fill: the bands, the large fish
+#         eaten, and the small one that has turned, which gives 10 and not 5.
+#   FIM24 1 -- the clock starts after the move. The end state is the same, so
+#         the test of the order alone.
+#   FIM52 1 -- the half-made fish is left after a fault: its own test. Not in
+#         the decomposition's block: found at FI-T8's STOPP 0.
+# Run (2026-12-25, in a worktree at home): FIM22 6, FIM23 3, FIM24 1, FIM52 1;
+# four killed, none survived, each count as predicted. Baseline 19 OK.
+
+modules = ["tests.test_fish"]
+
+[[mutant]]
+id = "FIM22"
+file = "world/fishing.py"
+old = '''used=used * fish.shelf_life'''
+new = '''used=0.0'''
+expect = [
+    "test_a_bruised_one_has_used_a_quarter",
+    "test_a_torn_one_has_used_half",
+]
+
+[[mutant]]
+id = "FIM23"
+file = "world/fishing.py"
+old = '''FILL[band_of(catch["siz"])]'''
+new = '''FILL[MIDDLING]'''
+expect = [
+    "test_the_fill_follows_the_siz",
+    "test_a_large_fish_fills_by_its_band_and_is_gone",
+]
+
+[[mutant]]
+id = "FIM24"
+file = "world/fishing.py"
+old = '''        decay.start(fish, used=used * fish.shelf_life)
+    except Exception:
+        fish.delete()
+        raise
+    return fish, angler.receive_or_set_down([fish])
+'''
+new = '''        set_down = angler.receive_or_set_down([fish])
+        decay.start(fish, used=used * fish.shelf_life)
+    except Exception:
+        fish.delete()
+        raise
+    return fish, set_down
+'''
+expect = "test_the_fish_is_as_old_as_its_harm_when_the_hands_get_it"
+
+[[mutant]]
+id = "FIM52"
+file = "world/fishing.py"
+old = '''        fish.delete()
+        raise
+'''
+new = '''        raise
+'''
+expect = "test_no_half_made_fish_is_left_and_the_caller_is_told"
