@@ -1,8 +1,8 @@
 """
 The roasts (Food Decomposition FO-T11; FOD6, Cooking CP5).
 
-Three recipes in the discipline `cooking`, one portion of raw meat each, made
-by `craft` over a lit fire in the room. The commands are typed through
+Four recipes in the discipline `cooking`, one portion of raw meat or one fish
+each, made by `craft` over a lit fire in the room. The commands are typed through
 `execute_cmd` and the wait is fired by hand, as in `tests/test_craft_command.py`;
 the clock and the fire's room are `tests/test_fire.py`'s. An age is put on with
 `decay.age_by`, a fire burned down with `fire.burn_by`: the expressions the
@@ -24,6 +24,10 @@ in-game protocol uses.
   recipe that chooses nothing still gets the usage line.
 - TestHowItReads -- the names a roast answers to and those it leaves the raw
   meat; the card's fire; the discipline, its title and `recipes cooking`.
+- TestTheFish -- the fourth roast (Fishing FI-T9): each of the eight species is
+  one roast fish (FIM26), with the fill of the raw one's size (FIM54) and the
+  share of its age; the oldest of unlike species is taken; what is said of the
+  fire names fish and not meat.
 - TestTheLog -- one `craft` line.
 """
 
@@ -39,10 +43,12 @@ from evennia.utils.test_resources import EvenniaCommandTest
 
 from tests.test_activity_log import ActivityLogMixin
 from tests.test_craft_command import CraftFixtureMixin
+from tests.test_drying_rack import FISH
 from tests.test_fire import FireMixin
+from tests.test_fish import a_catch
 from typeclasses import fire as fires
 from typeclasses.consumables import Food
-from world import decay, timed_actions
+from world import decay, fishing, timed_actions
 from world.recipe_mastery import DISCIPLINES
 
 ROASTS = (
@@ -55,7 +61,7 @@ FACES = (
     (1, "You turn it at just the right moments. The {} is browned evenly all over."),
     (15, "You turn it over the fire until the {} is done."),
     (90, "The {} is charred on one side, but it is cooked through."),
-    (100, "It drops in the ashes and you fish it out. The {} is gritty, but it will fill you."),
+    (100, "It drops in the ashes and you rake it out. The {} is gritty, but it will fill you."),
 )
 NO_FIRE = "You need a fire here to roast meat over."
 COLD = "The fire here is cold. The meat is as raw as it was."
@@ -349,6 +355,121 @@ class TestHowItReads(RoastMixin, EvenniaCommandTest):
         self.assertIn("Apprentice Cook", text)
         for name, _proto, _key in ROASTS:
             self.assertIn(name, text.lower())
+
+
+class TestTheFish(RoastMixin, EvenniaCommandTest):
+    COMMAND = "craft roast fish"
+
+    def land(self, damage="whole", hours=0, **catch):
+        fish, _ = fishing.land(self.char1, a_catch(**catch), damage)
+        decay.age_by(fish, hours)
+        return fish
+
+    def roast(self, command=COMMAND):
+        self.assertEqual(self.start(command), ["You set to work on roast fish."])
+        self.end()
+        (roast,) = self.roasts()
+        roast.location = self.char1.location      # out of the next one's way
+        return roast
+
+    def test_every_species_is_roast_fish(self):
+        self.lit()
+        got = {}
+        for proto in FISH:
+            fish = self.land(species=proto)
+            roast = self.roast()
+            got[proto] = (roast.key, roast.shelf_life, roast.db.recipe, fish.pk)
+        self.assertEqual(got, dict.fromkeys(FISH, ("roast fish", 72, "roast fish", None)))
+
+    def test_every_tier_gives_the_same_and_says_so(self):
+        self.lit()
+        for face, line in FACES:
+            self.land(siz=5)
+            self.start(self.COMMAND)
+            self.assertEqual(self.end(face)[0], line.format("roast fish"))
+            (roast,) = self.roasts()
+            self.assertEqual(roast.restore_amount, 60)
+            roast.delete()
+
+    def test_the_fill_follows_the_raw_ones_size(self):
+        self.lit()
+        got = {}
+        for siz in (1, 2, 3, 4, 5, 8):
+            self.land(siz=siz)
+            got[siz] = self.roast().restore_amount
+        self.assertEqual(got, {1: 20, 2: 20, 3: 40, 4: 40, 5: 60, 8: 60})
+
+    def test_one_that_was_never_landed_feeds_as_a_middling_one(self):
+        self.lit()
+        self.meat(0, proto="cod")
+        self.assertEqual(self.roast().restore_amount, 40)
+
+    def test_the_share_the_harm_used_is_the_share_it_is_born_with(self):
+        self.lit()
+        self.land("torn")
+        self.assertAlmostEqual(self.roast().age_hours, 36)
+        self.land("torn", hours=18)
+        roast = self.roast()
+        self.assertAlmostEqual(roast.age_hours, 90)
+        self.assertEqual(roast.stage, Food.TURNING)
+
+    def test_its_look_says_the_size_and_not_the_harm(self):
+        self.lit()
+        self.land("bruised", siz=1)
+        roast = self.roast()
+        self.assertEqual(
+            roast.return_appearance(self.char1).split(roast.db.desc)[1].split("\n"),
+            ["", "There is little on it, a few mouthfuls.", "It smells of smoke and fat."])
+
+    def test_the_oldest_of_unlike_species_and_sizes(self):
+        self.lit()
+        young = self.land(species="conger", siz=6, hours=1)
+        old = self.land(species="mackerel", siz=1, hours=20)
+        self.roast()
+        self.assertIsNone(old.pk)
+        self.assertEqual(young.location, self.char1)
+
+    def test_the_players_own_choice_is_kept(self):
+        self.lit()
+        cod = self.land(species="cod", hours=1)
+        old = self.land(species="mackerel", hours=20)
+        self.roast("craft roast fish from cod")
+        self.assertIsNone(cod.pk)
+        self.assertEqual(old.location, self.char1)
+
+    def test_what_is_said_of_the_fire_names_fish(self):
+        fish = self.land()
+        self.assertRefused(
+            "You need a fire here to roast fish over.", fish, command=self.COMMAND)
+        fires.burn_by(self.lit(1), 2)
+        self.assertRefused(
+            "The fire here is cold. The fish is as raw as it was.", fish, command=self.COMMAND)
+        decay.age_by(fish, 48)
+        self.assertRefused(OFF, fish, command=self.COMMAND)
+
+    def test_meat_and_dried_fish_are_not_it(self):
+        self.lit()
+        (venison, dried) = self.give("deer_meat", "dried_fish")
+        self.assertRefused(
+            "Could not craft roast fish without raw fish.", venison, dried,
+            command=self.COMMAND)
+
+    def test_the_names_it_answers_to(self):
+        (roast, dried) = self.give("roast_fish", "dried_fish")
+        self.assertEqual(roast.aliases.all(), ["roast"])
+        self.assertEqual(dried.aliases.all(), [])
+        raw = self.land()
+        self.assertEqual(self.char1.search("fish", quiet=True), [raw])
+        self.assertEqual(self.char1.search("roast", quiet=True), [roast])
+        self.assertEqual(self.char1.search("dried", quiet=True), [dried])
+
+    def test_it_shuts_no_one_out(self):
+        _load_recipes()
+        cls = _RECIPE_CLASSES["roast fish"]
+        self.assertEqual(
+            (cls.discipline, cls.min_skill, cls.craft_duration, cls.tool_tag,
+             cls.requires_knowledge),
+            ("cooking", 0, 20, None, False))
 
 
 class TestTheLog(ActivityLogMixin, RoastMixin, EvenniaCommandTest):

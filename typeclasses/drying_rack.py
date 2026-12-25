@@ -2,7 +2,7 @@
 The drying rack (Food Decomposition FO-T8, FO-T9; FOD5, Cooking CP11).
 
 A frame of sticks and twine (`DryingRackRecipe`) that a player sets down under
-open sky and hangs fresh raw meat on, with the containers' own commands:
+open sky and hangs fresh raw meat or fish on, with the containers' own commands:
 `put venison on rack`, `get venison from rack`. Anyone may hang and anyone may
 take (CQ12, for now).
 
@@ -89,8 +89,8 @@ def read_all():
 
 class DryingRack(Container):
     """
-    A container that holds pieces, not ENC: `MAX_PIECES` of raw meat, which
-    has no ENC to count. The contrib's `capacity` is not read here.
+    A container that holds pieces, not ENC: `MAX_PIECES` of raw meat or fish,
+    which have no ENC to count. The contrib's `capacity` is not read here.
     """
 
     MAX_PIECES = 6
@@ -101,9 +101,9 @@ class DryingRack(Container):
     # Each refusal in a line of its own (FO-T8 STOPP 0, val 5).
     CARRIED = "Set the rack down first."
     INDOORS = "Nothing dries indoors. The rack must stand in the open."
-    NOT_MEAT = "Only raw meat can be hung to dry."
+    NOT_MEAT = "Only raw meat and fish can be hung to dry."
     NOT_FRESH = {
-        Food.TURNING: "It has begun to turn. Only fresh meat is worth drying.",
+        Food.TURNING: "It has begun to turn. Only what is fresh is worth drying.",
         Food.OFF: "It has gone off, and is past drying.",
     }
     FULL = "There is no room left on the rack."
@@ -234,20 +234,25 @@ class DryingRack(Container):
 
     def _make_dried(self, piece):
         """
-        The dried form in the raw piece's place, born fresh, and one `craft`
-        line (OQ-FO10): the actor is who hung it, since the weather's wake has
+        The dried form in the raw piece's place, born fresh, with what the raw
+        one hands down (`Food.hand_down`: a fish's size), and one `craft` line
+        (OQ-FO10): the actor is who hung it, since the weather's wake has
         no reader to name, or the rack when nobody's hands did or they are
         gone; `in_room` is where the rack stands, since the reserved `room` is
         where the actor is now. The raw piece is deleted last, so a fault in
-        the making is logged and leaves it hanging.
+        the making is logged and leaves it hanging. What was half made is
+        deleted, since every reading tries again and would leave another.
         """
+        dried = None
         try:
             dried = spawn(dried_form(piece))[0]
+            piece.hand_down(dried)
             if not dried.move_to(self, quiet=True, move_type="dry"):
-                dried.delete()
                 raise RuntimeError("the dried piece did not reach the rack")
         except Exception:
             logger.log_trace(f"DryingRack: {piece.dbref} was not dried")
+            if dried is not None:
+                dried.delete()
             return
         activity_log.record(
             "craft",

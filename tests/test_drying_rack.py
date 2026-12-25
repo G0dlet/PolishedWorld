@@ -13,7 +13,7 @@ output, line for line: a second line after a refusal that said why fails.
 
 - TestTheRackIsMade -- the recipe: ungated, floor 0, twenty seconds, no
   tool; one rack on every tier; four sticks and two twine spent.
-- TestWhatMayHang -- the three meats hang; a rack that is carried or indoors
+- TestWhatMayHang -- the three meats hang, and the eight fish; a rack that is carried or indoors
   (FOM30, FOM59), a thing with no dried form, a piece that is turning
   (FOM31) or off, and a seventh piece (FOM32) are each refused with a line of
   their own.
@@ -47,11 +47,16 @@ from typeclasses.consumables import Food
 from world import decay
 from world.prototypes import DRIED_FORMS
 
+MEATS = ("rabbit_meat", "wolf_meat", "deer_meat")
+FISH = (
+    "mackerel", "garfish", "flounder", "pollack",
+    "sea_bass", "grey_mullet", "cod", "conger",
+)
 HANGS = "You hang a raw venison on a drying rack."
 CARRIED = "Set the rack down first."
 INDOORS = "Nothing dries indoors. The rack must stand in the open."
-NOT_MEAT = "Only raw meat can be hung to dry."
-TURNING = "It has begun to turn. Only fresh meat is worth drying."
+NOT_MEAT = "Only raw meat and fish can be hung to dry."
+TURNING = "It has begun to turn. Only what is fresh is worth drying."
 OFF = "It has gone off, and is past drying."
 FULL = "There is no room left on the rack."
 LOADED = "Take down what hangs on the rack first."
@@ -130,13 +135,23 @@ class TestWhatMayHang(RackMixin, EvenniaCommandTest):
         self.assertEqual(piece.location, self.char1)
 
     def test_the_three_meats_hang(self):
-        for proto, _ in DRIED_FORMS:
+        for proto in MEATS:
             with self.subTest(proto=proto):
                 piece = self.piece(proto=proto)
                 self.assertEqual(
                     self.put("meat on rack"),
                     [f"You hang a {piece.key} on a drying rack."])
                 self.assertEqual(piece.location, self.rack)
+
+    def test_the_eight_fish_hang(self):
+        faults = []
+        for proto in FISH:
+            piece = self.piece(proto=proto)
+            said = self.put("fish on rack")
+            if said != [f"You hang a {piece.key} on a drying rack."]:
+                faults.append((proto, said))
+            piece.delete()
+        self.assertEqual(faults, [])
 
     def test_a_carried_rack(self):
         piece = self.piece()
@@ -263,7 +278,7 @@ class TestTakenDownBeforeItIsDone(RackMixin, EvenniaCommandTest):
 class TestTheDriedForms(EvenniaTest):
     def test_every_raw_form_is_a_food_that_exists(self):
         self.assertEqual(
-            {raw for raw, _ in DRIED_FORMS}, {"rabbit_meat", "wolf_meat", "deer_meat"})
+            sorted(raw for raw, _ in DRIED_FORMS), sorted(MEATS + FISH))
         for raw, _ in DRIED_FORMS:
             self.assertIsInstance(spawn(raw)[0], Food)
 

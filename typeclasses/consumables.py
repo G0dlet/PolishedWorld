@@ -155,6 +155,14 @@ class Food(Object):
         lines = self.stage_lines or self.DEFAULT_STAGE_LINES
         return lines[self.stage]
 
+    def hand_down(self, made):
+        """
+        Give `made`, the dried or the roast food just made of this one, what
+        it should keep of it. The rack and the roast call this before this
+        food is deleted. A portion of meat is like any other, and gives
+        nothing; the age is the caller's.
+        """
+
     def crumble(self, tell=True):
         """
         End this food: the single writer of a food's end (P-2), as the
@@ -213,7 +221,9 @@ class Food(Object):
 class Fish(Food):
     """
     A caught fish (Fishing Design FD3; Fishing Decomposition FID11): a food
-    that knows its species, its size and how hard the catch was on it.
+    that knows its species, its size and how hard the catch was on it. The
+    dried and the roast fish are of this class too, and know their size alone
+    (`hand_down`, FI-T9).
 
     `world.fishing.land` writes every field, and what the fish restores, once,
     at the catch. `damage` is no wear: a fish has no `condition`. It is hours
@@ -231,7 +241,7 @@ class Fish(Food):
     SIZE_LINES = {
         fishing.SMALL: "There is little on it, a few mouthfuls.",
         fishing.MIDDLING: "It is a fair size, with a decent meal on it.",
-        fishing.LARGE: "It is a heavy one, with as much meat on it as a rabbit.",
+        fishing.LARGE: "It is a large one, with as much meat on it as a rabbit.",
     }
     # A whole fish has no line.
     HARM_LINES = {
@@ -240,7 +250,8 @@ class Fish(Food):
     }
 
     # The catch, as `fishing.measure` drew it. None on a fish that was spawned
-    # and never landed, which says nothing of its size.
+    # and never landed, which says nothing of its size. A dried or a roast one
+    # has its `siz` and nothing more.
     species = AttributeProperty(None, autocreate=False)
     length_cm = AttributeProperty(None, autocreate=False)
     weight_kg = AttributeProperty(None, autocreate=False)
@@ -256,6 +267,10 @@ class Fish(Food):
         if self.damage in self.HARM_LINES:
             lines.append(self.HARM_LINES[self.damage])
         return "\n".join(lines)
+
+    def hand_down(self, made):
+        """Its size, and the fill that goes with it."""
+        fishing.hand_down(self, made)
 
 
 def END_LINE_FOR(food, looker):

@@ -120,9 +120,9 @@ MIN_CREATURE_SOURCES = 2
 # consumes it. Each entry names the task that pays it.
 # test_c_debts_are_not_yet_paid fails the day a recipe consumes the material,
 # and the entry is removed in that commit: the exemption cannot outlive its
-# reason. The healer's kit paid the bandage's (HL-T6); the fish's is the
-# roast's.
-AWAITING_CONSUMER = {"raw_fish": "FI-T9"}
+# reason. The healer's kit paid the bandage's (HL-T6), and the roast the
+# fish's (Fishing FI-T9).
+AWAITING_CONSUMER = {}
 
 # (f)'s debts (Fishing FI-T8): an EXISTS material whose prototype can be made,
 # by a function no command calls yet. Each entry names the task that pays it

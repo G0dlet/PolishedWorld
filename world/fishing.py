@@ -1,6 +1,6 @@
 """
 Fishing: which fish is there, how willing it is, how large, and the fish
-itself (Fishing Decomposition FID7, FID11; FI-T7, FI-T8). The table is
+itself (Fishing Decomposition FID7, FID11; FI-T7 to FI-T9). The table is
 `world/fish_data.py`.
 
 This module is the one that makes a catch: `measure` its numbers, and `land`
@@ -39,6 +39,10 @@ one feeds as a handful of berries, a middling one a little more than a
 portion of raw meat (15), and a large one, above SIZ 4, as the two portions
 of a rabbit.
 
+Dried or roast it keeps its size and is worth more (`MADE_FILL`; FI-T9's
+STOPP 0), by the steps meat takes, 15 raw, 20 dried and 30 roast, rounded to
+fives: a large one is still a rabbit's two portions.
+
 Its harm is time (Fishing Design FD3). `HARM` is the share of the fresh span
 used up at the catch, and does nothing else: a torn fish feeds as a whole one
 does while it is fresh.
@@ -63,6 +67,14 @@ SIZ_LADDER = (0.25, 0.5, 1, 2, 4, 8, 16)
 SMALL, MIDDLING, LARGE = "small", "middling", "large"
 SMALL_TO, MIDDLING_TO = 2, 4
 FILL = {SMALL: 10, MIDDLING: 20, LARGE: 30}
+
+# The same for what is made of a fish, by the prototype it is made as. The
+# middling fill is the prototype's own `restore_amount` too, for a fish that
+# was spawned and never landed.
+MADE_FILL = {
+    "dried_fish": {SMALL: 15, MIDDLING: 25, LARGE: 40},
+    "roast_fish": {SMALL: 20, MIDDLING: 40, LARGE: 60},
+}
 
 # How hard the catch was on the fish, and the share of its fresh span
 # (`shelf_life`) that has gone when it is landed.
@@ -207,3 +219,22 @@ def land(angler, catch, damage):
         fish.delete()
         raise
     return fish, angler.receive_or_set_down([fish])
+
+
+def hand_down(fish, made):
+    """
+    Give what is made of a fish that fish's size, and the fill that goes with
+    it (`MADE_FILL`). The harm is not handed down: it is hours, and they are
+    in the raw fish's age. A fish that was never landed has no size to give,
+    and what is made of it keeps its prototype's fill.
+
+    Args:
+        fish (Fish): the raw one.
+        made (Fish): the dried or the roast one, just spawned.
+    """
+    if fish.siz is None:
+        return
+    kind = made.tags.get(category="from_prototype")
+    fill = MADE_FILL[kind][band_of(fish.siz)]
+    made.siz = fish.siz
+    made.restore_amount = fill

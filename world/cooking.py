@@ -1,10 +1,11 @@
 """
 Cooking over a fire (Food Decomposition FO-T11; FOD6, Cooking CP5).
 
-`RoastRecipe` is the base of the three roasts in `world/recipes.py`: one
-portion of raw meat becomes one roast, over a lit fire in the cook's room. It
-lives here and not there because the crafting contrib registers every recipe
-class defined in a recipe module, and a base is no recipe.
+`RoastRecipe` is the base of the four roasts in `world/recipes.py`: one
+portion of raw meat, or one fish, becomes one roast, over a lit fire in the
+cook's room. It lives here and not there because the crafting contrib
+registers every recipe class defined in a recipe module, and a base is no
+recipe.
 
 What a roast is worth does not follow the roll (FO-T11 STOPP 0, point 2;
 Adam, 2026-12-24). A new character stands near 20 in Craft: if a failure ate
@@ -25,7 +26,8 @@ from world.crafting_base import MongooseCraftRecipe
 class RoastRecipe(MongooseCraftRecipe):
     """
     One raw portion over a lit fire. A concrete roast names its meat, by one
-    tag, and its product.
+    tag, and its product; one of something that is not called meat says what
+    it is called (`raw_word`).
 
     The fire and the meat are asked for in `pre_craft`, which `craft` runs
     twice: at the start, where it is a courtesy, and at the end, where it
@@ -38,8 +40,9 @@ class RoastRecipe(MongooseCraftRecipe):
     tool_tag = None
     card_needs = "a lit fire in the room"
 
-    NO_FIRE = "You need a fire here to roast meat over."
-    COLD_FIRE = "The fire here is cold. The meat is as raw as it was."
+    raw_word = "meat"
+    NO_FIRE = "You need a fire here to roast {raw} over."
+    COLD_FIRE = "The fire here is cold. The {raw} is as raw as it was."
     OFF_MEAT = "It stinks. No fire will mend it."
 
     tier_messages = {
@@ -47,7 +50,7 @@ class RoastRecipe(MongooseCraftRecipe):
                     "browned evenly all over.",
         "success": "You turn it over the fire until the {outputs} is done.",
         "failure": "The {outputs} is charred on one side, but it is cooked through.",
-        "fumble": "It drops in the ashes and you fish it out. The {outputs} is "
+        "fumble": "It drops in the ashes and you rake it out. The {outputs} is "
                   "gritty, but it will fill you.",
     }
 
@@ -87,14 +90,17 @@ class RoastRecipe(MongooseCraftRecipe):
 
     def _refuse(self, line):
         """Say why and stop: before the roll, so nothing is consumed."""
+        line = line.format(raw=self.raw_word)
         self.msg(line)
         raise CraftingError(f"{self.name}: {line}")
 
     def _finalize_item(self, obj, outcome):
         """
         Born as far gone as its meat was: the share of its life the meat had
-        used is the share the roast has (FOD6, §3). The meat is still there
+        used is the share the roast has (FOD6, §3). It keeps what the meat
+        hands down (`Food.hand_down`: a fish's size). The meat is still there
         to be read; `post_craft` deletes it after.
         """
         (meat,) = self.validated_consumables
+        meat.hand_down(obj)
         decay.age_by(obj, meat.age_hours * float(obj.shelf_life) / float(meat.shelf_life))

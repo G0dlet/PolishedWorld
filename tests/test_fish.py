@@ -64,7 +64,7 @@ FILL = {1: 10, 2: 10, 3: 20, 4: 20, 5: 30, 6: 30, 7: 30, 8: 30}
 
 SMALL = "There is little on it, a few mouthfuls."
 MIDDLING = "It is a fair size, with a decent meal on it."
-LARGE = "It is a heavy one, with as much meat on it as a rabbit."
+LARGE = "It is a large one, with as much meat on it as a rabbit."
 BRUISED = "It is bruised along one side, and will not keep as well."
 TORN = "The hook has torn it open, and it will not keep long."
 FRESH_LINE = "The flesh is firm, and it smells of the sea."

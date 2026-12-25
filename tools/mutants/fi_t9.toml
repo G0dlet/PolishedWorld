@@ -1,0 +1,59 @@
+# FI-T9 -- fish dried and roast (Fishing Decomposition §8; FID11).
+# Run: python3 tools/mutate.py tools/mutants/fi_t9.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM25 3 -- the conger has no row in `DRIED_FORMS`: the eight dried, the
+#         eight hung, and the table's own keys.
+#   FIM26 9 -- the roast's tag is not `raw_fish`: all of TestTheFish that
+#         roasts or asks for the fire. What it says is missing, the names and
+#         the recipe's own numbers stand.
+#   FIM53 4 -- the dried fish loses its size: the fill, the look, the small one
+#         that is eaten, and the fault, which is then never met.
+#   FIM54 3 -- the roast loses its size: the fill, the look, and the tiers,
+#         which roast a large one.
+#   FIM55 1 -- the half-made dried fish is left after a fault: its own test.
+# FIM53-FIM55 are not in the decomposition's block: found at FI-T9's STOPP 0.
+# Run (2026-12-25, in a worktree at home): FIM25 3, FIM26 9, FIM53 4, FIM54 3,
+# FIM55 1; five killed, none survived, each count as predicted. Baseline 97 OK.
+
+modules = ["tests.test_drying", "tests.test_drying_rack", "tests.test_roast"]
+
+[[mutant]]
+id = "FIM25"
+file = "world/prototypes.py"
+old = '''    ("conger", "dried_fish"),
+'''
+new = ''''''
+expect = ["test_every_species_becomes_dried_fish", "test_the_eight_fish_hang", "test_every_raw_form_is_a_food_that_exists"]
+
+[[mutant]]
+id = "FIM26"
+file = "world/recipes.py"
+old = '''    consumable_tags = ["raw_fish"]'''
+new = '''    consumable_tags = ["raw_flounder"]'''
+expect = ["test_every_species_is_roast_fish", "test_what_is_said_of_the_fire_names_fish"]
+
+[[mutant]]
+id = "FIM53"
+file = "typeclasses/drying_rack.py"
+old = '''            piece.hand_down(dried)
+'''
+new = ''''''
+expect = ["test_the_fill_follows_the_raw_ones_size", "test_a_torn_one_is_born_fresh_and_its_look_says_the_size_alone"]
+
+[[mutant]]
+id = "FIM54"
+file = "world/cooking.py"
+old = '''        meat.hand_down(obj)
+'''
+new = ''''''
+expect = ["test_the_fill_follows_the_raw_ones_size", "test_its_look_says_the_size_and_not_the_harm"]
+
+[[mutant]]
+id = "FIM55"
+file = "typeclasses/drying_rack.py"
+old = '''            if dried is not None:
+                dried.delete()
+'''
+new = ''''''
+expect = "test_no_half_made_fish_is_left"

@@ -14,7 +14,7 @@ Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowle
   common / ungated (inherit requires_knowledge = False) -- survival, tool and
     weapon recipes nobody has to LEARN: twine, waterskin, stone knife, bone needle,
     stone axe, club, sling bullet, sling, quarterstaff, spear, bow, milling stones,
-    target shield, bandage, drying rack, and the three roasts.
+    target shield, bandage, drying rack, and the four roasts.
     Not having to learn a recipe is not the same as being able to make it: the
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
@@ -966,5 +966,23 @@ class RoastVenisonRecipe(RoastRecipe):
     consumable_names = ["raw venison"]
     output_prototypes = ["roast_venison"]
     output_names = ["roast venison"]
+    craft_duration = 20
+    min_skill = 0                       # E.1 rung 0, the rung of 20 s
+
+
+class RoastFishRecipe(RoastRecipe):
+    """Roast a raw fish of any species over a fire (Fishing FI-T9).
+
+    One roast for all eight, since a fish roasts as a fish (FID11), and as
+    filling as the raw one was large (`Fish.hand_down`).
+    """
+
+    name = "roast fish"
+    raw_word = "fish"
+    discipline = "cooking"
+    consumable_tags = ["raw_fish"]
+    consumable_names = ["raw fish"]
+    output_prototypes = ["roast_fish"]
+    output_names = ["roast fish"]
     craft_duration = 20
     min_skill = 0                       # E.1 rung 0, the rung of 20 s

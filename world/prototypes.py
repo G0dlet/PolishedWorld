@@ -1248,7 +1248,7 @@ DRYING_RACK = {
     "aliases": ["rack"],
     "desc": (
         "A rough frame of sticks lashed at the corners with twine, with bars "
-        "across it to hang strips of meat from. It wants open sky and a dry "
+        "across it to hang meat and fish from. It wants open sky and a dry "
         "wind."
     ),
     # SOURCE: DryingRackRecipe (stick x4 + twine x2). SINK: none in this slice
@@ -1335,10 +1335,10 @@ DEER_MEAT = {
 
 # SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
 # length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
-# no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat);
-# the roast and the rack are FI-T9's. Each prototype's key is its species' in
-# `world/fish_data.py`. A look adds the size, the harm and the stage, a line
-# each (`Fish`), so no description speaks of them.
+# no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat),
+# dried on the rack, or roasted over a fire (FI-T9). Each prototype's key is
+# its species' in `world/fish_data.py`. A look adds the size, the harm and the
+# stage, a line each (`Fish`), so no description speaks of them.
 FISH_CONSUME_MESSAGE = (
     "You eat {key} raw. It is cold and slippery, but it takes the edge off your hunger."
 )
@@ -1472,14 +1472,22 @@ CONGER = {
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
-# What each raw meat becomes on the drying rack: (raw, dried), prototype keys
-# (Food Decomposition FOD5). The rack hangs what has a row here and nothing
-# else. A tuple of pairs and not a dict: Evennia reads every dict at this
-# module's level as a prototype.
+# What each raw meat and fish becomes on the drying rack: (raw, dried),
+# prototype keys (Food Decomposition FOD5; Fishing FID11). The rack hangs what
+# has a row here and nothing else. A tuple of pairs and not a dict: Evennia
+# reads every dict at this module's level as a prototype.
 DRIED_FORMS = (
     ("rabbit_meat", "dried_rabbit"),
     ("wolf_meat", "dried_wolf"),
     ("deer_meat", "dried_venison"),
+    ("mackerel", "dried_fish"),
+    ("garfish", "dried_fish"),
+    ("flounder", "dried_fish"),
+    ("pollack", "dried_fish"),
+    ("sea_bass", "dried_fish"),
+    ("grey_mullet", "dried_fish"),
+    ("cod", "dried_fish"),
+    ("conger", "dried_fish"),
 )
 
 # SOURCE: the drying rack (typeclasses/drying_rack.py, FO-T9), from the raw
@@ -1536,6 +1544,26 @@ DRIED_VENISON = {
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
+# One for all eight species (Fishing Decomposition FID11, FI-T9). It keeps the
+# raw one's size, which a look tells and the fill follows
+# (`world.fishing.hand_down`); the fill here is a middling one's, for a fish
+# that was never landed. No alias: *fish* stays the raw one's, so `eat fish`
+# with both in the pack saves the dried, and finds it when it is alone.
+DRIED_FISH = {
+    "prototype_key": "dried_fish",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "dried fish",
+    "desc": (
+        "A fish split along the belly and dried stiff as bark. The skin has "
+        "gone dull, and the flesh has drawn in tight around the bones."
+    ),
+    "restore_amount": 25,
+    "consume_message": "You eat {key}. It comes away in tough flakes, salt as the wind off the sea.",
+    "shelf_life": DRIED_MEAT_SHELF_LIFE,
+    "stage_lines": DRIED_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
 # SOURCE: the three roast recipes (world/recipes.py, FO-T11), from the raw meat
 # of the same animal over a lit fire. SINK: eaten (CmdEat). Each restores twice
 # what the raw portion does and keeps three times as long, and is born as far
@@ -1584,6 +1612,24 @@ ROAST_VENISON = {
     ),
     "restore_amount": 30,
     "consume_message": "You eat {key}. It is lean and rich, and gone too soon.",
+    "shelf_life": ROAST_SHELF_LIFE,
+    "stage_lines": ROAST_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# One for all eight species, as the dried is, with the raw one's size and the
+# fill that goes with it (Fishing Decomposition FID11, FI-T9).
+ROAST_FISH = {
+    "prototype_key": "roast_fish",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "roast fish",
+    "aliases": ["roast"],
+    "desc": (
+        "A fish roasted whole over an open fire. The skin is blistered and "
+        "black in places, and the flesh beneath it is white and loose."
+    ),
+    "restore_amount": 40,
+    "consume_message": "You eat {key}. The flesh falls off the bones, and you pick them clean.",
     "shelf_life": ROAST_SHELF_LIFE,
     "stage_lines": ROAST_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
