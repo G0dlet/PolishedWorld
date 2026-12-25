@@ -11,12 +11,12 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## Planned
 
-- The coast, and fishing
 - Magic
 - GameGold
 
 ## In progress
 
+- The coast, and fishing
 - The closed alpha
 - A wider world to explore
 
