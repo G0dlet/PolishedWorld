@@ -1,13 +1,14 @@
 """
 Unit tests for the fragment library's words, `world/room_fragments.py`
 (Biome Fragments Decomposition, Tasks BF-T1 and BF-T2; Biome Fragments
-Design BF2, BF3, BF5, BF8; BFD9).
+Design BF2, BF3, BF5, BF8; BFD9; Fishing Decomposition, Task FI-T1; Coast
+Design SH3).
 
 The module shipped with no key written (BF-T1), so the form is pressed on
 small tables made up here as well as on the module: a test that read only
 the module, or only the keys the maps state, would have passed while
-testing nothing (BFD9). `forest` is written since BF-T2, and the form
-holds it whole.
+testing nothing (BFD9). `forest` is written since BF-T2 and `shore` since
+FI-T1, and the form holds them whole.
 
 The states a key must have a line for are read from the modules that
 define them, so a new season, time of day, weather state or river grade
@@ -18,19 +19,20 @@ fails this test until every written key has a line for it (BF3):
 
 WHAT EACH CLASS PRESSURES
 -------------------------
-- TestTheKeys -- the ten keys are BF2's, written out here, so a key dropped,
-  added or misspelt in the module is seen; and the river's three grades
-  are BF9's.
+- TestTheKeys -- the eleven keys are BF2's ten and SH3's `shore`, written out
+  here, so a key dropped, added or misspelt in the module is seen; and the
+  river's three grades are BF9's.
 - TestTheModulesForm -- every key in `FRAGMENTS` has its whole form (BFD9):
   a base, a line for every season, time of day, weather state but `clear`,
   `coast` and river grade, and every variant passes the line rules below.
   Mutants BFM1 (a written key with no line for one weather state), BFM2 (a
   time line that names the moon) and BFM3 (a variant of two sentences).
-  And `forest` is written at all (BF-T2), so its words cannot be lost
-  without a failure: the form test passes on a module with no key.
+  And `forest` (BF-T2) and `shore` (FI-T1) are written at all, so their
+  words cannot be lost without a failure: the form test passes on a module
+  with no key.
 - TestTheFormOnMadeUpTables -- the form check itself, on tables made up
   here: a whole key passes, so the check is not stricter than the form; a
-  key outside the ten fails; a key with only some of its words fails even
+  key outside the eleven fails; a key with only some of its words fails even
   when no map states it (BFD9; mutant BFM4, the check reading only the
   keys the maps state); a key a map states and the table lacks fails; a
   missing season, time, weather state, coast, river grade or base fails; a
@@ -49,7 +51,7 @@ WHAT EACH CLASS PRESSURES
   the moon, the stars or the sky (BF8), as whole words, so `stark` and
   `start` pass; a weather line may name the sky.
 - TestEveryMapsKeysHaveWords -- every key a room states on a map in
-  `world.seed_data.GRID_MAPS` is one of the ten and has its whole form
+  `world.seed_data.GRID_MAPS` is one of the eleven and has its whole form
   (BF3). It reads the database, read only, as `tests/test_grid_map.py`
   does: flattening a room's prototype searches for its parent `xyz_room`.
   The rooms are read with `tests.test_grid_map.map_rooms`, which leaves an
@@ -72,11 +74,11 @@ from world.gametime_utils import TIMES_OF_DAY
 from world.seed_data import GRID_MAPS
 from world.weather import WEATHER_STATES
 
-# BF2, written out so the module is checked against the note and not
-# against itself.
-TEN_KEYS = (
+# BF2's ten and SH3's `shore`, written out so the module is checked against
+# the notes and not against itself.
+ELEVEN_KEYS = (
     "forest", "jungle", "taiga", "grassland", "savanna",
-    "wetland", "tundra", "ice", "desert", "barrens",
+    "wetland", "tundra", "ice", "desert", "barrens", "shore",
 )
 
 SEASONS = tuple(Room.seasons_per_year)
@@ -133,7 +135,7 @@ def form_errors(table, map_keys=()):
     errors = []
     for key in sorted(keys_to_hold(table, map_keys)):
         if key not in room_fragments.BIOME_KEYS:
-            errors.append(f"{key}: not one of the ten keys")
+            errors.append(f"{key}: not one of the eleven keys")
             continue
         words = table.get(key)
         if not isinstance(words, dict):
@@ -165,8 +167,8 @@ def whole_key(line="Wet leaves lie thick on the path."):
 
 
 class TestTheKeys(TestCase):
-    def test_the_ten_keys_are_bf2s(self):
-        self.assertEqual(room_fragments.BIOME_KEYS, TEN_KEYS)
+    def test_the_eleven_keys_are_bf2s_and_the_shore(self):
+        self.assertEqual(room_fragments.BIOME_KEYS, ELEVEN_KEYS)
 
     def test_the_river_grades_are_bf9s(self):
         self.assertEqual(room_fragments.RIVER_GRADES, ("brook", "stream", "river"))
@@ -178,6 +180,9 @@ class TestTheModulesForm(TestCase):
 
     def test_forest_is_written(self):
         self.assertIn("forest", room_fragments.FRAGMENTS)
+
+    def test_shore_is_written(self):
+        self.assertIn("shore", room_fragments.FRAGMENTS)
 
 
 class TestTheFormOnMadeUpTables(TestCase):
@@ -192,8 +197,8 @@ class TestTheFormOnMadeUpTables(TestCase):
     def test_a_whole_key_a_map_states_passes(self):
         self.assertEqual(form_errors({"forest": whole_key()}, ["forest"]), [])
 
-    def test_a_key_outside_the_ten_fails(self):
-        self.assertFails({"meadow": whole_key()}, expect="meadow: not one of the ten")
+    def test_a_key_outside_the_eleven_fails(self):
+        self.assertFails({"meadow": whole_key()}, expect="meadow: not one of the eleven")
 
     def test_a_half_written_key_fails_though_no_map_states_it(self):
         half = {"base": ("Oaks stand close together.",)}

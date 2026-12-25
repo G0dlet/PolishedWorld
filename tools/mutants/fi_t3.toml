@@ -1,0 +1,64 @@
+# FI-T3 -- the sea is salt, and says so (Fishing Decomposition §7; Coast
+# Design SH6; FID5).
+# Run: python3 tools/mutate.py tools/mutants/fi_t3.toml --parallel 4
+#
+# The kills named before the run, by asking which test reads what each
+# mutant changes (Testing Reference §28.1):
+#   FIM6  2 -- the salt forgets the source: the function's own test, and
+#         `drink sea` beside a spring. It is made in `salt_line`: the
+#         commands ask it only once they have found no source, so the order
+#         swapped in `drink` would change nothing (FI-T3's STOPP 0).
+#   FIM7  1 -- the sea's words are not read: each word for the sea.
+#   FIM8  1 -- `refill` keeps its old line: `refill` at the shore.
+#   FIM48 1 -- the sea answers before the thing the word finds: `drink water`
+#         with a waterskin in the pack. The first number after FI-T16's block,
+#         given at FI-T3's STOPP 0.
+# Run (2026-12-25, a worktree to each mutant, at home): FIM6 2, FIM7 1,
+# FIM8 1, FIM48 1; four killed, none survived, each by the tests named.
+# Baseline 75 OK.
+
+modules = ["tests.test_water"]
+
+[[mutant]]
+id = "FIM6"
+file = "world/water.py"
+old = '''    if source_in(room) is not None:
+        return None
+    return SALT_LINE
+'''
+new = '''    return SALT_LINE
+'''
+expect = [
+    "test_a_source_goes_before_the_salt",
+    "test_the_sea_beside_a_spring_answers_as_before",
+]
+
+[[mutant]]
+id = "FIM7"
+file = "commands/consumption_commands.py"
+old = '''        if query.lower() in water.SEA_WORDS:
+'''
+new = '''        if query.lower() in ():
+'''
+expect = ["test_each_word_for_the_sea_is_told_and_nothing_else"]
+
+[[mutant]]
+id = "FIM8"
+file = "commands/foraging_commands.py"
+old = '''            caller.msg(
+                water.salt_line(caller.location)
+                or "There is no water source here to refill from."
+            )
+'''
+new = '''            caller.msg("There is no water source here to refill from.")
+'''
+expect = ["test_refill_is_told_and_the_vessel_is_untouched"]
+
+[[mutant]]
+id = "FIM48"
+file = "commands/consumption_commands.py"
+old = '''            if salt and not caller.search(query, quiet=True):
+'''
+new = '''            if salt:
+'''
+expect = ["test_a_carried_thing_the_word_names_goes_first"]

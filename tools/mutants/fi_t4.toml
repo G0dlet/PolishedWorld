@@ -1,0 +1,101 @@
+# FI-T4 -- what a room no longer holds, named, and on the word removed
+# (Fishing Decomposition §7; FID3).
+# Run: python3 tools/mutate.py tools/mutants/fi_t4.toml --parallel 4
+#
+# The kills named before the run, by asking which test reads what each
+# mutant changes (Testing Reference §28.1). `expect` names those that must
+# fail; a mutant that deletes or counts too much fails the counts as well.
+#   FIM9  1 -- it deletes without the word: the only test that seeds without
+#         it and with something gone.
+#   FIM10 5 -- a node that has a row: its own test, the three that read the
+#         counts, and the receipt, which counts two nodes on a whole map.
+#   FIM11 3 -- a creature its home names: its own test and the two counts.
+#   FIM12 2 -- the receipt's counts left at nothing: the two counts.
+#   FIM13 3 -- every node on the map read, seeded or not: the hand-laid
+#         tree's test and the two counts.
+#   FIM49 5 -- the prefix without the map, so the settlement's nodes, whose
+#         rows are `seed_data.NODES`, are read as the map's: their own test,
+#         the counts and the receipt. Not in the decomposition's block: found
+#         at FI-T4's STOPP 0, where FID3's letter names `GRID_NODES` alone.
+#   FIM50 1 -- counted but not named: the warnings' test.
+# Run (2026-12-25, a worktree to each mutant, at home): FIM9 1, FIM10 5,
+# FIM11 3, FIM12 2, FIM13 3, FIM49 5, FIM50 1; seven killed, none survived,
+# each by the tests named. FIM13 was predicted 4: the second seed finds
+# nothing either way, the tree gone with the first. Baseline 11 OK.
+
+modules = ["tests.test_seeding.TestTheSeedNamesWhatARoomNoLongerHolds"]
+
+[[mutant]]
+id = "FIM9"
+file = "world/seeding.py"
+old = '''            if not remove:
+'''
+new = '''            if False:
+'''
+expect = ["test_without_the_word_each_is_named_and_kept"]
+
+[[mutant]]
+id = "FIM10"
+file = "world/seeding.py"
+old = '''        if seed_id not in seed_ids:
+'''
+new = '''        if True:
+'''
+expect = [
+    "test_a_node_with_a_row_is_never_touched",
+    "test_the_first_seed_found_nothing_gone",
+]
+
+[[mutant]]
+id = "FIM11"
+file = "world/seeding.py"
+old = '''        if isinstance(named, Mapping) and any(name in named for name in species):
+'''
+new = '''        if False:
+'''
+expect = ["test_a_creature_its_home_names_is_kept"]
+
+[[mutant]]
+id = "FIM12"
+file = "world/seeding.py"
+old = '''        counts[kind] += len(found)
+'''
+new = '''        counts[kind] += 0
+'''
+expect = [
+    "test_without_the_word_each_is_named_and_kept",
+    "test_with_the_word_each_is_deleted_and_logged",
+]
+
+[[mutant]]
+id = "FIM13"
+file = "world/seeding.py"
+old = '''    return ObjectDB.objects.filter(
+        db_tags__db_category=SEED_CATEGORY,
+        db_tags__db_key__startswith=f"alpha.node.{zcoord}.",
+    ).distinct()
+'''
+new = '''    return ObjectDB.objects.filter(
+        db_typeclass_path="typeclasses.resources.ResourceNode",
+        db_location__in=GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord)),
+    ).distinct()
+'''
+expect = ["test_an_object_with_no_seed_tag_is_never_touched"]
+
+[[mutant]]
+id = "FIM49"
+file = "world/seeding.py"
+old = '''        db_tags__db_key__startswith=f"alpha.node.{zcoord}.",
+'''
+new = '''        db_tags__db_key__startswith="alpha.node.",
+'''
+expect = ["test_the_settlements_nodes_are_not_the_maps"]
+
+[[mutant]]
+id = "FIM50"
+file = "world/seeding.py"
+old = '''                logger.log_warn(f"{line}. Kept; seed_world(remove_gone=True) deletes it")
+'''
+new = '''                pass
+'''
+expect = ["test_without_the_word_each_is_named_and_kept"]

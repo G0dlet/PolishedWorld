@@ -129,11 +129,12 @@ def all_keys(value):
 
 
 class TestTheTable(unittest.TestCase):
-    """QP12, BF2: one row for each land biome, and only the project's keys."""
+    """QP12, BF2: one row for each land biome, and only the project's keys:
+    every one but `shore`, which a room has and no cell (Coast Design SH1)."""
 
     def test_twelve_rows_to_the_ten_keys(self):
         self.assertEqual(len(atlas_import.BIOME_KEYS), 12)
-        self.assertEqual(set(atlas_import.BIOME_KEYS.values()), set(BIOME_KEYS))
+        self.assertEqual(set(atlas_import.BIOME_KEYS.values()), set(BIOME_KEYS) - {"shore"})
 
     def test_a_biome_with_no_row_fails(self):
         data = made_up_export()

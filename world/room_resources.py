@@ -13,30 +13,32 @@ write the maps again (`python3 -m tools.atlas_maps --write`) and seed.
 
 `RESOURCES` maps a biome key (Biome Fragments BF2) to its rows, each
 (node prototype, block's side in rooms). Only `forest` is filled; a key
-with no row holds no node. Each prototype is one of the nine node
-prototypes in `world/prototypes.py`, so every source has its sinks already
+with no row holds no node, so the shore's rooms (`shore`, a room's own step
+into the sea; Coast Design SH1, SH4) hold none. Each prototype is one of the
+nine node prototypes in `world/prototypes.py`, so every source has its sinks already
 (pillar 1), and a prototype stands once under a key, so a room holds at
 most one node of it.
 
 THE SIDES (Adam, LS-T6's STOPP 0, 2026-12-19)
 ---------------------------------------------
-A spring is one to a block of 8 x 8 (LSD14): 51 on the peninsula, never
+A spring is one to a block of 8 x 8 (LSD14): 50 on the peninsula, never
 more than ten steps to water. The others follow how scarce the prototype
 already is (its `max_yield` and `regen_interval`) and what a forest is:
 wood and deadfall everywhere, stone and flint seldom, clay only where water
-has cut a bank. Cell 4115 then holds 125 nodes in 112 of its 404 rooms,
-none with more than two; the five cells hold 829.
+has cut a bank. Cell 4115 then holds 121 nodes in 109 of its 404 rooms,
+none with more than two; the five cells hold 780 (FI-T2, 2026-12-25; 125 in
+112 and 829 while the 152 rooms of the shore were the forest's).
 
     prototype         side   4115   peninsula
-    spring              8       5       51
-    tree                4      28      173
-    stick_deadfall      4      26      172
-    fiber_plant         5      18      118
-    berry_bush          5      20      116
-    stone_outcrop       8       8       54
-    flint_scatter       8       8       53
-    gourd_vine          8       7       55
-    clay_bank          10       5       37
+    spring              8       5       50
+    tree                4      27      161
+    stick_deadfall      4      26      162
+    fiber_plant         5      17      110
+    berry_bush          5      18      111
+    stone_outcrop       8       8       50
+    flint_scatter       8       8       50
+    gourd_vine          8       7       50
+    clay_bank          10       5       36
 """
 
 RESOURCES = {
@@ -65,10 +67,9 @@ RESOURCES = {
 # Each prototype is one of `world/prototypes.py`'s creatures. A room holds
 # one row at most, since it has one `spawn_wait`: the rows are tried in this
 # order, and a room an earlier row has picked is passed over by a later one,
-# so the rarer row stands first. On the peninsula that happens three times,
-# and each time a block of 6 has no warren: cell 4116's room (2234, 969) is
-# the wolf's, and (2223, 971) of 4114 and (2239, 974) of 4116 are the roe
-# deer's.
+# so the rarer row stands first. On the peninsula that happens twice, and
+# each time a block of 6 has no warren: (2239, 974) of cell 4116 and
+# (2259, 966) of 4257 are the roe deer's (FI-T2).
 #
 # Adam, LS-T7's STOPP 0 (2026-12-19): rabbits as the Meadow and Edge of the
 # Woods have them, between their 3 and 1, with no wait; a wolf as The Den
@@ -84,6 +85,12 @@ RESOURCES = {
 # row and the rabbit's. The five cells now have 82 warrens, 27 dens and 36
 # deer rooms, 4115 of them 12, 3 and 4; four deer rooms lie in a wolf's
 # range, a danger to the hunter and nothing to the deer.
+#
+# FI-T2 (2026-12-25; Coast Design SH4): the shore's rooms are no longer the
+# forest's and spawn nothing, so the five cells have 79 warrens, 25 dens and
+# 31 deer rooms, 4115 of them 12, 3 and 4 as before; one deer room lies in a
+# wolf's range. A range still reaches onto the shore, 16 rooms of it: it is
+# steps from the den, whatever the key of the room.
 CREATURES = {
     "forest": (
         ("wolf", 12, 1, 21600, 2),

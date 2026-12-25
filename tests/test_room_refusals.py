@@ -13,7 +13,8 @@ and a check that read only the maps' kinds would test nothing.
 WHAT EACH CLASS PRESSURES
 -------------------------
 - TestTheKinds -- the kinds a table may hold are the generator's `SEA`,
-  `LEFT_OUT`'s and the ten biome keys, read from their modules; the
+  `LEFT_OUT`'s and the ten keys it gives a cell, read from its modules
+  (`shore` is a room's key and never a cell's, FI-T1); the
   generator's four directions are the commands' four keys; the four kinds
   chosen at STOPP 0 are written.
 - TestTheModulesForm -- every kind in `WORDS` passes the form, and `PLAIN`
@@ -38,12 +39,13 @@ from django.test import SimpleTestCase
 from commands.direction_commands import DirectionCmdSet
 from tests.test_grid_map import attr_value, map_rooms
 from tests.test_room_fragments import one_sentence, variant_errors
-from tools import atlas_maps
+from tools import atlas_import, atlas_maps
 from world import room_refusals
-from world.room_fragments import BIOME_KEYS
 from world.seed_data import GRID_MAPS
 
-KINDS = frozenset({atlas_maps.SEA, *atlas_maps.LEFT_OUT.values(), *BIOME_KEYS})
+KINDS = frozenset({
+    atlas_maps.SEA, *atlas_maps.LEFT_OUT.values(), *atlas_import.BIOME_KEYS.values(),
+})
 
 
 def form_errors(words, map_kinds=()):

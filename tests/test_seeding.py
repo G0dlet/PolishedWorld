@@ -103,6 +103,18 @@ WHAT IS WORTH TESTING HERE
    pass skipped; every listed tag removed, stated or not; every attribute
    outside the list removed too; the prototype read from (y, x); the list
    emptied. BFM15 (Biome Fragments BF-T5): a fact left out of the list.
+12. **What a room no longer holds** (Fishing Decomposition FI-T4; FID3). A
+   small map (`GONE_MAP`) with a node whose row is then taken away and
+   creatures whose home names them, names another species or names none.
+   Without the word the seed names each in a warning, counts it and keeps
+   it; with `remove_gone=True` it is deleted, one log line each. A node with
+   a row, a creature its home names, a node with no seed tag, a creature
+   whose home is off the map and the settlement's nodes, whose rows are
+   `seed_data.NODES`, are never touched. That a fight ends when its target
+   is deleted is `tests/test_fight_beat.py`'s. Mutants (FIM9-FIM13, FIM49):
+   it deletes without the word; a node that has a row; a creature its home
+   names; it reports nothing; an object with no seed tag; the settlement's
+   nodes read as the map's.
 
 HOW TO RUN
 ----------
@@ -238,6 +250,7 @@ class TestIdempotency(SeedingBase):
             "scrolls": {"created": len(seed_data.SCROLLS), "skipped": 0},
             # No map is spawned here: the grid pass counts and passes it.
             "maps": {"joined": 0, "unspawned": 1, "cleared": 0, "stranded": 0},
+            "gone": {"nodes": 0, "creatures": 0, "removed": 0},
         })
         total = (len(seed_data.ROOMS) + len(seed_data.EXITS)
                  + len(seed_data.NODES) + len(seed_data.SCROLLS))
@@ -251,6 +264,7 @@ class TestIdempotency(SeedingBase):
             "scrolls": {"created": 0, "skipped": len(seed_data.SCROLLS)},
             # No map is spawned here: the grid pass counts and passes it.
             "maps": {"joined": 0, "unspawned": 1, "cleared": 0, "stranded": 0},
+            "gone": {"nodes": 0, "creatures": 0, "removed": 0},
         })
         # The database agrees with the summary.
         self.assertEqual(len(seeded_objects()), total)
@@ -349,7 +363,7 @@ class TestSeedData(SeedingBase):
 
     def test_a_generated_map_states_its_rows_on_its_own_map(self):
         rows = getattr(knagoz_4115, "GRID_NODES", ())
-        self.assertEqual(len(rows), 125)
+        self.assertEqual(len(rows), 121)
         for spec in rows:
             with self.subTest(node=spec["seed_id"]):
                 self.assertEqual(spec["room"][2], "knagoz_4115")
@@ -1586,3 +1600,190 @@ class TestTheGridPassRemovesWhatAPrototypeNoLongerStates(_GridSeedBase):
         self.assertIn(CLEAR_NODE["seed_id"], line)
         self.assertIn(node.dbref, line)
         self.assertIn(CLEAR_ZCOORD, line)
+
+
+# The map FI-T4's tests spawn once (Fishing Decomposition FID3): three rooms
+# in a line. Den and Warren state `spawn_creatures`, Shore does not. The
+# dicts themselves are written by hand in `setUp`: one in a dict map's
+# prototype reaches the room empty (OQ-XG12).
+GONE_ZCOORD = "test_grid_gone"
+GONE_MAP = {
+    "zcoord": GONE_ZCOORD,
+    "map": "\n + 0 1 2\n\n 0 #-#-#\n\n + 0 1 2\n",
+    "prototypes": {
+        (0, 0): {"prototype_parent": "xyz_room", "key": "Den",
+                 "attrs": [_attr("spawn_creatures", "by hand")]},
+        (1, 0): {"prototype_parent": "xyz_room", "key": "Warren",
+                 "attrs": [_attr("spawn_creatures", "by hand")]},
+        (2, 0): {"prototype_parent": "xyz_room", "key": "Shore"},
+    },
+}
+KEPT_ROW = {"seed_id": f"alpha.node.{GONE_ZCOORD}.0.0.tree",
+            "room": (0, 0, GONE_ZCOORD), "prototype": "tree"}
+GONE_ROW = {"seed_id": f"alpha.node.{GONE_ZCOORD}.2.0.spring",
+            "room": (2, 0, GONE_ZCOORD), "prototype": "spring"}
+
+
+class TestTheSeedNamesWhatARoomNoLongerHolds(_GridSeedBase):
+    """
+    The map seeded with two rows, then one row taken away and the Shore's
+    creatures with it. Gone: the Shore's spring; the wolf at home in the
+    Warren, which names rabbits; and the rabbit at home on the Shore, whose
+    `spawn_creatures` the seed's own clear pass takes in the same run.
+    """
+
+    MAPS = (GONE_MAP,)
+    ALONE = False
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (
+            ("GRID_MAPS", {GONE_ZCOORD: "tests.test_seeding"}),
+            ("GRID_EXITS", ()),
+            ("GRID_NODES", (KEPT_ROW, GONE_ROW)),
+        ):
+            patcher = mock.patch.object(seed_data, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.first = self.seed()
+        den, warren, shore = (self.room(x) for x in range(3))
+        den.db.spawn_creatures = {"wolf": 1}
+        warren.db.spawn_creatures = {"rabbit": 2}
+        shore.db.spawn_creatures = {"rabbit": 1}
+        self.named = [self.creature("wolf", den), self.creature("rabbit", warren)]
+        # Out of its home, and counted by it all the same (DR7 (4)).
+        self.gone = [self.creature("wolf", warren, stands=den),
+                     self.creature("rabbit", shore)]
+        # No seed tag: a node laid by hand, and a rabbit of no room's.
+        self.by_hand = spawn("tree")[0]
+        self.by_hand.location = shore
+        self.stray = self.creature("rabbit", self.room1, stands=shore)
+        seed_data.GRID_NODES = (KEPT_ROW,)
+
+    def room(self, x):
+        return GridRoom.objects.get_xyz(xyz=(x, 0, GONE_ZCOORD))
+
+    def creature(self, species, home, stands=None):
+        made = spawn(species)[0]
+        made.home = home
+        made.location = stands or home
+        return made
+
+    def seed_logged(self, **kwargs):
+        """A seed, with its lines: (summary, log_info's, log_warn's)."""
+        with mock.patch.object(seeding.logger, "log_info") as info, \
+                mock.patch.object(seeding.logger, "log_warn") as warn:
+            summary = seed_world(limbo=self.room1, **kwargs)
+        return (summary, [call.args[0] for call in info.call_args_list],
+                [call.args[0] for call in warn.call_args_list])
+
+    def exists(self, obj_id):
+        return ObjectDB.objects.filter(id=obj_id).exists()
+
+    def assertNamed(self, lines, spring_dbref):
+        """One line for each of the three: the object, its room and why."""
+        wolf, rabbit = self.gone_dbrefs
+        for dbref, words in (
+            (spring_dbref, (GONE_ROW["seed_id"], "Shore", "no row")),
+            (wolf, ("wolf", "Warren")),
+            (rabbit, ("rabbit", "Shore")),
+        ):
+            found = [line for line in lines if f"{dbref} " in line]
+            with self.subTest(dbref=dbref):
+                self.assertEqual(len(found), 1, lines)
+                for word in words:
+                    self.assertIn(word, found[0])
+
+    def remember(self):
+        """The dbrefs and ids before a seed that may delete."""
+        self.gone_dbrefs = [creature.dbref for creature in self.gone]
+        self.gone_ids = [creature.id for creature in self.gone]
+        return find_seeded(GONE_ROW["seed_id"])
+
+    def test_the_first_seed_found_nothing_gone(self):
+        # The receipt: both rows laid, and a whole map names nothing.
+        self.assertEqual(self.first["gone"], {"nodes": 0, "creatures": 0, "removed": 0})
+        self.assertEqual(self.first["nodes"]["created"], len(seed_data.NODES) + 2)
+
+    def test_without_the_word_each_is_named_and_kept(self):
+        spring = self.remember()
+
+        summary, info, warn = self.seed_logged()
+
+        self.assertEqual(summary["gone"], {"nodes": 1, "creatures": 2, "removed": 0})
+        self.assertEqual(len(warn), 3)
+        self.assertNamed(warn, spring.dbref)
+        self.assertTrue(all("remove_gone=True" in line for line in warn))
+        for obj_id in (spring.id, *self.gone_ids):
+            with self.subTest(id=obj_id):
+                self.assertTrue(self.exists(obj_id))
+
+    def test_with_the_word_each_is_deleted_and_logged(self):
+        spring = self.remember()
+        spring_id, spring_dbref = spring.id, spring.dbref
+
+        summary, info, warn = self.seed_logged(remove_gone=True)
+
+        self.assertEqual(summary["gone"], {"nodes": 1, "creatures": 2, "removed": 3})
+        self.assertEqual(warn, [])
+        self.assertNamed([line for line in info if "removed" in line], spring_dbref)
+        for obj_id in (spring_id, *self.gone_ids):
+            with self.subTest(id=obj_id):
+                self.assertFalse(self.exists(obj_id))
+
+    def test_a_deleted_creature_leaves_no_body(self):
+        self.seed_logged(remove_gone=True)
+
+        corpses = [o for o in ObjectDB.objects.all()
+                   if o.is_typeclass("typeclasses.corpse.Corpse", exact=False)]
+        self.assertEqual(corpses, [])
+
+    def test_a_node_with_a_row_is_never_touched(self):
+        tree_id = find_seeded(KEPT_ROW["seed_id"]).id
+
+        _, info, warn = self.seed_logged(remove_gone=True)
+
+        self.assertTrue(self.exists(tree_id))
+        self.assertFalse([line for line in info + warn if KEPT_ROW["seed_id"] in line])
+
+    def test_a_creature_its_home_names_is_kept(self):
+        ids = [creature.id for creature in self.named]
+
+        self.seed_logged(remove_gone=True)
+
+        for obj_id in ids:
+            with self.subTest(id=obj_id):
+                self.assertTrue(self.exists(obj_id))
+
+    def test_an_object_with_no_seed_tag_is_never_touched(self):
+        by_hand, stray = self.by_hand.id, self.stray.id
+
+        self.seed_logged(remove_gone=True)
+
+        self.assertTrue(self.exists(by_hand))
+        self.assertTrue(self.exists(stray))
+
+    def test_the_settlements_nodes_are_not_the_maps(self):
+        # Their rows are `seed_data.NODES`, in no map's `GRID_NODES`.
+        self.seed_logged(remove_gone=True)
+
+        for spec in seed_data.NODES:
+            with self.subTest(node=spec["seed_id"]):
+                self.assertIsNotNone(find_seeded(spec["seed_id"]))
+
+    def test_a_second_seed_with_the_word_finds_nothing_more(self):
+        self.seed_logged(remove_gone=True)
+
+        summary, info, warn = self.seed_logged(remove_gone=True)
+
+        self.assertEqual(summary["gone"], {"nodes": 0, "creatures": 0, "removed": 0})
+        self.assertEqual((info, warn), ([], []))
+
+    def test_the_word_is_said_by_name(self):
+        # A bare True must not pass for Limbo, nor for the word.
+        with self.assertRaises(TypeError):
+            seed_world(self.room1, True)
+
+    def test_the_seeder_reads_the_category_creatures_carry(self):
+        self.assertEqual(getattr(seeding, "CREATURE_CATEGORY", None),
+                         creature_turn.CREATURE_TAG_CATEGORY)

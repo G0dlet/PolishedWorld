@@ -201,7 +201,10 @@ class CmdRefill(Command):
         #    scan `drink` shares).
         source = water.source_in(caller.location)
         if source is None:
-            caller.msg("There is no water source here to refill from.")
+            caller.msg(
+                water.salt_line(caller.location)
+                or "There is no water source here to refill from."
+            )
             return
 
         # 2. Which container? Must be named and carried.

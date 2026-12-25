@@ -185,10 +185,19 @@ class CmdDrink(Command):
             # carried vessel -- its charges are the player's to spend.
             source = water.source_in(caller.location)
             if source is None:
-                caller.msg("Drink from what?")
+                caller.msg(water.salt_line(caller.location) or "Drink from what?")
                 return
             self._drink_from_source(source)
             return
+
+        # A word for the sea is answered with the salt only where it finds
+        # nothing else: `water` also finds a carried waterskin (FID5). Every
+        # other word goes straight to the search below.
+        if query.lower() in water.SEA_WORDS:
+            salt = water.salt_line(caller.location)
+            if salt and not caller.search(query, quiet=True):
+                caller.msg(salt)
+                return
 
         obj = caller.search(query)
         if not obj:
