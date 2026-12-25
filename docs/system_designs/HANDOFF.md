@@ -1,5 +1,6 @@
 # Handoff — PolishedWorld: immersive design notes, one system per session
 
+> **Rev 70 · 2026-12-25** — one dated note, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 6, roadmap Rev 145 and README Rev 236: the Coast note is at Rev 3, its shore built and merged (FI-T1–FI-T5, `e21a7ae`, PR #56). No series note's decisions changed. The loop is 91/0.
 > **Rev 69 · 2026-12-25** — two series notes changed, one prefix family and two dated notes, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 1 (new), BACKLOG Rev 207, roadmap Rev 144 and README Rev 231: the Fishing note is at Rev 11 and the Coast note at Rev 2 — Fishing's slice 1 is decomposed with the shore as its first component (FID1–FID13, Adam, 2026-12-25), a decomposition in `docs/` and not a series note. *The roadmap's next step is not a series note* and the Coast line among the notes say so, and the prefixes gain FI. No series note's decisions changed. The loop is 91/0.
 > **Rev 68 · 2026-12-25** — one series note added, one prefix family and three dated notes, docs only, with `docs/system_designs/PolishedWorld_Coast_Design.md` Rev 1 (new), Biome Fragments Design Rev 7, Fishing Design Rev 10, the Atlas note Rev 10, Water Design Rev 8, Forest Species Design Rev 4, Large Surfaces Decomposition Rev 15, BACKLOG Rev 206, roadmap Rev 143 and README Rev 230. The twenty-sixth note, the coast's, is written: SH1–SH7 and OQ-SH1–OQ-SH5, each choice Adam's of 2026-12-25 as recommended. It was written in Claude Code, one STOPP per reply, and committed on `main` by `CLAUDE.md`'s rules, not by §*Method*'s patch and `git am`. *Where we are*, *The roadmap's next step is not a series note*, the prefixes and the queue's *shore, strand & beachcombing\** say so. SH, OQ-SH taken (0 hits on 2026-12-25). The loop is 90/0.
 > **Rev 67 · 2026-12-25** — one dated note, docs only, in the commit that closes the water vessels (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b), with roadmap Rev 142, Lessons Rev 49, Testing Reference Rev 50 and README Rev 228: *The roadmap's next step is not a series note* says that the vessels are closed, and that the next step is a series note after all, the coast's. No series note's decisions changed, no prefix taken; the loop is 89/0.
@@ -226,7 +227,8 @@ nothing locked. One docs patch for `main` per session.
   the scripts are not committed. Its build is the first component of
   Fishing's decomposition (SH7).
   *(Rev 69: decomposed on 2026-12-25 as FIC1 of `docs/PolishedWorld_Fishing_Decomposition.md`,
-  FI-T1–FI-T5 on `feature/shore`; the note is at Rev 2.)*
+  FI-T1–FI-T5 on `feature/shore`; the note is at Rev 2.)* *(Rev 70: built and
+  merged as `e21a7ae` (PR #56) on 2026-12-25, not on the box; the note is at Rev 3.)*
 - Catalogue loop 85/0 (84/0 at Rev 51, 83/0 at Rev 50, 82/0 at Rev 48, 81/0 at Rev 47, 59/0 at Rev 14, 69/0 at Rev 20, 70/0 at Rev 21, 71/0 at Rev 22, 72/0 at Rev 23, 73/0 at Rev 24, 74/0 at Rev 26, 75/0 at Rev 29, 76/0 at Rev 31, 77/0 at Rev 33, 78/0 at Rev 36, 79/0 at Rev 38, 80/0 at Rev 39; other documents have been added since): bash -c 'shopt -s globstar; n=0; m=0; for f in docs/**/*.md;
   do n=$((n+1)); b=${f#docs/}; grep -q "$b" docs/README.md || { m=$((m+1)); echo
   MISSING $f; }; done; echo "checked $n, missing $m"'
