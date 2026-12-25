@@ -1,5 +1,6 @@
 # PolishedWorld — Fishing Design Notes
 
+> **Rev 11 · 2026-12-25** — dated notes, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 1 (new), Coast Design Rev 2, BACKLOG Rev 207, roadmap Rev 144, `docs/system_designs/HANDOFF.md` Rev 69 and README Rev 231. **This note's slice 1 is decomposed**, with the Coast note as its first component (Adam, 2026-12-25, FID1–FID13). FQ2, FQ3, FQ7 and FQ8 are answered for slice 1; FQ4 stays open, slice 3's. §13's slice 1 and §17's last paragraph say so. No choice of FD1–FD7 changes.
 > **Rev 10 · 2026-12-25** — dated notes, docs only, with `docs/system_designs/PolishedWorld_Coast_Design.md` Rev 1 (new), Biome Fragments Design Rev 7, BACKLOG Rev 206, roadmap Rev 143, `docs/system_designs/HANDOFF.md` Rev 68 and README Rev 230. **FD1 and FD2 are read again** against the coast as rooms of its own (Coast Design SH1–SH4, Adam, 2026-12-25): FD1 stands as written; FD2 stands, its row an ordinary row under the key `shore`, and the generator's block rule gives 52 grounds. The pointer to the Water note gains a note (SH6). The shore is the first component of this note's decomposition (SH7). No choice changes.
 > **Rev 9 · 2026-12-25** — a dated note, docs only, in VS-T6a (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 6), with BACKLOG Rev 204 and README Rev 227: the decay clock that FD3 reads is on the box since 2026-12-21. No choice changes.
 > **Rev 8 · 2026-12-24** — a dated note at three places, docs only, in FO-T14b, with BACKLOG Rev 199, Food Decomposition Rev 6 and README Rev 222, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed): **what slice 1 waited for is built.** *Spoilage*, *Prerequisites* and FD3 say so. No choice changes.
@@ -210,7 +211,7 @@ What already exists on `main`: `twine` (aliases *cord*, *cordage*), `stick`, `bo
 
 ## 13. Layers — a suggested order
 
-1. **Slice 1 (the smallest real thing):** `FishingWater` on authored rooms; the species table with 6–8 species; `fishing` skill; rungs 0–1 of tackle; worms as bait; the loop with read → strike → one-to-three play rounds; `Fish(Food)` with size and weight; stock and lazy regen; activity logging. Needs the spoilage clock first. *(2026-12-20: on the peninsula slice 1 is the coast's — grounds laid by the seed among the coast's rooms and not `FishingWater` on authored rooms, FD4's eight species of the shore, and the skill, the fish and the logging as FD3, FD5 and FD6 say. The clock is Decay Design §11's steps 1 and 2, decomposed next after water and fishing (roadmap *Next*, Rev 132).)*
+1. **Slice 1 (the smallest real thing):** `FishingWater` on authored rooms; the species table with 6–8 species; `fishing` skill; rungs 0–1 of tackle; worms as bait; the loop with read → strike → one-to-three play rounds; `Fish(Food)` with size and weight; stock and lazy regen; activity logging. Needs the spoilage clock first. *(2026-12-20: on the peninsula slice 1 is the coast's — grounds laid by the seed among the coast's rooms and not `FishingWater` on authored rooms, FD4's eight species of the shore, and the skill, the fish and the logging as FD3, FD5 and FD6 say. The clock is Decay Design §11's steps 1 and 2, decomposed next after water and fishing (roadmap *Next*, Rev 132).)* *(Rev 11, 2026-12-25: decomposed — `docs/PolishedWorld_Fishing_Decomposition.md`, with the shore as its first component; a hand line of bone and twine is rung 1 and there is no rung 0 (FID8), and the fish is dried and roasted in the slice (FID11).)*
 2. **Slice 2:** depth and sinkers, line strength vs visibility, species behaviours in the play rounds, the journal, freezing waters.
 3. **Slice 3:** nets, traps and weirs (lazy); processing (gutting, smoking, salting, oil) — with the exclusives decision.
 4. **Slice 4:** boats and deep water, after Stage 6 (wilderness water) and with the boat recipes.
@@ -256,13 +257,13 @@ Re-read every row against live source before the decomposition locks anything (l
 ## 15. Open questions
 
 - **FQ1** — `fishing` skill (FP1) or Legend's Survival as written? And does chargen's Fisherman-like profession grant it? *(2026-12-20: `fishing`, and no profession grants it now — FD5.)*
-- **FQ2** — How many play rounds, and how strict is the strike window in real seconds? (G1 says generous.)
-- **FQ3** — Rig as container contents or as a `rig` attribute on the rod?
+- **FQ2** — How many play rounds, and how strict is the strike window in real seconds? (G1 says generous.) *(Rev 11, 2026-12-25: one to three rounds by the fish's stamina, and a window of about eight real seconds, starting values — Fishing Decomposition FID9.)*
+- **FQ3** — Rig as container contents or as a `rig` attribute on the rod? *(Rev 11, 2026-12-25: for slice 1, neither — the tackle is one item, a hand line of a bone hook on twine; the choice waits for the rod, the float and the sinker of slice 2 — Fishing Decomposition FID8, OQ-FI3.)*
 - **FQ4** — Who owns a set trap or net in a shared water, and can another player empty it?
 - **FQ5** — Wilderness water: per-coordinate profile, a biome-level species table, or no fishing outside authored rooms until Stage 6? *(2026-12-20: none of the three — the water is read from the room's own fields and fished at grounds laid one to a block, FD1 and FD2.)*
 - **FQ6** — Activity-log kind for a catch: `gather` with a field, or a new kind? *(2026-12-20: `gather` with `command="fish"` — FD6.)*
-- **FQ7** — What does a fumble do: core harm (hook in the hand, a slip), lost tackle, or both by situation?
-- **FQ8** — Does an escaped fish return to stock?
+- **FQ7** — What does a fumble do: core harm (hook in the hand, a slip), lost tackle, or both by situation? *(Rev 11, 2026-12-25: lost tackle — the line snags and parts, and the hand line is lost; the core's harm is not used — Fishing Decomposition FID9.)*
+- **FQ8** — Does an escaped fish return to stock? *(Rev 11, 2026-12-25: no; it was taken when hooked — Fishing Decomposition FID9.)*
 - **FQ9** — Is fishing one of the food professions' exclusive *producers*, or is fish the shared food and only oil and salt fish exclusive? *(2026-12-20: fish is the shared food; the exclusives are not decided here — FD7.)*
 
 ---
@@ -328,4 +329,4 @@ Every season and every time of day has a fish. The bait of slice 1 is the worm, 
 
 Steps are counted as the sum of the two differences in coordinates, which a walk along a crooked shore can exceed. The distances to the Cray and to Kestrath are straight lines from cell 4115's point in the extraction (`world/atlas/knagoz.json`), at 1 km a pixel.
 
-**Still open after this pass:** FQ2 (the play rounds and the strike window), FQ3 (the rig), FQ4 (a set trap's owner), FQ7 (the fumble), FQ8 (an escaped fish and the stock), and every proposal no FD names. They are the fishing decomposition's.
+**Still open after this pass:** FQ2 (the play rounds and the strike window), FQ3 (the rig), FQ4 (a set trap's owner), FQ7 (the fumble), FQ8 (an escaped fish and the stock), and every proposal no FD names. They are the fishing decomposition's. *(Rev 11, 2026-12-25: slice 1 is decomposed in `docs/PolishedWorld_Fishing_Decomposition.md`, FID1–FID13 and FI-T1–FI-T19, the shore first. FQ2, FQ7 and FQ8 are answered there and FQ3 for slice 1; FQ4 is slice 3's and stays open. FP2 is taken as a hand line's SIZ against a fish's on a doubling ladder (FID7, FID8); FP4's play answers are `reel` and `slack`, since `give` and `hold` are taken (FID9); FP12–FP14 wait for slice 2.)*
