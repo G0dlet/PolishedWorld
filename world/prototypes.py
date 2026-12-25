@@ -1333,6 +1333,28 @@ DEER_MEAT = {
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
+# Where one fishes (Fishing Decomposition FID6, FI-T10; Fishing Design FD2).
+# No `yield_prototype`: `forage` passes it by, and the species is drawn at the
+# catch (`world/fishing.py`). The key and the aliases hold no word that begins
+# with *fish*, or `eat fish` with a dried one in the pack would find the
+# ground as well, and none of `world.water.SEA_WORDS`. No map lays one before
+# FI-T13.
+FISHING_GROUND = {
+    "prototype_key": "fishing_ground",
+    "typeclass": "typeclasses.resources.FishingGround",
+    "key": "feeding ground",
+    "aliases": ["ground"],
+    "desc": (
+        "The bottom falls away steeply here, close enough to reach with a "
+        "line. The swell washes small life off the edge, and fish come in to "
+        "feed on it."
+    ),
+    "resource_type": "fish",
+    "max_yield": 6,
+    "regen_interval": 7200,          # game-seconds per fish; empty to full in 3 real hours
+    "available": 6,
+}
+
 # SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
 # length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
 # no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat),

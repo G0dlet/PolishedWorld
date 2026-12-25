@@ -22,6 +22,9 @@ Design: lazy simulation.
         `world/water.py`, which `drink` (at the source) and `refill` (a
         refillable WaterVessel) both ask.
 
+    A fishing ground (`FishingGround`) is a node with no `yield_prototype`:
+    `forage` passes it by, and its stock is read off the water.
+
 Persistence:
     Attributes use AttributeProperty(autocreate=False). Verified against
     evennia source: reading an unset attribute then returns the default
@@ -153,3 +156,25 @@ class ResourceNode(Object):
         base = super().get_display_desc(looker, **kwargs)
         phrase = self._availability_phrase()
         return f"{base}\n\n{phrase}" if base else phrase
+
+
+class FishingGround(ResourceNode):
+    """
+    A place on the shore where fish come in to feed (Fishing Decomposition
+    FID6; Fishing Design FD2). A `ResourceNode` in all but its words: the
+    stock, its lazy regrowth and the serialised `harvest()` are the node's,
+    and everyone who fishes here shares them.
+
+    The player's name for it is not *fishing ground*: a search matches the
+    start of any word in a name, so `eat fish` would find the ground as well
+    as a dried fish in the pack (FI-T10).
+    """
+
+    def _availability_phrase(self):
+        """What the water shows of the stock: three steps, no number."""
+        available = self.get_available()
+        if available <= 0:
+            return "Nothing is stirring for now. The water heaves and settles."
+        if available * 2 <= self.max_yield:
+            return "It is quiet. Once in a while something breaks the surface."
+        return "Fish are rising: a small splash, and then another further along."
