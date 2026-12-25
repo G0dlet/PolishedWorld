@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 210 · 2026-12-25** — **one entry added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 13 (FI-T12) and README Rev 243. BACKLOG was searched for `_availability_phrase`, *ripe*, *heavy with*, *gatherer*, *flint scatter* and *clay bank* before it was written (lesson 699): two entries name the phrase as a seam, and none owns its words. **Added:** *Stone, flint and clay are ripe for the gathering* (World & Rooms). 238 entries, counted by `tools/due.py`.
 > **Rev 209 · 2026-12-25** — **one entry added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 11 (FI-T10) and README Rev 241. BACKLOG was searched for *sea bass*, *drink sea*, `SEA_WORDS`, *waterskin*, *multimatch* and `caller.search` before it was written (lesson 699); no entry owns it. **Added:** *`drink sea` finds a sea bass in the pack* (Survival). 237 entries, counted by `tools/due.py`.
 > **Rev 208 · 2026-12-25** — **one entry DONE, one annotated and one added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 6 (FI-T5: the shore merged as `e21a7ae`, PR #56) and README Rev 236. BACKLOG was searched for *shadow*, *fragment*, *time line* and *weather line* before anything was written (lesson 699): *A room's own line for one layer, beside a biome key* is near and is about a room's own words, so no entry owns the added one. **DONE:** *A creature whose home no longer names its species* (FI-T4's pass, run at home). **Annotated:** *The seed in `evennia shell`, with the server stopped* (tried on a copy, and it holds). **Added:** *A time of day's line may speak of light the weather has taken* (World & Rooms). 236 entries, counted by `tools/due.py`.
 > **Rev 207 · 2026-12-25** — **four entries annotated, none added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 1 (new), Fishing Design Rev 11, Coast Design Rev 2, roadmap Rev 144, `docs/system_designs/HANDOFF.md` Rev 69 and README Rev 231. Fishing's decomposition (Adam, 2026-12-25, FID1–FID13): *A creature whose home no longer names its species* (its trigger is reached — five dens on the shore lose their row — and FI-T4 takes it), *Ten parts of a wolf weigh nothing* (a fish of up to 17.5 kg at ENC 0), *Weather inertia, and Legend's four independent axes* (fishing reads *rough* as rain or snow; a wind axis would say it better) and *The seed in `evennia shell`, with the server stopped* (FI-T18 is a deploy that spawns the five maps, and reads this trigger). BACKLOG was searched for *fish*, *shore*, *orphan*, *stranded*, *whose row*, *seed*, *worm*, *bait*, *ENC* and *weigh* first; no entry owns a node whose row is gone, and that is FID3's, built in FI-T4, not an entry. No trigger or status changes.
@@ -4180,6 +4181,22 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Why deferred:** builders and staff pin states only in trials so far, and the `@py` lines do it; the fix is a choice between the project's own command and asking the stored states only.
 - **Trigger:** the first builder's tool that pins a state — *Builder QoL for dynamic rooms* (1), the state preview — or the first protocol that pins one through a command.
 - **Origin:** Biome Fragments Decomposition BF-T7, tried in the sandbox (2026-12-18); lesson 826.
+- **Status:** OPEN
+
+### Stone, flint and clay are ripe for the gathering
+- **What:** `ResourceNode._availability_phrase` says a node's stock in a
+  berry's words, *It is heavy with flint, ripe for the gathering* and *It has
+  been picked clean*, and every node `forage` works but the rotting log
+  reads them: the rocky outcrop, the flint scatter, the clay bank, the
+  fallen branches and the tree among them.
+- **Why deferred:** Words alone, and right for the bush they were written for.
+- **Smallest fix:** `stock_lines` on each node's prototype, four lines from
+  none to many (Fishing Decomposition FI-T12); no code. A node already laid
+  keeps the attributes it was spawned with, so those on a running database
+  need them written once.
+- **Trigger:** The next change to a node prototype's words, or the forest's
+  next wave.
+- **Origin:** FI-T12's STOPP 0 (2026-12-25).
 - **Status:** OPEN
 
 ---
