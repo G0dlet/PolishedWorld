@@ -39,6 +39,7 @@ LADDER = {
     "roast wolf": 0,
     "roast venison": 0,
     "roast fish": 0,
+    "hand line": 0,
     "cloth": 20,
     "bandage": 20,
     "leather": 20,
@@ -111,8 +112,8 @@ class TestMinSkillLadder(EvenniaTestCase):
         self.recipes = dict(_RECIPE_CLASSES)
 
     def test_every_recipe_declares_its_rung(self):
-        self.assertEqual(len(LADDER), 43)
-        self.assertEqual(len(self.recipes), 43)
+        self.assertEqual(len(LADDER), 44)
+        self.assertEqual(len(self.recipes), 44)
         self.assertEqual(set(self.recipes), set(LADDER))
         for name, expected in LADDER.items():
             with self.subTest(recipe=name):

@@ -247,7 +247,7 @@ MATERIALS = {
         "sinks": [
             "bone needle recipe", "scrollcase recipe", "bone armour recipe",
             "spear recipe", "bone helm recipe", "target shield recipe",
-            "healer's kit recipe", "bone tools/weapons",
+            "healer's kit recipe", "hand line recipe", "bone tools/weapons",
         ],
     },
     "sinew": {
@@ -284,7 +284,7 @@ MATERIALS = {
             "waterskin recipe", "stone axe recipe", "spear recipe", "bow recipe",
             "tent recipe", "healer's kit recipe", "drying rack recipe",
             "leather waterskin recipe", "leather bucket recipe",
-            "lashing/binding",
+            "hand line recipe", "lashing/binding",
         ],
     },
     "cloth": {

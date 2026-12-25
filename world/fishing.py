@@ -76,6 +76,11 @@ MADE_FILL = {
     "roast_fish": {SMALL: 20, MIDDLING: 40, LARGE: 60},
 }
 
+# What one hooked fish takes from a line's `condition`, landed or lost with the
+# line whole (FID8, FI-T11's STOPP 0). A cast and a nibble take nothing: the
+# worm pays for those. FI-T16 is what applies it.
+LINE_WEAR = 10
+
 # How hard the catch was on the fish, and the share of its fresh span
 # (`shelf_life`) that has gone when it is landed.
 HARM = {"whole": 0.0, "bruised": 0.25, "torn": 0.5}

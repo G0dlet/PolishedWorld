@@ -1355,6 +1355,33 @@ FISHING_GROUND = {
     "available": 6,
 }
 
+# The first tackle (Fishing Decomposition FID8, FI-T11). The alias `line` is
+# there for the linen: a search matches the start of any word, so without it
+# `line` would find a linen shirt as well. No word here begins with *fish*, for
+# the ground's reason above, and none is *hook*, which waits for a hook of its
+# own (slice 2).
+HAND_LINE = {
+    "prototype_key": "hand_line",
+    "typeclass": "typeclasses.tools.Tool",
+    "key": "hand line",
+    "aliases": ["line"],
+    "desc": (
+        "A length of twine wound on itself, ending in a hook ground from a "
+        "splinter of bone. It should hold a fish of a fair size; a large one "
+        "could part it."
+    ),
+    # SOURCE: HandLineRecipe (bone + twine), whose quality sets `condition`.
+    # SINK: wear, `fishing.LINE_WEAR` a hooked fish, and the whole line for a
+    # fish above `holds_siz` or a fumble. Both are FI-T16's; nothing uses a
+    # line before FI-T14.
+    # No crafting_tool tag: that is for the bench and `forage`. Having
+    # `holds_siz` is what makes a thing tackle.
+    "holds_siz": 4,                  # `fishing.MIDDLING_TO`, as the desc says
+    "repair_materials": ("twine",),
+    "repair_tool_tag": "",           # bare-handed -- unset would mean a needle
+    "enc": 0,   # Q6: as the twine and the bone it is made of (both ENC 0)
+}
+
 # SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
 # length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
 # no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat),

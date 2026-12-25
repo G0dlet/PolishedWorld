@@ -14,7 +14,7 @@ Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowle
   common / ungated (inherit requires_knowledge = False) -- survival, tool and
     weapon recipes nobody has to LEARN: twine, waterskin, stone knife, bone needle,
     stone axe, club, sling bullet, sling, quarterstaff, spear, bow, milling stones,
-    target shield, bandage, drying rack, and the four roasts.
+    target shield, bandage, drying rack, hand line, and the four roasts.
     Not having to learn a recipe is not the same as being able to make it: the
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
@@ -110,7 +110,8 @@ def _apply_vessel_quality(obj, stats_by_band):
 
 # Band -> start condition on the 0-100 wear axis, for garments and for the
 # pure weapons (GR21: the book's "fewer Hit Points", AoL p. 43, on one axis).
-# Tools are not in it: their start condition is the prototype's.
+# The bench's tools and the axe are not in it: their start condition is the
+# prototype's. The hand line is, though it is a Tool (Fishing FI-T11).
 CONDITION_BY_BAND = {
     SUPERIOR: 100,
     SERVICEABLE: 90,
@@ -126,9 +127,9 @@ def _apply_quality_condition(obj):
     _load_recipes() (which registers only issubclass(CraftingRecipeBase) classes
     *defined* in this module) never picks it up as a phantom recipe. Called from
     each garment recipe (every ClothingWithBuffs output), each pure weapon's
-    (every Weapon output, GR21) and the healer's kit's (Healing HL-T6: its
-    condition is how many operations it lasts), so they share one
-    quality->condition mapping
+    (every Weapon output, GR21), the healer's kit's (Healing HL-T6: its
+    condition is how many operations it lasts) and the hand line's (Fishing
+    FI-T11: how many fish), so they share one quality->condition mapping
     instead of duplicating branches. Named for both since GR-T2; it was
     _apply_garment_quality, and the table GARMENT_CONDITION_BY_BAND.
 
@@ -833,6 +834,29 @@ class BoneNeedleRecipe(MongooseCraftRecipe):
         # it by _tool_modifier. No db.condition write (start condition prototype-driven,
         # 30, D.5).
         _apply_tool_quality(obj)
+
+
+class HandLineRecipe(MongooseCraftRecipe):
+    """Grind a bone to a hook and tie it to twine: the first tackle (Fishing FID8).
+
+    Ungated and tool-free, as the bone needle is: there is no fishing without a
+    line. It shares the garments' mapping and not the needle's fixed start, so
+    a better one lasts more fish: 10, 9, 7 or 5 at `fishing.LINE_WEAR` a fish.
+    What it can hold is the prototype's, and the same for every quality.
+    """
+
+    name = "hand line"
+    discipline = "bonework"
+    consumable_tags = ["bone", "twine"]
+    output_prototypes = ["hand_line"]
+    tool_tag = None                     # by hand: no tool, and no penalty for none
+    craft_duration = 20
+    min_skill = 0                       # E.1 rung 0, the rung of 20 s
+
+    def _finalize_item(self, obj, outcome):
+        # Quality -> start condition (+ superior alias). See
+        # _apply_quality_condition.
+        _apply_quality_condition(obj)
 
 
 class StoneAxeRecipe(MongooseCraftRecipe):
