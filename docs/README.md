@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 229 · 2026-12-25** — one row added, *Working instructions for Claude Code*, docs only, in the commit that adds `CLAUDE.md` Rev 1 and `.claude/settings.json` (Adam, 2026-12-25: Claude Code is tried from the next feature on). It stands beside `AGENTS.md`'s row, which is unchanged: that file is another agent's, and Claude Code reads it only where there is no `CLAUDE.md`. The version-header rules say where `CLAUDE.md` keeps its Rev. No document added under `docs/`; the directory-vs-list loop was run (89/0).
 > **Rev 228 · 2026-12-25** — two rows changed, docs only, in the commit that closes the water vessels (`PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b), with Lessons Rev 49, Testing Reference Rev 50, roadmap Rev 142, `docs/system_designs/HANDOFF.md` Rev 67, `AGENTS.md` Rev 17 and `docs/board.md`. The Lessons register's row reads *1–874* (it read *1–869* since Rev 223); `PolishedWorld_Water_Vessels_Decomposition.md` is **DONE** (it read IN PROGRESS since Rev 224). The other rows name no Rev and still describe their documents. No document added; the directory-vs-list loop was run (89/0).
 > **Rev 227 · 2026-12-25** — two rows changed, docs only, in VS-T6a (`PolishedWorld_Water_Vessels_Decomposition.md` Rev 6), the first of the water vessels' two documents commits, with BACKLOG Rev 204, roadmap Rev 141, `docs/system_designs/HANDOFF.md` Rev 66, the System Map Rev 27, the Source/Sink Ledger Rev 12, Testing Reference Rev 49, `AGENTS.md` Rev 16, and the Water, Cooking, Storage, Decay, Fishing, Hunting and Creature Harvesting design notes. The water vessels decomposition's row reads VS-T6a done and VS-T6b next; the decay clock decomposition's says that the clock is deployed, as it has been since 2026-12-21. The other documents' rows name no Rev and still describe them. No document added; the directory-vs-list loop was run (89/0).
 > **Rev 226 · 2026-12-25** — two rows changed, docs only, in the commit that writes VS-T5's *Shipped* line (`PolishedWorld_Water_Vessels_Decomposition.md` Rev 5: the branch merged as `31a838d`, PR #55, tagged `alpha-20261225` and deployed) and FO-T13's (`PolishedWorld_Food_Decomposition.md` Rev 8: the food on the box inside the same tag), with `PolishedWorld_Alpha_Runbook.md` Rev 41 and BACKLOG Rev 203. The water vessels decomposition's row reads VS-T1–VS-T5 shipped and VS-T6 next; the food decomposition's says it is deployed. The runbook's row names no Rev and still describes it. No document added; the directory-vs-list loop was run (89/0).
@@ -266,7 +267,8 @@ Rules:
 - **To check freshness:** compare the Rev line of your project-knowledge copy against the
   repo's. Lower here = re-upload from the repo.
 
-The same convention is restated for content agents in `AGENTS.md` §9.
+The same convention is restated for content agents in `AGENTS.md` §9. `CLAUDE.md` carries its Rev in
+an HTML comment under its title, since Claude Code leaves such a comment out of what it loads.
 
 ## Index
 
@@ -360,6 +362,7 @@ The same convention is restated for content agents in `AGENTS.md` §9.
 | World grid foundation decomposition (Stage 6, sub-step 2: `GridRoom` and `GridExit`, the installation of XYZGrid, the first hand-drawn map north of the Meadow, the seed's grid pass — the join, objects by coordinate, and what a prototype no longer states taken away — and the deploy step; nine choices, XGD1–XGD9, and XG-T1–XG-T10 on `feature/world-grid-foundation` — DONE, merged as `3f3fb7c` and tagged `alpha-20261217`) | tactical (feature tasks) | `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` |
 | One-system design series handoff (where the series stands, the queue, the method and the gotchas — the prompt for the next design chat) | design (series handoff) | `docs/system_designs/HANDOFF.md` |
 | Agent scope & schemas | governance | `AGENTS.md` |
+| Working instructions for Claude Code (the STOPPs, tests, git and documents; read at the start of every session in place of `AGENTS.md`) | governance | `CLAUDE.md` |
 | Core instructions | governance (project meta) | `docs/PolishedWorld_Core_Instructions.md` |
 
 ### Reading order for the economy

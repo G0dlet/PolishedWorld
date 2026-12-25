@@ -60,3 +60,7 @@ nosetests.xml
 
 # Launch Minimum activity log (world/activity_log.py): local data, never committed
 server/logs/*.jsonl
+
+# Claude Code: .claude/settings.json is shared, these two are one machine's
+.claude/settings.local.json
+.claude/worktrees/
