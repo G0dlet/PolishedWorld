@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 209 · 2026-12-25** — **one entry added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 11 (FI-T10) and README Rev 241. BACKLOG was searched for *sea bass*, *drink sea*, `SEA_WORDS`, *waterskin*, *multimatch* and `caller.search` before it was written (lesson 699); no entry owns it. **Added:** *`drink sea` finds a sea bass in the pack* (Survival). 237 entries, counted by `tools/due.py`.
 > **Rev 208 · 2026-12-25** — **one entry DONE, one annotated and one added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 6 (FI-T5: the shore merged as `e21a7ae`, PR #56) and README Rev 236. BACKLOG was searched for *shadow*, *fragment*, *time line* and *weather line* before anything was written (lesson 699): *A room's own line for one layer, beside a biome key* is near and is about a room's own words, so no entry owns the added one. **DONE:** *A creature whose home no longer names its species* (FI-T4's pass, run at home). **Annotated:** *The seed in `evennia shell`, with the server stopped* (tried on a copy, and it holds). **Added:** *A time of day's line may speak of light the weather has taken* (World & Rooms). 236 entries, counted by `tools/due.py`.
 > **Rev 207 · 2026-12-25** — **four entries annotated, none added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 1 (new), Fishing Design Rev 11, Coast Design Rev 2, roadmap Rev 144, `docs/system_designs/HANDOFF.md` Rev 69 and README Rev 231. Fishing's decomposition (Adam, 2026-12-25, FID1–FID13): *A creature whose home no longer names its species* (its trigger is reached — five dens on the shore lose their row — and FI-T4 takes it), *Ten parts of a wolf weigh nothing* (a fish of up to 17.5 kg at ENC 0), *Weather inertia, and Legend's four independent axes* (fishing reads *rough* as rain or snow; a wind axis would say it better) and *The seed in `evennia shell`, with the server stopped* (FI-T18 is a deploy that spawns the five maps, and reads this trigger). BACKLOG was searched for *fish*, *shore*, *orphan*, *stranded*, *whose row*, *seed*, *worm*, *bait*, *ENC* and *weigh* first; no entry owns a node whose row is gone, and that is FID3's, built in FI-T4, not an entry. No trigger or status changes.
 > **Rev 206 · 2026-12-25** — **three entries annotated, none added**, docs only, with `docs/system_designs/PolishedWorld_Coast_Design.md` Rev 1 (new), Biome Fragments Design Rev 7, Fishing Design Rev 10, roadmap Rev 143, `docs/system_designs/HANDOFF.md` Rev 68 and README Rev 230. The coast's note (Adam, 2026-12-25, SH1–SH7): *Rivers and lake shores on a generated map* (the shore's five lines to a river grade, and a lake's shore not `shore`), *The sea as rooms, with boats* (the sea's rooms meet `shore`'s) and *Swimming* (this note is not the one it waits for). BACKLOG was searched for *coast*, *shore*, *sea*, *beach*, *swim* and *boat* first; no entry is the shore's own, and none is added. No trigger or status changes.
@@ -3125,6 +3126,22 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** built as planned: `hunt` asks `refuse_if_collapsed(fatigue.CANNOT_MOVE)` first (`commands/hunting_commands.py:58`, ML-T23), and `attack` refuses a collapsed body before anything that costs (ML-T14).
 - **Annotation (2026-12-09, Projectiles Decomposition Rev 7, PJ-T6):** `drop` and `give` are the game's since PJ-T6 (`commands/inventory_commands.py`, on `feature/projectiles`), each with a `func` of its own, and neither asks `refuse_if_collapsed`, as Evennia's did not: a collapsed body still drops and gives. A refusal, when this entry decides one, is a line in the game's code. The entry's list is otherwise unchanged.
 - **Annotation (2026-12-24, Water Vessels Decomposition Rev 4, VS-T4):** `refill`, `forage` and `drop` tried with a collapsed character: all three go through. `pour` is refused from its first day, as `drink` and `empty` are, so of the three things done to a vessel by hand `refill` alone is still open.
+- **Status:** OPEN
+
+### `drink sea` finds a sea bass in the pack
+- **What:** At the shore, `drink sea` with a sea bass carried or lying there
+  answers *You can't drink from sea bass.* and not that the sea is salt.
+  `drink` lets a word for the sea mean a thing first (Fishing Decomposition
+  FID5, FI-T3), so that `drink water` finds a carried waterskin; the search
+  takes the start of any word in a name, and the fish came after that
+  choice, at FI-T8.
+- **Why deferred:** A wrong answer and nothing lost, and only for one who
+  carries that fish. Until fishing ships no player can have one.
+- **Smallest fix:** in `CmdDrink`, let a word for the sea mean a thing only
+  when what is found can be drunk from, a source or a `WaterVessel`;
+  otherwise say the salt.
+- **Trigger:** The next change to `CmdDrink`, or the first player who meets it.
+- **Origin:** FI-T10's STOPP 0, tried in a test database (2026-12-25).
 - **Status:** OPEN
 
 ---
