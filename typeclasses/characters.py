@@ -595,10 +595,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # a fixture's Resilience is CON x 2 and natural healing's numbers do
         # not move; the chargen menu re-derives all four (CC5).
         # First Aid (Healing HL2; p. 14) is made the same way from its own
-        # table, which `backfill_first_aid` also reads.
+        # table, which `backfill_first_aid` also reads; so is Fishing
+        # (Fishing FID10), from the one `backfill_fishing` reads.
         # No max (D.2, P-7) -- see the note on `perception` above.
         made_at_creation = (
-            skill_base.COMBAT_SKILL_TRAITS | skill_base.FIRST_AID_TRAITS
+            skill_base.COMBAT_SKILL_TRAITS
+            | skill_base.FIRST_AID_TRAITS
+            | skill_base.FISHING_TRAITS
         )
         for skill_key, spec in made_at_creation.items():
             self.skills.add(

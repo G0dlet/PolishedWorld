@@ -22,6 +22,9 @@ Athletics STR+DEX, Perception INT+POW, Stealth DEX+INT and Craft DEX+INT are
 Legend's own. Hunting is the project's skill; its pair is Legend's Track
 (INT+CON, p.65) -- the closest canonical analogue, a pair no other skill uses,
 and, until Resilience, CON's only skill reader (OQ1, locked 2026-10-26).
+Fishing is the project's too: its pair is Legend's Survival (POW+CON), the
+test the book fishes with (Fishing Design FD5; Fishing Decomposition FID10).
+Its trait is made from `world.skill_base.FISHING_TRAITS`.
 
 Brawn STR+SIZ, Evade DEX x 2, Resilience CON x 2 and Unarmed STR+DEX are the
 four Common skills combat reads (Body decomposition BD5, p. 14). They are
@@ -74,6 +77,7 @@ SKILL_BASE_PAIRS = {
     "stealth": ("dex", "int"),
     "craft": ("dex", "int"),
     "hunting": ("int", "con"),
+    "fishing": ("pow", "con"),  # FID10
     "brawn": ("str", "siz"),
     "evade": ("dex", "dex"),
     "resilience": ("con", "con"),

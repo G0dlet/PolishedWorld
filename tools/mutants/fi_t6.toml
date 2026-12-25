@@ -1,0 +1,60 @@
+# FI-T6 -- fishing, a skill every character has, and its backfill (Fishing
+# Decomposition §8; FID10).
+# Run: python3 tools/mutate.py tools/mutants/fi_t6.toml --parallel 3
+#
+# Predicted fail counts over the two modules, worked through before the run.
+# The fixture's placeholder characteristics are all 10, so POW + CON and
+# INT + CON agree on a character made by `create_object`: the pair is seen
+# only where a test sets the characteristics (VALID: POW 17, CON 14, INT 12
+# -- 31 against 26).
+#   FIM14 11 -- test_fishing_skill 7 (trait_kwargs, the allocation, the
+#          backfill's own sum, the next one served after a skip and after a
+#          broken character, a backfilled allocation, value_of); test_chargen
+#          4 (own pair, the derived bases, read back, the derived floor)
+#   FIM15  1 -- test_fishing_skill: the only test with more than one
+#          character that lacks the skill
+#   FIM16  5 -- test_fishing_skill: the trained value, the second run, the
+#          two summaries (char1 and char2 rewritten), and the broken character
+#          (its Mock stats now reach `int()` before `skills.get` is asked)
+# Run (2026-12-25, in a worktree at home): FIM14 11 (serially), FIM15 1, FIM16 5;
+# three killed, none survived, each count as predicted. Baseline 45 OK.
+
+modules = ["tests.test_fishing_skill", "tests.test_chargen"]
+
+[[mutant]]
+id = "FIM14"
+# The pair INT + CON, Hunting's.
+file = "world/chargen.py"
+old = '''    "fishing": ("pow", "con"),  # FID10
+'''
+new = '''    "fishing": ("int", "con"),  # FID10
+'''
+expect = [
+    "test_the_allocation_writes_pow_plus_con",
+    "test_the_characters_own_pow_plus_con",
+]
+
+[[mutant]]
+id = "FIM15"
+# The backfill skips a character: after the first it changes, the rest are
+# counted as having the skill.
+file = "world/character_migrations.py"
+old = '''            if char.skills.get(key) is not None:
+'''
+new = '''            if char.skills.get(key) is not None or changed:
+'''
+expect = "test_every_character_that_lacks_it_gets_it"
+
+[[mutant]]
+id = "FIM16"
+# A second backfill writes again: the guard for a present trait gone.
+file = "world/character_migrations.py"
+old = '''            if char.skills.get(key) is not None:
+                unchanged += 1
+                continue
+'''
+new = ""
+expect = [
+    "test_a_second_run_changes_nothing",
+    "test_a_trained_value_is_left_as_it_is",
+]

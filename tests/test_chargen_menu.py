@@ -36,15 +36,16 @@ BODY_LINE = "12 13 7 14 16 8 10"
 COMBAT_SENTENCE = "These three are read in combat, which is not in the game yet."
 
 # Derived by hand from FIXTURE: athletics STR+DEX, perception INT+POW,
-# stealth DEX+INT, craft DEX+INT, hunting INT+CON; the four combat skills
-# (BD5, p. 14): brawn STR+SIZ, evade DEX x 2, resilience CON x 2, unarmed
-# STR+DEX; and first aid INT+DEX (HL2).
+# stealth DEX+INT, craft DEX+INT, hunting INT+CON, fishing POW+CON (FID10);
+# the four combat skills (BD5, p. 14): brawn STR+SIZ, evade DEX x 2,
+# resilience CON x 2, unarmed STR+DEX; and first aid INT+DEX (HL2).
 EXPECTED_BASES = {
     "athletics": 16,
     "perception": 29,
     "stealth": 21,
     "craft": 21,
     "hunting": 26,
+    "fishing": 31,
     "brawn": 15,
     "evade": 18,
     "resilience": 28,
@@ -172,7 +173,9 @@ class TestAllocateNode(_MenuFixture):
         self.assertIn("10 left to spend", text)
         self.assertIn("Raw muscle", text)
         # WN-T6: CON and SIZ feed Hit Points, not a CON x 2 health.
-        self.assertIn("Feeds hunting, resilience, Hit Points.", text)
+        self.assertIn("Feeds hunting, fishing, resilience, Hit Points.", text)
+        # FID10: POW feeds fishing.
+        self.assertIn("Feeds perception, fishing.", text)
         # BD5: SIZ has its first reader, and DEX feeds Evade and Unarmed.
         self.assertIn("Feeds brawn, Damage Modifier, Hit Points.", text)
         self.assertIn(
@@ -248,7 +251,9 @@ class TestConfirmScreens(_MenuFixture):
         text = self.send(FIXTURE_LINE, "next")
         self.assertIn("Hit Points: head 5, chest 7, abdomen 6, arms 4, legs 5", text)   # CON 14 + SIZ 8 = 22
         self.assertIn(
-            "athletics 16, perception 29, stealth 21, craft 21, hunting 26", text
+            "athletics 16, perception 29, stealth 21, craft 21, hunting 26, "
+            "fishing 31",
+            text,
         )
         # HL2: the last pair, shown as two words.
         self.assertIn("unarmed 16, first aid 21", text)

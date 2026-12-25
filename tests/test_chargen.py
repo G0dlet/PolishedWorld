@@ -50,6 +50,7 @@ EXPECTED_BASES = {
     "stealth": 21,     # DEX 9 + INT 12
     "craft": 21,       # DEX 9 + INT 12
     "hunting": 26,     # INT 12 + CON 14 (Track; INT+POW would give 29)
+    "fishing": 31,     # POW 17 + CON 14 (FID10; INT+CON would give 26)
     "brawn": 15,       # STR 7 + SIZ 8 (STR+DEX would give 16)
     "evade": 18,       # DEX 9 x 2
     "resilience": 28,  # CON 14 x 2
