@@ -5,7 +5,9 @@ Task AC3.1.
     from world.seeding import seed_world
     seed_world()   # -> {"rooms": {"created": 9, "skipped": 0}, "exits": ..., "nodes": ...,
                    #     "scrolls": ..., "maps": {"joined": 1, "unspawned": 0,
-                   #                               "cleared": 0, "stranded": 0}}
+                   #                               "cleared": 0, "stranded": 0},
+                   #     "gone": {"nodes": 0, "creatures": 0, "removed": 0}}
+    seed_world(remove_gone=True)   # and deletes what "gone" counts (FID3)
 
     from world.seeding import reseed_scroll
     reseed_scroll("tent")   # staff replenishment, one recipe (Launch Minimum L3.3)
@@ -89,13 +91,29 @@ the map -- is named in a warning and counted as "stranded"; it is left where
 it is, and never laid again while it exists. A room off the map as the grid
 now holds it is passed over: the next spawn deletes it.
 
+WHAT A ROOM NO LONGER HOLDS (Fishing Decomposition FI-T4; FID3)
+---------------------------------------------------------------
+A map written again can take a row away, and the object laid by the old row
+stays: the room is still there, so nothing above names it. On each joined
+map, after the rooms are cleared, the pass finds the nodes whose seed_id no
+row states, and the creatures whose home is a room of the map that does not
+name their species in `spawn_creatures`. Each is named in a warning and
+counted under "gone", and kept. `seed_world(remove_gone=True)` deletes them
+instead, one log line each, and counts them as "removed". A creature is
+deleted, not killed: no corpse, no `slay` line. A fight with it ends at its
+next beat, as with any target that is gone (`fight.GONE`). Spawn the map
+first: until then its rooms still name the creatures of the old rows.
+The setup hook calls the seed without the word, so a start never deletes.
+
 WHAT IT DOES NOT DO
 -------------------
 It never creates the Treasury (AD7): `typeclasses/treasury.py` holds that a
 database must not silently acquire a money-holding object nobody placed. The
 Treasury is an admin step in AC3.2's runbook. It touches no object without one
-of its own seed tags, but for the grid pass's removals above, and those only
-on a grid room of a map in `GRID_MAPS`, only what `world.maps` names.
+of its own seed tags, but for the grid pass's two removals above, both only
+on a joined map in `GRID_MAPS`: from a room, only what `world.maps` names; and,
+on the word `remove_gone`, a creature at home in a room that does not name it.
+It deletes nothing without that word.
 
 MULTIPLAYER
 -----------
@@ -105,6 +123,7 @@ at the same moment could both miss a lookup and build a pair. That is not a
 case worth code; it is a case for not doing that.
 """
 
+from collections.abc import Mapping
 from importlib import import_module
 
 from django.conf import settings
@@ -135,6 +154,9 @@ SPAWN_TAG = ("creature_spawn", "room_flag")
 # so that the seeder loads nothing of the creatures; a test holds the two
 # equal, as one runs the script's own query against SPAWN_TAG.
 RANGE_CATEGORY = "creature_range"
+# The category of a creature's species tag, `creature_turn`'s
+# CREATURE_TAG_CATEGORY: a copy for the same reason, held equal by a test.
+CREATURE_CATEGORY = "creature"
 
 ROOM_TYPECLASS = "typeclasses.rooms.Room"
 EXIT_TYPECLASS = "typeclasses.exits.Exit"
@@ -150,8 +172,8 @@ def find_seeded(seed_id):
     Return the object carrying `(seed_id, "seed")`, or None.
 
     More than one match means someone duplicated a seeded object by hand; the
-    first is used and the rest reported, never deleted -- deleting is not the
-    seeder's job.
+    first is used and the rest reported, never deleted: which of them is the
+    right one is not the seeder's to say.
     """
     matches = list(search_tag(seed_id, category=SEED_CATEGORY))
     if len(matches) > 1:
@@ -306,7 +328,7 @@ def _grid_map(spec):
     return (spec["from"] if _is_coordinate(spec["from"]) else spec["to"])[2]
 
 
-def _seed_grid(exit_counts, node_counts, map_counts):
+def _seed_grid(exit_counts, node_counts, map_counts, gone_counts, remove_gone):
     exits_by_map, nodes_by_map = {}, {}
     for spec in seed_data.GRID_EXITS:
         exits_by_map.setdefault(_grid_map(spec), []).append(spec)
@@ -359,6 +381,9 @@ def _seed_grid(exit_counts, node_counts, map_counts):
         for spec, room in nodes_todo:
             _spawn_node(spec, room)
             node_counts["created"] += 1
+        # After the rooms are cleared, so a room that lost its creatures names
+        # none; before the stranded, so what is deleted is not named there.
+        _sweep_gone(zcoord, {spec["seed_id"] for spec in nodes}, gone_counts, remove_gone)
         map_counts["stranded"] += _report_stranded(zcoord)
         map_counts["joined"] += 1
 
@@ -445,24 +470,88 @@ def _clear_rooms(zcoord):
     return cleared
 
 
+def _map_nodes(zcoord):
+    """
+    Every object seeded as a node of `zcoord`'s map, by its seed_id's form,
+    `alpha.node.<zcoord>.<x>.<y>.<prototype>`: a node whose row is gone is
+    found too, and one of a seeded room (`alpha.node.<room>.<prototype>`)
+    is not.
+    """
+    return ObjectDB.objects.filter(
+        db_tags__db_category=SEED_CATEGORY,
+        db_tags__db_key__startswith=f"alpha.node.{zcoord}.",
+    ).distinct()
+
+
+def _gone_nodes(zcoord, seed_ids):
+    """Yield (node, what, why) for each node of the map that no row in `seed_ids` states."""
+    for node in _map_nodes(zcoord):
+        seed_id = node.tags.get(category=SEED_CATEGORY)
+        if seed_id not in seed_ids:
+            yield node, f"node {seed_id!r}", "no row states it"
+
+
+def _gone_creatures(zcoord):
+    """
+    Yield (creature, what, why) for each creature at home in a room of the map
+    whose `spawn_creatures` does not name its species -- the count
+    `CreatureSpawnScript` makes, by home and species tag, wherever it stands.
+    A creature whose home is elsewhere, Limbo above all, is no room's of the
+    map and is not asked.
+    """
+    rooms = GridRoom.objects.filter_xyz(xyz=("*", "*", zcoord))
+    creatures = search_tag(category=CREATURE_CATEGORY).filter(db_home__in=rooms)
+    for creature in creatures.distinct():
+        species = creature.tags.get(category=CREATURE_CATEGORY, return_list=True)
+        home = creature.home
+        named = home.db.spawn_creatures
+        if isinstance(named, Mapping) and any(name in named for name in species):
+            continue
+        yield (creature, f"creature {'/'.join(species)!r}",
+               f"its home {home.key} {tuple(home.xyz)} does not name it")
+
+
+def _sweep_gone(zcoord, seed_ids, counts, remove):
+    """
+    Name what the rooms of a joined map no longer hold (FID3): its nodes
+    without a row in `seed_ids`, and its creatures their home does not name.
+    With `remove` each is deleted instead; a creature leaves no body. One log
+    line each. Adds to `counts`: "nodes", "creatures" and "removed".
+    """
+    for kind, found in (
+        ("nodes", list(_gone_nodes(zcoord, seed_ids))),
+        ("creatures", list(_gone_creatures(zcoord))),
+    ):
+        counts[kind] += len(found)
+        for obj, what, why in found:
+            where = obj.location
+            line = (
+                f"seed_world: {what} {obj.dbref} in "
+                f"{f'{where.key} {where.dbref}' if where else 'nothing'}: {why}"
+            )
+            if not remove:
+                logger.log_warn(f"{line}. Kept; seed_world(remove_gone=True) deletes it")
+            elif obj.delete():
+                counts["removed"] += 1
+                logger.log_info(f"{line}; removed")
+            else:
+                logger.log_warn(f"{line}, but it refused to be deleted")
+
+
 def _report_stranded(zcoord):
     """
     Warn about every node seeded on `zcoord`'s map that stands on no room of
     it -- its room was taken off the map, and the room's deletion moved it
     home (`objects.py` `clear_contents`). The seed finds it by its tag, so
-    it never lays it again; it leaves it where it is (deleting is not the
-    seeder's job) and names it. Found by the seed_id's form,
-    `alpha.node.<zcoord>.<x>.<y>.<prototype>` -- the map's coordinate in a
-    hand-drawn map's row, the world's in a generated one's (LSD14), under
-    the map's name either way -- so a node whose row is gone is found too.
+    it never lays it again; it leaves it where it is (where it goes is
+    staff's to say) and names it. Found by the seed_id's form (`_map_nodes`)
+    -- the map's coordinate in a hand-drawn map's row, the world's in a
+    generated one's (LSD14), under the map's name either way -- so a node
+    whose row is gone is found too, unless `_sweep_gone` has deleted it.
     Returns how many.
     """
-    nodes = ObjectDB.objects.filter(
-        db_tags__db_category=SEED_CATEGORY,
-        db_tags__db_key__startswith=f"alpha.node.{zcoord}.",
-    ).distinct()
     stranded = 0
-    for node in nodes:
+    for node in _map_nodes(zcoord):
         where = node.location
         if getattr(where, "xyz", (None, None, None))[2] == zcoord:
             continue
@@ -590,7 +679,7 @@ def reseed_scroll(recipe_name):
     return _place_scroll(spec)
 
 
-def seed_world(limbo=None):
+def seed_world(limbo=None, *, remove_gone=False):
     """
     Build every room, exit and node in `world/seed_data.py` that does not
     exist yet, and place every scroll that has never been placed.
@@ -598,12 +687,17 @@ def seed_world(limbo=None):
     Args:
         limbo (Object, optional): where the area's entrance exit stands.
             Defaults to settings.DEFAULT_HOME; tests pass their own room.
+        remove_gone (bool): delete what the "gone" counts name, where the
+            seed otherwise names and keeps it (FID3). By name alone, so that
+            nothing deletes by a slip.
 
     Returns:
         dict: {"rooms" | "exits" | "nodes" | "scrolls":
             {"created": int, "skipped": int},
             "maps": {"joined": int, "unspawned": int, "cleared": int,
-            "stranded": int}}. A scroll in the ledger
+            "stranded": int},
+            "gone": {"nodes": int, "creatures": int, "removed": int}}. "gone"
+            counts what was found, deleted or not. A scroll in the ledger
             counts as skipped whether or not it still exists. An exit into a
             grid map counts under "exits", and a node in one under "nodes",
             only when its map is joined.
@@ -622,6 +716,7 @@ def seed_world(limbo=None):
         "nodes": {"created": 0, "skipped": 0},
         "scrolls": {"created": 0, "skipped": 0},
         "maps": {"joined": 0, "unspawned": 0, "cleared": 0, "stranded": 0},
+        "gone": {"nodes": 0, "creatures": 0, "removed": 0},
     }
     # Order matters: exits, nodes and scrolls look their rooms up by seed tag.
     _seed_rooms(summary["rooms"])
@@ -629,5 +724,6 @@ def seed_world(limbo=None):
     _seed_nodes(summary["nodes"])
     _seed_scrolls(summary["scrolls"])
     # Last: an exit into the grid stands in a seeded room (the grid pass).
-    _seed_grid(summary["exits"], summary["nodes"], summary["maps"])
+    _seed_grid(summary["exits"], summary["nodes"], summary["maps"], summary["gone"],
+               remove_gone)
     return summary
