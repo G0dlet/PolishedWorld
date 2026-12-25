@@ -1372,8 +1372,8 @@ HAND_LINE = {
     ),
     # SOURCE: HandLineRecipe (bone + twine), whose quality sets `condition`.
     # SINK: wear, `fishing.LINE_WEAR` a hooked fish, and the whole line for a
-    # fish above `holds_siz` or a fumble. Both are FI-T16's; nothing uses a
-    # line before FI-T14.
+    # fish above `holds_siz` or a fumble. Both are FI-T16's; the
+    # wait takes nothing from it (`fishing.cast`).
     # No crafting_tool tag: that is for the bench and `forage`. Having
     # `holds_siz` is what makes a thing tackle.
     "holds_siz": 4,                  # `fishing.MIDDLING_TO`, as the desc says
@@ -1393,7 +1393,7 @@ WORMS = {
     "aliases": ["worms"],
     "desc": "An earthworm, pink and slick, curling in on itself.",
     # SOURCE: the rotting_log node. SINK: a take or a nibble uses one
-    # (`strike`, FI-T15); nothing uses a worm before then.
+    # (`strike`, FI-T15); the wait asks for one and leaves it.
     # The category `bait` is what makes a thing bait, and the tag's key is what
     # `fishing.bite_modifier` takes. No crafting_material tag: no recipe takes
     # a worm. Not `Food`, and no clock.

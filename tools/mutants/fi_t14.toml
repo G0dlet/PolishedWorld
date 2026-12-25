@@ -1,0 +1,135 @@
+# FI-T14 -- `fish`, and the wait (Fishing Decomposition §10; FID9).
+# Run: python3 tools/mutate.py tools/mutants/fi_t14.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM33 4 -- no ground passes: no ground, another node, the order, and a
+#         move without hooks.
+#   FIM34 3 -- no line passes: none carried, one on the ground, one put down.
+#   FIM35 3 -- no worm passes: none, the order, one put down.
+#   FIM36 27 -- the slot is not taken: every beat is then a stranger's.
+#   FIM37 1 -- a move does not interrupt.
+#   FIM69 2 -- a broken line passes: alone, and in the order.
+#   FIM70 2 -- the skill is not read: the novice's two signs, and the sign on
+#         the last beat, which a novice reads.
+#   FIM71 2 -- the beats do not ask again: what is put down, and a move
+#         without hooks.
+#   FIM72 3 -- a failed test is a take: the kind, the wait after it, and the
+#         skilled angler's words.
+#   FIM73 1 -- an empty ground gives a sign.
+#   FIM74 1 -- a sign lies on after its beat.
+#   FIM75 1 -- the sign of a cast that is over is read.
+#   FIM76 4 -- a beat does not ask whose it is: a move, a reload, a log-out,
+#         and an old cast's beat beside a new one.
+# FIM69 to FIM76 are not in the decomposition's block: FIM69 to FIM75 are
+# FI-T14's STOPP 0's, FIM76 found while building.
+# Run (2026-12-25, in a worktree at home): FIM33 4, FIM34 3, FIM35 3, FIM36 27,
+# FIM37 1, FIM69 2, FIM70 2, FIM71 2, FIM72 3, FIM73 1, FIM74 1, FIM75 1,
+# FIM76 4; thirteen killed, none survived, each count as predicted. Baseline
+# 45 OK.
+
+modules = ["tests.test_fishing"]
+
+[[mutant]]
+id = "FIM33"
+file = "world/fishing.py"
+old = '''    if ground_in(angler.location) is None:
+        return NO_GROUND'''
+new = '''    if False:
+        return NO_GROUND'''
+expect = ["test_no_ground", "test_another_node_is_no_ground"]
+
+[[mutant]]
+id = "FIM34"
+file = "world/fishing.py"
+old = '''    if not lines:
+        return NO_LINE
+    if all('''
+new = '''    if lines and all('''
+expect = ["test_no_line", "test_a_line_on_the_ground_is_not_carried"]
+
+[[mutant]]
+id = "FIM35"
+file = "world/fishing.py"
+old = '''    if bait_of(angler) is None:'''
+new = '''    if False:'''
+expect = "test_no_bait"
+
+[[mutant]]
+id = "FIM36"
+file = "world/fishing.py"
+old = '''    marker = timed_actions.start(
+        angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED
+    )'''
+new = '''    marker = object()
+    delay(BEAT, _beat, angler, marker)'''
+expect = ["test_the_slot_is_taken", "test_a_second_cast"]
+
+[[mutant]]
+id = "FIM37"
+file = "typeclasses/characters.py"
+old = '''        if move_type == "traverse" and not fight.disengage(self):
+            return False
+        timed_actions.interrupt(self)'''
+new = '''        if move_type == "traverse" and not fight.disengage(self):
+            return False'''
+expect = "test_a_move"
+
+[[mutant]]
+id = "FIM69"
+file = "world/fishing.py"
+old = '''    if all(line.is_broken for line in lines):'''
+new = '''    if False:'''
+expect = "test_a_broken_line"
+
+[[mutant]]
+id = "FIM70"
+file = "world/fishing.py"
+old = '''if skill >= CLEAR_AT else UNCLEAR'''
+new = '''if True else UNCLEAR'''
+expect = "test_a_novice_reads_one_line_for_both"
+
+[[mutant]]
+id = "FIM71"
+file = "world/fishing.py"
+old = '''    over = refusal(angler)'''
+new = '''    over = None'''
+expect = "test_what_is_put_down_ends_the_wait"
+
+[[mutant]]
+id = "FIM72"
+file = "world/fishing.py"
+old = '''Sign(TAKE if bite["success"] else NIBBLE, species, bite)'''
+new = '''Sign(TAKE, species, bite)'''
+expect = "test_a_failed_test_is_a_nibble"
+
+[[mutant]]
+id = "FIM73"
+file = "world/fishing.py"
+old = '''    if ground_in(angler.location).get_available() <= 0:
+        return None
+    skill ='''
+new = '''    skill ='''
+expect = "test_an_empty_ground_has_no_sign_and_says_so_at_the_end"
+
+[[mutant]]
+id = "FIM74"
+file = "world/fishing.py"
+old = '''    past, note.sign = note.sign, None'''
+new = '''    past = note.sign'''
+expect = "test_after_a_nibble_the_wait_goes_on"
+
+[[mutant]]
+id = "FIM75"
+file = "world/fishing.py"
+old = '''    if note is None or not timed_actions.is_current(angler, note.marker):'''
+new = '''    if note is None:'''
+expect = "test_an_old_casts_sign_is_not_read"
+
+[[mutant]]
+id = "FIM76"
+file = "world/fishing.py"
+old = '''    if not timed_actions.is_current(angler, marker):
+        return
+    note ='''
+new = '''    note ='''
+expect = "test_a_beat_of_an_old_cast_leaves_the_new_one_alone"

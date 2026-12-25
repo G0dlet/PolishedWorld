@@ -1,12 +1,13 @@
 """
-Fishing: which fish is there, how willing it is, how large, and the fish
-itself (Fishing Decomposition FID7, FID11; FI-T7 to FI-T9). The table is
-`world/fish_data.py`.
+Fishing: which fish is there, how willing it is, how large, the fish itself
+(Fishing Decomposition FID7, FID11; FI-T7 to FI-T9), and the wait for it
+(FID9; FI-T14). The table is `world/fish_data.py`.
 
 This module is the one that makes a catch: `measure` its numbers, and `land`
-the item. The wait and the strike are FI-T14's and FI-T15's. Nothing here
-rolls the bite or reads the world; a caller hands in the season, the time and
-the weather, so each function can be tested without a running game.
+the item. The strike is FI-T15's. The draw and the numbers read nothing of
+the world: the season, the time and the weather are handed in, so each
+function can be tested without a running game. The wait is what reads them,
+in `_fish_comes`.
 
 HOW A FISH IS CHOSEN
 --------------------
@@ -46,15 +47,49 @@ fives: a large one is still a rabbit's two portions.
 Its harm is time (Fishing Design FD3). `HARM` is the share of the fresh span
 used up at the catch, and does nothing else: a torn fish feeds as a whole one
 does while it is fresh.
+
+THE WAIT
+--------
+`cast` takes the angler's timed-action slot, and `_beat` runs in it as a
+rest's tick does. A beat is `BEAT` real seconds, and a cast has at most
+`BEATS`. Each says one line to the angler alone: a quiet one, or a sign.
+
+From the second beat on a fish comes on one in three (`SIGN_CHANCE`). It is
+drawn and tested once, there and then: a made test is a TAKE, a failed one a
+NIBBLE. After a nibble the wait goes on and another fish may come, so sitting
+still is worth it. A sign stands until the next beat, so one beat is also the
+window an angler has to `strike` (FQ2), with no clock of its own. A take left
+alone lets go, and that cast is over.
+
+Below `CLEAR_AT` the two signs read as one line, word for word (Fishing
+Design G2): nothing in the text can tell them apart, for a script either.
+
+The cast is kept in `angler.ndb.fishing` with the slot's marker, as a
+healer's note is (`wounds.note_treatment`), and is believed only while that
+marker is the live action. A reload empties both; a cast cut short leaves a
+note no one reads, which the next cast writes over. `sign_of` is the reader.
+
+The wait spends nothing and takes no fish. Two anglers may each feel the last
+one; it is the first `strike`'s (FI-T15).
+
+What the cast needs, a ground, a line and a bait, is asked again at each beat
+(`refusal`), so none of the three is held: what was put down or given away
+during the wait ends it.
 """
 
 import random
 from bisect import bisect_left
+from dataclasses import dataclass
+from typing import Optional
 
 from evennia.prototypes.spawner import spawn
+from evennia.utils.utils import delay
 
-from world import decay
+from world import decay, skill_base, timed_actions
 from world.fish_data import SPECIES
+from world.gametime_utils import get_season, get_time_of_day
+from world.skillcheck import skill_check
+from world.weather import get_current_weather
 
 # What the hour, or the weather, that a species likes adds to the bite test.
 LIKED = 20
@@ -84,6 +119,66 @@ LINE_WEAR = 10
 # How hard the catch was on the fish, and the share of its fresh span
 # (`shelf_life`) that has gone when it is landed.
 HARM = {"whole": 0.0, "bruised": 0.25, "torn": 0.5}
+
+# The wait (FI-T14's STOPP 0; starting values). In a simulation of the four
+# seasons with a worm, an angler at 22 who strikes at every sign had a take in
+# about two minutes, for three worms; one at 60 who reads them, in under one.
+BEAT = 8                 # real seconds, and so the window for a strike (FQ2)
+BEATS = 8                # the most in one cast
+SIGN_CHANCE = 1 / 3      # a fish comes, on each beat but the first
+CLEAR_AT = 40            # Fishing at which the two signs read apart: *patient*
+
+# The slot's key, and the water of every ground there is (FD1).
+KEY = "fish"
+WATER = "salt"
+
+NIBBLE, TAKE = "nibble", "take"
+
+NO_GROUND = "There is no feeding ground here. Look for one along the shore."
+NO_LINE = "You have no line to fish with."
+WORN_LINE = "Your {name} is worn through. A length of twine would mend it."
+NO_BAIT = "You have nothing to bait the hook with."
+
+CAST = "You bait the hook and throw the line out over the edge."
+CAST_ROOM = "$You() $conj(cast) a line out over the water."
+# True in any season, hour and weather, and on shingle, sand and rock. None
+# speaks of the tide, which the game does not have, nor of light.
+QUIET = (
+    "The swell lifts the line and lets it down again.",
+    "A wave runs up, breaks and draws back hissing.",
+    "The twine is wet and cold between your fingers.",
+    "You take in a little slack and let it out again.",
+    "Salt stings in a crack in your thumb.",
+    "Nothing yet. You shift your weight and wait.",
+)
+UNCLEAR = "Something stirs on the line."
+CLEAR = {
+    NIBBLE: "The line trembles twice against your finger and lies still.",
+    TAKE: "The line draws tight and slides away to one side.",
+}
+LET_GO = "The line goes slack. Whatever it was has let go, and you draw it in."
+NOTHING = "Nothing takes. You draw in the line, the worm untouched."
+EMPTY = "Nothing is stirring here for now."
+STOPPED = "You draw in your line."
+
+
+@dataclass(slots=True, eq=False)
+class Sign:
+    """What stirs on the line now: `strike` reads it (FI-T15)."""
+
+    kind: str       # NIBBLE or TAKE
+    species: str    # a key of `fish_data.SPECIES`
+    bite: dict      # the bite test, as `skillcheck.skill_check` gives it
+
+
+@dataclass(slots=True, eq=False)
+class _Cast:
+    """One cast, in `angler.ndb.fishing`. In memory only, as the slot is."""
+
+    marker: object
+    left: int = BEATS              # beats not yet begun
+    sign: Optional[Sign] = None    # what stands on this beat
+    said: Optional[str] = None     # the last quiet line, not said twice running
 
 
 def eligible(water, season, skill):
@@ -243,3 +338,152 @@ def hand_down(fish, made):
     fill = MADE_FILL[kind][band_of(fish.siz)]
     made.siz = fish.siz
     made.restore_amount = fill
+
+
+# --- The wait (FI-T14) --------------------------------------------------------
+
+
+def ground_in(room):
+    """The first fishing ground in the room, or None."""
+    for obj in room.contents if room else ():
+        if obj.is_typeclass("typeclasses.resources.FishingGround", exact=False):
+            return obj
+    return None
+
+
+def lines_of(angler):
+    """What the angler carries that can hold a fish: whatever has `holds_siz`."""
+    return [obj for obj in angler.contents if obj.db.holds_siz is not None]
+
+
+def bait_of(angler):
+    """The first bait the angler carries, or None: a tag in category `bait`."""
+    for obj in angler.contents:
+        if obj.tags.get(category="bait"):
+            return obj
+    return None
+
+
+def refusal(angler):
+    """
+    Why this angler cannot have a line out here, or None when nothing hinders.
+
+    The place first, then the tackle, then the bait. Asked at the cast and
+    again at each beat.
+    """
+    if ground_in(angler.location) is None:
+        return NO_GROUND
+    lines = lines_of(angler)
+    if not lines:
+        return NO_LINE
+    if all(line.is_broken for line in lines):
+        return WORN_LINE.format(name=lines[0].get_display_name(angler))
+    if bait_of(angler) is None:
+        return NO_BAIT
+    return None
+
+
+def cast(angler):
+    """
+    Throw out a line and begin the wait, or say why not.
+
+    The slot is asked last, by `timed_actions.start`, which says what the
+    angler is busy with. Nobody hears of a cast that did not begin.
+
+    Returns:
+        bool: True when the line is out.
+    """
+    reason = refusal(angler)
+    if reason:
+        angler.msg(reason)
+        return False
+    marker = timed_actions.start(
+        angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED
+    )
+    if marker is None:
+        return False
+    angler.ndb.fishing = _Cast(marker)
+    angler.msg(CAST)
+    angler.location.msg_contents(CAST_ROOM, from_obj=angler, exclude=angler)
+    return True
+
+
+def sign_of(angler):
+    """
+    The sign that stands on this angler's line now, or None: no line out, a
+    quiet beat, or a cast that is over.
+    """
+    note = angler.ndb.fishing
+    if note is None or not timed_actions.is_current(angler, note.marker):
+        return None
+    return note.sign
+
+
+def _beat(angler, marker):
+    """
+    One beat of the wait. Sets the next while the wait goes on.
+
+    The sign of the beat before is over when this one begins. Every way out
+    empties the slot before it says anything, as `_rest_tick`'s do.
+
+    Args:
+        angler (Character): who has the line out.
+        marker (object): the token `timed_actions.start` minted for the cast.
+    """
+    if not timed_actions.is_current(angler, marker):
+        return
+    note = angler.ndb.fishing
+    past, note.sign = note.sign, None
+
+    over = refusal(angler)
+    if over is None and past is not None and past.kind == TAKE:
+        over = LET_GO
+    if over is None and note.left <= 0:
+        over = NOTHING
+        if ground_in(angler.location).get_available() <= 0:
+            over = f"{NOTHING} {EMPTY}"
+    if over is not None:
+        timed_actions.claim(angler, marker)
+        angler.msg(over)
+        return
+
+    if note.left < BEATS and random.random() < SIGN_CHANCE:
+        note.sign = _fish_comes(angler)
+    note.left -= 1
+    if note.sign is not None:
+        angler.msg(_told(note.sign, skill_base.value_of(angler, "fishing")))
+    else:
+        note.said = random.choice([line for line in QUIET if line != note.said])
+        angler.msg(note.said)
+    delay(BEAT, _beat, angler, marker)
+
+
+def _fish_comes(angler):
+    """
+    A fish at the bait: drawn, and tested once.
+
+    The test is physical (W3.1): it takes the angler's load, weariness and
+    wounds, as `hunt`'s does.
+
+    Returns:
+        Sign or None: None when the ground is empty, or holds no species this
+            angler can meet in this season.
+    """
+    if ground_in(angler.location).get_available() <= 0:
+        return None
+    skill = skill_base.value_of(angler, "fishing")
+    species = draw(WATER, get_season(), skill)
+    if species is None:
+        return None
+    bait = bait_of(angler).tags.get(category="bait")
+    bite = skill_check(
+        skill,
+        bite_modifier(species, get_time_of_day(), get_current_weather(), bait)
+        + angler.physical_modifier(),
+    )
+    return Sign(TAKE if bite["success"] else NIBBLE, species, bite)
+
+
+def _told(sign, skill):
+    """The sign in words, as clear as the angler's skill makes it (G2)."""
+    return CLEAR[sign.kind] if skill >= CLEAR_AT else UNCLEAR

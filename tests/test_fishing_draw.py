@@ -3,7 +3,7 @@ Tests for the shore's eight species and the draw that picks one and makes its
 numbers. Fishing Decomposition, Task FI-T7 (FID7; Fishing Design FD4).
 
 `world/fish_data.py` is the table and `world/fishing.py` reads it. Nothing
-here spawns a fish (FI-T8) or rolls a bite (FI-T15).
+here spawns a fish (FI-T8) or rolls a bite (FI-T14).
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------

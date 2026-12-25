@@ -24,6 +24,7 @@ from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest
 from commands.fire_commands import CmdBuildFire, CmdFeedFire
+from commands.fishing_commands import CmdFish
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
 from commands.healing_commands import CmdOperate, CmdTreat
@@ -126,6 +127,8 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdFeedFire())
         self.add(CmdHunt())
         self.add(CmdHarvest())
+        # Fishing FI-T14: always there, and refuses with a reason (FID9).
+        self.add(CmdFish())
         # Healing HL-T10: First Aid between players, and on oneself (HL8).
         self.add(CmdTreat())
         # Healing HL-T12b: surgery takes maimed away (HL9).
