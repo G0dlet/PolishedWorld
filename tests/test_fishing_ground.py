@@ -4,8 +4,8 @@ Decomposition, Task FI-T10; FID6, Fishing Design FD2).
 
 `FishingGround` is a `ResourceNode` with one thing of its own, the words for
 its stock. The prototype `fishing_ground` has no `yield_prototype`, so
-`forage` passes it by; `strike` takes from it at FI-T15. No map holds one
-before FI-T13.
+`forage` passes it by; `strike` takes from it at FI-T15. Where the maps hold
+one is `tests/test_atlas_maps.py`'s (FI-T13).
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------

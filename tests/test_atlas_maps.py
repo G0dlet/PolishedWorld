@@ -49,6 +49,11 @@ plan lays the rows of every key its rooms have, and on the five cells the
 rooms the function calls `shore` are the plan's coast, which its own steps
 find, and hold no row of the forest's.
 
+The fishing grounds and the rotting logs (FI-T13; Coast Design SH4, Fishing
+Decomposition FID6, FID8): the shore's one row and the forest's tenth. 52 of
+each on the five cells, their split among the maps written out by hand; a
+ground stands on the shore alone, and nothing else does.
+
 The creatures (LS-T7; LSD15): the same block rule, with a table of its
 own (`world.room_resources.CREATURES`), picks the rooms that spawn each
 species, read against the same oracle; a den's range is every room of the
@@ -483,9 +488,11 @@ class TestTheNodes(unittest.TestCase):
 
     def test_the_table_is_read_by_default(self):
         plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out)
-        self.assertEqual({p for _, p in plan.nodes} - {p for p, _ in room_resources.RESOURCES["forest"]},
-                         set())
-        self.assertTrue(plan.nodes)
+        for key in ("forest", "shore"):
+            with self.subTest(key=key):
+                laid = {p for room, p in plan.nodes if plan.keys[room] == key}
+                self.assertTrue(laid)  # vacuity guard
+                self.assertLessEqual(laid, {p for p, _ in room_resources.RESOURCES.get(key, ())})
 
 
 class TestTheCreatures(unittest.TestCase):
@@ -657,23 +664,40 @@ class TestTheCommittedExtraction(unittest.TestCase):
         self.assertEqual(shore, 152)
 
     def test_no_forest_row_stands_on_a_shore_room(self):
+        # SH4: the shore holds the fishing ground and nothing else, and no
+        # ground stands anywhere but there.
         for name, plan in self.five.items():
             with self.subTest(map=name):
-                self.assertFalse({room for room, _ in plan.nodes} & plan.coast)
+                self.assertEqual({p for room, p in plan.nodes if room in plan.coast},
+                                 {"fishing_ground"})
+                self.assertNotIn("fishing_ground",
+                                 {p for room, p in plan.nodes if room not in plan.coast})
                 self.assertFalse({room for room, *_ in plan.creatures} & plan.coast)
 
     # The table's figures (world/room_resources.py), written out by hand:
     # a prototype's nodes in cell 4115 and on the peninsula (LS-T6's STOPP 0;
-    # FI-T2, the shore's 152 rooms no longer the forest's).
+    # FI-T2, the shore's 152 rooms no longer the forest's; FI-T13, the ground
+    # and the log).
     NODES = {"spring": (5, 50), "tree": (27, 161), "stick_deadfall": (26, 162),
              "fiber_plant": (17, 110), "berry_bush": (18, 111), "stone_outcrop": (8, 50),
-             "flint_scatter": (8, 50), "gourd_vine": (7, 50), "clay_bank": (5, 36)}
+             "flint_scatter": (8, 50), "gourd_vine": (7, 50), "clay_bank": (5, 36),
+             "rotting_log": (9, 52), "fishing_ground": (7, 52)}
 
     def test_each_prototypes_nodes_in_4115_and_on_the_peninsula(self):
         here = collections.Counter(p for _, p in self.five["knagoz_4115"].nodes)
         everywhere = collections.Counter(p for plan in self.five.values() for _, p in plan.nodes)
         self.assertEqual({p: (here[p], everywhere[p]) for p in everywhere}, self.NODES)
-        self.assertEqual((sum(here.values()), sum(everywhere.values())), (121, 780))
+        self.assertEqual((sum(here.values()), sum(everywhere.values())), (137, 884))
+
+    def test_the_grounds_and_the_logs_on_each_map(self):
+        # FI-T13: (grounds, logs), written by hand (Fishing Decomposition §3).
+        split = {}
+        for name, plan in self.five.items():
+            count = collections.Counter(p for _, p in plan.nodes)
+            split[name] = (count["fishing_ground"], count["rotting_log"])
+        self.assertEqual(split, {"knagoz_4114": (8, 14), "knagoz_4115": (7, 9),
+                                 "knagoz_4116": (8, 9), "knagoz_4117": (16, 13),
+                                 "knagoz_4257": (13, 7)})
 
     def test_4115_alone_has_the_nodes_it_has_among_the_five(self):
         alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
@@ -695,7 +719,7 @@ class TestTheCommittedExtraction(unittest.TestCase):
         self.assertEqual(max(steps.values()), 10)
 
     def test_no_world_block_holds_two_nodes_of_a_prototype_across_the_five(self):
-        sides = dict(room_resources.RESOURCES["forest"])
+        sides = dict(row for rows in room_resources.RESOURCES.values() for row in rows)
         blocks = collections.Counter((p, oracle_block(room, p, sides[p]))
                                      for plan in self.five.values() for room, p in plan.nodes)
         self.assertEqual(set(blocks.values()), {1})
@@ -1140,8 +1164,8 @@ class TestTheCommittedModules(unittest.TestCase):
         plan = atlas_maps.plan_map(self.atlas, "knagoz_4115")
         rooms, _, _ = read_map(data["MAP"])
         rows = data["GRID_NODES"]
-        self.assertEqual(len(rows), 121)
-        self.assertEqual(len({row["room"] for row in rows}), 109)
+        self.assertEqual(len(rows), 137)
+        self.assertEqual(len({row["room"] for row in rows}), 119)
         ox, oy = plan.origin
         for row in rows:
             with self.subTest(node=row["seed_id"]):

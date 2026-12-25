@@ -1337,8 +1337,8 @@ DEER_MEAT = {
 # No `yield_prototype`: `forage` passes it by, and the species is drawn at the
 # catch (`world/fishing.py`). The key and the aliases hold no word that begins
 # with *fish*, or `eat fish` with a dried one in the pack would find the
-# ground as well, and none of `world.water.SEA_WORDS`. No map lays one before
-# FI-T13.
+# ground as well, and none of `world.water.SEA_WORDS`. The generated maps lay
+# it on the shore (`world/room_resources.py`, FI-T13).
 FISHING_GROUND = {
     "prototype_key": "fishing_ground",
     "typeclass": "typeclasses.resources.FishingGround",
@@ -1403,8 +1403,8 @@ WORMS = {
 
 # Worked with bare hands. No alias `log`: that is WOOD's, and with it `look
 # log` beside a carried length of wood would answer with a list. Nor `worms`,
-# which would do the same to `get 3 worms`. `forage log` finds it as it is. No
-# map lays one before FI-T13.
+# which would do the same to `get 3 worms`. `forage log` finds it as it is. The
+# generated maps lay it in the forest (`world/room_resources.py`, FI-T13).
 ROTTING_LOG = {
     "prototype_key": "rotting_log",
     "typeclass": "typeclasses.resources.ResourceNode",

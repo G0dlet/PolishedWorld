@@ -5,8 +5,8 @@ Decomposition, Task FI-T12; FID8).
 A log is a plain `ResourceNode` that `forage` works with bare hands. It gives
 four worms at a time (`yield_count`), and says what is left in words of its
 own (`stock_lines`). A worm is a plain object, not food, with no clock; the
-tag `("worms", "bait")` is how `fish` finds it at FI-T14 and FI-T15. No map
-holds a log before FI-T13.
+tag `("worms", "bait")` is how `fish` finds it at FI-T14 and FI-T15. Where the
+maps hold a log is `tests/test_atlas_maps.py`'s (FI-T13).
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------
