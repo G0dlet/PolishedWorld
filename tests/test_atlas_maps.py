@@ -40,6 +40,15 @@ extraction the counts are the table's (`world/room_resources.py`, written
 out by hand here), a spring is never more than ten steps away, and no
 world block holds two nodes of a prototype across the five cells.
 
+A room's key (FI-T2; Coast Design SH1, SH2, Fishing Decomposition FID2):
+`shore` when a step leads into the sea, else its cell's biome, read over the
+whole made-up frame against an oracle -- a diagonal does not count, a lake is
+not the sea, and a room of the water has none. It is asked of the function
+itself, since `plan` refuses a cell beside a lake before it reads a key. A
+plan lays the rows of every key its rooms have, and on the five cells the
+rooms the function calls `shore` are the plan's coast, which its own steps
+find, and hold no row of the forest's.
+
 The creatures (LS-T7; LSD15): the same block rule, with a table of its
 own (`world.room_resources.CREATURES`), picks the rooms that spawn each
 species, read against the same oracle; a den's range is every room of the
@@ -51,11 +60,11 @@ writes a spawning room's `creature_spawn` flag beside its
 `alpha.range.<map>.<wx>.<wy>` after the den's world coordinate, on every
 room of the range. On the committed extraction 4115 has 12 warrens, 3
 dens and 4 roe deer rooms, each den's range 13 rooms, no two ranges sharing
-a room, and none nearer the join than four steps; the five cells have 82,
-27 and 36. Three warrens are lost to an earlier row, each named by its
-map's coordinates: (3, 5) of 4116 to a den, and (15, 1) of 4114 and
-(8, 10) of 4116 to the deer (Roe Deer Decomposition RD-T2), so a later row
-that moves them is seen.
+a room, and none nearer the join than four steps; the five cells have 79,
+25 and 31 (FI-T2; 82, 27 and 36 before the shore had a key of its own). Two
+warrens are lost to an earlier row, both to the deer, each named by its
+map's coordinates: (8, 10) of 4116 and (5, 6) of 4257, so a later row that
+moves them is seen.
 
 The edge nodes (LS-T8; LSD9, LSD10, LSD16): on the two cells of
 `tests.grid_edge_atlas`, whose border steps, each map's edge nodes stand
@@ -216,8 +225,14 @@ TABLE = {"forest": (("spring", 4), ("tree", 3))}
 # (creature prototype, block's side, count, spawn_wait, range in steps)
 CREATURE_TABLE = {"forest": (("wolf", 6, 1, 600, 2), ("rabbit", 3, 2, None, 0))}
 FRAME = range(ROWS)  # the made-up frame is 24 x 24 rooms
-FOREST = {r for r, o in OWNER.items()
-          if o in LAND and LAND[o][2] == "forest" and r[0] in FRAME and r[1] in FRAME}
+# FI-T2: every room of the frame to its key, None for a room of the water.
+KEYS = {(x, y): None if o in WATER
+        else "shore" if any(OWNER[(x + dx, y + dy)] in set(WATER) - set(LAKE)
+                            for dx, dy in STEPS.values())
+        else LAND[o][2]
+        for (x, y), o in OWNER.items() if x in FRAME and y in FRAME}
+FOREST = {r for r, key in KEYS.items() if key == "forest"}
+SEASIDE = {r for r, key in KEYS.items() if key == "shore"}
 
 
 def oracle_digest(*parts):
@@ -356,6 +371,46 @@ class TestTheCell(unittest.TestCase):
         self.assertIn("[10]", str(caught.exception))
 
 
+class TestTheKey(unittest.TestCase):
+    """SH1, SH2, FID2 on the made-up atlas: a room's key by its own step into the sea."""
+
+    def setUp(self):
+        self.atlas = atlas_maps.load(made_up_extraction())
+
+    def keys(self, rooms):
+        rooms = sorted(rooms)
+        return dict(zip(rooms, atlas_maps.room_keys(self.atlas, rooms), strict=True))
+
+    def test_every_room_of_the_frame_has_the_oracles_key(self):
+        self.assertEqual(set(KEYS.values()), {None, "forest", "wetland", "shore"})  # vacuity guard
+        # A shore of the wetland is a shore too: one key for every land.
+        self.assertTrue(SEASIDE & oracle_rooms(WETLAND))
+        self.assertEqual(self.keys(KEYS), KEYS)
+
+    def test_a_room_with_the_sea_only_diagonally_beside_it_is_not_shore(self):
+        beside = oracle_coast(HOME)
+        diagonal = oracle_coast(HOME, DIAGONALS) - beside
+        self.assertTrue(beside and diagonal)  # vacuity guard
+        self.assertEqual(set(self.keys(beside).values()), {"shore"})
+        self.assertEqual(set(self.keys(diagonal).values()), {"forest"})
+
+    def test_a_lake_is_not_the_sea(self):
+        # Asked of the function: `plan` raises for this cell before it reads a key.
+        by_lake = {(x, y) for x, y in oracle_rooms(SHORE)
+                   if any(OWNER[(x + dx, y + dy)] in LAKE for dx, dy in STEPS.values())}
+        by_lake -= oracle_coast(SHORE)
+        self.assertTrue(by_lake)  # vacuity guard
+        self.assertEqual(set(self.keys(by_lake).values()), {"forest"})
+
+    def test_no_rooms_have_no_keys(self):
+        self.assertEqual(atlas_maps.room_keys(self.atlas, []), [])
+
+    def test_a_plans_keys_are_its_rooms_and_its_shore_is_its_coast(self):
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, {SQUARE: "settlement"})
+        self.assertEqual(plan.keys, {room: KEYS[room] for room in plan.rooms})
+        self.assertEqual({r for r, key in plan.keys.items() if key == "shore"}, plan.coast)
+
+
 class TestTheNodes(unittest.TestCase):
     """LSD14 on the made-up atlas: one node to a block of the world frame."""
 
@@ -372,6 +427,18 @@ class TestTheNodes(unittest.TestCase):
                           for room in oracle_picks(prototype, side, FOREST - {SQUARE}) & own)
         self.assertTrue(expected)  # vacuity guard
         self.assertEqual(list(self.alone.nodes), expected)
+
+    def test_each_key_among_the_rooms_has_its_own_rows_laid(self):
+        # FI-T2: a cell with a shore has two keys, and no row of the one
+        # stands on a room of the other.
+        own = oracle_rooms(HOME) - {SQUARE}
+        table = {**TABLE, "shore": (("weed", 4),)}
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, resources=table)
+        weed = {room for room, prototype in plan.nodes if prototype == "weed"}
+        self.assertTrue(weed)  # vacuity guard
+        self.assertEqual(weed, oracle_picks("weed", 4, SEASIDE) & own)
+        self.assertEqual([n for n in plan.nodes if n[1] != "weed"], list(self.alone.nodes))
+        self.assertFalse({room for room, _ in self.alone.nodes} & SEASIDE)
 
     def test_one_node_to_each_block_that_holds_a_room_of_the_key(self):
         for prototype, side in TABLE["forest"]:
@@ -441,6 +508,15 @@ class TestTheCreatures(unittest.TestCase):
         self.assertEqual({p for _, p, _, _ in expected}, {"rabbit", "wolf"})  # vacuity guard
         self.assertEqual(list(self.alone.creatures), expected)
 
+    def test_each_key_among_the_rooms_has_its_own_creatures(self):
+        table = {**CREATURE_TABLE, "shore": (("seal", 4, 1, None, 0),)}
+        plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, creatures=table)
+        seals = {room for room, prototype, _, _ in plan.creatures if prototype == "seal"}
+        self.assertTrue(seals)  # vacuity guard
+        self.assertEqual(seals, oracle_picks("seal", 4, SEASIDE) & self.own)
+        self.assertEqual([c for c in plan.creatures if c[1] != "seal"], list(self.alone.creatures))
+        self.assertFalse({room for room, *_ in self.alone.creatures} & SEASIDE)
+
     def test_a_dens_range_is_every_room_within_its_steps(self):
         dens = [room for room, prototype, _, _ in self.alone.creatures if prototype == "wolf"]
         self.assertTrue(dens)  # vacuity guard
@@ -474,7 +550,7 @@ class TestTheCreatures(unittest.TestCase):
         every_room = {"forest": (("wolf", 1, 1, 600, 1), ("rabbit", 1, 1, None, 0))}
         plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, creatures=every_room)
         self.assertEqual({p for _, p, _, _ in plan.creatures}, {"wolf"})
-        self.assertEqual(len(plan.creatures), len(self.own))
+        self.assertEqual({room for room, *_ in plan.creatures}, self.own & FOREST)
 
     def test_a_key_with_no_row_holds_no_creature(self):
         plan = atlas_maps.plan(self.atlas, HOME, {HOME}, self.left_out, creatures={})
@@ -567,17 +643,37 @@ class TestTheCommittedExtraction(unittest.TestCase):
                  for k in ways.values()}
         self.assertEqual(kinds, {"sea", "wetland", "settlement"})
 
+    def test_the_functions_shore_is_the_plans_coast_on_the_five(self):
+        # FID2: `coast` is found by the plan's steps, the key by the function.
+        shore = 0
+        for name, plan in self.five.items():
+            rooms = sorted(plan.rooms)
+            keys = dict(zip(rooms, atlas_maps.room_keys(self.atlas, rooms), strict=True))
+            with self.subTest(map=name):
+                self.assertEqual(plan.keys, keys)
+                self.assertEqual({r for r, key in keys.items() if key == "shore"}, plan.coast)
+                self.assertEqual(set(keys.values()), {"forest", "shore"})
+            shore += list(keys.values()).count("shore")
+        self.assertEqual(shore, 152)
+
+    def test_no_forest_row_stands_on_a_shore_room(self):
+        for name, plan in self.five.items():
+            with self.subTest(map=name):
+                self.assertFalse({room for room, _ in plan.nodes} & plan.coast)
+                self.assertFalse({room for room, *_ in plan.creatures} & plan.coast)
+
     # The table's figures (world/room_resources.py), written out by hand:
-    # a prototype's nodes in cell 4115 and on the peninsula (LS-T6's STOPP 0).
-    NODES = {"spring": (5, 51), "tree": (28, 173), "stick_deadfall": (26, 172),
-             "fiber_plant": (18, 118), "berry_bush": (20, 116), "stone_outcrop": (8, 54),
-             "flint_scatter": (8, 53), "gourd_vine": (7, 55), "clay_bank": (5, 37)}
+    # a prototype's nodes in cell 4115 and on the peninsula (LS-T6's STOPP 0;
+    # FI-T2, the shore's 152 rooms no longer the forest's).
+    NODES = {"spring": (5, 50), "tree": (27, 161), "stick_deadfall": (26, 162),
+             "fiber_plant": (17, 110), "berry_bush": (18, 111), "stone_outcrop": (8, 50),
+             "flint_scatter": (8, 50), "gourd_vine": (7, 50), "clay_bank": (5, 36)}
 
     def test_each_prototypes_nodes_in_4115_and_on_the_peninsula(self):
         here = collections.Counter(p for _, p in self.five["knagoz_4115"].nodes)
         everywhere = collections.Counter(p for plan in self.five.values() for _, p in plan.nodes)
         self.assertEqual({p: (here[p], everywhere[p]) for p in everywhere}, self.NODES)
-        self.assertEqual((sum(here.values()), sum(everywhere.values())), (125, 829))
+        self.assertEqual((sum(here.values()), sum(everywhere.values())), (121, 780))
 
     def test_4115_alone_has_the_nodes_it_has_among_the_five(self):
         alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
@@ -609,13 +705,13 @@ class TestTheCommittedExtraction(unittest.TestCase):
         everywhere = collections.Counter(p for plan in self.five.values()
                                          for _, p, _, _ in plan.creatures)
         self.assertEqual({p: (here[p], everywhere[p]) for p in everywhere},
-                         {"rabbit": (12, 82), "wolf": (3, 27), "roe_deer": (4, 36)})
+                         {"rabbit": (12, 79), "wolf": (3, 25), "roe_deer": (4, 31)})
         self.assertEqual({(p, c, w) for plan in self.five.values() for _, p, c, w in plan.creatures},
                          {("rabbit", 2, None), ("wolf", 1, 21600), ("roe_deer", 1, 1800)})
 
     def test_the_warrens_an_earlier_row_took(self):
         # The rabbit's own blocks (a side of 6) whose room another row holds,
-        # by the map's coordinates: one to the wolf, two to the roe deer.
+        # by the map's coordinates: two, both to the roe deer.
         taken = {}
         for name, plan in self.five.items():
             held = {room: (p, c, w) for room, p, c, w in plan.creatures}
@@ -624,9 +720,8 @@ class TestTheCommittedExtraction(unittest.TestCase):
                                                atlas_maps.LEFT_OUT):
                 if held.get(room, ("rabbit",))[0] != "rabbit":
                     taken[(name, room[0] - ox, room[1] - oy)] = held[room]
-        self.assertEqual(taken, {("knagoz_4114", 15, 1): ("roe_deer", 1, 1800),
-                                 ("knagoz_4116", 3, 5): ("wolf", 1, 21600),
-                                 ("knagoz_4116", 8, 10): ("roe_deer", 1, 1800)})
+        self.assertEqual(taken, {("knagoz_4116", 8, 10): ("roe_deer", 1, 1800),
+                                 ("knagoz_4257", 5, 6): ("roe_deer", 1, 1800)})
 
     def test_4115_alone_has_the_creatures_it_has_among_the_five(self):
         alone = atlas_maps.plan_map(self.atlas, "knagoz_4115", open_maps=ALONE)
@@ -764,6 +859,7 @@ class TestTheModule(unittest.TestCase):
                     coast += 1
                     self.assertEqual(own["key"], "Shore")
                     self.assertIs(attrs.pop("coast"), True)
+                    self.assertEqual(attrs.pop("biome"), "shore")
                 else:
                     self.assertNotIn("key", own)
                 self.assertEqual(attrs, {"refused": self.plan.refused[room]})
@@ -789,12 +885,11 @@ class TestTheModule(unittest.TestCase):
         self.assertEqual(atlas_maps.source(self.atlas, "made_up_4", shuffled), self.text)
 
     def test_a_biome_with_no_name_raises(self):
-        with mock.patch.object(atlas_maps, "NAMES", {}):
-            with self.assertRaises(atlas_maps.Unnamed):
-                atlas_maps.source(self.atlas, "made_up_4", self.plan)
-        with mock.patch.object(atlas_maps, "COAST_NAMES", {}):
-            with self.assertRaises(atlas_maps.Unnamed):
-                atlas_maps.source(self.atlas, "made_up_4", self.plan)
+        for missing in ("forest", "shore"):
+            names = {key: name for key, name in atlas_maps.NAMES.items() if key != missing}
+            with self.subTest(missing=missing), mock.patch.object(atlas_maps, "NAMES", names):
+                with self.assertRaisesRegex(atlas_maps.Unnamed, missing):
+                    atlas_maps.source(self.atlas, "made_up_4", self.plan)
 
     def test_an_open_neighbour_with_no_maps_name_is_refused(self):
         beside = atlas_maps.plan(self.atlas, HOME, {HOME, NEIGHBOUR}, {SQUARE: "settlement"})
@@ -1008,6 +1103,8 @@ class TestTheCommittedModules(unittest.TestCase):
         self.assertEqual(len(own), OWN_PROTOTYPES_4115)
         self.assertNotIn((14, 9), own)
         self.assertEqual(sum(p.get("key") == "Shore" for p in own.values()), 25)
+        self.assertEqual(sum(("biome", "shore", None, "") in p.get("attrs", ())
+                             for p in own.values()), 25)
         self.assertEqual({a[0]: a[1] for a in data["ROOM"]["attrs"]
                           if a[0] in ("biome", "atlas_cell", "height")},
                          {"biome": "forest", "atlas_cell": 4115, "height": 22})
@@ -1043,8 +1140,8 @@ class TestTheCommittedModules(unittest.TestCase):
         plan = atlas_maps.plan_map(self.atlas, "knagoz_4115")
         rooms, _, _ = read_map(data["MAP"])
         rows = data["GRID_NODES"]
-        self.assertEqual(len(rows), 125)
-        self.assertEqual(len({row["room"] for row in rows}), 112)
+        self.assertEqual(len(rows), 121)
+        self.assertEqual(len({row["room"] for row in rows}), 109)
         ox, oy = plan.origin
         for row in rows:
             with self.subTest(node=row["seed_id"]):

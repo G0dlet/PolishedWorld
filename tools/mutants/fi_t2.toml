@@ -1,0 +1,115 @@
+# FI-T2 -- a room's key by its own step into the sea (Fishing Decomposition
+# §7; Coast Design SH1, SH2; FID2).
+# Run: python3 tools/mutate.py tools/mutants/fi_t2.toml --parallel 4
+#
+# Every mutant changes the generator alone, and the harness writes one file:
+# the five committed modules stay as the unmutated generator wrote them. So
+# the tests that read a module's file (`test_4115s_module`, `test_4115s_rows`,
+# tests/test_grid_map.py) do not meet a mutant, and the drift test and
+# `main --write` do wherever the generator would write another map.
+#
+# The kills named before the run, by asking which test reads what each
+# mutant changes (Testing Reference §28.1):
+#   FIM1  2 -- a lake counts as sea: the oracle over the whole frame and the
+#         rooms beside the made-up lake. `plan` cannot meet it, since a cell
+#         beside a lake raises `NotYetBuilt` first: that is why the key is
+#         also asked of the function itself (FI-T2's STOPP 0).
+#   FIM2  12 -- the block rule reads the cell's biome: the oracles' nodes and
+#         creatures, each key's rows and creatures, one node to a block, a
+#         room picked twice, the peninsula's nodes and creatures, the warrens
+#         an earlier row took, no row on the shore, the drift test and
+#         `main --write`.
+#   FIM3  3 -- the module states the cell's biome on a shore room: the made-up
+#         module's shore rooms, the drift test, `main --write`.
+#   FIM4  2 -- the plan lays the rows of its cell's key alone: each key's rows
+#         and each key's creatures. No other test can see it: the shore has no
+#         row before FI-T13.
+#   FIM5  3 -- a neighbour cell's shore counts as its cell's biome in a block,
+#         what handing the plan's own coast to the block rule would give: one
+#         node to a block, the peninsula's nodes (775 in place of 780), the
+#         drift test. Not foretold: whether the creatures' counts and 4115's
+#         module move too.
+# Run (2026-12-25, a worktree at home): FIM1 3, FIM2 12, FIM3 3, FIM4 2,
+# FIM5 5; five killed, none survived. Baseline 95 OK in 5 s. FIM1's third is
+# one node to a block, whose blocks reach the made-up lake; FIM5's other two
+# are each key's rows and `main --write`: 4115's module moves, the
+# creatures' counts do not.
+
+modules = ["tests.test_atlas_maps"]
+
+[[mutant]]
+id = "FIM1"
+file = "tools/atlas_maps.py"
+old = '''        elif any(owner_of[(x + dx, y + dy)] in atlas.sea for dx, dy in DIRECTIONS.values()):
+'''
+new = '''        elif any(owner_of[(x + dx, y + dy)] not in atlas.land for dx, dy in DIRECTIONS.values()):
+'''
+expect = [
+    "test_every_room_of_the_frame_has_the_oracles_key",
+    "test_a_lake_is_not_the_sea",
+]
+
+[[mutant]]
+id = "FIM2"
+file = "tools/atlas_maps.py"
+old = '''    for room, its_key in zip(squares, room_keys(atlas, squares)):
+'''
+new = '''    for room, its_key in zip(squares, (atlas.land.get(n, {}).get("biome")
+                                       for n in owners(atlas, squares))):
+'''
+expect = [
+    "test_a_cells_nodes_are_the_oracles",
+    "test_each_key_among_the_rooms_has_its_own_rows_laid",
+    "test_one_node_to_each_block_that_holds_a_room_of_the_key",
+    "test_each_species_rooms_are_the_oracles_with_count_and_wait",
+    "test_each_key_among_the_rooms_has_its_own_creatures",
+    "test_a_room_picked_twice_keeps_the_earlier_rows_creature",
+    "test_each_prototypes_nodes_in_4115_and_on_the_peninsula",
+    "test_the_creatures_in_4115_and_on_the_peninsula",
+    "test_the_warrens_an_earlier_row_took",
+    "test_no_forest_row_stands_on_a_shore_room",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+]
+
+[[mutant]]
+id = "FIM3"
+file = "tools/atlas_maps.py"
+old = '''            attrs.append(_attr("biome", key))
+'''
+new = '''            attrs.append(_attr("biome", biome))
+'''
+expect = [
+    "test_a_coast_room_is_a_shore_and_a_refusal_is_the_plans",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+    "test_main_writes_the_module_where_it_is_told",
+]
+
+[[mutant]]
+id = "FIM4"
+file = "tools/atlas_maps.py"
+old = '''    laid = sorted(set(keys.values()))
+'''
+new = '''    laid = [atlas.land[cell]["biome"]]
+'''
+expect = [
+    "test_each_key_among_the_rooms_has_its_own_rows_laid",
+    "test_each_key_among_the_rooms_has_its_own_creatures",
+]
+
+[[mutant]]
+id = "FIM5"
+file = "tools/atlas_maps.py"
+old = '''        if its_key != key:
+            continue
+'''
+new = '''        if its_key == SHORE and room not in among:
+            its_key = atlas.land[owner(atlas, room)]["biome"]
+        if its_key != key:
+            continue
+'''
+expect = [
+    "test_one_node_to_each_block_that_holds_a_room_of_the_key",
+    "test_each_prototypes_nodes_in_4115_and_on_the_peninsula",
+    "test_every_open_map_is_committed_as_the_generator_writes_it",
+]

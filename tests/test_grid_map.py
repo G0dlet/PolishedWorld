@@ -65,8 +65,9 @@ WHAT EACH CLASS PRESSURES
 - TestTheGeneratedMaps -- Large Surfaces LSD2, LSD13 (LS-T4): every map
   the generator opens (`tools.atlas_maps.OPEN`) stands in `GRID_MAPS` under
   its name; a generated room is a `GridRoom`, never indoors, states its
-  cell's `biome`, `atlas_cell` and `height`, and is named by its biome or,
-  on the coast, a shore (`NAMES`, `COAST_NAMES`). The rooms read are the
+  cell's `atlas_cell` and `height`, and is named by its `biome` (`NAMES`),
+  which is `shore` on the coast and only there (FI-T2; Coast Design SH1),
+  and alike in the cell's other rooms. The rooms read are the
   peninsula's 2,376 over its five cells (LSD13, LS-T9). That the module is
   what the generator writes is `tests/test_atlas_maps.py`'s.
 - TestEveryMapsCreatures -- OQ-XG12: on every map in
@@ -306,7 +307,7 @@ class TestTheGeneratedMaps(SimpleTestCase):
                 self.assertEqual(GRID_MAPS.get(name), f"world.maps.{name}")
 
     def test_a_generated_room_is_an_outdoor_grid_room_named_by_its_place(self):
-        rooms = 0
+        rooms = shores = 0
         for zcoord, module in GRID_MAPS.items():
             if zcoord not in atlas_maps.MAPS:
                 continue
@@ -315,19 +316,25 @@ class TestTheGeneratedMaps(SimpleTestCase):
                 rooms += 1
                 prototype = node.prototype
                 biome = attr_value(prototype, "biome")
-                names = (atlas_maps.COAST_NAMES if attr_value(prototype, "coast")
-                         else atlas_maps.NAMES)
+                coast = attr_value(prototype, "coast")
                 with self.subTest(map=zcoord, coord=(node.X, node.Y)):
                     self.assertEqual(prototype.get("typeclass"), "typeclasses.gridrooms.GridRoom")
                     self.assertIs(attr_value(prototype, "is_indoor"), False)
-                    self.assertEqual(prototype.get("key"), names[biome])
-                    cell.setdefault((biome, attr_value(prototype, "atlas_cell"),
+                    self.assertEqual(prototype.get("key"), atlas_maps.NAMES[biome])
+                    self.assertEqual(biome == "shore", coast)
+                    shores += coast
+                    cell.setdefault((None if coast else biome,
+                                     attr_value(prototype, "atlas_cell"),
                                      attr_value(prototype, "height")), 0)
             with self.subTest(map=zcoord):
-                # LSD6: one cell, alike throughout, and stated.
-                self.assertEqual(len(cell), 1)
-                self.assertNotIn(None, next(iter(cell)))
+                # LSD6: one cell, alike throughout, and stated; the shore's
+                # rooms (None here) have the cell and the height of the rest.
+                facts = {key[1:] for key in cell}
+                self.assertEqual(len(facts), 1)
+                self.assertNotIn(None, next(iter(facts)))
+                self.assertEqual(len({key[0] for key in cell} - {None}), 1)
         self.assertEqual(rooms, 2376)   # the peninsula's five cells (LSD13, LS-T9)
+        self.assertEqual(shores, 152)   # SH2
 
 
 class TestEveryMapsCreatures(SimpleTestCase):

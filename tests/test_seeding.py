@@ -349,7 +349,7 @@ class TestSeedData(SeedingBase):
 
     def test_a_generated_map_states_its_rows_on_its_own_map(self):
         rows = getattr(knagoz_4115, "GRID_NODES", ())
-        self.assertEqual(len(rows), 125)
+        self.assertEqual(len(rows), 121)
         for spec in rows:
             with self.subTest(node=spec["seed_id"]):
                 self.assertEqual(spec["room"][2], "knagoz_4115")

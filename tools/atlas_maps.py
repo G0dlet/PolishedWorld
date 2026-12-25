@@ -47,6 +47,12 @@ THE RULES
   (`targets`).
 - **Coast (LSD5)** is a step into a cell of the sea. A lake is not the
   sea, and a diagonal is not a step.
+- **A room's key (Coast Design SH1, SH2; Fishing Decomposition FID2)** is
+  `shore` when one of its four steps leads into the sea, else its cell's
+  biome. `room_keys` gives it, from the atlas alone: which cells are open is
+  no part of it, so nothing that reads it moves when a neighbour is opened.
+  `plan` finds `coast` by its own steps, since that loop writes the refusals
+  too; a test holds the two equal.
 - **No river and no lake shore yet (LSD8).** A cell with a river, or one
   that borders a lake, raises `NotYetBuilt`, naming the BACKLOG entry.
 - **The origin (LSD10)** is the cell's least room less one step in X and
@@ -58,11 +64,12 @@ THE RULES
   the prototype so that the prototypes' blocks do not line up, and in each
   block the room of the key with the highest digest of its world
   coordinate and the prototype holds the node -- a guarantee where a share
-  of rooms is an average. The candidates are every room of the frame whose
-  cell has the key, open or not, less the squares left out, so nothing
+  of rooms is an average. The candidates are every room of the frame that
+  has the key, its cell open or not, less the squares left out, so nothing
   moves when a neighbouring cell is opened. A cell's nodes are the picked
-  rooms that are its own. The digest is `world.room_layers`'s form:
-  blake2b of eight bytes over each part as `<length>:<utf-8 bytes>`.
+  rooms that are its own, by the rows of every key its rooms have. The
+  digest is `world.room_layers`'s form: blake2b of eight bytes over each
+  part as `<length>:<utf-8 bytes>`.
 - **The creatures (LSD15, LS-T7).** `world.room_resources.CREATURES`
   gives a biome key its rows, each a creature prototype, a block's side, a
   count, a `spawn_wait` or None, and a range in steps. The rooms are the
@@ -83,11 +90,11 @@ THE MODULE (LS-T4)
 with no import and no function. `ROOM` states every field of
 `world.maps.ROOM_OWN_DATA` (`DEFAULTS` here, in its order; a test holds the
 two the same), the cell's own facts among them -- `biome`, `atlas_cell` and
-`height`, alike throughout the cell (LSD6) -- and `"desc": ""`, so the
-fragment library's base stands where a room's own words would (Biome
-Fragments BFD3). Only a room that differs has a prototype of its own, one
-line naming `ROOM` as its parent and stating what differs: a coast room's
-`coast` and name, and a room's `refused`, the plan's `{direction: kind}`
+`height`, alike throughout the cell (LSD6) but for a shore room's
+`biome` -- and `"desc": ""`, so the fragment library's base stands where a
+room's own words would (Biome Fragments BFD3). Only a room that differs has a prototype of its own, one
+line naming `ROOM` as its parent and stating what differs: a shore room's
+name, `biome` and `coast`, and a room's `refused`, the plan's `{direction: kind}`
 unchanged (LSD7); a spawning room's `creature_spawn` flag in `room_flag`,
 `spawn_creatures` and `spawn_wait` (OQ-XG12's form: a plain dict), and on
 each room of a range the range's tag in `creature_range`,
@@ -114,10 +121,9 @@ so a room keeps its node's id whatever the map's origin. The grid reads
 only `XYMAP_DATA` and compares only it (`xyzgrid.py`), so a change to the
 rows alone needs no spawn: a `reload` and a seed.
 
-A room's name is its biome's (`NAMES`), or the name a fact gives it before
-the biome: a coast room is a shore (`COAST_NAMES`; Adam, LS-T4's STOPP 0).
-A river's name comes with the river (LSD8). A biome with no name raises
-`Unnamed`.
+A room's name is its key's (`NAMES`), and a room beside the sea is a
+*Shore* (Adam, LS-T4's STOPP 0; SH1). A river's name comes with the river
+(LSD8). A key with no name raises `Unnamed`.
 
 A creature is the spawner's, not the seed's: the flag and the dict are the
 room's own data (XG6), so they stand in `XYMAP_DATA` and a change to them is
@@ -154,6 +160,7 @@ ROOM_KM = 0.5
 DIRECTIONS = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)}
 OPPOSITE = {"north": "south", "east": "west", "south": "north", "west": "east"}
 SEA = "sea"
+SHORE = "shore"  # the key a room's step into the sea gives it (SH1); no cell has it
 BACKLOG_RIVERS = "Rivers and lake shores on a generated map"
 # A generated node's seed id (LSD14): on the world coordinate, under the
 # map's name, so the seed's report of stranded nodes finds it by the map.
@@ -185,11 +192,9 @@ LEFT_OUT = {(2249, 989): "settlement"}
 # `tests/test_atlas_maps.py` holds that each side here has its two rows.
 JOINED = frozenset({((2249, 989), "north")})
 
-# A generated room's name, by its cell's biome; and the name a coast gives
-# it before the biome (Adam, LS-T4's STOPP 0). A river's comes with the
-# river (LSD8).
-NAMES = {"forest": "Forest"}
-COAST_NAMES = {"forest": "Shore"}
+# A generated room's name, by its key (Adam, LS-T4's STOPP 0; SH1). A
+# river's comes with the river (LSD8).
+NAMES = {"forest": "Forest", SHORE: "Shore"}
 
 # `world.maps.ROOM_OWN_DATA`, in its order, each field at the value the
 # wildcard states. The cell's facts are filled in from the extraction.
@@ -222,7 +227,7 @@ class UnknownMap(Exception):
 
 
 class Unnamed(Exception):
-    """A cell whose biome has no room name in `NAMES`, or no shore's in `COAST_NAMES`."""
+    """A key with no room name in `NAMES`: a cell's biome, or `shore` when it has a coast."""
 
 
 class OffTheAtlas(Exception):
@@ -252,6 +257,7 @@ class CellPlan(NamedTuple):
     creatures: tuple = ()      # ((wx, wy), prototype, count, wait), sorted (LSD15)
     ranges: dict = {}          # a den's (wx, wy) to the rooms of its range (LSD15)
     targets: dict = {}         # an edge node's (wx, wy) to (the cell beyond, its map's origin) (LSD9)
+    keys: dict = {}            # each room to its key (SH1, FID2)
 
 
 def load(extraction: dict) -> Atlas:
@@ -299,6 +305,30 @@ def owners(atlas: Atlas, rooms) -> list:
 
 def owner(atlas: Atlas, room: tuple) -> int:
     return owners(atlas, [room])[0]
+
+
+def room_keys(atlas: Atlas, rooms) -> list:
+    """Each room's key: `shore` when a step in one of the four directions
+    leads into the sea, else its cell's biome (SH1, SH2, FID2); None for a
+    room of the water.
+
+    It reads the atlas alone, never which cells are open, and asks the tree
+    once for the rooms and everything beside them.
+    """
+    rooms = list(rooms)
+    beside = [(x + dx, y + dy) for x, y in rooms for dx, dy in DIRECTIONS.values()]
+    asked = sorted({*rooms, *beside})
+    owner_of = dict(zip(asked, owners(atlas, asked)))
+    keys = []
+    for x, y in rooms:
+        n = owner_of[(x, y)]
+        if n not in atlas.land:
+            keys.append(None)
+        elif any(owner_of[(x + dx, y + dy)] in atlas.sea for dx, dy in DIRECTIONS.values()):
+            keys.append(SHORE)
+        else:
+            keys.append(atlas.land[n]["biome"])
+    return keys
 
 
 def cell_for(atlas: Atlas, point) -> int:
@@ -366,8 +396,8 @@ def block_rooms(atlas: Atlas, key: str, prototype: str, side: int, among, left_o
     """The rooms among `among` that hold `prototype`'s node (LSD14).
 
     Every block of the world frame that `among` reaches is read whole: its
-    rooms in the frame whose cell's biome is `key`, less the squares left
-    out, are the candidates, and the one with the highest digest of its
+    rooms in the frame whose key is `key` (`room_keys`), less the squares
+    left out, are the candidates, and the one with the highest digest of its
     world coordinate and the prototype is picked. A block with no room of
     the key holds none.
     """
@@ -378,8 +408,8 @@ def block_rooms(atlas: Atlas, key: str, prototype: str, side: int, among, left_o
     squares = [q for q in squares
                if 0 <= q[0] < atlas.columns and 0 <= q[1] < atlas.rows and q not in left_out]
     best = {}
-    for room, n in zip(squares, owners(atlas, squares)):
-        if n not in atlas.land or atlas.land[n]["biome"] != key:
+    for room, its_key in zip(squares, room_keys(atlas, squares)):
+        if its_key != key:
             continue
         block = ((room[0] + off_x) // side, (room[1] + off_y) // side)
         score = _digest(room[0], room[1], prototype)
@@ -406,12 +436,12 @@ def within(rooms, room, steps: int) -> frozenset:
 
 def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
          resources=None, creatures=None) -> CellPlan:
-    """A cell as rooms: its own, its coast, its refusals, its edge nodes, its
-    origin, the rooms beside a joined side of a square left out, the
-    resource nodes its rooms hold by `resources` (default
+    """A cell as rooms: its own, each one's key, its coast, its refusals, its
+    edge nodes, its origin, the rooms beside a joined side of a square left
+    out, the resource nodes its rooms hold by `resources` (default
     `world.room_resources.RESOURCES`), and the creatures they spawn by
     `creatures` (default `world.room_resources.CREATURES`), with each den's
-    range."""
+    range. Each key's rows are laid on the rooms of that key (FID2)."""
     left_out = dict(left_out or {})
     joined = frozenset(joined)
     stray = sorted(square for square, _ in joined if square not in left_out)
@@ -450,13 +480,16 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
     origin = origin_of(own)
     beyond_origins = {n: origin_of(rooms(atlas, n, left_out)) for n in sorted(set(edges.values()))}
     targets = {edge: (n, beyond_origins[n]) for edge, n in edges.items()}
+    keys = dict(zip(sorted(own), room_keys(atlas, sorted(own))))
+    laid = sorted(set(keys.values()))
     resources = room_resources.RESOURCES if resources is None else resources
-    key = atlas.land[cell]["biome"]
-    nodes = tuple(sorted((room, prototype) for prototype, side in resources.get(key, ())
+    nodes = tuple(sorted((room, prototype) for key in laid
+                         for prototype, side in resources.get(key, ())
                          for room in block_rooms(atlas, key, prototype, side, own, left_out)))
     creatures = room_resources.CREATURES if creatures is None else creatures
     spawns, ranges = {}, {}
-    for prototype, side, count, wait, steps in creatures.get(key, ()):
+    rows = [(key, *row) for key in laid for row in creatures.get(key, ())]
+    for key, prototype, side, count, wait, steps in rows:
         for room in sorted(block_rooms(atlas, key, prototype, side, own, left_out)):
             if room in spawns:
                 continue
@@ -465,7 +498,7 @@ def plan(atlas: Atlas, cell: int, open_cells=(), left_out=None, joined=(),
                 ranges[room] = within(own, room, steps)
     spawning = tuple(sorted((room, *row) for room, row in spawns.items()))
     return CellPlan(cell, own, frozenset(coast), refused, edges, origin, joins, nodes,
-                    spawning, ranges, targets)
+                    spawning, ranges, targets, keys)
 
 
 def plan_map(atlas: Atlas, name: str, open_maps=OPEN, left_out=None, joined=None) -> CellPlan:
@@ -545,9 +578,10 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan, names=None) -> str:
             edges[(x - ox, y - oy)] = (x - nx, y - ny, names[beyond])
     row = atlas.land[cell_plan.cell]
     biome = row["biome"]
-    if biome not in NAMES or (cell_plan.coast and biome not in COAST_NAMES):
-        raise Unnamed(f"cell {cell_plan.cell}'s biome {biome!r} has no room name "
-                      f"in NAMES{' or COAST_NAMES' if cell_plan.coast else ''}")
+    unnamed = sorted({biome, *cell_plan.keys.values()} - set(NAMES))
+    if unnamed:
+        raise Unnamed(f"cell {cell_plan.cell} has rooms of the key {unnamed[0]!r}, "
+                      "which has no room name in NAMES")
     cell = {"biome": biome, "atlas_cell": cell_plan.cell, "height": row["h"]}
     ox, oy = cell_plan.origin
     local = {(x - ox, y - oy): (x, y) for x, y in cell_plan.rooms}
@@ -595,8 +629,11 @@ def source(atlas: Atlas, name: str, cell_plan: CellPlan, names=None) -> str:
             continue
         fields = ['"prototype_parent": ROOM']
         attrs, tags = [], []
+        key = cell_plan.keys[room]
+        if key != biome:
+            fields.append(f'"key": {_literal(NAMES[key])}')
+            attrs.append(_attr("biome", key))
         if room in cell_plan.coast:
-            fields.append(f'"key": {_literal(COAST_NAMES[biome])}')
             attrs.append(_attr("coast", True))
         if room in cell_plan.refused:
             attrs.append(_attr("refused", cell_plan.refused[room]))
