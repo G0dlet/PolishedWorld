@@ -5,6 +5,7 @@ S1.3: the vessel wears on `condition` and is not mended (SL4, SL5).
 VS-T4b: `look` says how full a vessel is, and of what.
 Water Vessels VS-T1: a vessel that carries water, and the one made to be drunk
 from (VSD2); VS-T3b: what is spilled drinking straight from the first.
+FI-T3: the sea is salt, and `drink` and `refill` say so (Coast SH6, FID5).
 
 `world/water.py` holds the room scan that `drink` and `refill` share. Bare
 `drink`, or `drink <source>`, gives three draughts at once and never touches
@@ -198,6 +199,114 @@ class TestRefillAsksTheHelper(EvenniaCommandTest):
         with mock.patch("commands.foraging_commands.water.source_in", return_value=None):
             self.call(CmdRefill(), "skin", "There is no water source here", caller=self.char1)
         self.assertEqual(self.skin.charges, 0)
+
+
+class TestSaltLine(EvenniaTest):
+    """`salt_line` answers for a coast room without a source (FID5)."""
+
+    def test_a_coast_room_without_a_source_is_salt(self):
+        self.room1.db.coast = True
+        self.assertEqual(
+            water.salt_line(self.room1),
+            "The sea is salt; it would only make the thirst worse.",
+        )
+
+    def test_a_source_goes_before_the_salt(self):
+        self.room1.db.coast = True
+        _spring(self.room1)
+        self.assertIsNone(water.salt_line(self.room1))
+
+    def test_a_room_that_states_no_coast_has_no_salt(self):
+        self.assertIsNone(water.salt_line(self.room1))
+
+    def test_no_room_has_no_salt(self):
+        self.assertIsNone(water.salt_line(None))
+
+
+class TestTheSeaIsSalt(ActivityLogMixin, EvenniaCommandTest):
+    """`drink`, `drink sea` and `refill` at the shore (Coast SH6, FID5)."""
+
+    character_typeclass = "typeclasses.characters.Character"
+    SALT = "The sea is salt; it would only make the thirst worse."
+
+    def setUp(self):
+        super().setUp()
+        self.room1.db.coast = True
+        self.thirst = self.char1.traits.thirst
+        self.thirst.current = 10
+
+    def _skin(self, charges):
+        skin = spawn("waterskin")[0]
+        skin.location = self.char1
+        skin.charges = charges
+        return skin
+
+    def _nothing_happened(self):
+        self.assertEqual(self.thirst.current, 10)
+        self.assertEqual(self.activity_records("consume"), [])
+
+    def test_bare_drink_is_told(self):
+        out = self.call(CmdDrink(), "", caller=self.char1)
+        self.assertEqual(out, self.SALT)
+        self._nothing_happened()
+
+    def test_each_word_for_the_sea_is_told_and_nothing_else(self):
+        # Written out, not read from SEA_WORDS: an empty tuple must fail here.
+        for word in ("sea", "water", "seawater", "ocean", "brine", "Sea"):
+            with self.subTest(word=word):
+                out = self.call(CmdDrink(), word, caller=self.char1)
+                self.assertEqual(out, self.SALT)
+        self._nothing_happened()
+
+    def test_refill_is_told_and_the_vessel_is_untouched(self):
+        skin = self._skin(0)
+        for args in ("skin", ""):
+            with self.subTest(args=args):
+                out = self.call(CmdRefill(), args, caller=self.char1)
+                self.assertEqual(out, self.SALT)
+        self.assertEqual((skin.charges, skin.condition), (0, 100))
+        self.assertIsNone(skin.held_kind())
+
+    def test_a_carried_thing_the_word_names_goes_first(self):
+        # `water` is the start of `waterskin`: it drinks from the skin here
+        # as it does in the forest (FI-T3's STOPP 0).
+        skin = self._skin(3)
+        self.call(CmdDrink(), "water", caller=self.char1)
+        self.assertEqual(skin.charges, 2)
+        self.assertEqual(self.thirst.current, 10 + skin.restore_amount)
+
+    def test_a_mistyped_word_answers_as_before(self):
+        self.call(CmdDrink(), "watreskin", "Could not find 'watreskin'.", caller=self.char1)
+        self._nothing_happened()
+
+    def test_a_spring_on_the_shore_is_drunk_from(self):
+        _spring(self.room1)
+        for args in ("", "water"):
+            with self.subTest(args=args):
+                self.thirst.current = 10
+                self.call(CmdDrink(), args, SIP, caller=self.char1)
+                self.assertEqual(self.thirst.current, 55)
+
+    def test_a_spring_on_the_shore_fills_a_vessel(self):
+        _spring(self.room1)
+        skin = self._skin(0)
+        self.call(CmdRefill(), "skin", "You fill the", caller=self.char1)
+        self.assertEqual(skin.held_kind(), "fresh")
+
+    def test_the_sea_beside_a_spring_answers_as_before(self):
+        _spring(self.room1)
+        self.call(CmdDrink(), "sea", "Could not find 'sea'.", caller=self.char1)
+        self._nothing_happened()
+
+    def test_away_from_the_coast_all_three_answer_as_before(self):
+        self.room1.attributes.remove("coast")
+        self.call(CmdDrink(), "", "Drink from what?", caller=self.char1)
+        self.call(CmdDrink(), "sea", "Could not find 'sea'.", caller=self.char1)
+        self.call(
+            CmdRefill(), "skin", "There is no water source here to refill from.",
+            caller=self.char1,
+        )
+        self._nothing_happened()
 
 
 class TestKinds(EvenniaCommandTest):

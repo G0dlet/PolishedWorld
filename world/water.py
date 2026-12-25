@@ -8,6 +8,9 @@ one function that learns about it.
 
 A source is a `ResourceNode` with `is_water_source` set: the seeded spring
 (`world/prototypes.py`, `SPRING`). It never runs dry.
+
+The sea is not a source. A room beside it states `coast`, and `salt_line`
+says why its water is no use (Coast SH6; Fishing Decomposition FID5).
 """
 
 # One draught from a vessel: `Drink.restore_amount`'s default. It is written
@@ -20,6 +23,13 @@ DRAUGHT = 15
 # play, not yet: OQ-S3.
 SOURCE_DRAUGHTS = 3
 SOURCE_RESTORE = SOURCE_DRAUGHTS * DRAUGHT
+
+# What `drink` and `refill` say at the sea (Coast SH6): one line for both.
+SALT_LINE = "The sea is salt; it would only make the thirst worse."
+
+# The words `drink` takes for the sea (FID5), in lower case. `drink` looks for
+# a thing by the name first, since `water` is also how a waterskin is found.
+SEA_WORDS = ("sea", "water", "seawater", "ocean", "brine")
 
 _NODE = "typeclasses.resources.ResourceNode"
 
@@ -104,3 +114,24 @@ def source_in(room):
         if is_source(obj):
             return obj
     return None
+
+
+def salt_line(room):
+    """
+    Why the water in a room is no use, when the sea is all there is (FID5).
+
+    A source goes first: a spring on the shore is fresh water, and beside one
+    there is nothing to explain.
+
+    Args:
+        room (Object or None): The room to ask about.
+
+    Returns:
+        str or None: `SALT_LINE` for a room that states `coast` and has no
+            source, otherwise None.
+    """
+    if room is None or not room.attributes.get("coast"):
+        return None
+    if source_in(room) is not None:
+        return None
+    return SALT_LINE
