@@ -1382,6 +1382,52 @@ HAND_LINE = {
     "enc": 0,   # Q6: as the twine and the bone it is made of (both ENC 0)
 }
 
+# The bait (Fishing Decomposition FID8, FI-T12). One worm is one object, as a
+# sling bullet is, and the plural alias is what counts them: without it `drop
+# 3 worms` drops one. The prototype's key is the bait's in
+# `world/fish_data.py`.
+WORMS = {
+    "prototype_key": "worms",
+    "typeclass": "typeclasses.objects.Object",
+    "key": "worm",
+    "aliases": ["worms"],
+    "desc": "An earthworm, pink and slick, curling in on itself.",
+    # SOURCE: the rotting_log node. SINK: a take or a nibble uses one
+    # (`strike`, FI-T15); nothing uses a worm before then.
+    # The category `bait` is what makes a thing bait, and the tag's key is what
+    # `fishing.bite_modifier` takes. No crafting_material tag: no recipe takes
+    # a worm. Not `Food`, and no clock.
+    "tags": [("worms", "bait")],
+    "enc": 0,   # Q6: too light to score
+}
+
+# Worked with bare hands. No alias `log`: that is WOOD's, and with it `look
+# log` beside a carried length of wood would answer with a list. Nor `worms`,
+# which would do the same to `get 3 worms`. `forage log` finds it as it is. No
+# map lays one before FI-T13.
+ROTTING_LOG = {
+    "prototype_key": "rotting_log",
+    "typeclass": "typeclasses.resources.ResourceNode",
+    "key": "rotting log",
+    "desc": (
+        "A fallen trunk, long dead and gone soft. The bark comes away in "
+        "plates, and the wood beneath is dark and crumbling and smells of "
+        "earth."
+    ),
+    "resource_type": "worms",
+    "stock_lines": (
+        "The bark has been turned over already. No worms show for now.",
+        "A worm or two draws back into the wood.",
+        "Here and there a worm shifts under the bark.",
+        "Under the loose bark the wood is thick with worms.",
+    ),
+    "max_yield": 12,
+    "regen_interval": 1800,          # game-seconds per worm; empty to full in 1.5 real hours
+    "available": 12,
+    "yield_count": 4,                # worms a forage; one is used a bite
+    "yield_prototype": "worms",      # must equal WORMS' prototype_key
+}
+
 # SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
 # length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
 # no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat),
