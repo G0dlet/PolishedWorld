@@ -26,10 +26,10 @@ called by the commands. Pure data: no import of the game, no side effects.
 The kinds
 ---------
 A kind is `"sea"`, `"settlement"` (the square left out of cell 4115 for the
-hand-drawn rooms, LSD12) or a key of `world.room_fragments.BIOME_KEYS`:
-the neighbouring closed cell's biome. `tests/test_room_refusals.py` holds
-that every key here is one of those and that every kind a map in
-`world.seed_data.GRID_MAPS` states has words.
+hand-drawn rooms, LSD12) or a key `tools.atlas_import.BIOME_KEYS` gives a
+cell: the neighbouring closed cell's biome, and so never `shore`.
+`tests/test_room_refusals.py` holds that every key here is one of those and
+that every kind a map in `world.seed_data.GRID_MAPS` states has words.
 
 A kind with no words here is not an error at the step: the command says
 `PLAIN` instead, so a key written into a map before its words never
