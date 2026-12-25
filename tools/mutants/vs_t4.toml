@@ -1,0 +1,119 @@
+# VS-T4 -- `pour <vessel> into <vessel>` (Water Vessels Decomposition §8;
+# VSD6).
+# Run: python3 tools/mutate.py tools/mutants/vs_t4.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the run by asking which test
+# reads what each mutant changes:
+#   VSM14 3 -- the vessel filled does not wear: all three of TestTheWear
+#   VSM15 3 -- the vessel poured from wears in its place: the same three
+#   VSM16 2 -- the kinds are not asked: the two unlike ones, and the spent
+#              vessel holding another kind, which then splits
+#   VSM17 1 -- a vessel poured dry keeps its kind
+#   VSM18 1 -- the spent vessel is filled and then splits: the water is gone
+#   VSM19 2 -- as much as there is room for, whatever there is: the gourd's two
+#              draughts, and the skin into the bucket
+#   VSM20 1 -- a full vessel is worn: the full one's own test. The spent and
+#              full one is at 0 and cannot wear lower.
+#   VSM21 1 -- the room is searched for the vessel filled: the one on the floor
+#   VSM28 1 -- a collapsed character pours
+#   VSM29 2 -- the kind is not stamped: the brine, and the old water
+# VSM22-VSM27 are VS-T3b's; VSM28 and VSM29 are beyond the decomposition's.
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all ten killed by the
+# tests named, each count as predicted; baseline 26 OK in 19 s. Red before
+# green: without CmdPour the module does not import.
+
+modules = ["tests.test_pour"]
+
+[[mutant]]
+id = "VSM14"
+file = "typeclasses/consumables.py"
+old = '''        other.apply_wear(other.REFILL_WEAR)
+'''
+new = ''
+expect = "test_the_vessel_filled_wears_as_at_a_source_and_the_other_nothing"
+
+[[mutant]]
+id = "VSM15"
+file = "typeclasses/consumables.py"
+old = '''        other.apply_wear(other.REFILL_WEAR)
+'''
+new = '''        self.apply_wear(self.REFILL_WEAR)
+'''
+expect = "test_the_vessel_filled_wears_as_at_a_source_and_the_other_nothing"
+
+[[mutant]]
+id = "VSM16"
+file = "commands/consumption_commands.py"
+old = '''        if held is not None and held != source.held_kind():
+'''
+new = '''        if False:
+'''
+expect = "test_unlike_kinds_do_not_mix_either_way"
+
+[[mutant]]
+id = "VSM17"
+file = "typeclasses/consumables.py"
+old = '''        self.charges -= moved
+        if self.is_empty():
+            self.pour_out()  # SL3: the kind goes with the last draught
+'''
+new = '''        self.charges -= moved
+'''
+expect = "test_the_kind_goes_with_the_water"
+
+[[mutant]]
+id = "VSM18"
+file = "commands/consumption_commands.py"
+old = '''        if target.is_broken:
+            caller.msg(
+                f"The worn'''
+new = '''        if target.is_broken:
+            source.pour_into(target)
+            caller.msg(
+                f"The worn'''
+expect = "test_a_spent_vessel_splits_and_the_water_stays_where_it_was"
+
+[[mutant]]
+id = "VSM19"
+file = "typeclasses/consumables.py"
+old = '''        moved = min(self.charges, other.room_left())
+'''
+new = '''        moved = other.room_left()
+'''
+expect = "test_all_there_is_when_there_is_room_for_more"
+
+[[mutant]]
+id = "VSM20"
+file = "commands/consumption_commands.py"
+old = '''            caller.msg(f"The {target_shown} is already full.")
+'''
+new = '''            caller.msg(f"The {target_shown} is already full.")
+            target.apply_wear(target.REFILL_WEAR)
+'''
+expect = "test_a_full_vessel_is_not_worn"
+
+[[mutant]]
+id = "VSM21"
+file = "commands/consumption_commands.py"
+old = '''        target = caller.search(target_name, candidates=caller.contents)
+'''
+new = '''        target = caller.search(target_name)
+'''
+expect = "test_only_vessels_that_are_carried"
+
+[[mutant]]
+id = "VSM28"
+file = "commands/consumption_commands.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        words = self._WORDS'''
+new = '''        words = self._WORDS'''
+expect = "test_a_collapsed_character_cannot"
+
+[[mutant]]
+id = "VSM29"
+file = "typeclasses/consumables.py"
+old = '''        other.water_kind = self.held_kind()
+'''
+new = ''
+expect = "test_the_kind_goes_with_the_water"

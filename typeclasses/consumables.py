@@ -1,10 +1,11 @@
 """
-Consumable item typeclasses: Food and Drink.
+Consumable item typeclasses: Food, WaterVessel and Drink.
 
-Food is single-use (consumed entirely on eat). Drink is charge-based and
-refillable (a waterskin holds several sips and can be refilled at a water
-source). Per-item values use AttributeProperty so builders can inspect them
-with `examine` and override them per prototype.
+Food is single-use (consumed entirely on eat). A WaterVessel carries water,
+several draughts of one kind, and can be refilled at a water source; a Drink
+is the WaterVessel one drinks from (a waterskin). Per-item values use
+AttributeProperty so builders can inspect them with `examine` and override
+them per prototype.
 
 Gauge restoration is applied by the eat/drink commands (Task 4.2): Food ->
 hunger, Drink -> thirst. These typeclasses only carry the data + a small
@@ -25,7 +26,7 @@ from evennia.utils.utils import inherits_from, iter_to_str
 
 from typeclasses.durable import DurableObject
 from typeclasses.objects import Object
-from world import activity_log, decay
+from world import activity_log, decay, water
 
 
 class Food(Object):
@@ -267,8 +268,15 @@ def read_pack(holder):
     return lines
 
 
-class Drink(DurableObject, Object):
-    """A charge-based, refillable drink container that restores thirst."""
+class WaterVessel(DurableObject, Object):
+    """
+    A vessel that carries water: draughts of one kind, filled and poured out.
+
+    `drink`, `refill` and `empty` ask for this class (Water Vessels VSD2), so
+    every vessel is filled, worn and emptied by the same rules. One that is
+    not made to be drunk from -- anything but a `Drink`, below -- can be drunk
+    from all the same, at the price of what is spilled (`DRINK_SPILL`).
+    """
 
     # Survival Loop SL4/SL5. Wear per refill on DurableObject's 0-100 axis: a
     # crafted skin starts at 96/80/48/24 by band (world/recipes.py), which is
@@ -276,14 +284,18 @@ class Drink(DurableObject, Object):
     REFILL_WEAR = 8
     mendable = False
 
-    # How much thirst one sip restores.
-    restore_amount = AttributeProperty(15, autocreate=True)
+    # Draughts that go over the side with each one drunk straight from the
+    # vessel (VSD2, amended 2026-12-24). At 3 a bucket drunk from lasts as
+    # long as a gourd of the same make, 6/5/4/3 draughts of 24/20/16/12, and
+    # `pour` into a skin saves the rest. BACKLOG *Survival loop tuning*'s to
+    # move; tests/test_leather_vessels.py pins the comparison.
+    DRINK_SPILL = 3
+
     # Sips remaining and capacity.
     charges = AttributeProperty(5, autocreate=True)
     max_charges = AttributeProperty(5, autocreate=True)
     # Whether this container can be refilled at a water source.
     refillable = AttributeProperty(True, autocreate=True)
-    consume_message = AttributeProperty("You drink from {key}.", autocreate=True)
     # Survival Loop SL3: the kind of water inside ("fresh"; brine is Water
     # slice 3). None on a vessel filled before kinds existed reads as fresh
     # through held_kind() -- no backfill.
@@ -305,10 +317,30 @@ class Drink(DurableObject, Object):
             return None
         return self.water_kind or "fresh"
 
+    def contents_line(self):
+        """How full it is, and of what, for `look` (VS-T4b)."""
+        return water.fullness_line(self.charges, self.max_charges, self.held_kind())
+
     def pour_out(self):
         """Empty the vessel: no sips left and no kind. Wears nothing (SL3)."""
         self.charges = 0
         self.water_kind = None
+
+    def take_draught(self):
+        """
+        Take out one draught to drink, and what is spilled with it.
+
+        The caller has already refused an empty vessel. The kind goes with
+        the last of the water (SL3). Wears nothing.
+
+        Returns:
+            int: the draughts spilled, never more than were left.
+        """
+        spilled = min(self.DRINK_SPILL, self.charges - 1)
+        self.charges -= 1 + spilled
+        if self.is_empty():
+            self.pour_out()
+        return spilled
 
     def refill(self, kind="fresh"):
         """
@@ -332,3 +364,42 @@ class Drink(DurableObject, Object):
         # so the last fill is still drunk.
         self.apply_wear(self.REFILL_WEAR)
         return True
+
+    def room_left(self):
+        """How many draughts more the vessel would take."""
+        return self.max_charges - self.charges
+
+    def pour_into(self, other):
+        """
+        Pour into `other`: as much as it has room for, or all there is.
+
+        The caller has already refused an empty vessel, a full one, unlike
+        kinds and a spent `other` (`pour`, VSD6), so nothing is asked here.
+        `other` takes the kind and wears as at a source: without that a
+        bucket would be a refill that costs a skin nothing. This vessel wears
+        nothing, as when it is emptied.
+
+        Args:
+            other (WaterVessel): the vessel filled.
+        """
+        moved = min(self.charges, other.room_left())
+        other.water_kind = self.held_kind()
+        other.charges += moved
+        self.charges -= moved
+        if self.is_empty():
+            self.pour_out()  # SL3: the kind goes with the last draught
+        other.apply_wear(other.REFILL_WEAR)
+
+
+class Drink(WaterVessel):
+    """
+    A vessel made to be drunk from: a sip restores thirst and spills nothing.
+
+    A skin made before `WaterVessel` existed is stored under this class's
+    path and is one without a migration (Water Vessels VSD2).
+    """
+
+    DRINK_SPILL = 0
+    # How much thirst one sip restores.
+    restore_amount = AttributeProperty(15, autocreate=True)
+    consume_message = AttributeProperty("You drink from {key}.", autocreate=True)

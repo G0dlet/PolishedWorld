@@ -475,4 +475,10 @@ SCROLLS = (
     # seed_world(): the ledger knows the nineteen above.
     {"seed_id": "alpha.scroll.healers_kit",
      "recipe": "healer's kit", "room": "alpha.room.temple"},
+    # Water Vessels VSD5: no profession grants the leather vessels. A database
+    # seeded before them gets exactly theirs on its next seed_world().
+    {"seed_id": "alpha.scroll.leather_waterskin",
+     "recipe": "leather waterskin", "room": "alpha.room.temple"},
+    {"seed_id": "alpha.scroll.leather_bucket",
+     "recipe": "leather bucket", "room": "alpha.room.temple"},
 )

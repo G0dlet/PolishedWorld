@@ -300,6 +300,47 @@ WATERSKIN = {
     "enc": 1,   # Legend core p. 119 / AoL p. 29: Waterskin, ENC 1
 }
 
+LEATHER_WATERSKIN = {
+    "prototype_key": "leather_waterskin",
+    "typeclass": "typeclasses.consumables.Drink",
+    "key": "leather waterskin",
+    # "skin" is the gourd's alias too, on purpose: who carries both and writes
+    # `skin` is asked which, and `waterskin` alone stays the gourd (VSD4).
+    "aliases": ["skin", "leather skin"],
+    "desc": (
+        "A pouch of tanned leather, folded over and stitched close, its neck "
+        "bound shut with twine. Water carried in it tastes a little of the "
+        "hide."
+    ),
+    # SOURCE: LeatherWaterskinRecipe (leather + twine). SINK: every refill
+    # wears it (WaterVessel.REFILL_WEAR) until it splits.
+    "charges": 0,            # crafted empty, as the gourd
+    "max_charges": 8,        # a serviceable make's; the recipe writes the band's
+    "restore_amount": 15,
+    "refillable": True,
+    "enc": 1,   # AoL's adventuring kit: Water Flask (full), ENC 1 (VSD3)
+}
+
+LEATHER_BUCKET = {
+    "prototype_key": "leather_bucket",
+    # A plain WaterVessel (VSD2): drunk from straight it spills three draughts
+    # for each one swallowed, and it has no restore_amount of its own.
+    "typeclass": "typeclasses.consumables.WaterVessel",
+    "key": "leather bucket",
+    "aliases": ["bucket"],
+    "desc": (
+        "Two pieces of leather stitched into a deep pail. One stick is bent "
+        "round the mouth to hold it open, another lashed across it for a "
+        "handle. Full, it drags at the arm."
+    ),
+    # SOURCE: LeatherBucketRecipe (leather x2 + stick x2 + twine). SINK: every
+    # refill wears it, as the skins.
+    "charges": 0,            # crafted empty
+    "max_charges": 20,       # a serviceable make's; the recipe writes the band's
+    "refillable": True,
+    "enc": 2,   # Water Design VP4: the full bucket's weight, one number (VSD3)
+}
+
 KNIFE = {
     "prototype_key": "knife",
     "typeclass": "typeclasses.tools.Tool",

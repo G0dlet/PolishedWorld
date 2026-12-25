@@ -1,0 +1,63 @@
+# VS-T1 -- a vessel that carries water, and Drink beneath it (Water Vessels
+# Decomposition §6; VSD2).
+# Run: python3 tools/mutate.py tools/mutants/vs_t1.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the run. Every test but
+# TestAVesselNotDrunkFrom's holds a `Drink`, which each of these leaves as it
+# was, so each falls to the one test that asks its command of the pail:
+#   VSM1  1 -- `empty` refuses the pail
+#   VSM2  1 -- `refill` refuses the pail
+#   VSM3  1 -- `drink` lets the pail through and reads a restore_amount it
+#              does not have
+#   VSM4  1 -- the pail is filled and not worn: 100 and not 92
+#   VSM4b 1 -- `mendable` left behind on Drink: `repair` takes the pail and
+#              the cloth. Not in the decomposition: `repair` is the fourth
+#              reader of a vessel, found at STOPP 0 (OQ-VS1).
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all five killed by the
+# tests named, each count as predicted; baseline 56 OK in 28 s. Red before
+# green: with these tests and no WaterVessel, 6 errors (the typeclass could
+# not be loaded) and the 50 older tests green.
+
+modules = ["tests.test_water"]
+
+[[mutant]]
+id = "VSM1"
+file = "commands/consumption_commands.py"
+old = '''        if not inherits_from(obj, WaterVessel) or not obj.refillable:'''
+new = '''        if not inherits_from(obj, Drink) or not obj.refillable:'''
+expect = "test_empty_pours_it_out"
+
+[[mutant]]
+id = "VSM2"
+file = "commands/foraging_commands.py"
+old = '''is_typeclass("typeclasses.consumables.WaterVessel", exact=False)'''
+new = '''is_typeclass("typeclasses.consumables.Drink", exact=False)'''
+expect = "test_refill_fills_it_and_wears_it_as_any_vessel"
+
+# VSM3 (`drink` asks for WaterVessel) is what the code says since VS-T3b, and
+# its opposite is VSM22 in vs_t3b.toml.
+
+[[mutant]]
+id = "VSM4"
+file = "typeclasses/consumables.py"
+old = '''        self.apply_wear(self.REFILL_WEAR)
+        return True
+'''
+new = '''        if isinstance(self, Drink):
+            self.apply_wear(self.REFILL_WEAR)
+        return True
+'''
+expect = "test_refill_fills_it_and_wears_it_as_any_vessel"
+
+[[mutant]]
+id = "VSM4b"
+file = "typeclasses/consumables.py"
+old = '''    consume_message = AttributeProperty("You drink from {key}.", autocreate=True)
+'''
+new = '''    consume_message = AttributeProperty("You drink from {key}.", autocreate=True)
+
+
+WaterVessel.mendable = True
+Drink.mendable = False
+'''
+expect = "test_repair_refuses_it_and_keeps_the_materials"

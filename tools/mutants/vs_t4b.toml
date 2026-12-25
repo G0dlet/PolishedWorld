@@ -1,0 +1,63 @@
+# VS-T4b -- `look` says how full a vessel is, and of what (Water Vessels
+# Decomposition §8).
+# Run: python3 tools/mutate.py tools/mutants/vs_t4b.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the run by asking which test
+# reads what each mutant changes:
+#   VSM30 1 -- *nearly full* begins one draught late: the table
+#   VSM31 3 -- there is no half: the table, the half of brine, and the bucket
+#              looked at with ten in it
+#   VSM32 2 -- every water is fresh: both tests with brine
+#   VSM33 3 -- a vessel says nothing: every look but the knife's
+#   VSM34 1 -- the line stands after the condition
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all five killed by the
+# tests named, each count as predicted; baseline 62 OK in 26 s. Red before
+# green: the six tests, but for the knife's, which holds what already was.
+# GRM40 (gr_t11.toml) aimed at the line this task split, and is re-pointed.
+
+modules = ["tests.test_water"]
+
+[[mutant]]
+id = "VSM30"
+file = "world/water.py"
+old = '''    if held * 4 >= capacity * 3:
+'''
+new = '''    if held * 4 > capacity * 3:
+'''
+expect = "test_each_draught_of_each_vessel"
+
+[[mutant]]
+id = "VSM31"
+file = "world/water.py"
+old = '''    if held * 2 == capacity:
+        return f"It is half full of {what}."
+'''
+new = ''
+expect = "test_each_draught_of_each_vessel"
+
+[[mutant]]
+id = "VSM32"
+file = "world/water.py"
+old = '''    what = kind_word(kind)
+'''
+new = '''    what = kind_word("fresh")
+'''
+expect = ["test_the_kind_is_named_as_refill_names_it", "test_a_vessel_of_brine_says_so"]
+
+[[mutant]]
+id = "VSM33"
+file = "typeclasses/consumables.py"
+old = '''        return water.fullness_line(self.charges, self.max_charges, self.held_kind())
+'''
+new = '''        return ""
+'''
+expect = ["test_between_the_description_and_the_condition", "test_whoever_looks_reads_it"]
+
+[[mutant]]
+id = "VSM34"
+file = "typeclasses/durable.py"
+old = '''self.contents_line(), self.condition_line(),
+'''
+new = '''self.condition_line(), self.contents_line(),
+'''
+expect = "test_between_the_description_and_the_condition"

@@ -8,6 +8,8 @@ is needed. Condition buffs (starving/dehydrated) are cleared by the survival
 ticker on its next pass once the gauge is back above zero.
 """
 
+import re
+
 from evennia.utils.utils import inherits_from
 from commands.command import Command
 from world import timed_actions
@@ -15,7 +17,7 @@ from world import activity_log
 from world import client_state
 from world import fatigue
 from world import water
-from typeclasses.consumables import Food, Drink
+from typeclasses.consumables import Drink, Food, WaterVessel
 
 # What `eat` says of a food's stage (Food Decomposition §3, FOD4): after the
 # food's own line for a turning one, and in its place for one that is off.
@@ -165,6 +167,9 @@ class CmdDrink(Command):
     from cupped hands. Name a container you carry, a waterskin for
     instance, to drink from it instead; a container is never chosen
     for you.
+
+    A bucket can be drunk from too, but most of what you tip out is
+    spilled.
     """
 
     key = "drink"
@@ -193,7 +198,7 @@ class CmdDrink(Command):
             self._drink_from_source(obj)
             return
 
-        if not inherits_from(obj, Drink):
+        if not inherits_from(obj, WaterVessel):
             caller.msg(f"You can't drink from {obj.get_display_name(caller)}.")
             return
 
@@ -201,7 +206,7 @@ class CmdDrink(Command):
             return
 
         if obj.is_empty():
-            caller.msg(f"{obj.get_display_name(caller)} is empty.")
+            caller.msg(f"The {obj.get_display_name(caller)} is empty.")
             return
 
         # Survival Loop S1.2b (OQ-S6, lock F1): as at the source, a draught is
@@ -212,10 +217,12 @@ class CmdDrink(Command):
             return
 
         thirst_before = caller.traits.thirst.current
-        caller.traits.thirst.current += obj.restore_amount  # auto-clamps to max
-        obj.charges -= 1
-        if obj.is_empty():
-            obj.pour_out()  # SL3: the kind goes with the last draught
+        # A draught from a vessel not made to be drunk from is worth the same
+        # as a default skin's, and spills others with it (VSD2, amended).
+        made_for_it = inherits_from(obj, Drink)
+        worth = obj.restore_amount if made_for_it else water.DRAUGHT
+        caller.traits.thirst.current += worth  # auto-clamps to max
+        spilled = obj.take_draught()
         # Launch Minimum L2.2: after the last write, before the first message.
         activity_log.record(
             "consume",
@@ -226,9 +233,20 @@ class CmdDrink(Command):
             delta=caller.traits.thirst.current - thirst_before,
             charges_left=obj.charges,
         )
-        caller.msg(obj.consume_message.format(key=obj.get_display_name(caller)))
+        name = obj.get_display_name(caller)
+        if made_for_it:
+            caller.msg(obj.consume_message.format(key=name))
+        else:
+            line = f"You tip the {name} and drink."
+            if spilled:
+                share = "Most" if spilled > 1 else "Half"
+                line += (
+                    f" {share} of it goes down your front. Pour it into "
+                    "something smaller and you would lose none."
+                )
+            caller.msg(line)
         if obj.is_empty():
-            caller.msg(f"{obj.get_display_name(caller)} runs dry.")
+            caller.msg(f"The {name} runs dry.")
         client_state.push(caller, "survival")   # W4.2
 
     def _drink_from_source(self, source):
@@ -300,7 +318,7 @@ class CmdEmpty(Command):
             return
 
         name = obj.get_display_name(caller)
-        if not inherits_from(obj, Drink) or not obj.refillable:
+        if not inherits_from(obj, WaterVessel) or not obj.refillable:
             caller.msg(f"You can't empty the {name}.")
             return
         if obj.is_empty():
@@ -316,6 +334,106 @@ class CmdEmpty(Command):
             from_obj=caller,
             exclude=caller,
         )
+
+
+class CmdPour(Command):
+    """
+    Pour water from one container into another.
+
+    Usage:
+      pour <container> into <container>
+
+    Pours as much as the second has room for, or all the first holds.
+    You must carry both. Water of another kind is not mixed: empty the
+    container first.
+
+    The container you fill wears as it does at a source. The one you pour
+    from does not.
+    """
+
+    key = "pour"
+    help_category = "survival"
+
+    # "<from> into <to>"; `in` is read too, as `put` has it. Either side may
+    # be missing, and func() asks for what is.
+    _WORDS = re.compile(r"^(?P<source>.*?)\b(?:into|in)\b(?P<target>.*)$", re.IGNORECASE)
+
+    def func(self):
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        words = self._WORDS.match(self.args.strip())
+        source_name = (words["source"] if words else self.args).strip()
+        target_name = words["target"].strip() if words else ""
+        if not source_name:
+            caller.msg("Pour what into what?")
+            return
+
+        source = caller.search(source_name, candidates=caller.contents)
+        if not source:
+            return
+        source_shown = source.get_display_name(caller)
+        if not self._is_vessel(source):
+            caller.msg(f"You can't pour from the {source_shown}.")
+            return
+        if not target_name:
+            caller.msg(f"Pour the {source_shown} into what? To pour it out, use 'empty'.")
+            return
+
+        target = caller.search(target_name, candidates=caller.contents)
+        if not target:
+            return
+        target_shown = target.get_display_name(caller)
+        if not self._is_vessel(target):
+            caller.msg(f"You can't pour water into the {target_shown}.")
+            return
+        if target is source:
+            caller.msg(f"You can't pour the {source_shown} into itself.")
+            return
+        if source.is_empty():
+            caller.msg(f"The {source_shown} is empty.")
+            return
+        held = target.held_kind()
+        if held is not None and held != source.held_kind():
+            caller.msg(f"The {target_shown} holds {water.kind_word(held)}. Empty it first.")
+            return
+        if target.room_left() <= 0:
+            caller.msg(f"The {target_shown} is already full.")
+            return
+
+        # A spent vessel gives out when it is filled again, as at a source,
+        # and before anything moves: the last fill was still drunk (VSD6).
+        if target.is_broken:
+            caller.msg(
+                f"The worn {target_shown} splits apart as you pour, ruined beyond use. "
+                f"The water stays in the {source_shown}."
+            )
+            caller.location.msg_contents(
+                f"$Your() worn {target.get_display_name()} splits apart.",
+                from_obj=caller,
+                exclude=caller,
+            )
+            target.delete()
+            return
+
+        # No line in the activity log and no push, as `empty`: water from a
+        # source is free, and no panel shows what a vessel holds.
+        source.pour_into(target)
+        line = f"You pour from the {source_shown} into the {target_shown}"
+        line += " until it is full." if target.room_left() <= 0 else "."
+        if source.is_empty():
+            line += f" The {source_shown} runs dry."
+        caller.msg(line)
+        caller.location.msg_contents(
+            f"$You() pours from the {source.get_display_name()} into the "
+            f"{target.get_display_name()}.",
+            from_obj=caller,
+            exclude=caller,
+        )
+
+    @staticmethod
+    def _is_vessel(obj):
+        return inherits_from(obj, WaterVessel) and obj.refillable
 
 
 class CmdRest(Command):

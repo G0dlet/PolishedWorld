@@ -46,7 +46,7 @@ from evennia.prototypes.spawner import spawn
 from evennia.utils import ansi
 from evennia.utils.test_resources import EvenniaCommandTest
 
-from commands.consumption_commands import CmdDrink, CmdEat, CmdEmpty, CmdRest
+from commands.consumption_commands import CmdDrink, CmdEat, CmdEmpty, CmdPour, CmdRest
 from commands.currency_commands import CmdPay
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHarvest
@@ -130,6 +130,24 @@ class TestConsumption(_Readers, EvenniaCommandTest):
         skin.water_kind = "fresh"
         self.call(CmdEmpty(), "skin", caller=self.char1)
         self.assert_read("upends the waterskin and lets it run out.")
+
+    def _bucket_and_skin(self):
+        bucket, skin = spawn("leather_bucket", "waterskin")
+        bucket.location = skin.location = self.char1
+        bucket.charges = 20
+        return skin
+
+    def test_pour(self):
+        self._bucket_and_skin()
+        self.call(CmdPour(), "bucket into skin", caller=self.char1)
+        self.assert_read("pours from the leather bucket into the waterskin.")
+
+    def test_a_vessel_splits_as_it_is_poured_into(self):  # a possessive
+        self._bucket_and_skin().condition = 0
+        self.call(CmdPour(), "bucket into skin", caller=self.char1)
+        rest = "worn waterskin splits apart."
+        self.assert_read(rest, stranger=f"A weathered woman's {rest}",
+                         recogniser=f"{SEEN_BY_LABEL}'s {rest}")
 
 
 class TestForaging(_Readers, EvenniaCommandTest):

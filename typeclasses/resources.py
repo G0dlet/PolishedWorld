@@ -20,7 +20,7 @@ Design: lazy simulation.
       * Water source (e.g. spring): `is_water_source=True`. Effectively
         infinite; never depletes or regenerates. Found by
         `world/water.py`, which `drink` (at the source) and `refill` (a
-        refillable Drink container) both ask.
+        refillable WaterVessel) both ask.
 
 Persistence:
     Attributes use AttributeProperty(autocreate=False). Verified against
@@ -116,7 +116,7 @@ class ResourceNode(Object):
             int: amount actually harvested (0 if currently empty).
         """
         if self.is_water_source:
-            return quantity  # infinite; refill uses Drink.refill(), not this
+            return quantity  # infinite; refill uses WaterVessel.refill(), not this
         now = get_absolute_gametime()
         self._update_regen(now, persist=True)
         taken = min(quantity, self.available)

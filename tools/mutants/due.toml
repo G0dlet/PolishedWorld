@@ -1,0 +1,116 @@
+# `tools/due.py`, the three searches at a STOPP 0 (BACKLOG *Three searches at
+# a task's STOPP 0, in one tool*), before VS-T1.
+# Run: python3 tools/mutate.py tools/mutants/due.toml --parallel 2
+#
+# Predicted fail counts, in tests, written before the first run by asking
+# which test reads what each mutant changes:
+#   DUM1  2 -- a tail of the path is not a name: the tails test, and the
+#              map's `a.py:3`, which is read by the same pattern.
+#   DUM2  1 -- the name's left edge is open: the other-files test.
+#   DUM3  1 -- a trigger runs to the entry's end: the other-fields test.
+#   DUM4  1 -- only the first trigger is read: the narrowed one.
+#   DUM5  1 -- DONE in part is closed: its own test.
+#   DUM6  1 -- every defined name is kept: the what-a-source-defines test.
+#   DUM7  1 -- a name is found inside a longer one: the only-whole test.
+#   DUM8  1 -- `old`s that match twice pass: the match-once test.
+#   DUM9  2 -- a number alone is dropped: the last-named and the module tests.
+#   DUM10 1 -- the Rev notes are read.
+#   DUM11 1 -- a path that is not there is not said.
+#   DUM12 1 -- a backlog with no entry is read as an empty one: the status-1
+#              test.
+# Run (2026-12-24, sandbox, this spec, --parallel 2): all twelve killed by the
+# tests named, each count as predicted; baseline 32 OK in 3 s. Red before
+# green: without the tool the module does not import.
+
+modules = ["tests.test_due"]
+
+[[mutant]]
+id = "DUM1"
+file = "tools/due.py"
+old = '''for i in range(len(parts))]'''
+new = '''for i in range(1)]'''
+expect = "test_the_whole_path_and_its_tails"
+
+[[mutant]]
+id = "DUM2"
+file = "tools/due.py"
+old = '''    return re.compile(r"(?<![\w./-])(?:" +'''
+new = '''    return re.compile(r"(?:" +'''
+expect = "test_not_inside_another_files_name"
+
+[[mutant]]
+id = "DUM3"
+file = "tools/due.py"
+old = '''rest[:end.start() if end else len(rest)]'''
+new = '''rest[:len(rest)]'''
+expect = "test_the_other_fields_are_not_the_trigger"
+
+[[mutant]]
+id = "DUM4"
+file = "tools/due.py"
+old = '''        for label in TRIGGER.finditer(body):'''
+new = '''        for label in list(TRIGGER.finditer(body))[:1]:'''
+expect = "test_a_trigger_narrowed_inside_an_annotation"
+
+[[mutant]]
+id = "DUM5"
+file = "tools/due.py"
+old = '''                and not OTHER_STATUS.search(self.status))'''
+new = '''                )'''
+expect = "test_done_in_part_is_searched"
+
+[[mutant]]
+id = "DUM6"
+file = "tools/due.py"
+old = '''            if ("_" in name or name[0].isupper()) and not name.startswith("__")}'''
+new = '''            if not name.startswith("__")}'''
+expect = "test_what_a_source_defines"
+
+[[mutant]]
+id = "DUM7"
+file = "tools/due.py"
+old = '''for name in sorted(words & set(symbols))]'''
+new = '''for name in sorted(symbols)
+                 if any(name in word for word in words)]'''
+expect = "test_only_between_backticks_and_only_whole"
+
+[[mutant]]
+id = "DUM8"
+file = "tools/due.py"
+old = '''    off = [row for row in aimed if row[3] != 1]'''
+new = '''    off = [row for row in aimed if not row[3]]'''
+expect = "test_only_those_that_do_not_match_once"
+
+[[mutant]]
+id = "DUM9"
+file = "tools/due.py"
+old = '''            cited = hit["line"] or hit["bare"]'''
+new = '''            cited = hit["line"]'''
+expect = ["test_a_number_alone_is_of_the_file_named_last",
+          "test_a_number_alone_after_the_files_module"]
+
+[[mutant]]
+id = "DUM10"
+file = "tools/due.py"
+old = '''        if line.lstrip().startswith(">"):
+            continue
+'''
+new = ''
+expect = "test_a_rev_note_is_left_out"
+
+[[mutant]]
+id = "DUM11"
+file = "tools/due.py"
+old = '''            out.append(f"!! NOT IN THE REPOSITORY: {path} -- its name is searched all the same")
+'''
+new = ''
+expect = "test_a_path_that_is_not_there_is_said_and_searched"
+
+[[mutant]]
+id = "DUM12"
+file = "tools/due.py"
+old = '''    if not entries:
+        raise SourceError(f"{BACKLOG}: no entry ('### ...') in it")
+'''
+new = ''
+expect = "test_status_1_when_a_source_cannot_be_read"

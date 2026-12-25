@@ -22,7 +22,7 @@ from commands.admin_commands import CmdAppearance, CmdWeather
 from commands.world_commands import CmdRoomLook, CmdTime
 from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
-from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdRest
+from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest
 from commands.fire_commands import CmdBuildFire, CmdFeedFire
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
@@ -115,6 +115,7 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdEat())
         self.add(CmdDrink())
         self.add(CmdEmpty())
+        self.add(CmdPour())
         self.add(CmdRest())
 
         self.add(CmdForage())

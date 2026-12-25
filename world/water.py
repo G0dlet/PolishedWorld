@@ -12,7 +12,8 @@ A source is a `ResourceNode` with `is_water_source` set: the seeded spring
 
 # One draught from a vessel: `Drink.restore_amount`'s default. It is written
 # out here because an AttributeProperty cannot be read off the class (its
-# __get__ needs an instance); tests/test_water.py pins the two together.
+# __get__ needs an instance); tests/test_water.py pins the two together. It is
+# also what a draught drunk straight from a bucket is worth.
 DRAUGHT = 15
 
 # Drinking at the source is three draughts at once (SL2, Water VQ8). Tuned by
@@ -38,6 +39,37 @@ def kind_word(kind):
         str: "fresh water" for "fresh"; otherwise the kind itself.
     """
     return _KIND_WORDS.get(kind, kind)
+
+
+def fullness_line(held, capacity, kind):
+    """
+    How full a vessel is, in words and with its water named (VS-T4b).
+
+    Words, not draughts: a number belongs in `status`, not in a description
+    (Tone Guide section 7). The kind is named because water of unlike kinds
+    is not mixed (SL3), so it is what a player must know before pouring.
+
+    Args:
+        held (int): the draughts in it.
+        capacity (int): the draughts it takes.
+        kind (str or None): the water's kind; not read when `held` is 0.
+
+    Returns:
+        str: one sentence.
+    """
+    if held <= 0:
+        return "It is empty."
+    what = kind_word(kind)
+    if held >= capacity:
+        return f"It is full of {what}."
+    if held * 4 <= capacity:
+        return f"It holds a little {what}."
+    if held * 4 >= capacity * 3:
+        return f"It is nearly full of {what}."
+    if held * 2 == capacity:
+        return f"It is half full of {what}."
+    share = "more" if held * 2 > capacity else "less"
+    return f"It is {share} than half full of {what}."
 
 
 def is_source(obj):

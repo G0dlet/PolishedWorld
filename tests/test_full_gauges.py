@@ -50,7 +50,7 @@ class TestVesselAtFullThirst(ActivityLogMixin, EvenniaCommandTest):
     def test_an_empty_vessel_says_empty_first(self):
         self.skin.charges = 0
         self.thirst.current = self.thirst.max
-        self.call(CmdDrink(), "fullskin", "fullskin is empty.", caller=self.char1)
+        self.call(CmdDrink(), "fullskin", "The fullskin is empty.", caller=self.char1)
 
 
 class TestFoodAtFullHunger(ActivityLogMixin, EvenniaCommandTest):

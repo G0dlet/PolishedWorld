@@ -2,6 +2,9 @@
 Survival Loop S1.1: drinking at a water source (decomposition SL2).
 S1.2: the kind of water on sources and in vessels, and `empty` (SL3).
 S1.3: the vessel wears on `condition` and is not mended (SL4, SL5).
+VS-T4b: `look` says how full a vessel is, and of what.
+Water Vessels VS-T1: a vessel that carries water, and the one made to be drunk
+from (VSD2); VS-T3b: what is spilled drinking straight from the first.
 
 `world/water.py` holds the room scan that `drink` and `refill` share. Bare
 `drink`, or `drink <source>`, gives three draughts at once and never touches
@@ -30,6 +33,7 @@ from tests.test_activity_log import ActivityLogMixin
 from world import activity_log, activity_report, water
 
 DRINK = "typeclasses.consumables.Drink"
+VESSEL = "typeclasses.consumables.WaterVessel"
 NODE = "typeclasses.resources.ResourceNode"
 OBJ = "typeclasses.objects.Object"
 PUSH = "commands.consumption_commands.client_state.push"
@@ -421,3 +425,135 @@ class TestVesselWear(EvenniaCommandTest):
     def test_other_durables_stay_mendable(self):
         self.assertTrue(DurableObject.mendable)
         self.assertFalse(Drink.mendable)
+
+
+class TestAPlainVessel(ActivityLogMixin, EvenniaCommandTest):
+    """
+    A plain `WaterVessel` is filled, worn, emptied, and drunk from at the
+    price of what is spilled (Water Vessels VSD2, VS-T1, VS-T3b). Each
+    command is asked by itself, so a command left asking for a `Drink` falls
+    alone. The `Drink` beneath it is held by every class above.
+    """
+
+    character_typeclass = "typeclasses.characters.Character"
+
+    def setUp(self):
+        super().setUp()
+        _spring(self.room1)
+        self.pail = create_object(VESSEL, key="testpail", location=self.char1)
+
+    def test_refill_fills_it_and_wears_it_as_any_vessel(self):
+        self.pail.charges = 0
+        self.call(CmdRefill(), "testpail", "You fill the testpail with cool, clear water.",
+                  caller=self.char1)
+        self.assertEqual(self.pail.charges, self.pail.max_charges)
+        self.assertEqual(self.pail.water_kind, "fresh")
+        self.assertEqual(self.pail.condition, 92)
+
+    def test_drink_takes_one_draught_and_spills_three(self):
+        self.pail.charges = 5
+        self.char1.traits.thirst.current = 10
+        self.call(CmdDrink(), "testpail", "You tip the testpail and drink.", caller=self.char1)
+        self.assertEqual((self.pail.charges, self.char1.traits.thirst.current),
+                         (1, 10 + water.DRAUGHT))
+
+    def test_empty_pours_it_out(self):
+        self.pail.charges = 3
+        self.pail.water_kind = "fresh"
+        self.call(CmdEmpty(), "testpail", "You upend the testpail and let it run out.",
+                  caller=self.char1)
+        self.assertEqual((self.pail.charges, self.pail.water_kind), (0, None))
+
+    def test_repair_refuses_it_and_keeps_the_materials(self):
+        self.pail.condition = 40
+        cloth, twine = spawn("cloth", "twine")
+        cloth.location = twine.location = self.char1
+        self.call(CmdRepair(), "testpail", "You can't mend testpail.", caller=self.char1)
+        self.assertTrue(cloth.pk and twine.pk)
+        self.assertEqual(self.pail.condition, 40)
+
+    def test_it_carries_no_draughts_worth(self):
+        # What a sip gives, and its line, belong to the vessel made to be drunk
+        # from; a draught from any other is worth `water.DRAUGHT`.
+        for name in ("restore_amount", "consume_message"):
+            with self.subTest(name=name):
+                self.assertFalse(self.pail.attributes.has(name))
+                self.assertFalse(hasattr(self.pail, name))
+
+    def test_a_drink_is_a_vessel_and_keeps_its_stored_path(self):
+        # The path is what a database holds of a skin made before VS-T1: it
+        # must go on naming `Drink`, or that skin needs a migration (VSD2).
+        cup = create_object(DRINK, key="testcup", location=self.char1)
+        self.assertTrue(cup.is_typeclass(VESSEL, exact=False))
+        self.assertEqual(cup.db_typeclass_path, DRINK)
+        for name in ("charges", "max_charges", "refillable", "restore_amount",
+                     "consume_message"):
+            with self.subTest(name=name):
+                self.assertTrue(cup.attributes.has(name))
+
+
+class TestHowFull(EvenniaTest):
+    """
+    VS-T4b: the words, written by hand for each vessel's own draughts, so a
+    bound that slips by one is seen: a player pours and drinks by them.
+    """
+
+    FULL = "It is full of fresh water."
+    NEARLY = "It is nearly full of fresh water."
+    MORE = "It is more than half full of fresh water."
+    HALF = "It is half full of fresh water."
+    LESS = "It is less than half full of fresh water."
+    LITTLE = "It holds a little fresh water."
+    EMPTY = "It is empty."
+
+    def test_each_draught_of_each_vessel(self):
+        for capacity, words in (
+                (5, [self.EMPTY, self.LITTLE, self.LESS, self.MORE, self.NEARLY, self.FULL]),
+                (8, [self.EMPTY] + [self.LITTLE] * 2 + [self.LESS, self.HALF, self.MORE]
+                    + [self.NEARLY] * 2 + [self.FULL]),
+                (20, [self.EMPTY] + [self.LITTLE] * 5 + [self.LESS] * 4 + [self.HALF]
+                     + [self.MORE] * 4 + [self.NEARLY] * 5 + [self.FULL])):
+            for held, line in enumerate(words):
+                with self.subTest(capacity=capacity, held=held):
+                    self.assertEqual(water.fullness_line(held, capacity, "fresh"), line)
+
+    def test_the_kind_is_named_as_refill_names_it(self):
+        self.assertEqual(water.fullness_line(4, 8, "brine"), "It is half full of brine.")
+
+
+class TestLookSaysHowFull(EvenniaCommandTest):
+    """VS-T4b: where the line stands, and on what."""
+
+    character_typeclass = "typeclasses.characters.Character"
+
+    def look(self, thing, caller=None):
+        return self.call(CmdRoomLook(), thing.key, caller=caller or self.char1)
+
+    def test_between_the_description_and_the_condition(self):
+        for prototype, held, line in (("leather_bucket", 10, "It is half full of fresh water."),
+                                      ("waterskin", 0, "It is empty.")):
+            with self.subTest(prototype=prototype):
+                vessel = spawn(prototype)[0]
+                vessel.location = self.char1
+                vessel.charges, vessel.condition = held, 64
+                out = self.look(vessel)
+                self.assertLess(out.index(vessel.db.desc[:30]), out.index(line))
+                self.assertLess(out.index(line), out.index("Condition: 64%"))
+
+    def test_a_vessel_of_brine_says_so(self):
+        skin = spawn("waterskin")[0]
+        skin.location = self.char1
+        skin.charges, skin.water_kind = 5, "brine"
+        self.assertIn("It is full of brine.", self.look(skin))
+
+    def test_whoever_looks_reads_it(self):
+        bucket = spawn("leather_bucket")[0]
+        bucket.location = self.room1
+        self.assertIn("It is empty.", self.look(bucket, caller=self.char2))
+
+    def test_a_thing_that_holds_no_water_says_nothing_of_it(self):
+        knife = spawn("stone_knife")[0]
+        knife.location = self.char1
+        out = self.look(knife)
+        self.assertIn("Condition:", out)   # receipt: the same readout ran
+        self.assertNotIn("empty", out)
