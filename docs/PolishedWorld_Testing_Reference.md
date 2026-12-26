@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 52 · 2026-12-26** — two dated notes in §46, docs only, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22), with the Alpha Runbook Rev 43 and README Rev 252: the tag is deployed, and §46.4's line that sets the luck needs four values for a fish on the first cast, as played on the box.
 > **Rev 51 · 2026-12-26** — **The shore and the fish** (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 21, FI-T19b; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed). New **§46**, in §45's form: the suite in a worktree, what the tests pin and the two things each beat's test holds still, the mutants, a protocol whose luck is set, and two traps, a setting that no one saw was missing and a server that will not start after the computer has. §18.1's `gather` row says what a cast writes. The facts are the FI slice's, sent here at FI-T19b.
 > **Rev 50 · 2026-12-25** — **The water vessels** (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b; merged as `31a838d`, PR #55, tagged `alpha-20261225` and deployed). New **§45**, in §42's form: the suite run at home, what the tests pin, the mutants with `tools/due.py` beside them, the protocol at home and on the box, and a road back that is walked and not looked at. §18.1's `consume` row says what a draught from a bucket writes. The facts are the VS slice's, sent here at VS-T6b.
 > **Rev 49 · 2026-12-25** — two dated notes, docs only, in VS-T6a (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 6), with BACKLOG Rev 204 and README Rev 227: §42's clock and §44's food, both written as *not deployed*, are on the box, since 2026-12-21 and 2026-12-25. The vessels' own section comes with the slice's close, VS-T6b.
@@ -2235,7 +2236,7 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 
 ## 46. The shore and the fish
 
-*(Fishing Decomposition: the Coast note whole and the Fishing note's slice 1, FI-T1–FI-T17, 2026-12-25 – 2026-12-26; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed. New tests, 236 in seven modules: `tests/test_fishing_skill.py` (15), `tests/test_fishing_draw.py` (25), `tests/test_fish.py` (19), `tests/test_fishing_ground.py` (16), `tests/test_hand_line.py` (18), `tests/test_rotting_log.py` (21) and `tests/test_fishing.py` (122). Grown: `test_atlas_maps` from 86 to 96, `test_seeding` from 89 to 101, `test_water` from 62 to 75, `test_roast` from 29 to 41, `test_drying` from 26 to 33, `test_drying_rack` from 22 to 23 and `test_room_fragments` from 26 to 27. The mutants' records are `tools/mutants/fi_t2.toml`–`fi_t16.toml`; FI-T1, FI-T5 and FI-T13 have none.)*
+*(Fishing Decomposition: the Coast note whole and the Fishing note's slice 1, FI-T1–FI-T17, 2026-12-25 – 2026-12-26; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed *(Rev 52: deployed on 2026-12-26, FI-T18)*. New tests, 236 in seven modules: `tests/test_fishing_skill.py` (15), `tests/test_fishing_draw.py` (25), `tests/test_fish.py` (19), `tests/test_fishing_ground.py` (16), `tests/test_hand_line.py` (18), `tests/test_rotting_log.py` (21) and `tests/test_fishing.py` (122). Grown: `test_atlas_maps` from 86 to 96, `test_seeding` from 89 to 101, `test_water` from 62 to 75, `test_roast` from 29 to 41, `test_drying` from 26 to 33, `test_drying_rack` from 22 to 23 and `test_room_fragments` from 26 to 27. The mutants' records are `tools/mutants/fi_t2.toml`–`fi_t16.toml`; FI-T1, FI-T5 and FI-T13 have none.)*
 
 ### 46.1 Running it
 
@@ -2261,6 +2262,18 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 
 ```
 @py self.msg(repr((lambda m: (setattr(m, "SIGN_CHANCE", 1), setattr(m, "draw", lambda *a: "cod"), m.SIGN_CHANCE, m.draw())[2:])(__import__("world.fishing", fromlist=["x"]))))
+```
+
+- **Four values, for a fish at the first cast** *(Rev 52, 2026-12-26; FI-T18)*. With the two above the bite can still fail, which reads the same below Fishing 40, and the fish can still run. This line sets the bite and the run too, and answers `(1, 0, 'cod', 100)`; played on a copy and on the box, a cod on the first cast both times, with `reel` at each new line about the fish:
+
+```
+@py self.msg(repr((lambda m: (setattr(m, "SIGN_CHANCE", 1), setattr(m, "RUN_CHANCE", 0), setattr(m, "draw", lambda *a: "cod"), setattr(m, "bite_modifier", lambda *a: 100), m.SIGN_CHANCE, m.RUN_CHANCE, m.draw(), m.bite_modifier())[4:])(__import__("world.fishing", fromlist=["x"]))))
+```
+
+- **It holds for everyone on the server** until the `reload`. This line shows that the real values are back, `(0.33, 0.5, 'draw', 'bite_modifier')`:
+
+```
+@py self.msg(repr((lambda m: (round(m.SIGN_CHANCE, 2), m.RUN_CHANCE, m.draw.__name__, m.bite_modifier.__name__))(__import__("world.fishing", fromlist=["x"]))))
 ```
 
 - **No answer, no cast** (lesson 881). `reload` puts the real values back, and that is also how the protocol ends.
