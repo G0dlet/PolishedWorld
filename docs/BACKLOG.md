@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 214 · 2026-12-26** — **eight entries annotated, one of them DONE, none added**, docs only, on `main`, with roadmap Rev 150 and README Rev 254: the entries whose *Trigger* names the alpha's opening or its first player, read against the source, and Adam's choice for each. **Taken**, as *Next*'s six mends: *Character creation says combat is not in the game yet*, *Account names on the Public channel*, *Article and number in messages built from item keys* (`forage`'s line alone), *A stabilised limb is refused as tended, not as maimed*, *A pursuer arrives with no line for whoever is there* and *A blow's line comes after "Blood comes fast", or not at all*. **DONE:** *A senseless player who types an exit is offered `chardelete`*, mended by `d9afdbb`. **Annotated:** *A screen-reader pass*. The seven read and left are named in roadmap Rev 150, and not touched here. 239 entries, counted by `tools/due.py`.
 > **Rev 213 · 2026-12-26** — **one entry DONE, none added**, docs only, on `main`, with the Alpha Runbook Rev 44, roadmap Rev 149 and README Rev 253. **DONE:** *An upgrade restarts the game with no word to the players* (Adam chose its second way; the exception is on `pw-alpha` and tried). 239 entries, counted by `tools/due.py`.
 > **Rev 212 · 2026-12-26** — **four entries annotated, none added**, docs only, on `main`, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22: `alpha-20261226` runs on `pw-alpha`), with the Alpha Runbook Rev 43 and README Rev 252. BACKLOG was searched for *upgrade*, *restart*, *panel*, *shell* and *whose class* before it was written (lesson 699). **Annotated:** *A creature whose home no longer names its species* (the box's are gone), *The seed in `evennia shell`, with the server stopped* (read at the deploy, not fired), *A thing whose class is missing holds everyone in its room* (the tag is deployed; its road back is the backup) and *An upgrade restarts the game with no word to the players* (seen a second time). No trigger or status changes. 239 entries, counted by `tools/due.py`.
 > **Rev 211 · 2026-12-26** — **three entries annotated and one added**, docs only, on `main`, in FI-T19a (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 20), with the Alpha Runbook Rev 42 and README Rev 250, after the shore's merge `e21a7ae` (PR #56) and the fish's `d84f6ec` (PR #57, tagged `alpha-20261226`, not deployed). BACKLOG was searched for *before FI-T16*, *No command*, `raw_fish`, *stale comment* and *docstring* before it was written (lesson 699): four entries are of a stale text's kind, and none owns this one. **Annotated:** *Dried berries* (its trigger has come), *`drink sea` finds a sea bass in the pack* (a player can have one now) and *A thing whose class is missing holds everyone in its room* (the tag adds two such classes, and the runbook has their paths). **Added:** *Two comments say no command lands a fish* (Tooling & Process). 239 entries, counted by `tools/due.py`.
@@ -1680,6 +1681,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** The sentence says what the three are for, without *not yet*: *These three are read in a fight.* The constant and its copy in the test change together.
 - **Trigger:** the next commit that changes `world/chargen_menu.py`, or the first account for someone who is not staff, whichever comes first.
 - **Origin:** Water Vessels Decomposition VS-T1, the rehearsal in the sandbox, 2026-12-24.
+- **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the first of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). The Trigger fires with that account. Read again: `COMBAT_SENTENCE` still says it (`world/chargen_menu.py`), and *Smallest fix* stands.
 - **Status:** OPEN
 
 ---
@@ -2639,6 +2641,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   told to wait out an arm that only a surgeon mends.
 - **Origin:** Close Combat Decomposition ML-T1's STOPP 0, choice 4,
   2026-11-29.
+- **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the fourth of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). The Trigger has not fired; it is taken because the line tells a player to wait for what never comes. Read again: `treatment.row_for` still asks the mark before the state, and `hl_t9.toml` and `hl_t12a.toml` are read against the change first.
 - **Status:** OPEN
 
 ### A new blow on a tended location keeps the mark
@@ -2656,6 +2659,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** (1) the next change to `exchange`'s order of lines, or a player's report; **(2) before the alpha, or when another player can watch** — a second player in the den is the case it fails.
 - **Origin:** Dangerous Rooms Decomposition DR-T26, finding 5's second and third roads (§12, 12), written at DR-T27b, 2026-12-08.
 - **Annotation (2026-12-14, Combat Closeout Decomposition Rev 10, CO-T8):** seen again, a neighbour of road (2): `tester`, senseless in The Den, read *The wolf bites you, and the bite goes deep.* and *You twist at the last instant, and the bite that should have broken you only wounds.* at 687.9, and at 690.5 *The bite that should have broken you only wounds.* alone, with no line of the bite before it. Not read in the code. The module is `world/fight.py` on `feature/combat-closeout` (CO-T7), so `melee._line` above is `fight._line` there.
+- **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the sixth of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). Both roads. Read again: `wounds.start_clock` still speaks inside `exchange`, before `_say`; and `fight._line` gives None whenever `_spoken` does, a senseless body's lost test among them, so the room reads nothing.
 - **Status:** OPEN
 
 ### A useless arm lets go without a word
@@ -3829,6 +3833,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next task that touches `_pursue`, or before the closed alpha opens.
 - **Origin:** Projectiles Decomposition PJ-T26a's protocol, P3, 2026-12-12; for BACKLOG at Adam's word, at the protocol's STOPP, val 2 (Rev 157).
 - **Annotation (2026-12-20, Launch Minimum Rev 8, L6.3):** L6.3 is run and the alpha is not open; it opens with the first account for someone who is not staff (roadmap, the alpha entry, Rev 130), and the Trigger's second half is due before that day.
+- **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the fifth of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). Read again: `_pursue` still tells only the room it leaves. The same gap is in a creature's flight, whose `FLED` is said to the room left and to no one where it arrives (`world/creature_turn.py`), and the mend takes both.
 - **Status:** OPEN
 
 ### A creature whose home no longer names its species
@@ -4450,6 +4455,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   GR-T14. The fix this entry proposes, an item that says it is plural, serves
   all three. The lines *is wearing* and *is holding*, which carry no article
   at all, are *What a looker reads of a dressed and armed body*.
+- **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the third of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). **Only `forage`'s line is taken:** *You forage stick* is among the first things a new player reads, a node that gives one unit takes `get_display_name`, and one that gives several already takes `get_numbered_name` (`commands/foraging_commands.py`). None of the nine things foraged has a plural key. The rest stands here, and waits for the rule for an item that says it is plural.
 - **Status:** OPEN
 
 ### What a looker reads of a dressed and armed body
@@ -4733,6 +4739,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** before the alpha's invitations, if the cohort uses Public — or
   any session Adam picks it for.
 - **Origin:** Combat Decomposition Rev 6, OQ-NM10 (2026-11-16).
+- **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the second of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). The Trigger is met: `help alpha` itself sends the cohort to Public (`world/alpha_contract.py`). **Way (3) is chosen:** the names are accepted, and `help alpha` says that an account's name is its character's and is read there; the invitation should say it too. *Rejected:* (1), a name apart from the key, a larger change than the alpha needs; (2), Public not joined, which takes away the one place to reach the whole group.
 - **Status:** OPEN
 
 ### A screen-reader pass
@@ -4775,6 +4782,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   (`typeclasses/durable.py:108`). Colour is enough for the alpha, whose
   clients show it (Adam, answering GR-T11's question); a word beside the need
   is the likely fix, and its form is this pass's.
+- **Annotation (2026-12-26, roadmap Rev 150):** the first accounts go to one or two invited people, and **no one who asks through the Evennia Game Index gets one before this pass is done** (Adam, as recommended). The listing is the opening beyond the invited cohort that the Trigger names.
 - **Status:** OPEN
 
 ### Webclient: `TypeError` on Enter while disconnected
@@ -5173,7 +5181,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** read where the exit is withheld; then a `CMD_NOMATCH` for a senseless body that says *You lie senseless where you fell.*, the line `at_pre_move` gives, and suggests nothing.
 - **Trigger:** before the alpha's first players, or a player's report.
 - **Origin:** Dangerous Rooms Decomposition DR-T26, finding 4, written at DR-T27b, 2026-12-08.
-- **Status:** OPEN
+- **Annotation (2026-12-26, roadmap Rev 150):** **mended before this was read.** Since `d9afdbb` (Large Surfaces LS-T3, 2026-12-18; on the box since `alpha-20261220`) `north`, `south`, `east` and `west`, with `n`, `s`, `e` and `w`, are commands of the character's own (`commands/direction_commands.py`), which answer where the room has no exit of that name, and a senseless body is told *You lie senseless where you fell.* Read in the source and pinned by `tests/test_direction_commands.py` (`test_out_cold`); not tried in the game. Another mistyped word may still be answered with Evennia's suggestions, `chardelete` among them; that is not taken.
+- **Status:** DONE (`d9afdbb`, Large Surfaces Decomposition LS-T3)
 
 ### Webclient: the grid's minimap has no pane
 - **What:** `XYZRoom.return_appearance` sends an ASCII map of the rooms around the looker as a message of its own, `{"type": "xymap"}` (`evennia/contrib/grid/xyzgrid/xyzroom.py:516` at `v6.1.0`), and the project's look reaches it (`world/room_text.py:199`), so it arrives before every room's description. Nothing under `web/` names the type, and how the client shows a message type it does not know has not been read. The map is turned off in the grid's first map (`map_display: False`; World Grid Design XG8).
