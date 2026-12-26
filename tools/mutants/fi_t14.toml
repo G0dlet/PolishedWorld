@@ -27,7 +27,9 @@
 # FIM76 4; thirteen killed, none survived, each count as predicted. Baseline
 # 45 OK.
 # FIM35 was cut again on 2026-12-26, when the cast came to spend the worm: the
-# bait is asked for in `cast` and no longer in `refusal`.
+# bait is asked for in `cast` and no longer in `refusal`. FIM36 and FIM76 were
+# cut again the same day by FI-T16, whose play has a beat of its own.
+# Run again then: thirteen killed, none survived.
 
 modules = ["tests.test_fishing"]
 
@@ -60,7 +62,8 @@ expect = "test_no_bait"
 id = "FIM36"
 file = "world/fishing.py"
 old = '''    marker = timed_actions.start(
-        angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED
+        angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED,
+        on_interrupt=_cut_short,
     )'''
 new = '''    marker = object()
     delay(BEAT, _beat, angler, marker)'''
@@ -132,6 +135,8 @@ id = "FIM76"
 file = "world/fishing.py"
 old = '''    if not timed_actions.is_current(angler, marker):
         return
-    note ='''
-new = '''    note ='''
+    note = angler.ndb.fishing
+    past,'''
+new = '''    note = angler.ndb.fishing
+    past,'''
 expect = "test_a_beat_of_an_old_cast_leaves_the_new_one_alone"

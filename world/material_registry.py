@@ -229,7 +229,7 @@ MATERIALS = {
         "prototype_key": "flounder", "category": RAW, "status": EXISTS,
         "blocked_on": "",
         "source": "world.fishing.land, one prototype a species "
-                  "(world/fish_data.py); no command calls it yet (FI-T16)",
+                  "(world/fish_data.py), when `reel` lands a fish",
         "sinks": ["roast fish recipe", "eaten raw", "drying rack"],
     },
     "fur": {

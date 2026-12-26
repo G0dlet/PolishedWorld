@@ -43,6 +43,10 @@
 # and FIM90 were killed by one test more than named: the lesson's, which has
 # no worm left for its second cast, and the hour and the weather's, since a
 # flounder likes a worm too. Baseline 111 OK.
+#
+# FIM79, FIM82 and FIM84 were cut again on 2026-12-26 by FI-T16, which ends
+# every cast in one place and puts the play where `_gets_away` stood.
+# Run again that day: fifteen killed, none survived.
 
 modules = ["tests.test_fishing", "tests.test_improvement_engine"]
 
@@ -73,10 +77,12 @@ expect = "test_too_late"
 id = "FIM79"
 file = "world/fishing.py"
 old = '''    note.marker = timed_actions.start(
-        angler, KEY, BEAT, _gets_away, label="playing a fish", interrupt_msg=AWAY
+        angler, KEY, BEAT, _round, label="playing a fish", interrupt_msg=AWAY,
+        on_interrupt=_cut_short,
     )'''
 new = '''    timed_actions.start(
-        angler, KEY, BEAT, _gets_away, label="playing a fish", interrupt_msg=AWAY
+        angler, KEY, BEAT, _round, label="playing a fish", interrupt_msg=AWAY,
+        on_interrupt=_cut_short,
     )
     angler.ndb.timed_action.marker = note.marker'''
 expect = "test_the_waits_last_beat_leaves_the_fish_alone"
@@ -98,8 +104,8 @@ expect = "test_a_hooked_fish_teaches"
 [[mutant]]
 id = "FIM82"
 file = "world/fishing.py"
-old = '''        angler.msg(f"{BARE} {EMPTY}")'''
-new = '''        angler.msg(f"{BARE} {EMPTY}")
+old = '''        _end(angler, note, f"{BARE} {EMPTY}")'''
+new = '''        _end(angler, note, f"{BARE} {EMPTY}")
         angler.attempt_skill_improvement("fishing", sign.bite)'''
 expect = "test_the_first_strike_has_it"
 
@@ -116,10 +122,10 @@ id = "FIM84"
 file = "world/fishing.py"
 old = '''    reason = refusal(angler)
     if reason:
-        timed_actions.claim'''
+        _end'''
 new = '''    reason = None
     if reason:
-        timed_actions.claim'''
+        _end'''
 expect = "test_what_was_put_down_since_the_sign_ends_the_cast"
 
 [[mutant]]

@@ -1,10 +1,11 @@
 """
 Fishing: which fish is there, how willing it is, how large, the fish itself
-(Fishing Decomposition FID7, FID11; FI-T7 to FI-T9), the wait for it and the
-strike (FID9; FI-T14, FI-T15). The table is `world/fish_data.py`.
+(Fishing Decomposition FID7, FID11; FI-T7 to FI-T9), the wait for it, the
+strike and the play (FID9; FI-T14 to FI-T16). The table is
+`world/fish_data.py`.
 
 This module is the one that makes a catch: `measure` its numbers, and `land`
-the item. The play is FI-T16's. The draw and the numbers read nothing of
+the item. The draw and the numbers read nothing of
 the world: the season, the time and the weather are handed in, so each
 function can be tested without a running game. The wait is what reads them,
 in `_fish_comes`.
@@ -90,6 +91,43 @@ A hooked fish has a slot and a marker of its own, so the beat that was still
 to come belongs to no one. What was hooked lies in the same note, as `measure`
 gave it, for the play to read. On a quiet beat a strike does nothing: who
 strikes blindly draws in a bare hook at the first nibble.
+
+The line that is out is settled here: the most worn whole one, since a line
+may be lost. It takes its wear here too, so a fish costs the same however the
+play ends, a reload and a log-out among them.
+
+THE PLAY
+--------
+A round is a beat. The fish runs or rests (`RUN_CHANCE`), and one opposed test
+(core book, page 45 of the PDF), Fishing against the species' `fight`, says
+how much of it the angler feels: won, which of the two it is; not won, one
+line for both, word for word (Fishing Design G2). A fumble snags the line on
+the bottom and parts it, before any answer (FQ7).
+
+              it rests                    it runs
+    reel      line is gained              over the line's `holds_siz`: it parts;
+                                          else it holds, and the fish is harmed
+    slack     the hook comes loose,       the line is spared
+              and the fish is gone
+
+An answer counts at once, but the next round waits for its beat, so quick
+fingers gain no time. No answer in a round is `slack`. After the species'
+`stamina` in rounds the fish has no run left: a `reel` in the last round lands
+it, and after a `slack` there is one round more, at rest and with no test, to
+do it in. So no fish is landed by an angler who does nothing.
+
+The harm is the worst that was done to it: *whole* when it was never reeled
+against a run, *torn* when it was and had the very SIZ the line holds, and
+*bruised* when it was lighter.
+
+The play teaches nothing: the strike has just taught, and the skill's gate is
+shut for longer than a fish has rounds with a test in them.
+
+THE LOG
+-------
+A cast is one `gather` line, written when it ends (`_log`; FID12): a landed
+fish with its four numbers, and anything else with what was `spent`. A cast
+that a reload or a log-out ended writes none.
 """
 
 import random
@@ -98,12 +136,13 @@ from dataclasses import dataclass
 from typing import Optional
 
 from evennia.prototypes.spawner import spawn
+from evennia.utils import logger
 from evennia.utils.utils import delay
 
-from world import decay, skill_base, timed_actions
+from world import activity_log, decay, skill_base, timed_actions
 from world.fish_data import SPECIES
 from world.gametime_utils import get_season, get_time_of_day
-from world.skillcheck import skill_check
+from world.skillcheck import ATTACKER, FUMBLE, opposed_check, skill_check
 from world.weather import get_current_weather
 
 # What the hour, or the weather, that a species likes adds to the bite test.
@@ -126,9 +165,8 @@ MADE_FILL = {
     "roast_fish": {SMALL: 20, MIDDLING: 40, LARGE: 60},
 }
 
-# What one hooked fish takes from a line's `condition`, landed or lost with the
-# line whole (FID8, FI-T11's STOPP 0). A cast and a nibble take nothing: the
-# worm pays for those. FI-T16 is what applies it.
+# What one hooked fish takes from a line's `condition`, landed or lost (FID8,
+# FI-T11's STOPP 0). A cast and a nibble take nothing: the worm pays for those.
 LINE_WEAR = 10
 
 # How hard the catch was on the fish, and the share of its fresh span
@@ -144,11 +182,16 @@ BEATS = 8                # the most in one cast
 SIGN_CHANCE = 1 / 3      # a fish comes, on each beat but the first
 CLEAR_AT = 40            # Fishing at which the two signs read apart: *patient*
 
+# The play (FI-T16's STOPP 0; a starting value).
+RUN_CHANCE = 1 / 2
+
 # The slot's key, and the water of every ground there is (FD1).
 KEY = "fish"
 WATER = "salt"
 
 NIBBLE, TAKE = "nibble", "take"
+RUNS, RESTS = "runs", "rests"
+REEL, SLACK = "reel", "slack"
 
 NO_GROUND = "There is no feeding ground here. Look for one along the shore."
 NO_LINE = "You have no line to fish with."
@@ -187,7 +230,36 @@ ON_ALREADY = "You already have a fish on the hook."
 BARE = "You strike, and the line comes in light. The hook is bare."
 HOOKED = "You strike, and the line comes alive in your hands."
 HOOKED_ROOM = "$You() $conj(jerk) back on a line, and it draws tight."
+HEAVY = "It is a heavy one."
 AWAY = "The line jerks once and goes light. The fish is gone."
+
+# The play (FI-T16).
+PLAIN = {
+    RUNS: "The fish runs, and the twine burns out between your fingers.",
+    RESTS: "The pull eases, and the fish hangs still on the line.",
+}
+DIM = "The line shivers in your hands."
+TIRED = "The fish has no strength left to run. It hangs still on the line."
+NO_FISH = "There is no fish on your line."
+ANSWERED = "You have answered it. Wait and feel what it does next."
+GAINED = "You draw in line, hand over hand, and it comes closer."
+HELD = "You haul against it. The line holds, but it goes hard with the fish."
+PARTED = (
+    "You haul against it, and the line parts. The fish is gone, and your "
+    "{name} with it."
+)
+LET_RUN = "You let the line run. It hisses out, and slows."
+LOOSE = "The line hangs loose, and the hook comes away. The fish is gone."
+SNAGGED = (
+    "The fish bores down deep. The line snags on the bottom and parts, and "
+    "your {name} is lost."
+)
+LANDED = "You lift {fish} over the edge. {size}"
+LANDED_ROOM = "$You() $conj(lift) {fish} over the edge, a large one."
+FAULT = (
+    "You reach for the fish, but something goes wrong and you come away "
+    "empty-handed."
+)
 
 
 @dataclass(slots=True, eq=False)
@@ -205,10 +277,16 @@ class _Cast:
 
     marker: object
     bait: str                      # what is on the hook: the bait tag's key
+    ground: object                 # the ground it was thrown at
+    spent: list                    # what the cast has cost, by key, for the log
     left: int = BEATS              # beats not yet begun
     sign: Optional[Sign] = None    # what stands on this beat
     said: Optional[str] = None     # the last quiet line, not said twice running
     hooked: Optional[dict] = None  # the fish on the hook, as `measure` gave it
+    line: Optional[object] = None  # the line it is on, from the strike
+    rounds: int = 0                # rounds before it is spent
+    move: Optional[str] = None     # RUNS or RESTS; None when it is answered
+    damage: str = "whole"          # the worst done to it yet, a key of `HARM`
 
 
 def eligible(water, season, skill):
@@ -433,11 +511,14 @@ def cast(angler):
         angler.msg(NO_BAIT)
         return False
     marker = timed_actions.start(
-        angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED
+        angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED,
+        on_interrupt=_cut_short,
     )
     if marker is None:
         return False
-    angler.ndb.fishing = _Cast(marker, bait.tags.get(category="bait"))
+    angler.ndb.fishing = _Cast(
+        marker, bait.tags.get(category="bait"), ground_in(angler.location), [bait.key]
+    )
     bait.delete()
     angler.msg(CAST)
     angler.location.msg_contents(CAST_ROOM, from_obj=angler, exclude=angler)
@@ -480,8 +561,7 @@ def strike(angler):
         return
     reason = refusal(angler)
     if reason:
-        timed_actions.claim(angler, note.marker)
-        angler.msg(reason)
+        _end(angler, note, reason)
         return
     sign = note.sign
     if sign is None:
@@ -489,35 +569,237 @@ def strike(angler):
         return
 
     catch = measure(sign.species)
-    timed_actions.claim(angler, note.marker)
     if sign.kind == NIBBLE:
-        angler.msg(BARE)
+        _end(angler, note, BARE)
         return
     if not ground_in(angler.location).harvest():
-        angler.msg(f"{BARE} {EMPTY}")
+        _end(angler, note, f"{BARE} {EMPTY}")
         return
 
+    timed_actions.claim(angler, note.marker)
     note.sign, note.hooked = None, catch
+    note.rounds = SPECIES[catch["species"]]["stamina"]
+    whole = [line for line in lines_of(angler) if not line.is_broken]
+    note.line = min(whole, key=lambda line: line.condition)
+    note.line.apply_wear(LINE_WEAR)
     note.marker = timed_actions.start(
-        angler, KEY, BEAT, _gets_away, label="playing a fish", interrupt_msg=AWAY
+        angler, KEY, BEAT, _round, label="playing a fish", interrupt_msg=AWAY,
+        on_interrupt=_cut_short,
     )
     # Never routine: each costs a worm and a fish of a stock that is shared.
     learnt = angler.attempt_skill_improvement("fishing", sign.bite)
-    angler.msg(HOOKED)
+    angler.msg(f"{HOOKED} {HEAVY}" if _too_heavy(note) else HOOKED)
     angler.location.msg_contents(HOOKED_ROOM, from_obj=angler, exclude=angler)
     text = angler._improvement_feedback(learnt)
     if text:
         angler.msg(text)
+    _fish_moves(angler, note)
 
 
-def _gets_away(angler, marker):
+# --- The end of a cast (FI-T16) -----------------------------------------------
+
+
+def _end(angler, note, text, parted=False):
     """
-    The hooked fish is off. It is not given back to the ground (FQ8).
+    The cast is over with nothing landed: empty the slot, log it and say so.
 
-    What stands here until FI-T16 builds the play in its place.
+    A hooked fish is not given back to the ground (FQ8).
+
+    Args:
+        angler (Character): who had the line out.
+        note (_Cast): the live cast.
+        text (str): what the angler reads; `{name}` is the line's.
+        parted (bool): True when the line is lost with the fish.
     """
-    if timed_actions.claim(angler, marker):
-        angler.msg(AWAY)
+    timed_actions.claim(angler, note.marker)
+    if parted:
+        note.spent.append(note.line.key)
+        text = text.format(name=note.line.get_display_name(angler))
+        note.line.delete()
+    _log(angler, note, spent=note.spent)
+    angler.msg(text)
+    if not parted:
+        _tell_wear(angler, note)
+
+
+def _cut_short(angler):
+    """A move or `stop` ended the cast, which `interrupt` has said already."""
+    note = angler.ndb.fishing
+    _log(angler, note, spent=note.spent)
+    _tell_wear(angler, note)
+
+
+def _log(angler, note, fish=None, **fields):
+    """
+    The cast's one line (FID12): the ground, the species if one was hooked,
+    and the fish if one was landed.
+    """
+    activity_log.record(
+        "gather",
+        angler,
+        command="fish",
+        node=note.ground.key,
+        prototype=note.hooked["species"] if note.hooked else None,
+        yields=[fish.key] if fish else [],
+        success=fish is not None,
+        **fields,
+    )
+
+
+def _tell_wear(angler, note):
+    """Say so when the fish wore out the line it was on. In the wait none is."""
+    line = note.line
+    if line is not None and line.location == angler and line.is_broken:
+        angler.msg(WORN_LINE.format(name=line.get_display_name(angler)))
+
+
+# --- The play (FI-T16) --------------------------------------------------------
+
+
+def reel(angler):
+    """Answer the hooked fish by drawing in line. The command asks the body."""
+    _reply(angler, REEL)
+
+
+def slack(angler):
+    """Answer the hooked fish by giving it line."""
+    _reply(angler, SLACK)
+
+
+def _reply(angler, how):
+    """An answer the angler gave, or why there is nothing to answer."""
+    note = _cast_of(angler)
+    if note is None:
+        angler.msg(NOT_OUT)
+    elif note.hooked is None:
+        angler.msg(NO_FISH)
+    elif not _on_the_line(angler, note):
+        _end(angler, note, AWAY)
+    elif note.move is None:
+        angler.msg(ANSWERED)
+    else:
+        _answer(angler, note, how)
+
+
+def _too_heavy(note):
+    """Whether the hooked fish parts the line when it is reeled on a run."""
+    return note.hooked["siz"] > note.line.db.holds_siz
+
+
+def _on_the_line(angler, note):
+    """
+    Whether the fish can still be played: the angler at the ground, with the
+    line it is on. A line put down or given away takes the fish with it.
+    """
+    return (
+        note.line.location == angler and note.ground.location == angler.location
+    )
+
+
+def _round(angler, marker):
+    """
+    One beat of the play: close the round that was, and begin the next.
+
+    Args:
+        angler (Character): who has a fish on.
+        marker (object): the token `timed_actions.start` minted at the strike.
+    """
+    if not timed_actions.is_current(angler, marker):
+        return
+    note = angler.ndb.fishing
+    if not _on_the_line(angler, note):
+        _end(angler, note, AWAY)
+        return
+    if note.move is not None:
+        _answer(angler, note, SLACK)
+    if timed_actions.is_current(angler, marker):
+        _fish_moves(angler, note)
+    if timed_actions.is_current(angler, marker):
+        delay(BEAT, _round, angler, marker)
+
+
+def _fish_moves(angler, note):
+    """
+    What the fish does this round, told as well as the angler feels it.
+
+    The test is physical (W3.1), as the bite test is. A spent fish asks none.
+    """
+    if note.rounds <= 0:
+        note.move = RESTS
+        angler.msg(TIRED)
+        return
+    felt = opposed_check(
+        skill_base.value_of(angler, "fishing"),
+        SPECIES[note.hooked["species"]]["fight"],
+        attacker_mod=angler.physical_modifier(),
+    )
+    if felt["attacker"]["result"] == FUMBLE:
+        _end(angler, note, SNAGGED, parted=True)
+        return
+    note.move = RUNS if random.random() < RUN_CHANCE else RESTS
+    angler.msg(PLAIN[note.move] if felt["winner"] == ATTACKER else DIM)
+
+
+def _answer(angler, note, how):
+    """
+    What `reel` or `slack` does to a fish that runs or rests (the table above).
+    """
+    move, note.move = note.move, None
+    note.rounds -= 1
+    if how == SLACK:
+        if move == RESTS:
+            _end(angler, note, LOOSE)
+        else:
+            angler.msg(LET_RUN)
+        return
+    if move == RUNS:
+        if _too_heavy(note):
+            _end(angler, note, PARTED, parted=True)
+            return
+        at_the_limit = note.hooked["siz"] == note.line.db.holds_siz
+        note.damage = "torn" if at_the_limit else "bruised"
+        angler.msg(HELD)
+    elif note.rounds > 0:
+        angler.msg(GAINED)
+    if note.rounds <= 0:
+        _bring_in(angler, note)
+
+
+def _bring_in(angler, note):
+    """
+    Land the fish that was played, and say so.
+
+    A fault in the making gives the ground its fish back, up to what it holds:
+    one may have come back since the strike.
+    """
+    timed_actions.claim(angler, note.marker)
+    ground = note.ground
+    try:
+        fish, set_down = land(angler, note.hooked, note.damage)
+    except Exception:
+        ground.available = min(ground.max_yield, ground.available + 1)
+        logger.log_trace()
+        _end(angler, note, FAULT)
+        return
+    _log(
+        angler,
+        note,
+        fish,
+        species=fish.species,
+        length_cm=fish.length_cm,
+        weight_kg=fish.weight_kg,
+        damage=fish.damage,
+    )
+    band = band_of(fish.siz)
+    name = fish.get_numbered_name(1, angler, return_string=True)
+    angler.msg(LANDED.format(fish=name, size=fish.SIZE_LINES[band]))
+    if set_down:
+        angler.msg(angler.set_down_message(set_down))
+    _tell_wear(angler, note)
+    if band == LARGE:
+        angler.location.msg_contents(
+            LANDED_ROOM.format(fish=name), from_obj=angler, exclude=angler
+        )
 
 
 def _beat(angler, marker):
@@ -544,8 +826,7 @@ def _beat(angler, marker):
         if ground_in(angler.location).get_available() <= 0:
             over = f"{NOTHING} {EMPTY}"
     if over is not None:
-        timed_actions.claim(angler, marker)
-        angler.msg(over)
+        _end(angler, note, over)
         return
 
     if note.left < BEATS and random.random() < SIGN_CHANCE:

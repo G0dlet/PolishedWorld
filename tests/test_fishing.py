@@ -1,12 +1,14 @@
 """
-`fish` and `strike` at a feeding ground (Fishing Decomposition, Tasks FI-T14
-and FI-T15; FID9, FQ2, Fishing Design FP4 and G2).
+`fish`, `strike`, `reel` and `slack` at a feeding ground (Fishing
+Decomposition, Tasks FI-T14 to FI-T16; FID9, FID12, FQ2, FQ7, FQ8, Fishing
+Design FP4 and G2).
 
 The wait is a chain of beats in the timed-action slot, eight real seconds
 apart, at most eight of them. From the second one a fish may come: a species
 is drawn and tested once, and the sign says how it went, a take or a nibble.
 A sign stands for its own beat, which is the window `strike` reads. A strike
-on a take takes the fish from the stock and hooks it; the play is FI-T16's.
+on a take takes the fish from the stock and hooks it. Then it is played, a
+round a beat: it runs or rests, and `reel` or `slack` answers.
 The worm goes on the hook at the cast, and is gone whatever comes of it.
 
 WHAT EACH CLASS PUTS PRESSURE ON
@@ -26,18 +28,29 @@ WHAT EACH CLASS PUTS PRESSURE ON
 * TestCutShort -- a move, `stop`, a reload and a log-out; what is dropped
   during the wait ends it (FIM71); a beat of a cast that is over does nothing
   (FIM37), and neither is its sign read (FIM75).
-* TestWhatACastSpends -- one worm and no more, however it ends (FIM88), and
-  nothing of the line, the stock or the log.
+* TestWhatACastSpends -- one worm and no more, however it ends (FIM88),
+  nothing of the line or the stock, and one line in the log (FIM98).
 * TestStrikeRefused -- the body, no line out, a quiet beat (FIM40), a strike
   after the window (FIM41), and what was put down since the sign (FIM84).
 * TestStrikeOnATake -- one fish from the stock at the strike (FIM38), no second
   worm (FIM88), the catch that is kept, a slot of its own that the wait's last beat
-  leaves alone (FIM79), a second strike (FIM85), what the room reads, and the
-  way out.
+  leaves alone (FIM79), a second strike (FIM85), what the room reads, a heavy
+  fish, the line that is out (FIM95) and its wear (FIM96).
 * TestStrikeOnANibble -- the cast, and neither the stock nor a second worm.
 * TestTheLastFish -- two anglers, one fish: the second hooks nothing (FIM80).
 * TestTheLesson -- a hooked fish teaches (FIM81), and nothing else does
   (FIM82). The label, FIM83, is tests/test_improvement_engine.py's.
+* TestARound -- the opposed test, what it lets the angler read (FIM91), and a
+  fumble, which costs the line (FIM43).
+* TestTheAnswers -- `reel` and `slack` on a rest and on a run (FIM44, FIM92),
+  silence is `slack` (FIM93), one answer a round (FIM94), the last round.
+* TestPlayRefused -- no line out, no fish on it, the body.
+* TestTheLanding -- the fish in the hands, its harm (FIM45), the words, the
+  room's line (FIM97), a full pack, a worn line, a fault (FIM99).
+* TestTheFishIsLost -- a move, `stop`, the line put down, a log-out; the stock
+  is as the strike left it (FIM42).
+* TestThePlayIsLogged -- one line a cast: the four fields (FIM46), or what was
+  spent.
 * TestTheCommands -- in the character's set, and no other command's name.
 
 The beats are called by hand: both `delay`s are mocked, so no reactor runs.
@@ -56,11 +69,12 @@ from evennia.utils.test_resources import EvenniaCommandTest
 
 from commands.default_cmdsets import CharacterCmdSet
 from commands.fight_commands import CmdStop
-from commands.fishing_commands import CmdFish, CmdStrike
+from commands.fishing_commands import CmdFish, CmdReel, CmdSlack, CmdStrike
 from commands.work_commands import CmdWork
 from world import fishing, timed_actions
 
 from tests.names_fixture import describe
+from tests.test_activity_log import ActivityLogMixin
 from tests.test_work_command import captured_messages
 
 CLOCK = "typeclasses.resources.get_absolute_gametime"
@@ -99,8 +113,40 @@ AWAY = "The line jerks once and goes light. The fish is gone."
 MADE = {"success": True, "result": "success", "roll": 10}
 FAILED = {"success": False, "result": "failure", "roll": 90}
 
+HEAVY = "You strike, and the line comes alive in your hands. It is a heavy one."
+RUNS = "The fish runs, and the twine burns out between your fingers."
+RESTS = "The pull eases, and the fish hangs still on the line."
+MOVES = "The line shivers in your hands."
+SPENT = "The fish has no strength left to run. It hangs still on the line."
+GAINED = "You draw in line, hand over hand, and it comes closer."
+HELD = "You haul against it. The line holds, but it goes hard with the fish."
+PARTED = "You haul against it, and the line parts. The fish is gone, and your hand line with it."
+LET_RUN = "You let the line run. It hisses out, and slows."
+LOOSE = "The line hangs loose, and the hook comes away. The fish is gone."
+SNAGGED = "The fish bores down deep. The line snags on the bottom and parts, and your hand line is lost."
+ANSWERED = "You have answered it. Wait and feel what it does next."
+NO_FISH = "There is no fish on your line."
+LANDED = "You lift a cod over the edge. It is a fair size, with a decent meal on it."
+LANDED_LARGE = "You lift a cod over the edge. It is a large one, with as much meat on it as a rabbit."
+LANDED_ROOM = "A weathered woman lifts a cod over the edge, a large one."
+FAULT = "You reach for the fish, but something goes wrong and you come away empty-handed."
 
-class FishingBase(EvenniaCommandTest):
+# The opposed test of a round, as `skillcheck.opposed_check` gives it.
+WON = {"winner": "attacker", "attacker": MADE, "defender": FAILED, "excess": 0}
+BEATEN = {"winner": "defender", "attacker": FAILED, "defender": MADE, "excess": 0}
+NEITHER = {"winner": "stalemate", "attacker": FAILED, "defender": FAILED, "excess": 0}
+FUMBLED = {
+    "winner": "stalemate", "attacker": {"success": False, "result": "fumble", "roll": 99},
+    "defender": FAILED, "excess": 0,
+}
+
+
+def caught(siz=3, species="cod"):
+    """A catch as `fishing.measure` gives it. A cod lasts two rounds."""
+    return {"species": species, "length_cm": 46, "weight_kg": 0.97, "siz": siz}
+
+
+class FishingBase(ActivityLogMixin, EvenniaCommandTest):
     """char1 at a ground with a line and a worm; char2 stands by."""
 
     character_typeclass = "typeclasses.characters.Character"
@@ -116,7 +162,11 @@ class FishingBase(EvenniaCommandTest):
         self.patch("world.fishing.get_time_of_day", return_value="day")
         self.patch("world.fishing.get_current_weather", return_value="clear")
         self.check = self.patch("world.fishing.skill_check", return_value=MADE)
-        # 0.99 is no fish and 0.0 is one, on any beat that may have one.
+        # Any species at 30 cm is light enough for the line.
+        self.patch("world.fishing.draw_length", return_value=30)
+        self.fought = self.patch("world.fishing.opposed_check", return_value=WON)
+        # 0.99 is no fish and 0.0 is one, on any beat that may have one. With a
+        # fish on, 0.99 is a rest and 0.0 a run.
         self.chance = self.patch("world.fishing.random.random", return_value=0.99)
         self.ground = self.lay("fishing_ground", self.room1)
         self.line = self.lay("hand_line", self.char1)
@@ -147,7 +197,9 @@ class FishingBase(EvenniaCommandTest):
         Strike through the command; return all the angler read, in order. Not
         by `call`, which joins what is read to one string and takes `msg` over.
         """
-        command = CmdStrike()
+        return self.does(CmdStrike(), char)
+
+    def does(self, command, char=None):
         command.caller = char or self.char1
         with captured_messages(command.caller) as seen:
             command.func()
@@ -504,8 +556,9 @@ class TestWhatACastSpends(FishingBase):
 
         def let_be():
             self.fish_comes(FAILED)
-            while self.marker():
-                self.beat()
+            for _ in range(8):
+                if self.marker():
+                    self.beat()
 
         def bare():
             self.fish_comes(FAILED)
@@ -520,19 +573,49 @@ class TestWhatACastSpends(FishingBase):
 
     def test_one_worm_however_it_ends(self):
         faults = []
-        with mock.patch("world.activity_log.record") as log:
-            for name, end in self.ends().items():
-                for worm in self.worms():
-                    worm.delete()
-                self.lay("worms", self.char1)
-                self.lay("worms", self.char1)
-                end()
-                if len(self.worms()) != 1 or self.marker() is not None:
-                    faults.append((name, len(self.worms())))
+        for name, end in self.ends().items():
+            for worm in self.worms():
+                worm.delete()
+            self.lay("worms", self.char1)
+            self.lay("worms", self.char1)
+            end()
+            if len(self.worms()) != 1 or self.marker() is not None:
+                faults.append((name, len(self.worms())))
         self.assertEqual(faults, [])
         self.assertEqual(self.line.condition, 100)
         self.assertEqual(self.ground.available, 6)
-        log.assert_not_called()
+
+    def test_one_line_in_the_log_however_it_ends(self):
+        ends = dict(self.ends())
+
+        def moved():
+            self.fish()
+            self.char1.move_to(self.room2, quiet=True)
+            self.char1.move_to(self.room1, quiet=True)
+
+        def put_down():
+            self.fish()
+            self.line.move_to(self.room1, quiet=True, move_hooks=False)
+            self.beat()
+            self.line.move_to(self.char1, quiet=True, move_hooks=False)
+
+        def none_left():
+            self.fish_comes(MADE)
+            self.ground.available = 0
+            self.strike()
+            self.ground.available = 6
+
+        ends.update({"moved": moved, "put down": put_down, "none left": none_left})
+        faults = []
+        for name, end in ends.items():
+            self.lay("worms", self.char1)
+            before = len(self.activity_records("gather"))
+            end()
+            lines = self.activity_records("gather")[before:]
+            if [(e["command"], e["node"], e["prototype"], e["yields"], e["success"], e["spent"])
+                    for e in lines] != [("fish", "feeding ground", None, [], False, ["worm"])]:
+                faults.append((name, lines))
+        self.assertEqual(faults, [])
 
 
 class TestStrikeRefused(FishingBase):
@@ -614,10 +697,21 @@ class TestStrikeOnATake(FishingBase):
 
     def test_one_fish_and_one_worm(self):
         self.lay("worms", self.char1)
-        self.assertEqual(self.hook(), [HOOKED])
+        self.assertEqual(self.hook(), [HOOKED, RESTS])
         self.assertEqual(self.ground.available, 5)
         self.assertEqual(len(self.worms()), 1)
-        self.assertEqual(self.line.condition, 100)
+        self.assertEqual(self.line.condition, 90)
+
+    def test_a_heavy_fish_is_felt(self):
+        with mock.patch("world.fishing.measure", return_value=caught(siz=5)):
+            self.assertEqual(self.hook()[0], HEAVY)
+
+    def test_the_most_worn_whole_line_is_out(self):
+        self.line.condition = 60
+        worse, broken = self.lay("hand_line", self.char1), self.lay("hand_line", self.char1)
+        worse.condition, broken.condition = 30, 0
+        self.hook()
+        self.assertEqual((self.line.condition, worse.condition, broken.condition), (60, 20, 0))
 
     def test_the_catch_is_kept_on_the_cast(self):
         with mock.patch("world.fishing.draw", return_value="cod"):
@@ -659,16 +753,6 @@ class TestStrikeOnATake(FishingBase):
         self.assertEqual(self.strike(), [ON_ALREADY])
         self.assertEqual(self.ground.available, 5)
         self.assertEqual(len(self.worms()), 1)
-
-    def test_the_fish_gets_away_and_is_not_given_back(self):
-        self.hook()
-        seconds, callback, *args = self.first.call_args.args
-        with captured_messages(self.char1) as seen:
-            callback(*args)
-        self.assertEqual(seen, [AWAY])
-        self.assertIsNone(self.marker())
-        self.assertEqual(self.ground.available, 5)
-        self.assertEqual(self.strike(), [NOT_OUT])
 
     def test_a_move_loses_it(self):
         self.hook()
@@ -734,6 +818,19 @@ class TestTheLastFish(FishingBase):
 
 
 class TestTheLesson(FishingBase):
+    def test_the_play_does_not(self):
+        # The strike's gate is shut for longer than a fish lasts (FI-T16).
+        with mock.patch("world.fishing.measure", return_value=caught()), \
+                mock.patch.object(type(self.char1), "attempt_skill_improvement",
+                                  return_value=None) as lesson:
+            self.fish_comes(MADE)
+            self.strike()
+            self.does(CmdReel())
+            fishing._round(self.char1, self.marker())
+            self.does(CmdReel())
+        self.assertIsNone(self.marker())
+        lesson.assert_called_once()
+
     def test_a_hooked_fish_teaches(self):
         with mock.patch.object(type(self.char1), "attempt_skill_improvement",
                                return_value=None) as lesson:
@@ -745,8 +842,8 @@ class TestTheLesson(FishingBase):
     def test_the_angler_reads_the_bar_after_the_fish(self):
         self.fish_comes(MADE)
         seen = self.strike()
-        self.assertEqual(seen[0], HOOKED)
-        self.assertEqual(len(seen), 2)
+        self.assertEqual((seen[0], seen[2]), (HOOKED, RESTS))
+        self.assertEqual(len(seen), 3)
         self.assertIn("Fishing", seen[1])
         self.assertGreater(self.char1.skill_xp.get("fishing"), 0)
 
@@ -761,19 +858,457 @@ class TestTheLesson(FishingBase):
         lesson.assert_not_called()
 
 
+class PlayBase(FishingBase):
+    """A cod of SIZ 3 on the line, and no lesson to read beside it."""
+
+    def setUp(self):
+        super().setUp()
+        self.patch("typeclasses.characters.Character.attempt_skill_improvement",
+                   return_value=None)
+
+    def hook(self, runs=False, siz=3, species="cod"):
+        """A fish on the hook, and what the angler read at the strike."""
+        self.fish_comes(MADE)
+        self.next(runs)
+        with mock.patch("world.fishing.measure", return_value=caught(siz, species)):
+            return self.strike()
+
+    def next(self, runs):
+        """What the fish does in the rounds from here on."""
+        self.chance.return_value = 0.0 if runs else 0.99
+
+    def round(self):
+        """The next beat of the play, as the reactor would call it."""
+        with captured_messages(self.char1) as seen:
+            fishing._round(self.char1, self.marker())
+        return seen
+
+    def reel(self):
+        return self.does(CmdReel())
+
+    def slack(self):
+        return self.does(CmdSlack())
+
+    def reel_in(self):
+        """Reel, round after round, to the end; how many it took (0: no end)."""
+        for reeled in range(1, 6):
+            self.reel()
+            if not self.marker():
+                return reeled
+            self.round()
+        return 0
+
+    def held(self):
+        """The fish in the angler's hands."""
+        return [o for o in self.char1.contents
+                if o.is_typeclass("typeclasses.consumables.Fish", exact=False)]
+
+
+class TestARound(PlayBase):
+    def test_the_test_is_opposed_and_physical(self):
+        with mock.patch.object(type(self.char1), "physical_modifier", return_value=-20):
+            self.fish_comes(MADE, skill=35)
+            with mock.patch("world.fishing.measure", return_value=caught()):
+                self.strike()
+        # A cod fights at 30.
+        self.fought.assert_called_once_with(35, 30, attacker_mod=-20)
+
+    def test_a_test_won_tells_a_run_from_a_rest(self):
+        self.assertEqual(self.hook(runs=True), [HOOKED, RUNS])
+        self.reel()
+        self.next(runs=False)
+        self.assertEqual(self.round(), [RESTS])
+
+    def test_one_not_won_tells_neither(self):
+        self.fought.return_value = BEATEN
+        self.assertEqual(self.hook(runs=True), [HOOKED, MOVES])
+        self.reel()
+        self.fought.return_value = NEITHER
+        self.next(runs=False)
+        self.assertEqual(self.round(), [MOVES])
+
+    def test_it_runs_half_the_time(self):
+        self.hook()
+        self.reel()
+        self.chance.return_value = 0.5
+        self.assertEqual(self.round(), [RESTS])
+
+    def test_it_runs_just_under_half(self):
+        self.fish_comes(MADE)
+        self.chance.return_value = 0.49
+        self.assertEqual(self.strike()[1], RUNS)
+
+    def test_a_fumble_costs_the_line(self):
+        self.hook()
+        self.reel()
+        self.fought.return_value = FUMBLED
+        self.assertEqual(self.round(), [SNAGGED])
+        self.assertIsNone(self.line.pk)
+        self.assertIsNone(self.marker())
+        self.assertEqual(self.held(), [])
+        self.assertEqual(self.ground.available, 5)
+
+    def test_a_fumble_at_the_strike(self):
+        self.fought.return_value = FUMBLED
+        self.assertEqual(self.hook(), [HOOKED, SNAGGED])
+        self.assertIsNone(self.line.pk)
+        self.assertIsNone(self.marker())
+
+    def test_each_round_sets_the_next(self):
+        self.hook()
+        self.reel()
+        self.later.reset_mock()
+        self.round()
+        self.later.assert_called_once_with(8, fishing._round, self.char1, self.marker())
+
+    def test_a_round_of_an_old_fish_leaves_the_new_cast_alone(self):
+        self.lay("worms", self.char1)
+        self.hook()
+        old = self.marker()
+        timed_actions.interrupt(self.char1)
+        self.fish()
+        with captured_messages(self.char1) as seen:
+            fishing._round(self.char1, old)
+        self.assertEqual(seen, [])
+        self.assertIsNotNone(self.marker())
+
+
+class TestTheAnswers(PlayBase):
+    def test_reel_on_a_rest_gains(self):
+        self.hook()
+        self.assertEqual(self.reel(), [GAINED])
+        self.assertIsNotNone(self.marker())
+        self.assertEqual(self.held(), [])
+
+    def test_reel_on_a_run_within_the_line(self):
+        self.hook(runs=True, siz=4)
+        self.assertEqual(self.reel(), [HELD])
+        self.assertIsNotNone(self.line.pk)
+        self.assertIsNotNone(self.marker())
+
+    def test_reel_on_a_run_over_the_lines_siz_parts_it(self):
+        self.hook(runs=True, siz=5)
+        self.assertEqual(self.reel(), [PARTED])
+        self.assertIsNone(self.line.pk)
+        self.assertIsNone(self.marker())
+        self.assertEqual(self.ground.available, 5)
+
+    def test_reel_on_a_rest_is_safe_with_a_heavy_fish(self):
+        self.hook(siz=8)
+        self.assertEqual(self.reel(), [GAINED])
+        self.assertIsNotNone(self.line.pk)
+
+    def test_slack_on_a_run_saves_the_line(self):
+        self.hook(runs=True, siz=8)
+        self.assertEqual(self.slack(), [LET_RUN])
+        self.assertIsNotNone(self.line.pk)
+        self.assertIsNotNone(self.marker())
+
+    def test_slack_on_a_rest_loses_the_fish(self):
+        self.hook()
+        self.assertEqual(self.slack(), [LOOSE])
+        self.assertIsNone(self.marker())
+        self.assertIsNotNone(self.line.pk)
+        self.assertEqual(self.ground.available, 5)
+
+    def test_silence_is_slack(self):
+        self.hook(runs=True)
+        self.next(runs=False)
+        self.assertEqual(self.round(), [LET_RUN, RESTS])
+        self.assertEqual(self.round(), [LOOSE])
+        self.assertIsNone(self.marker())
+
+    def test_one_answer_a_round(self):
+        self.hook()
+        self.reel()
+        self.assertEqual(self.reel(), [ANSWERED])
+        self.assertEqual(self.slack(), [ANSWERED])
+        self.assertIsNotNone(self.marker())
+        self.assertEqual(self.held(), [])
+
+    def test_a_reel_in_the_last_round_lands_it(self):
+        self.hook()
+        self.reel()
+        self.round()
+        self.assertEqual(self.reel(), [LANDED])
+        self.assertIsNone(self.marker())
+
+    def test_after_the_last_round_it_only_rests(self):
+        self.hook(runs=True)
+        self.slack()
+        self.round()
+        self.slack()
+        tested = self.fought.call_count
+        self.assertEqual(self.round(), [SPENT])
+        self.assertEqual(self.fought.call_count, tested)
+        self.assertEqual(self.reel(), [LANDED])
+
+    def test_a_spent_fish_given_slack_is_gone(self):
+        self.hook(runs=True)
+        self.slack()
+        self.round()
+        self.slack()
+        self.round()
+        self.assertEqual(self.round(), [LOOSE])
+        self.assertIsNone(self.marker())
+
+    def test_the_rounds_are_the_species(self):
+        faults = []
+        for species, rounds in (("mackerel", 1), ("cod", 2), ("conger", 3)):
+            self.lay("worms", self.char1)
+            self.hook(species=species)
+            if self.reel_in() != rounds:
+                faults.append(species)
+            self.next(runs=False)
+        self.assertEqual(faults, [])
+
+
+class TestPlayRefused(PlayBase):
+    def test_no_line_out(self):
+        self.assertEqual((self.reel(), self.slack()), ([NOT_OUT], [NOT_OUT]))
+
+    def test_no_fish_on_it(self):
+        self.fish()
+        marker = self.marker()
+        self.assertEqual((self.reel(), self.slack()), ([NO_FISH], [NO_FISH]))
+        self.assertIs(self.marker(), marker)
+
+    def test_a_collapsed_body(self):
+        self.hook()
+        self.char1.db.collapsed = True
+        self.reel()
+        self.slack()
+        self.assertEqual(self.held(), [])
+
+    def test_a_body_bleeding_too_fast(self):
+        self.hook()
+        with mock.patch("world.wounds.out_of_the_fight", return_value=True):
+            seen = (self.reel(), self.slack())
+        self.assertEqual(seen, (["You are bleeding too fast for that."],) * 2)
+
+
+class TestTheLanding(PlayBase):
+    def land(self, siz=3, ran=False):
+        """Reel a cod in, its first round a run or a rest; the last lines."""
+        self.hook(runs=ran, siz=siz)
+        self.reel()
+        self.next(runs=False)
+        self.round()
+        return self.reel()
+
+    def test_the_fish_is_in_the_hands(self):
+        self.assertEqual(self.land(), [LANDED])
+        (fish,) = self.held()
+        self.assertEqual(
+            (fish.species, fish.length_cm, fish.weight_kg, fish.siz, fish.damage),
+            ("cod", 46, 0.97, 3, "whole"))
+        self.assertEqual(self.ground.available, 5)
+        self.assertEqual(self.line.condition, 90)
+
+    def test_reeling_against_a_run_bruises_it(self):
+        self.land(ran=True)
+        self.assertEqual(self.held()[0].damage, "bruised")
+
+    def test_at_the_lines_own_siz_it_is_torn(self):
+        self.land(siz=4, ran=True)
+        self.assertEqual(self.held()[0].damage, "torn")
+
+    def test_at_the_lines_own_siz_and_reeled_at_rest_it_is_whole(self):
+        self.land(siz=4)
+        self.assertEqual(self.held()[0].damage, "whole")
+
+    def test_a_run_in_the_last_round(self):
+        self.hook()
+        self.reel()
+        self.next(runs=True)
+        self.round()
+        self.assertEqual(self.reel(), [HELD, LANDED])
+        self.assertEqual(self.held()[0].damage, "bruised")
+
+    def test_the_room_hears_of_a_large_one(self):
+        with captured_messages(self.char2) as room:
+            self.assertEqual(self.land(siz=5), [LANDED_LARGE])
+        self.assertEqual(len([line for line in room if LANDED_ROOM in line]), 1)
+
+    def test_and_of_no_smaller(self):
+        with captured_messages(self.char2) as room:
+            self.land(siz=4)
+        self.assertEqual([line for line in room if "lifts" in line], [])
+
+    def test_a_full_pack(self):
+        with mock.patch.object(type(self.char1), "receive_or_set_down",
+                               side_effect=lambda objs: objs):
+            seen = self.land()
+        self.assertEqual(seen, [LANDED, "You cannot carry the cod; you set it down."])
+
+    def test_a_line_worn_through_lands_it_and_is_told_of(self):
+        self.line.condition = 10
+        self.assertEqual(self.land(), [LANDED, WORN])
+        self.assertTrue(self.line.is_broken)
+
+    def test_a_fault_gives_the_fish_back(self):
+        self.hook()
+        self.reel()
+        self.round()
+        with mock.patch("world.fishing.FILL", {}), \
+                mock.patch("world.fishing.logger.log_trace") as trace:
+            self.assertEqual(self.reel(), [FAULT])
+        trace.assert_called_once()
+        self.assertEqual(self.held(), [])
+        self.assertEqual(self.ground.available, 6)
+        self.assertIsNone(self.marker())
+
+    def test_a_fault_never_fills_the_ground_past_its_most(self):
+        self.hook()
+        self.reel()
+        self.round()
+        self.ground.available = 6
+        with mock.patch("world.fishing.FILL", {}), \
+                mock.patch("world.fishing.logger.log_trace"):
+            self.reel()
+        self.assertEqual(self.ground.available, 6)
+
+    def test_every_species_is_landed(self):
+        # tests/test_material_registry.py counts this road as the raw fish's
+        # source, for each species of the table.
+        faults = []
+        for species in fishing.SPECIES:
+            self.lay("worms", self.char1)
+            self.ground.available = 6
+            self.line.condition = 100
+            self.next(runs=False)
+            self.hook(species=species)
+            self.reel_in()
+            if [fish.species for fish in self.held()] != [species]:
+                faults.append(species)
+            for fish in self.held():
+                fish.delete()
+        self.assertEqual(faults, [])
+
+
+class TestTheFishIsLost(PlayBase):
+    def is_lost(self):
+        self.assertIsNone(self.marker())
+        self.assertEqual(self.ground.available, 5)
+        self.assertEqual(self.held(), [])
+        self.assertEqual(self.line.condition, 90)
+        self.assertEqual(len(self.activity_records("gather")), 1)
+
+    def test_a_move(self):
+        self.hook()
+        with captured_messages(self.char1) as seen:
+            self.char1.move_to(self.room2, quiet=True)
+        self.assertIn(AWAY, seen)
+        self.is_lost()
+
+    def test_stop(self):
+        self.hook()
+        self.assertEqual(self.call(CmdStop(), "", caller=self.char1), AWAY)
+        self.is_lost()
+
+    def test_stop_tells_of_a_line_worn_through(self):
+        self.line.condition = 10
+        self.hook()
+        self.assertEqual(self.does(CmdStop()), [AWAY, WORN])
+
+    def test_the_line_put_down(self):
+        self.hook()
+        self.line.move_to(self.room1, quiet=True, move_hooks=False)
+        self.assertEqual(self.reel(), [AWAY])
+        self.is_lost()
+
+    def test_the_line_put_down_and_another_in_the_pack(self):
+        self.lay("hand_line", self.char1)
+        self.hook()
+        self.line.move_to(self.room1, quiet=True, move_hooks=False)
+        self.assertEqual(self.round(), [AWAY])
+        self.is_lost()
+
+    def test_a_move_without_hooks(self):
+        self.hook()
+        self.char1.move_to(self.room2, quiet=True, move_hooks=False)
+        self.assertEqual(self.round(), [AWAY])
+        self.is_lost()
+
+    def test_a_log_out(self):
+        # The worm, the wear and the fish are paid; nothing is said or logged.
+        self.hook()
+        with mock.patch.object(type(self.char1), "may_hold_slot", return_value=False):
+            self.assertEqual(self.round(), [])
+        self.assertIsNone(self.marker())
+        self.assertEqual(self.ground.available, 5)
+        self.assertEqual(self.line.condition, 90)
+        self.assertEqual(self.activity_records("gather"), [])
+
+
+class TestThePlayIsLogged(PlayBase):
+    def the_line(self):
+        (entry,) = self.activity_records("gather")
+        return entry
+
+    def test_a_landed_fish(self):
+        self.hook(runs=True)
+        self.reel()
+        self.round()
+        self.reel()
+        entry = self.the_line()
+        self.assertEqual(
+            (entry["command"], entry["node"], entry["prototype"], entry["yields"],
+             entry["success"]),
+            ("fish", "feeding ground", "cod", ["cod"], True))
+        self.assertEqual(
+            (entry["species"], entry["length_cm"], entry["weight_kg"], entry["damage"]),
+            ("cod", 46, 0.97, "bruised"))
+        self.assertNotIn("spent", entry)
+
+    def test_a_fish_that_gets_off(self):
+        self.hook()
+        self.slack()
+        entry = self.the_line()
+        self.assertEqual(
+            (entry["prototype"], entry["yields"], entry["success"], entry["spent"]),
+            ("cod", [], False, ["worm"]))
+        self.assertNotIn("damage", entry)
+
+    def test_a_line_that_parts(self):
+        self.hook(runs=True, siz=5)
+        self.reel()
+        self.assertEqual(self.the_line()["spent"], ["worm", "hand line"])
+
+    def test_a_fumble(self):
+        self.fought.return_value = FUMBLED
+        self.hook()
+        self.assertEqual(self.the_line()["spent"], ["worm", "hand line"])
+
+    def test_a_fault(self):
+        self.hook(species="mackerel")
+        with mock.patch("world.fishing.FILL", {}), \
+                mock.patch("world.fishing.logger.log_trace"):
+            self.reel()
+        self.assertEqual((self.the_line()["success"], self.the_line()["spent"]),
+                         (False, ["worm"]))
+
+
 class TestTheCommands(FishingBase):
     def test_they_are_in_the_characters_set(self):
         names = [cmd.key for cmd in CharacterCmdSet().commands]
-        self.assertEqual([names.count("fish"), names.count("strike")], [1, 1])
+        self.assertEqual(
+            [names.count(name) for name in ("fish", "strike", "reel", "slack")], [1, 1, 1, 1])
 
     def test_they_take_no_other_commands_name(self):
-        mine = {"fish", "strike"}
+        mine = {"fish", "strike", "reel", "slack"}
         others = {
             name for cmd in CharacterCmdSet().commands if cmd.key not in mine
             for name in [cmd.key, *cmd.aliases]
         }
         self.assertEqual(mine & others, set())
-        self.assertEqual((CmdFish.aliases, CmdStrike.aliases), ([], []))
+        self.assertEqual(
+            [cmd.aliases for cmd in (CmdFish, CmdStrike, CmdReel, CmdSlack)], [[], [], [], []])
+
+    def test_the_help_names_the_answers(self):
+        faults = [cmd.key for cmd in (CmdFish, CmdStrike, CmdReel, CmdSlack)
+                  if "|wreel|n" not in cmd.__doc__ or "|wslack|n" not in cmd.__doc__]
+        self.assertEqual(faults, [])
 
     def test_the_help_names_the_place_and_what_to_bring(self):
         text = CmdFish.__doc__

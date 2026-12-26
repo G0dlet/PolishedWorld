@@ -1017,8 +1017,10 @@ ROLL_SITES = {
     "world/fight.py": 6,
     # The bite test (Fishing FI-T14; FID7): physical, the whole
     # physical_modifier() beside what the hour, the weather and the bait add;
-    # pinned in tests/test_fishing.py.
-    "world/fishing.py": 1,
+    # pinned in tests/test_fishing.py. The second, a round of the play (FI-T16;
+    # FID9): `opposed_check` against the species' `fight`, physical, the whole
+    # physical_modifier() on the angler's side and nothing on the fish's.
+    "world/fishing.py": 2,
 }
 ROLL_NAMES = ("skill_check", "opposed_check", "opposed_against")
 # The public forms of world/skillcheck.py that roll nothing, so a call to one

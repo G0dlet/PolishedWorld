@@ -1372,8 +1372,8 @@ HAND_LINE = {
     ),
     # SOURCE: HandLineRecipe (bone + twine), whose quality sets `condition`.
     # SINK: wear, `fishing.LINE_WEAR` a hooked fish, and the whole line for a
-    # fish above `holds_siz` or a fumble. Both are FI-T16's; the
-    # wait takes nothing from it (`fishing.cast`).
+    # fish above `holds_siz` reeled in on a run, or a fumble. The wait takes
+    # nothing from it.
     # No crafting_tool tag: that is for the bench and `forage`. Having
     # `holds_siz` is what makes a thing tackle.
     "holds_siz": 4,                  # `fishing.MIDDLING_TO`, as the desc says
@@ -1430,7 +1430,7 @@ ROTTING_LOG = {
 
 # SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
 # length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
-# no fill stands here. No command calls it before FI-T16. SINK: eaten (CmdEat),
+# no fill stands here. `reel` is the command that calls it. SINK: eaten (CmdEat),
 # dried on the rack, or roasted over a fire (FI-T9). Each prototype's key is
 # its species' in `world/fish_data.py`. A look adds the size, the harm and the
 # stage, a line each (`Fish`), so no description speaks of them.
