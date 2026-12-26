@@ -15,8 +15,10 @@ WHAT IS WORTH TESTING HERE
    DATA" promise from both sides.
 3. **The placement rule** (roadmap, Stage 6 entry): every ResourceNode in the
    database stands in an `alpha_area` room (or a grid room, 10 below) and carries a seed tag and its
-   prototype's `from_prototype` tag; all nine
-   node prototypes are placed, at most one of each per room; and each node
+   prototype's `from_prototype` tag; every node prototype, a subclass's
+   too, is placed in the settlement, at most one of each per room, or stands
+   in `ON_THE_MAPS_ALONE`, and is then held to a row of `RESOURCES` and to
+   the generated maps (Fishing Decomposition FI-T13); and each node
    answers to its own key the way `forage` searches, without a multimatch.
 4. **Spawn rooms** are found by the query CreatureSpawnScript itself runs, and
    carry the config it reads; rooms that are not spawn rooms are not found.
@@ -132,7 +134,7 @@ from evennia.prototypes.spawner import spawn
 from evennia.server.models import ServerConfig
 from evennia.utils.search import search_tag
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
-from evennia.utils.utils import variable_from_module
+from evennia.utils.utils import class_from_module, variable_from_module
 
 from commands.crafting_commands import CmdLearn
 from tests.test_activity_log import ActivityLogMixin
@@ -140,10 +142,12 @@ from tests.test_grid_walk import MAP_MODULE, WALK_MAP, spawn_grid
 from tools.atlas_maps import map_string
 from typeclasses.exits import Exit
 from typeclasses.gridrooms import GridExit, GridRoom
+from typeclasses.resources import ResourceNode
 from typeclasses.scripts import CreatureSpawnScript
 from world import client_state, creature_turn, seed_data, seeding
 from world.haven import is_haven
 from world.maps import alpha_north, knagoz_4115
+from world.room_resources import RESOURCES
 from world.thermal import thermal_regime
 from world.seeding import (
     AREA_TAG,
@@ -216,6 +220,11 @@ WIDER_NODE = {"seed_id": "alpha.node.knagoz_4115.2250.991.berry_bush",
 # Every generated map's rows, read from its module as the seed reads them.
 MAP_ROWS = tuple(row for module in seed_data.GRID_MAPS.values()
                  for row in getattr(import_module(module), "GRID_NODES", ()))
+# Nodes the generated maps alone hold, never the settlement (Fishing
+# Decomposition, FI-T12's and FI-T13's STOPP 0). A node placed nowhere fails
+# test_all_node_prototypes_are_placed_once_per_room_at_most until it is named
+# here, and test_what_the_maps_alone_hold_is_laid_there until a map lays it.
+ON_THE_MAPS_ALONE = {"fishing_ground", "rotting_log"}
 
 
 def first_map_alone(test):
@@ -302,12 +311,20 @@ class TestPlacementRule(SeedingBase):
     def test_all_node_prototypes_are_placed_once_per_room_at_most(self):
         shipped = {
             p["prototype_key"] for p in search_prototype(no_db=True)
-            if p.get("typeclass") == NODE_TYPECLASS
+            if issubclass(class_from_module(p["typeclass"]), ResourceNode)
         }
         placed = [n["prototype"] for n in seed_data.NODES]
-        self.assertEqual(set(placed), shipped)
+        self.assertEqual(set(placed), shipped - ON_THE_MAPS_ALONE)
+        self.assertLessEqual(ON_THE_MAPS_ALONE, shipped)
         pairs = [(n["room"], n["prototype"]) for n in seed_data.NODES]
         self.assertEqual(len(pairs), len(set(pairs)))
+
+    def test_what_the_maps_alone_hold_is_laid_there(self):
+        """Each ON_THE_MAPS_ALONE entry has a row in RESOURCES and a node on a map."""
+        stated = {prototype for rows in RESOURCES.values() for prototype, _ in rows}
+        laid = {n["prototype"] for n in MAP_ROWS}
+        self.assertEqual(ON_THE_MAPS_ALONE - stated, set())
+        self.assertEqual(ON_THE_MAPS_ALONE - laid, set())
 
     def test_each_node_answers_to_its_own_key_as_forage_searches(self):
         self.seed()
@@ -363,7 +380,7 @@ class TestSeedData(SeedingBase):
 
     def test_a_generated_map_states_its_rows_on_its_own_map(self):
         rows = getattr(knagoz_4115, "GRID_NODES", ())
-        self.assertEqual(len(rows), 121)
+        self.assertEqual(len(rows), 137)
         for spec in rows:
             with self.subTest(node=spec["seed_id"]):
                 self.assertEqual(spec["room"][2], "knagoz_4115")
@@ -433,7 +450,9 @@ class TestSeedData(SeedingBase):
             with self.subTest(node=spec["seed_id"]):
                 found = search_prototype(key=spec["prototype"], no_db=True)
                 self.assertEqual(len(found), 1)
-                self.assertEqual(found[0]["typeclass"], NODE_TYPECLASS)
+                # A subclass too: the fishing ground is one (FI-T13).
+                self.assertTrue(
+                    issubclass(class_from_module(found[0]["typeclass"]), ResourceNode))
 
     def test_rooms_carry_their_data(self):
         self.seed()

@@ -1,0 +1,79 @@
+# FI-T11 -- the hand line (Fishing Decomposition §9; FID8).
+# Run: python3 tools/mutate.py tools/mutants/fi_t11.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM29 3 -- it needs a tool: the modifier, and the start condition and the
+#         number of fish of each tier, which roll at -20.
+#   FIM30 7 -- it is not a `Tool`: its class, its wear, the start condition,
+#         the look's condition line, and the three that mend it.
+#   FIM58 1 -- no alias `line`: beside linen, `look line` answers with a list.
+#   FIM59 2 -- the quality is not read: the start condition and the number of
+#         fish.
+#   FIM60 1 -- it holds one SIZ more: a large fish.
+#   FIM61 3 -- no materials of its own, so `repair` asks for cloth as well: the
+#         three that mend it.
+#   FIM62 2 -- no word on the tool, so a missing needle costs 20: the mend with
+#         bare hands, and the broken one.
+# FIM58 to FIM62 are not in the decomposition's block: found at FI-T11's
+# STOPP 0, and FIM62 while writing this.
+# Run (2026-12-25, in a worktree at home): FIM29 3, FIM30 7, FIM58 1, FIM59 2,
+# FIM60 1, FIM61 3, FIM62 2; seven killed, none survived, each count as
+# predicted. Baseline 18 OK.
+
+modules = ["tests.test_hand_line"]
+
+[[mutant]]
+id = "FIM29"
+file = "world/recipes.py"
+old = '''    tool_tag = None                     # by hand: no tool, and no penalty for none'''
+new = '''    tool_tag = "knife"'''
+expect = "test_no_tool_shifts_the_roll"
+
+[[mutant]]
+id = "FIM30"
+file = "world/prototypes.py"
+old = '''    "typeclass": "typeclasses.tools.Tool",
+    "key": "hand line",'''
+new = '''    "typeclass": "typeclasses.objects.Object",
+    "key": "hand line",'''
+expect = ["test_it_is_a_tool", "test_it_lasts_so_many_fish"]
+
+[[mutant]]
+id = "FIM58"
+file = "world/prototypes.py"
+old = '''    "key": "hand line",
+    "aliases": ["line"],'''
+new = '''    "key": "hand line",'''
+expect = "test_line_finds_it_beside_the_linen"
+
+[[mutant]]
+id = "FIM59"
+file = "world/recipes.py"
+old = '''        # Quality -> start condition (+ superior alias). See
+        # _apply_quality_condition.
+        _apply_quality_condition(obj)'''
+new = '''        _apply_tool_quality(obj)'''
+expect = ["test_the_quality_is_the_start_condition", "test_it_lasts_so_many_fish"]
+
+[[mutant]]
+id = "FIM60"
+file = "world/prototypes.py"
+old = '''    "holds_siz": 4, '''
+new = '''    "holds_siz": 5, '''
+expect = "test_it_holds_a_fair_size_and_not_a_large_one"
+
+[[mutant]]
+id = "FIM61"
+file = "world/prototypes.py"
+old = '''    "repair_materials": ("twine",),
+    "repair_tool_tag": "",           # bare-handed -- unset would mean a needle'''
+new = '''    "repair_tool_tag": "",'''
+expect = ["test_a_twine_and_bare_hands_mend_it", "test_without_twine_it_is_asked_for_alone"]
+
+[[mutant]]
+id = "FIM62"
+file = "world/prototypes.py"
+old = '''    "repair_materials": ("twine",),
+    "repair_tool_tag": "",           # bare-handed -- unset would mean a needle'''
+new = '''    "repair_materials": ("twine",),'''
+expect = ["test_a_twine_and_bare_hands_mend_it", "test_a_broken_one_comes_back"]

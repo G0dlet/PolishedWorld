@@ -221,6 +221,17 @@ MATERIALS = {
         "source": "creature harvest (HARVEST_TEMPLATES: roe_deer)",
         "sinks": ["roast venison recipe", "eaten raw", "drying rack"],
     },
+    # One tag for all eight species, since a fish roasts as a fish (Fishing
+    # FID11); the prototype named is the one there is all year and at any
+    # skill. No command lands a fish before FI-T16, so nothing more may be
+    # built on this row until then.
+    "raw_fish": {
+        "prototype_key": "flounder", "category": RAW, "status": EXISTS,
+        "blocked_on": "",
+        "source": "world.fishing.land, one prototype a species "
+                  "(world/fish_data.py), when `reel` lands a fish",
+        "sinks": ["roast fish recipe", "eaten raw", "drying rack"],
+    },
     "fur": {
         "prototype_key": "fur", "category": RAW, "status": DATA,
         "blocked_on": "",
@@ -236,7 +247,7 @@ MATERIALS = {
         "sinks": [
             "bone needle recipe", "scrollcase recipe", "bone armour recipe",
             "spear recipe", "bone helm recipe", "target shield recipe",
-            "healer's kit recipe", "bone tools/weapons",
+            "healer's kit recipe", "hand line recipe", "bone tools/weapons",
         ],
     },
     "sinew": {
@@ -273,7 +284,7 @@ MATERIALS = {
             "waterskin recipe", "stone axe recipe", "spear recipe", "bow recipe",
             "tent recipe", "healer's kit recipe", "drying rack recipe",
             "leather waterskin recipe", "leather bucket recipe",
-            "lashing/binding",
+            "hand line recipe", "lashing/binding",
         ],
     },
     "cloth": {

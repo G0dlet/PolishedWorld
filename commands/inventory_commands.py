@@ -318,8 +318,8 @@ class CmdPut(ContribCmdPut):
     saddlebag 15 and a backpack 20. What is inside still counts toward the
     ENC you carry. A container never goes inside another container.
 
-    Fresh raw meat is hung to dry with 'put meat on rack', on a drying rack
-    that stands outdoors. A rack holds six pieces.
+    Fresh raw meat and fish are hung to dry with 'put meat on rack', on a
+    drying rack that stands outdoors. A rack holds six pieces.
     """
 
     # W4.2 Q2. A project at_pre_put_in that refuses says why and sets

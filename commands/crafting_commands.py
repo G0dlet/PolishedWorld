@@ -180,8 +180,8 @@ class CmdCraftGated(CmdCraft):
       craft <recipe> from <ingredient>, ... [using <tool>, ...]
       craft <roast>
 
-    A roast needs a lit fire where you stand. Name no meat, and the oldest
-    piece you carry that is still good goes over the fire.
+    A roast needs a lit fire where you stand. Name no ingredient, and the
+    oldest meat or fish of its kind that is still good goes over the fire.
 
     Crafting takes time. You set to work at once and the item is made when
     you finish; nothing is used up until then. Moving away stops the work,

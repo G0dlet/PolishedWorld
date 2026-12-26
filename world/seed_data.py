@@ -368,7 +368,8 @@ GRID_EXITS = (
 )
 
 
-# One node of each of the nine node prototypes. The stone axe's three inputs
+# One node of each node prototype but two, the fishing ground and the rotting
+# log, which lie on the generated maps alone. The stone axe's three inputs
 # (flint, stick, fiber for twine) sit in three different rooms and the tree it
 # fells two steps from the temple, so that distance means something once
 # weight does (AD8).

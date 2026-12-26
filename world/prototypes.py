@@ -114,6 +114,11 @@ ROAST_STAGE_LINES = (
     "The fat has gone dull, and it smells stale.",
     "It has gone off and stinks.",
 )
+FISH_STAGE_LINES = (
+    "The flesh is firm, and it smells of the sea.",
+    "It has begun to turn; the eyes have sunk and gone dull.",
+    "It has gone soft and stinks.",
+)
 RAW_MEAT_SHELF_LIFE = 24
 ROAST_SHELF_LIFE = 72           # three game days
 DRIED_MEAT_SHELF_LIFE = 672     # one game month of 28 days
@@ -1243,7 +1248,7 @@ DRYING_RACK = {
     "aliases": ["rack"],
     "desc": (
         "A rough frame of sticks lashed at the corners with twine, with bars "
-        "across it to hang strips of meat from. It wants open sky and a dry "
+        "across it to hang meat and fish from. It wants open sky and a dry "
         "wind."
     ),
     # SOURCE: DryingRackRecipe (stick x4 + twine x2). SINK: none in this slice
@@ -1328,14 +1333,256 @@ DEER_MEAT = {
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
-# What each raw meat becomes on the drying rack: (raw, dried), prototype keys
-# (Food Decomposition FOD5). The rack hangs what has a row here and nothing
-# else. A tuple of pairs and not a dict: Evennia reads every dict at this
-# module's level as a prototype.
+# Where one fishes (Fishing Decomposition FID6, FI-T10; Fishing Design FD2).
+# No `yield_prototype`: `forage` passes it by, and the species is drawn at the
+# catch (`world/fishing.py`). The key and the aliases hold no word that begins
+# with *fish*, or `eat fish` with a dried one in the pack would find the
+# ground as well, and none of `world.water.SEA_WORDS`. The generated maps lay
+# it on the shore (`world/room_resources.py`, FI-T13).
+FISHING_GROUND = {
+    "prototype_key": "fishing_ground",
+    "typeclass": "typeclasses.resources.FishingGround",
+    "key": "feeding ground",
+    "aliases": ["ground"],
+    "desc": (
+        "The bottom falls away steeply here, close enough to reach with a "
+        "line. The swell washes small life off the edge, and fish come in to "
+        "feed on it."
+    ),
+    "resource_type": "fish",
+    "max_yield": 6,
+    "regen_interval": 7200,          # game-seconds per fish; empty to full in 3 real hours
+    "available": 6,
+}
+
+# The first tackle (Fishing Decomposition FID8, FI-T11). The alias `line` is
+# there for the linen: a search matches the start of any word, so without it
+# `line` would find a linen shirt as well. No word here begins with *fish*, for
+# the ground's reason above, and none is *hook*, which waits for a hook of its
+# own (slice 2).
+HAND_LINE = {
+    "prototype_key": "hand_line",
+    "typeclass": "typeclasses.tools.Tool",
+    "key": "hand line",
+    "aliases": ["line"],
+    "desc": (
+        "A length of twine wound on itself, ending in a hook ground from a "
+        "splinter of bone. It should hold a fish of a fair size; a large one "
+        "could part it."
+    ),
+    # SOURCE: HandLineRecipe (bone + twine), whose quality sets `condition`.
+    # SINK: wear, `fishing.LINE_WEAR` a hooked fish, and the whole line for a
+    # fish above `holds_siz` reeled in on a run, or a fumble. The wait takes
+    # nothing from it.
+    # No crafting_tool tag: that is for the bench and `forage`. Having
+    # `holds_siz` is what makes a thing tackle.
+    "holds_siz": 4,                  # `fishing.MIDDLING_TO`, as the desc says
+    "repair_materials": ("twine",),
+    "repair_tool_tag": "",           # bare-handed -- unset would mean a needle
+    "enc": 0,   # Q6: as the twine and the bone it is made of (both ENC 0)
+}
+
+# The bait (Fishing Decomposition FID8, FI-T12). One worm is one object, as a
+# sling bullet is, and the plural alias is what counts them: without it `drop
+# 3 worms` drops one. The prototype's key is the bait's in
+# `world/fish_data.py`.
+WORMS = {
+    "prototype_key": "worms",
+    "typeclass": "typeclasses.objects.Object",
+    "key": "worm",
+    "aliases": ["worms"],
+    "desc": "An earthworm, pink and slick, curling in on itself.",
+    # SOURCE: the rotting_log node. SINK: every cast uses one
+    # (`fishing.cast`).
+    # The category `bait` is what makes a thing bait, and the tag's key is what
+    # `fishing.bite_modifier` takes. No crafting_material tag: no recipe takes
+    # a worm. Not `Food`, and no clock.
+    "tags": [("worms", "bait")],
+    "enc": 0,   # Q6: too light to score
+}
+
+# Worked with bare hands. No alias `log`: that is WOOD's, and with it `look
+# log` beside a carried length of wood would answer with a list. Nor `worms`,
+# which would do the same to `get 3 worms`. `forage log` finds it as it is. The
+# generated maps lay it in the forest (`world/room_resources.py`, FI-T13).
+ROTTING_LOG = {
+    "prototype_key": "rotting_log",
+    "typeclass": "typeclasses.resources.ResourceNode",
+    "key": "rotting log",
+    "desc": (
+        "A fallen trunk, long dead and gone soft. The bark comes away in "
+        "plates, and the wood beneath is dark and crumbling and smells of "
+        "earth."
+    ),
+    "resource_type": "worms",
+    "stock_lines": (
+        "The bark has been turned over already. No worms show for now.",
+        "A worm or two draws back into the wood.",
+        "Here and there a worm shifts under the bark.",
+        "Under the loose bark the wood is thick with worms.",
+    ),
+    "max_yield": 12,
+    "regen_interval": 1800,          # game-seconds per worm; empty to full in 1.5 real hours
+    "available": 12,
+    "yield_count": 4,                # worms a forage; one is used a cast
+    "yield_prototype": "worms",      # must equal WORMS' prototype_key
+}
+
+# SOURCE: `world.fishing.land` (Fishing Decomposition FI-T8), which writes the
+# length, the weight, the SIZ, the harm and `restore_amount` at the catch, so
+# no fill stands here. `reel` is the command that calls it. SINK: eaten (CmdEat),
+# dried on the rack, or roasted over a fire (FI-T9). Each prototype's key is
+# its species' in `world/fish_data.py`. A look adds the size, the harm and the
+# stage, a line each (`Fish`), so no description speaks of them.
+FISH_CONSUME_MESSAGE = (
+    "You eat {key} raw. It is cold and slippery, but it takes the edge off your hunger."
+)
+
+MACKEREL = {
+    "prototype_key": "mackerel",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "mackerel",
+    "aliases": ["fish"],
+    "desc": (
+        "A mackerel, its blue-green back barred with black and its belly "
+        "white. The skin is smooth, with scales too fine to feel."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+GARFISH = {
+    "prototype_key": "garfish",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "garfish",
+    "aliases": ["fish"],
+    "desc": (
+        "A long, thin fish with a beak like a bird's, set with small teeth. "
+        "The bones inside are green, which puts some people off."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+FLOUNDER = {
+    "prototype_key": "flounder",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "flounder",
+    "aliases": ["fish"],
+    "desc": (
+        "A flatfish, brown and rough on the upper side and blank white "
+        "beneath. Both eyes sit on the same side of its crooked face."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+POLLACK = {
+    "prototype_key": "pollack",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "pollack",
+    "aliases": ["fish"],
+    "desc": (
+        "A pollack, dark along the back and dull brass down the sides. The "
+        "lower jaw juts out past the upper."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+SEA_BASS = {
+    "prototype_key": "sea_bass",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "sea bass",
+    "aliases": ["fish"],
+    "desc": (
+        "A sea bass, with hard silver scales and a row of spines along its "
+        "back. The spines go straight into a careless hand."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+GREY_MULLET = {
+    "prototype_key": "grey_mullet",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "grey mullet",
+    "aliases": ["fish"],
+    "desc": (
+        "A grey mullet, thick in the body, with dark lines along its scales "
+        "from head to tail. The mouth is small and blunt, and it smells "
+        "faintly of mud."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+COD = {
+    "prototype_key": "cod",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "cod",
+    "aliases": ["fish"],
+    "desc": (
+        "A cod, with a mottled back and a single soft barbel under its chin. "
+        "The head is heavy, and most of it is mouth."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+CONGER = {
+    "prototype_key": "conger",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "conger",
+    "aliases": ["fish", "eel"],
+    "desc": (
+        "A grey eel as thick as an arm, without a scale on it. The skin is "
+        "slick with slime, and the jaws are set hard."
+    ),
+    "consume_message": FISH_CONSUME_MESSAGE,
+    "shelf_life": RAW_MEAT_SHELF_LIFE,
+    "stage_lines": FISH_STAGE_LINES,
+    "tags": [("raw_fish", "crafting_material")],
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# What each raw meat and fish becomes on the drying rack: (raw, dried),
+# prototype keys (Food Decomposition FOD5; Fishing FID11). The rack hangs what
+# has a row here and nothing else. A tuple of pairs and not a dict: Evennia
+# reads every dict at this module's level as a prototype.
 DRIED_FORMS = (
     ("rabbit_meat", "dried_rabbit"),
     ("wolf_meat", "dried_wolf"),
     ("deer_meat", "dried_venison"),
+    ("mackerel", "dried_fish"),
+    ("garfish", "dried_fish"),
+    ("flounder", "dried_fish"),
+    ("pollack", "dried_fish"),
+    ("sea_bass", "dried_fish"),
+    ("grey_mullet", "dried_fish"),
+    ("cod", "dried_fish"),
+    ("conger", "dried_fish"),
 )
 
 # SOURCE: the drying rack (typeclasses/drying_rack.py, FO-T9), from the raw
@@ -1392,6 +1639,26 @@ DRIED_VENISON = {
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
 }
 
+# One for all eight species (Fishing Decomposition FID11, FI-T9). It keeps the
+# raw one's size, which a look tells and the fill follows
+# (`world.fishing.hand_down`); the fill here is a middling one's, for a fish
+# that was never landed. No alias: *fish* stays the raw one's, so `eat fish`
+# with both in the pack saves the dried, and finds it when it is alone.
+DRIED_FISH = {
+    "prototype_key": "dried_fish",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "dried fish",
+    "desc": (
+        "A fish split along the belly and dried stiff as bark. The skin has "
+        "gone dull, and the flesh has drawn in tight around the bones."
+    ),
+    "restore_amount": 25,
+    "consume_message": "You eat {key}. It comes away in tough flakes, salt as the wind off the sea.",
+    "shelf_life": DRIED_MEAT_SHELF_LIFE,
+    "stage_lines": DRIED_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
 # SOURCE: the three roast recipes (world/recipes.py, FO-T11), from the raw meat
 # of the same animal over a lit fire. SINK: eaten (CmdEat). Each restores twice
 # what the raw portion does and keeps three times as long, and is born as far
@@ -1440,6 +1707,24 @@ ROAST_VENISON = {
     ),
     "restore_amount": 30,
     "consume_message": "You eat {key}. It is lean and rich, and gone too soon.",
+    "shelf_life": ROAST_SHELF_LIFE,
+    "stage_lines": ROAST_STAGE_LINES,
+    "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)
+}
+
+# One for all eight species, as the dried is, with the raw one's size and the
+# fill that goes with it (Fishing Decomposition FID11, FI-T9).
+ROAST_FISH = {
+    "prototype_key": "roast_fish",
+    "typeclass": "typeclasses.consumables.Fish",
+    "key": "roast fish",
+    "aliases": ["roast"],
+    "desc": (
+        "A fish roasted whole over an open fire. The skin is blistered and "
+        "black in places, and the flesh beneath it is white and loose."
+    ),
+    "restore_amount": 40,
+    "consume_message": "You eat {key}. The flesh falls off the bones, and you pick them clean.",
     "shelf_life": ROAST_SHELF_LIFE,
     "stage_lines": ROAST_STAGE_LINES,
     "enc": 0,   # Q6: food carries no ENC (Legend core p. 111)

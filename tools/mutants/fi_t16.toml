@@ -1,0 +1,181 @@
+# FI-T16 -- `reel`, `slack` and the catch (Fishing Decomposition §10; FID9,
+# FID12, FQ7, FQ8).
+# Run: python3 tools/mutate.py tools/mutants/fi_t16.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM42 8 -- an escaped fish is given back to the ground.
+#   FIM43 3 -- a fumble keeps the line.
+#   FIM44 2 -- `reel` on a run never tests the line.
+#   FIM45 4 -- the harm is not written.
+#   FIM46 1 -- the log's four fields are missing.
+#   FIM91 1 -- a test that is not won is read all the same.
+#   FIM92 4 -- `slack` on a rest keeps the fish.
+#   FIM93 2 -- silence is no answer.
+#   FIM94 1 -- a round takes a second answer.
+#   FIM95 1 -- the first whole line is out.
+#   FIM96 11 -- a hooked fish wears nothing.
+#   FIM97 1 -- the room hears of every fish.
+#   FIM98 1 -- a wait is not logged.
+#   FIM99 1 -- a fault keeps the ground's fish.
+#   FIM100 2 -- a round does not ask for the line and the place.
+#   FIM101 2 -- a spent fish may still run.
+#   FIM102 2 -- a round of the play teaches.
+#   FIM103 3 -- a move or `stop` is not logged.
+# FIM47, no improvement attempt in the play, is gone: at STOPP 0 the play was
+# given none, and FIM102 is its opposite. FIM91 to FIM103 are not in the
+# decomposition's block: they were given while FI-T16 was built.
+# Run (2026-12-26, in worktrees at home): eighteen killed, none survived, each
+# count as named but FIM102 3, whose call the lesson's own test sees too.
+# Baseline 164 OK.
+
+modules = ["tests.test_fishing", "tests.test_improvement_engine"]
+
+[[mutant]]
+id = "FIM42"
+file = "world/fishing.py"
+old = '''    if parted:
+        note.spent'''
+new = '''    if note.hooked:
+        note.ground.available += 1
+    if parted:
+        note.spent'''
+expect = "test_slack_on_a_rest_loses_the_fish"
+
+[[mutant]]
+id = "FIM43"
+file = "world/fishing.py"
+old = '''        _end(angler, note, SNAGGED, parted=True)'''
+new = '''        _end(angler, note, SNAGGED)'''
+expect = "test_a_fumble_costs_the_line"
+
+[[mutant]]
+id = "FIM44"
+file = "world/fishing.py"
+old = '''        if _too_heavy(note):
+'''
+new = '''        if False:
+'''
+expect = "test_reel_on_a_run_over_the_lines_siz_parts_it"
+
+[[mutant]]
+id = "FIM45"
+file = "world/fishing.py"
+old = '''        note.damage = "torn" if at_the_limit else "bruised"'''
+new = '''        note.damage = "whole"'''
+expect = "test_reeling_against_a_run_bruises_it"
+
+[[mutant]]
+id = "FIM46"
+file = "world/fishing.py"
+old = '''        species=fish.species,
+        length_cm=fish.length_cm,
+        weight_kg=fish.weight_kg,
+        damage=fish.damage,
+'''
+new = ''''''
+expect = "test_a_landed_fish"
+
+[[mutant]]
+id = "FIM91"
+file = "world/fishing.py"
+old = '''PLAIN[note.move] if felt["winner"] == ATTACKER else DIM'''
+new = '''PLAIN[note.move]'''
+expect = "test_one_not_won_tells_neither"
+
+[[mutant]]
+id = "FIM92"
+file = "world/fishing.py"
+old = '''        if move == RESTS:'''
+new = '''        if False:'''
+expect = "test_slack_on_a_rest_loses_the_fish"
+
+[[mutant]]
+id = "FIM93"
+file = "world/fishing.py"
+old = '''    if note.move is not None:
+        _answer'''
+new = '''    if False:
+        _answer'''
+expect = "test_silence_is_slack"
+
+[[mutant]]
+id = "FIM94"
+file = "world/fishing.py"
+old = '''    elif note.move is None:'''
+new = '''    elif False:'''
+expect = "test_one_answer_a_round"
+
+[[mutant]]
+id = "FIM95"
+file = "world/fishing.py"
+old = '''min(whole, key=lambda line: line.condition)'''
+new = '''whole[0]'''
+expect = "test_the_most_worn_whole_line_is_out"
+
+[[mutant]]
+id = "FIM96"
+file = "world/fishing.py"
+old = '''    note.line.apply_wear(LINE_WEAR)
+'''
+new = ''''''
+expect = "test_one_fish_and_one_worm"
+
+[[mutant]]
+id = "FIM97"
+file = "world/fishing.py"
+old = '''    if band == LARGE:'''
+new = '''    if True:'''
+expect = "test_and_of_no_smaller"
+
+[[mutant]]
+id = "FIM98"
+file = "world/fishing.py"
+old = '''    activity_log.record('''
+new = '''    if note.hooked is None:
+        return
+    activity_log.record('''
+expect = "test_one_line_in_the_log_however_it_ends"
+
+[[mutant]]
+id = "FIM99"
+file = "world/fishing.py"
+old = '''        ground.available = min(ground.max_yield, ground.available + 1)
+'''
+new = ''''''
+expect = "test_a_fault_gives_the_fish_back"
+
+[[mutant]]
+id = "FIM100"
+file = "world/fishing.py"
+old = '''    if not _on_the_line(angler, note):
+        _end'''
+new = '''    if False:
+        _end'''
+expect = "test_the_line_put_down_and_another_in_the_pack"
+
+[[mutant]]
+id = "FIM101"
+file = "world/fishing.py"
+old = '''    if note.rounds <= 0:
+        note.move'''
+new = '''    if False:
+        note.move'''
+expect = "test_after_the_last_round_it_only_rests"
+
+[[mutant]]
+id = "FIM102"
+file = "world/fishing.py"
+old = '''    if felt["attacker"]["result"] == FUMBLE:'''
+new = '''    angler.attempt_skill_improvement("fishing", felt["attacker"])
+    if felt["attacker"]["result"] == FUMBLE:'''
+expect = "test_the_play_does_not"
+
+[[mutant]]
+id = "FIM103"
+file = "world/fishing.py"
+old = '''    note = angler.ndb.fishing
+    _log(angler, note, spent=note.spent)
+'''
+new = '''    note = angler.ndb.fishing
+'''
+expect = "test_a_move"

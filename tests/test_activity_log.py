@@ -199,6 +199,7 @@ SITES = {
     "typeclasses/fire.py": 1,               # crumble (Fire.crumble; Food FO-T10)
     "world/barter.py": 1,                   # trade (_finish_and_clear)
     "world/crafting_base.py": 1,            # craft (post_craft)
+    "world/fishing.py": 1,                  # gather (_log; Fishing FI-T16)
 }
 
 

@@ -23,26 +23,31 @@ moved along with `drying_rack.dry_by`; one test here holds it to the clock.
 - TestEachPieceOnItsOwn -- two hung five hours apart (FOM38).
 - TestTheDriedPiece -- fresh, with none of the raw one's hours (FOM36), and a
   month from turning; the raw piece gone, the place on the rack kept.
+- TestTheDriedFish -- the eight species, one dried form (Fishing FI-T9): the
+  fill follows the raw one's size (FIM53), it is born fresh whatever the harm,
+  and its look says the size and not the harm.
 - TestTakenInTheSameCommand -- `get dried from rack` when nobody has looked
   (FOM39).
 - TestTheRacksLook -- how far each has come, what the weather does, what has
   rotted away (FOM64: the look that ends it without a word).
 - TestTheLogLine -- `craft`, by who hung it, wherever they are now (FOM65).
-- TestAFaultInTheMaking -- the raw piece is still there.
+- TestAFaultInTheMaking -- the raw piece is still there, and no half-made
+  dried one is left (FIM55).
 """
 
 from unittest import mock
 
+from evennia.objects.models import ObjectDB
 from evennia.prototypes.spawner import spawn
 from evennia.utils.ansi import strip_ansi
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.consumption_commands import CmdEat
 from tests.test_activity_log import ActivityLogMixin
-from tests.test_drying_rack import RackMixin
+from tests.test_drying_rack import FISH, MEATS, RackMixin
+from tests.test_fish import a_catch
 from typeclasses import drying_rack
-from world import decay
-from world.prototypes import DRIED_FORMS
+from world import decay, fishing
 
 
 class DryMixin(RackMixin):
@@ -199,7 +204,7 @@ class TestEachPieceOnItsOwn(DryMixin, EvenniaTest):
 
 class TestTheDriedPiece(DryMixin, EvenniaCommandTest):
     def test_every_meat_becomes_its_own_dried_form(self):
-        raw = [self.hang(proto=proto) for proto, _ in DRIED_FORMS]
+        raw = [self.hang(proto=proto) for proto in MEATS]
         self.at_hour(12)
         self.look()
         self.assertEqual(
@@ -227,7 +232,7 @@ class TestTheDriedPiece(DryMixin, EvenniaCommandTest):
         self.at_hour(12)
         self.get("dried from rack")
         self.assertEqual(
-            self.put("dried venison on rack"), ["Only raw meat can be hung to dry."])
+            self.put("dried venison on rack"), ["Only raw meat and fish can be hung to dry."])
 
     def test_eat_takes_the_raw_and_saves_the_dried(self):
         self.hang()
@@ -238,6 +243,63 @@ class TestTheDriedPiece(DryMixin, EvenniaCommandTest):
         self.call(CmdEat(), "venison")
         left = [thing.key for thing in self.char1.contents if "venison" in thing.key]
         self.assertEqual(left, ["dried venison"])
+
+
+class TestTheDriedFish(DryMixin, EvenniaCommandTest):
+    def dried(self, damage="whole", **catch):
+        """A landed fish, hung and dried; the dried one, off the rack."""
+        fish, _ = fishing.land(self.char1, a_catch(**catch), damage)
+        fish.move_to(self.rack, quiet=True)
+        drying_rack.dry_by(fish, 12)
+        self.look()
+        self.assertIsNone(fish.pk)
+        (dried,) = self.rack.contents
+        dried.move_to(self.char1, quiet=True)
+        return dried
+
+    def test_every_species_becomes_dried_fish(self):
+        got = {}
+        for proto in FISH:
+            dried = self.dried(species=proto)
+            got[proto] = (dried.key, dried.shelf_life, dried.db.hung)
+            dried.delete()
+        self.assertEqual(got, dict.fromkeys(FISH, ("dried fish", 672, None)))
+
+    def test_the_fill_follows_the_raw_ones_size(self):
+        self.assertEqual(
+            {siz: self.dried(siz=siz).restore_amount for siz in (1, 2, 3, 4, 5, 8)},
+            {1: 15, 2: 15, 3: 25, 4: 25, 5: 40, 8: 40})
+
+    def test_one_that_was_never_landed_feeds_as_a_middling_one(self):
+        self.hang(proto="cod")
+        self.at_hour(12)
+        self.look()
+        (dried,) = self.rack.contents
+        self.assertEqual((dried.key, dried.restore_amount), ("dried fish", 25))
+
+    def test_a_torn_one_is_born_fresh_and_its_look_says_the_size_alone(self):
+        dried = self.dried("torn", siz=5)
+        self.assertAlmostEqual(dried.age_hours, 0.0)
+        self.assertEqual(
+            strip_ansi(dried.return_appearance(self.char1)).split(dried.db.desc)[1].split("\n"),
+            ["",
+             "It is a large one, with as much meat on it as a rabbit.",
+             "It is hard and dry."])
+
+    def test_it_is_not_hung_again(self):
+        self.dried()
+        self.assertEqual(
+            self.put("dried fish on rack"), ["Only raw meat and fish can be hung to dry."])
+
+    def test_eat_fish_takes_the_raw_and_then_the_dried(self):
+        self.dried(siz=1)
+        fishing.land(self.char1, a_catch(siz=1), "whole")
+        hunger = self.char1.traits.hunger
+        hunger.current = 20
+        self.call(CmdEat(), "fish")
+        self.assertEqual(hunger.current, 30)
+        self.call(CmdEat(), "fish")
+        self.assertEqual(hunger.current, 45)
 
 
 class TestTakenInTheSameCommand(DryMixin, EvenniaCommandTest):
@@ -339,3 +401,15 @@ class TestAFaultInTheMaking(DryMixin, EvenniaTest):
         self.assertTrue(trace.called)
         self.assertEqual(self.rack.contents, [piece])
         self.assertDry()
+
+    def test_no_half_made_fish_is_left(self):
+        fish, _ = fishing.land(self.char1, a_catch(), "whole")
+        fish.move_to(self.rack, quiet=True)
+        self.at_hour(12)
+        before = ObjectDB.objects.count()
+        with mock.patch("world.fishing.band_of", side_effect=RuntimeError("size")), \
+                mock.patch("typeclasses.drying_rack.logger.log_trace") as trace:
+            self.rack.dry_what_is_done()
+        self.assertTrue(trace.called)
+        self.assertEqual(ObjectDB.objects.count(), before)
+        self.assertEqual(self.rack.contents, [fish])

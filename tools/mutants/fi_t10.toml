@@ -1,0 +1,50 @@
+# FI-T10 -- the fishing ground (Fishing Decomposition §9; FID6).
+# Run: python3 tools/mutate.py tools/mutants/fi_t10.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM27 4 -- the base's phrase is used: each stock's line, the look, the
+#         words over time, and `look ground`, which reads the line.
+#   FIM28 2 -- the ground has a `yield_prototype`: `forage` finds it alone,
+#         and asks *Forage what?* beside a bush.
+#   FIM56 1 -- half the stock reads as rising: each stock's line, at three.
+#   FIM57 5 -- the name begins with *fish*: `eat fish`, `look fish`, and the
+#         three that ask for the ground by its name.
+# FIM56 and FIM57 are not in the decomposition's block: found at FI-T10's
+# STOPP 0.
+# Run (2026-12-25, in a worktree at home): FIM27 4, FIM28 2, FIM56 1, FIM57 5;
+# four killed, none survived, each count as predicted. Baseline 16 OK.
+
+modules = ["tests.test_fishing_ground"]
+
+[[mutant]]
+id = "FIM27"
+file = "typeclasses/resources.py"
+old = '''    def _availability_phrase(self):
+        """What the water shows'''
+new = '''    def _water_phrase(self):
+        """What the water shows'''
+expect = "test_each_stock_has_its_line"
+
+[[mutant]]
+id = "FIM28"
+file = "world/prototypes.py"
+old = '''    "resource_type": "fish",
+'''
+new = '''    "resource_type": "fish",
+    "yield_prototype": "mackerel",
+'''
+expect = ["test_a_ground_is_nothing_to_forage", "test_beside_a_bush_the_bush_is_foraged"]
+
+[[mutant]]
+id = "FIM56"
+file = "typeclasses/resources.py"
+old = '''        if available * 2 <= self.max_yield:'''
+new = '''        if available * 2 < self.max_yield:'''
+expect = "test_each_stock_has_its_line"
+
+[[mutant]]
+id = "FIM57"
+file = "world/prototypes.py"
+old = '''    "key": "feeding ground",'''
+new = '''    "key": "fishing ground",'''
+expect = ["test_eat_fish_finds_the_fish", "test_look_fish_finds_the_fish"]

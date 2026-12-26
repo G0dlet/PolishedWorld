@@ -1,0 +1,86 @@
+# FI-T12 -- the rotting log and the worms (Fishing Decomposition §9; FID8).
+# Run: python3 tools/mutate.py tools/mutants/fi_t12.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM31 10 -- the log asks for a tool: the seven that forage it, its
+#         `required_tool`, the count in the pack, and `forage log`.
+#   FIM32 2 -- worms are food: their class, and a food's attributes.
+#   FIM63 6 -- one worm a forage: the four, the last three, the two who share,
+#         the activity line, the count in the pack, and `forage log`.
+#   FIM64 1 -- no alias `worms`: `drop 3 worms`.
+#   FIM65 2 -- the log has the alias `log`: `look log` and `get log` beside a
+#         length of wood.
+#   FIM66 2 -- no bait tag: the tag, and every bait a fish takes.
+#   FIM67 1 -- a failed spawn gives one back and not four.
+#   FIM68 2 -- `stock_lines` is not read: each stock's line, and the look.
+# FIM63 to FIM68 are not in the decomposition's block: FIM63 to FIM66 are
+# FI-T12's STOPP 0's, FIM67 and FIM68 found while building.
+# Run (2026-12-25, in a worktree at home): FIM31 10, FIM32 2, FIM63 6, FIM64 1,
+# FIM65 2, FIM66 2, FIM67 1, FIM68 2; eight killed, none survived, each count
+# as predicted. Baseline 21 OK.
+
+modules = ["tests.test_rotting_log"]
+
+[[mutant]]
+id = "FIM31"
+file = "world/prototypes.py"
+old = '''    "yield_prototype": "worms",      # must equal WORMS' prototype_key
+'''
+new = '''    "yield_prototype": "worms",
+    "required_tool": "axe",
+'''
+expect = ["test_bare_hands_take_four", "test_it_is_a_node_with_twelve"]
+
+[[mutant]]
+id = "FIM32"
+file = "world/prototypes.py"
+old = '''    "typeclass": "typeclasses.objects.Object",
+    "key": "worm",'''
+new = '''    "typeclass": "typeclasses.consumables.Food",
+    "key": "worm",'''
+expect = "test_they_are_not_food"
+
+[[mutant]]
+id = "FIM63"
+file = "commands/foraging_commands.py"
+old = '''        got = node.harvest(node.yield_count)'''
+new = '''        got = node.harvest(1)'''
+expect = ["test_bare_hands_take_four", "test_two_share_what_is_left"]
+
+[[mutant]]
+id = "FIM64"
+file = "world/prototypes.py"
+old = '''    "key": "worm",
+    "aliases": ["worms"],'''
+new = '''    "key": "worm",'''
+expect = "test_worms_are_counted"
+
+[[mutant]]
+id = "FIM65"
+file = "world/prototypes.py"
+old = '''    "key": "rotting log",'''
+new = '''    "key": "rotting log",
+    "aliases": ["log"],'''
+expect = ["test_log_is_the_wood_in_the_pack", "test_get_log_takes_the_wood_beside_it"]
+
+[[mutant]]
+id = "FIM66"
+file = "world/prototypes.py"
+old = '''    "tags": [("worms", "bait")],
+'''
+new = ''''''
+expect = ["test_the_bait_tag_names_the_prototype", "test_every_bait_a_fish_takes_can_be_had"]
+
+[[mutant]]
+id = "FIM67"
+file = "commands/foraging_commands.py"
+old = '''            node.available += got'''
+new = '''            node.available += 1'''
+expect = "test_a_failed_spawn_gives_all_four_back"
+
+[[mutant]]
+id = "FIM68"
+file = "typeclasses/resources.py"
+old = '''= self.stock_lines or ('''
+new = '''= None or ('''
+expect = "test_each_stock_has_its_line"

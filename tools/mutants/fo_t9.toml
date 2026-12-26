@@ -37,12 +37,12 @@ expect = ["test_it_hangs_and_is_never_dried"]
 [[mutant]]
 id = "FOM36"
 file = "typeclasses/drying_rack.py"
-old = '''        except Exception:
-            logger.log_trace(f"DryingRack: {piece.dbref} was not dried")
+old = '''            if dried is not None:
+                dried.delete()
             return
 '''
-new = '''        except Exception:
-            logger.log_trace(f"DryingRack: {piece.dbref} was not dried")
+new = '''            if dried is not None:
+                dried.delete()
             return
         decay.age_by(dried, piece.age_hours)
 '''

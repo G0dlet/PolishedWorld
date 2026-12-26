@@ -1,0 +1,86 @@
+# FI-T7 -- the shore's eight species and the draw (Fishing Decomposition §8;
+# FID7, FD4).
+# Run: python3 tools/mutate.py tools/mutants/fi_t7.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM17 5 -- the season is not a gate: the four seasons' pools, the pools
+#         with no skill, the pool at each hour, and the two draws.
+#   FIM18 3 -- the floor is not: its own test, the pools with no skill, and
+#         the draw with no skill.
+#   FIM19 5 -- the time is a gate, read from the game's clock, which stands at
+#         night in a test: the pool at each hour, the seasons' pools, the
+#         floors, the pools with no skill, and the draw by abundance.
+#   FIM20 4 -- the weight by length squared: both ends, twice the length, the
+#         kit, and the fish of `measure`.
+#   FIM21 4 -- the ladder one step off: its bounds, its two anchors, the kit,
+#         and the fish of `measure`.
+#   FIM51 1 -- the draw ignores abundance: its own test alone. Not in the
+#         decomposition's block: found at FI-T7's STOPP 0, where no mutant
+#         pressed the weights.
+# Run (2026-12-25, in a worktree at home): FIM17 5, FIM18 3, FIM19 5, FIM20 4,
+# FIM21 4, FIM51 1; six killed, none survived, each count as predicted.
+# Baseline 25 OK.
+
+modules = ["tests.test_fishing_draw"]
+
+[[mutant]]
+id = "FIM17"
+file = "world/fishing.py"
+old = '''        and season in row["seasons"]
+'''
+new = ""
+expect = [
+    "test_each_season_holds_its_own_species",
+    "test_every_season_has_a_fish_for_an_angler_with_no_skill",
+]
+
+[[mutant]]
+id = "FIM18"
+file = "world/fishing.py"
+old = '''        and skill >= row["floor"]
+'''
+new = ""
+expect = "test_a_floor_lets_in_at_its_own_number_and_not_below"
+
+[[mutant]]
+id = "FIM19"
+file = "world/fishing.py"
+old = '''        and skill >= row["floor"]
+'''
+new = '''        and skill >= row["floor"]
+        and (
+            not row["times"]
+            or __import__("world.gametime_utils", fromlist=["x"]).get_time_of_day()
+            in row["times"]
+        )
+'''
+expect = "test_no_time_of_day_takes_a_fish_from_the_pool"
+
+[[mutant]]
+id = "FIM20"
+file = "world/fishing.py"
+old = '''length_cm**3'''
+new = '''length_cm**2'''
+expect = [
+    "test_the_weight_at_each_end_of_the_range",
+    "test_twice_the_length_is_eight_times_the_weight",
+]
+
+[[mutant]]
+id = "FIM21"
+file = "world/fishing.py"
+old = '''SIZ_LADDER = (0.25, 0.5, 1, 2, 4, 8, 16)
+'''
+new = '''SIZ_LADDER = (0.5, 1, 2, 4, 8, 16, 32)
+'''
+expect = [
+    "test_the_ladder_at_each_bound_and_just_above",
+    "test_the_kits_siz_two_is_half_a_kilo_at_most",
+]
+
+[[mutant]]
+id = "FIM51"
+file = "world/fishing.py"
+old = '''weights=weights'''
+new = '''weights=None'''
+expect = "test_the_draw_follows_the_abundance"

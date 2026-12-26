@@ -11,6 +11,9 @@ gives anything up, so a refusal claims nothing and costs no cooldown. A forage
 that succeeds wears the tool by FORAGE_TOOL_WEAR; a tool worn to 0 is broken,
 not deleted, and counts as absent until it is repaired -- the same rule a
 broken tool follows at the crafting bench.
+
+A node gives one thing a forage unless its `yield_count` says more: a rotting
+log gives four worms, or what is left of them (Fishing Decomposition FI-T12).
 """
 
 from evennia.prototypes.spawner import spawn
@@ -122,16 +125,18 @@ class CmdForage(Command):
                 )
                 return
 
-        # 5. Claim a unit. Synchronous read-modify-write -> race-safe under
+        # 5. Claim the units: one, or the node's `yield_count` as far as the
+        #    stock goes. Synchronous read-modify-write -> race-safe under
         #    Evennia's reactor; two simultaneous foragers are serialised.
-        got = node.harvest(1)
+        got = node.harvest(node.yield_count)
         if got <= 0:
             caller.msg(f"The {node.get_display_name(caller)} has nothing left to pick right now.")
             return
 
-        # 6. Produce the yield; refund the claimed unit if spawning fails.
+        # 6. Produce the yield, an object a unit; refund every claimed unit if
+        #    spawning fails.
         try:
-            item = spawn(node.yield_prototype)[0]
+            items = spawn(*[node.yield_prototype] * got)
         except Exception:
             node.available += got
             logger.log_trace()
@@ -140,7 +145,7 @@ class CmdForage(Command):
         # Into the hands, or at the feet past the ceiling (W5.1). Either way
         # the yield exists, so the node stays decremented and the cooldown
         # below is set.
-        set_down = caller.receive_or_set_down([item])
+        set_down = caller.receive_or_set_down(items)
 
         # 7. Wear the tool -- only now, after the yield exists, so the refund
         #    path above never wears a tool for a forage that produced nothing.
@@ -162,10 +167,15 @@ class CmdForage(Command):
             command="forage",
             node=node.key,
             prototype=node.yield_prototype,
-            yields=[item.key],
+            yields=[item.key for item in items],
             success=True,
         )
-        caller.msg(f"You forage {item.get_display_name(caller)} from the {node.get_display_name(caller)}.")
+        # Counted where a node gives by the count: "four worms", "a worm".
+        if node.yield_count > 1:
+            name = items[0].get_numbered_name(got, caller, return_string=True)
+        else:
+            name = items[0].get_display_name(caller)
+        caller.msg(f"You forage {name} from the {node.get_display_name(caller)}.")
         if set_down:
             caller.msg(caller.set_down_message(set_down))
         caller.location.msg_contents(

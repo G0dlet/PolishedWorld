@@ -17,10 +17,17 @@ Design: lazy simulation.
         A node may set `required_tool` to a crafting_tool tag-key (a tree
         naming "axe"); `forage` then refuses anyone not carrying a usable
         tool with that tag, and wears the tool on each successful forage.
+        A node may set `yield_count`, how many units one forage takes and
+        gives (a rotting log's worms); at the end, what is left of them.
+        A node may set `stock_lines`, four lines for its stock from none to
+        full, where the base's, a berry's words, do not suit it.
       * Water source (e.g. spring): `is_water_source=True`. Effectively
         infinite; never depletes or regenerates. Found by
         `world/water.py`, which `drink` (at the source) and `refill` (a
         refillable WaterVessel) both ask.
+
+    A fishing ground (`FishingGround`) is a node with no `yield_prototype`:
+    `forage` passes it by, and its stock is read off the water.
 
 Persistence:
     Attributes use AttributeProperty(autocreate=False). Verified against
@@ -45,6 +52,8 @@ class ResourceNode(Object):
     max_yield = AttributeProperty(5, autocreate=False)
     regen_interval = AttributeProperty(3600, autocreate=False)   # game-seconds / unit
     yield_prototype = AttributeProperty(None, autocreate=False)  # prototype spawned on harvest
+    yield_count = AttributeProperty(1, autocreate=False)         # units, and objects, one forage gives
+    stock_lines = AttributeProperty(None, autocreate=False)      # (none, few, some, many), or None
     is_water_source = AttributeProperty(False, autocreate=False)
     water_kind = AttributeProperty("fresh", autocreate=False)    # SL3; read on sources only
     required_tool = AttributeProperty(None, autocreate=False)    # crafting_tool tag-key, or None
@@ -139,17 +148,45 @@ class ResourceNode(Object):
         available = self.get_available()
         max_yield = self.max_yield
         resource = self.resource_type
+        none, few, some, many = self.stock_lines or (
+            f"It has been picked clean; no {resource} remain for now.",
+            f"Only a few {resource} are left to gather.",
+            f"There are some {resource} here to gather.",
+            f"It is heavy with {resource}, ripe for the gathering.",
+        )
         if available <= 0:
-            return f"It has been picked clean; no {resource} remain for now."
+            return none
         ratio = available / max_yield if max_yield else 0
         if ratio <= 1 / 3:
-            return f"Only a few {resource} are left to gather."
+            return few
         if ratio <= 2 / 3:
-            return f"There are some {resource} here to gather."
-        return f"It is heavy with {resource}, ripe for the gathering."
+            return some
+        return many
 
     def get_display_desc(self, looker, **kwargs):
         """Base description plus a live availability line. No DB write."""
         base = super().get_display_desc(looker, **kwargs)
         phrase = self._availability_phrase()
         return f"{base}\n\n{phrase}" if base else phrase
+
+
+class FishingGround(ResourceNode):
+    """
+    A place on the shore where fish come in to feed (Fishing Decomposition
+    FID6; Fishing Design FD2). A `ResourceNode` in all but its words: the
+    stock, its lazy regrowth and the serialised `harvest()` are the node's,
+    and everyone who fishes here shares them.
+
+    The player's name for it is not *fishing ground*: a search matches the
+    start of any word in a name, so `eat fish` would find the ground as well
+    as a dried fish in the pack (FI-T10).
+    """
+
+    def _availability_phrase(self):
+        """What the water shows of the stock: three steps, no number."""
+        available = self.get_available()
+        if available <= 0:
+            return "Nothing is stirring for now. The water heaves and settles."
+        if available * 2 <= self.max_yield:
+            return "It is quiet. Once in a while something breaks the surface."
+        return "Fish are rising: a small splash, and then another further along."

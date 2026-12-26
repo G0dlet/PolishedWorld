@@ -235,40 +235,39 @@ def backfill_combat_skills():
 
 
 # ---------------------------------------------------------------------------
-# First Aid (Stage 5, HL-T4): a Common skill every character has
+# One skill every character has: First Aid (HL-T4) and Fishing (FI-T6)
 # ---------------------------------------------------------------------------
 
 
-def backfill_first_aid():
+def _backfill_skill(label, key, name):
     """
-    Give every existing character the First Aid trait it lacks.
+    Give every existing character one skill trait it lacks.
 
-    Healing decomposition HL-T4 (lock HL2; Legend core p. 14). For each
-    character in `Character.objects.all_family()` without a `first_aid`
-    trait, the trait is added exactly as `Character.at_object_creation` adds
-    it (`skill_base.FIRST_AID_TRAITS`, `skill_base.trait_kwargs`), with
-    `base` and `current` at the character's OWN INT + DEX.
-
-    Why it matters beyond the sheet: `chargen.apply_allocation` refuses a
-    character with a base pair and no trait, and First Aid's pair is in
-    `chargen.SKILL_BASE_PAIRS`. Until it is backfilled, a reader still gets
-    the base through `skill_base.value_of` (BD6's net).
+    What `backfill_first_aid` and `backfill_fishing` share. For each character
+    in `Character.objects.all_family()` without a trait for `key`, the trait
+    is added exactly as `Character.at_object_creation` adds it
+    (`skill_base.trait_kwargs`), with `base` and `current` at the sum of the
+    character's OWN two characteristics.
 
     A trait that is present is left as it is, whatever its value, which is
     what makes a second run idle (the module docstring on `force=True`). A
-    character whose base cannot be worked out -- it has no INT or no DEX --
-    is skipped and named. Nothing is written to `skill_xp`: an absent entry
-    is derived on read from the skill's `.current` (CC5/CC7).
+    character whose base cannot be worked out -- it lacks one of the two
+    characteristics -- is skipped and named. Nothing is written to
+    `skill_xp`: an absent entry is derived on read from the skill's
+    `.current` (CC5/CC7).
 
     Multiplayer: one synchronous call on Twisted's single-threaded reactor;
     no command runs between two of its writes. A connected character's
     `skills`, `progress` and `sheet` show the skill on the next read.
 
+    Args:
+        label (str): the calling backfill's name, for the summary and the log.
+        key (str): the skill's trait key, one `skill_base.trait_kwargs` takes.
+        name (str): the trait's name, as a player reads it.
+
     Returns:
-        str: a summary for `@py ...; self.msg(backfill_first_aid())`.
+        str: the summary the calling backfill returns.
     """
-    key = "first_aid"
-    name = skill_base.FIRST_AID_TRAITS[key]["name"]
     changed, unchanged, skipped, errors = [], 0, [], []
 
     for char in Character.objects.all_family():
@@ -284,13 +283,52 @@ def backfill_first_aid():
             changed.append(char.key)
         except Exception as err:
             # One broken character must not abort the whole batch.
-            logger.log_trace(f"backfill_first_aid: {getattr(char, 'key', char)!r}")
+            logger.log_trace(f"{label}: {getattr(char, 'key', char)!r}")
             errors.append(f"{getattr(char, 'key', char)} (ERROR: {err})")
 
     return (
-        f"backfill_first_aid: changed {len(changed)} {changed}; "
+        f"{label}: changed {len(changed)} {changed}; "
         f"unchanged {unchanged}; skipped {len(skipped)} {skipped}; "
         f"errors {len(errors)} {errors}."
+    )
+
+
+def backfill_first_aid():
+    """
+    Give every existing character the First Aid trait it lacks, at INT + DEX.
+
+    Healing decomposition HL-T4 (lock HL2; Legend core p. 14). What it does to
+    each character is `_backfill_skill`'s.
+
+    Why it matters beyond the sheet: `chargen.apply_allocation` refuses a
+    character with a base pair and no trait, and First Aid's pair is in
+    `chargen.SKILL_BASE_PAIRS`. Until it is backfilled, a reader still gets
+    the base through `skill_base.value_of` (BD6's net).
+
+    Returns:
+        str: a summary for `@py ...; self.msg(backfill_first_aid())`.
+    """
+    return _backfill_skill(
+        "backfill_first_aid", "first_aid",
+        skill_base.FIRST_AID_TRAITS["first_aid"]["name"],
+    )
+
+
+def backfill_fishing():
+    """
+    Give every existing character the Fishing trait it lacks, at POW + CON.
+
+    Fishing Decomposition FI-T6 (FID10; Fishing Design FD5). What it does to
+    each character is `_backfill_skill`'s; why it is run before anyone logs in
+    is `backfill_first_aid`'s: a character still in its creation menu is
+    refused by `chargen.apply_allocation` until it has the trait.
+
+    Returns:
+        str: a summary for `@py ...; self.msg(backfill_fishing())`.
+    """
+    return _backfill_skill(
+        "backfill_fishing", "fishing",
+        skill_base.FISHING_TRAITS["fishing"]["name"],
     )
 
 

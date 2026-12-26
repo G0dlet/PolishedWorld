@@ -20,6 +20,10 @@
 #
 # Run 2026-11-27: all three as predicted. HLM11 ran serially: Alaric's
 # loop is a subTest (Testing Reference §28.1).
+#
+# 2026-12-25 (Fishing FI-T6): creation reads a third table, FISHING_TRAITS, so
+# HLM13's lines follow it; HLM12's stand in `_backfill_skill`, which
+# `backfill_fishing` shares.
 
 modules = ["tests.test_first_aid", "tests.test_chargen"]
 
@@ -51,12 +55,11 @@ expect = "test_a_trained_value_is_left_as_it_is"
 
 [[mutant]]
 id = "HLM13"
-# Creation skips the trait: only the combat table is read.
+# Creation skips the trait: First Aid's table is not read.
 file = "typeclasses/characters.py"
-old = '''        made_at_creation = (
-            skill_base.COMBAT_SKILL_TRAITS | skill_base.FIRST_AID_TRAITS
-        )
+old = '''            skill_base.COMBAT_SKILL_TRAITS
+            | skill_base.FIRST_AID_TRAITS
 '''
-new = '''        made_at_creation = skill_base.COMBAT_SKILL_TRAITS
+new = '''            skill_base.COMBAT_SKILL_TRAITS
 '''
 expect = "test_a_new_character_has_the_trait_at_int_plus_dex"

@@ -22,7 +22,9 @@ the wrong thing. These tests make the registry answer to the code:
   (e)  every recipe input (consumable_tags, tool_tag) is an EXISTS entry.
   (f)  every EXISTS prototype_key has a source in code: a node's
        yield_prototype, a harvest part in a template some prototype's
-       harvest_template names, or a recipe's output_prototypes.
+       harvest_template names, a recipe's output_prototypes, or a species of
+       world/fish_data.py, which `reel` lands (Fishing FI-T16;
+       tests/test_fishing.py lands each).
 
   (g)  every item prototype carries a non-negative int `enc` (AD8): every
        prototype whose typeclass is not a ResourceNode or a Creature --
@@ -91,6 +93,7 @@ from evennia.utils.utils import class_from_module
 from world import material_registry as reg
 from typeclasses.creatures import Creature
 from typeclasses.resources import ResourceNode
+from world.fish_data import SPECIES
 from world.harvest_templates import HARVEST_TEMPLATES
 
 MATERIAL_CATEGORY = "crafting_material"
@@ -117,7 +120,8 @@ MIN_CREATURE_SOURCES = 2
 # consumes it. Each entry names the task that pays it.
 # test_c_debts_are_not_yet_paid fails the day a recipe consumes the material,
 # and the entry is removed in that commit: the exemption cannot outlive its
-# reason. Empty since HL-T6: the healer's kit consumes the bandage.
+# reason. The healer's kit paid the bandage's (HL-T6), and the roast the
+# fish's (Fishing FI-T9).
 AWAITING_CONSUMER = {}
 
 # (i): a status-group header and an entry line, as render_ledger() writes them.
@@ -207,6 +211,7 @@ def _sourced_prototype_keys(prototypes, recipes):
             sourced.update(part["prototype"] for part in template.values())
     for cls in recipes:
         sourced.update(cls.output_prototypes or [])
+    sourced.update(SPECIES)
     return sourced
 
 

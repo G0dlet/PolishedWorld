@@ -12,12 +12,13 @@ prototype; it writes the picked rooms into the map's module as
 write the maps again (`python3 -m tools.atlas_maps --write`) and seed.
 
 `RESOURCES` maps a biome key (Biome Fragments BF2) to its rows, each
-(node prototype, block's side in rooms). Only `forest` is filled; a key
-with no row holds no node, so the shore's rooms (`shore`, a room's own step
-into the sea; Coast Design SH1, SH4) hold none. Each prototype is one of the
-nine node prototypes in `world/prototypes.py`, so every source has its sinks already
-(pillar 1), and a prototype stands once under a key, so a room holds at
-most one node of it.
+(node prototype, block's side in rooms). `forest` and `shore` are filled,
+and the shore's rooms (a room's own step into the sea; Coast Design SH1,
+SH4) hold the fishing ground alone; a key with no row holds no node. Each
+prototype is one of the node prototypes in `world/prototypes.py`, where its
+sinks are named (pillar 1), and a prototype stands once under a key, so a
+room holds at most one node of it. The ground and the rotting log lie here
+alone: the settlement (`world.seed_data.NODES`) has neither.
 
 THE SIDES (Adam, LS-T6's STOPP 0, 2026-12-19)
 ---------------------------------------------
@@ -25,9 +26,15 @@ A spring is one to a block of 8 x 8 (LSD14): 50 on the peninsula, never
 more than ten steps to water. The others follow how scarce the prototype
 already is (its `max_yield` and `regen_interval`) and what a forest is:
 wood and deadfall everywhere, stone and flint seldom, clay only where water
-has cut a bank. Cell 4115 then holds 121 nodes in 109 of its 404 rooms,
-none with more than two; the five cells hold 780 (FI-T2, 2026-12-25; 125 in
-112 and 829 while the 152 rooms of the shore were the forest's).
+has cut a bank. Cell 4115 then holds 137 nodes in 119 of its 404 rooms, one
+of them with three and none with more; the five cells hold 884, and at most
+four in a room (FI-T13, 2026-12-25; 121 in 109 and 780 before the ground and
+the log had rows).
+
+The fishing ground is one to a block of 4 x 4 (SH4), so from a shore room
+the nearest is a median one step away and at most six. The rotting log is
+one to a block of 8 x 8 (FID8): from a ground the nearest is a median four
+steps and at most ten, walked through every room.
 
     prototype         side   4115   peninsula
     spring              8       5       50
@@ -39,6 +46,8 @@ none with more than two; the five cells hold 780 (FI-T2, 2026-12-25; 125 in
     flint_scatter       8       8       50
     gourd_vine          8       7       50
     clay_bank          10       5       36
+    rotting_log         8       9       52
+    fishing_ground      4       7       52   (on the shore)
 """
 
 RESOURCES = {
@@ -52,6 +61,10 @@ RESOURCES = {
         ("flint_scatter", 8),
         ("gourd_vine", 8),
         ("clay_bank", 10),
+        ("rotting_log", 8),
+    ),
+    "shore": (
+        ("fishing_ground", 4),
     ),
 }
 

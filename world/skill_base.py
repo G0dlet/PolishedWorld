@@ -10,8 +10,8 @@ out. One function answers for every reader:
 
     base_for(char, key)  -> the base from the characteristics, or None
     value_of(char, key)  -> the trait's value if the trait exists, else the base
-    trait_kwargs(char, key) -> how one of COMBAT_SKILL_TRAITS or
-                               FIRST_AID_TRAITS is added
+    trait_kwargs(char, key) -> how one of COMBAT_SKILL_TRAITS,
+                               FIRST_AID_TRAITS or FISHING_TRAITS is added
     ensure_style(char, key) -> a Combat Style's trait, made if missing
 
 Why a safety net (BD6): a reader that went to the trait directly would get
@@ -57,6 +57,11 @@ is what combat reads (BD5), and `backfill_combat_skills` keeps meaning the
 four on a database it has already run on. Creation reads both tables;
 `world.character_migrations.backfill_first_aid` reads this one.
 
+FISHING_TRAITS is Fishing's (Fishing Decomposition FI-T6, FID10), the same
+shape for the same reason: every character has it, POW + CON, and combat does
+not read it. Creation and `world.character_migrations.backfill_fishing` read
+it.
+
 HEALING_TRAITS is Healing's (HL-T6; HL2, HL3): an Advanced skill, INT + POW
 (p. 14), that no character has at creation. Its pair stands in this table and
 not in `chargen.SKILL_BASE_PAIRS`, as a Combat Style's does: `apply_allocation`
@@ -85,8 +90,8 @@ from world.chargen import SKILL_BASE_PAIRS
 LADDER_TOPS = (19, 39, 59, 79, 94, 100)
 
 # Skill -> its six words, in band order (Tone Guide section 5: concrete,
-# nothing epic). One table for the eleven skills and, below it, the styles:
-# creation, both backfills, `ensure_style`, `ensure_healing` and the ladder
+# nothing epic). One table for the twelve skills and, below it, the styles:
+# creation, the backfills, `ensure_style`, `ensure_healing` and the ladder
 # migration read it.
 SKILL_LADDERS = {
     "athletics": ("feeble", "weak", "capable", "athletic", "strong", "mighty"),
@@ -99,6 +104,10 @@ SKILL_LADDERS = {
     ),
     "hunting": (
         "helpless", "novice", "competent", "tracker", "hunter", "master hunter",
+    ),
+    # What comes home, then the waiting, then how the water is read (FI-T6).
+    "fishing": (
+        "empty-handed", "hopeful", "patient", "watchful", "canny", "water-wise",
     ),
     "brawn": ("slight", "wiry", "sturdy", "stout", "burly", "ox-strong"),
     "evade": ("flat-footed", "slow", "wary", "nimble", "quick", "hard to hit"),
@@ -149,6 +158,11 @@ COMBAT_SKILL_TRAITS = {
 # First Aid (HL2): every character has it, made as the four are.
 FIRST_AID_TRAITS = {
     "first_aid": {"name": "First Aid", "descs": ladder("first_aid")},
+}
+
+# Fishing (FID10): every character has it, made as the four are.
+FISHING_TRAITS = {
+    "fishing": {"name": "Fishing", "descs": ladder("fishing")},
 }
 
 # Healing (HL2, HL3): an Advanced skill, made only for a character who knows
@@ -213,7 +227,7 @@ def value_of(char, key):
 def trait_kwargs(char, key):
     """
     What `char.skills.add(key, name, **kwargs)` takes for a skill every
-    character has from creation: a combat skill, or First Aid.
+    character has from creation: a combat skill, First Aid or Fishing.
 
     The one place the shape of those traits is written, for creation and
     for the backfills. No `max`: a CounterTrait with a max clamps inside its
@@ -221,16 +235,17 @@ def trait_kwargs(char, key):
 
     Args:
         char: a typeclassed object with a `stats` handler.
-        key (str): a key of COMBAT_SKILL_TRAITS or FIRST_AID_TRAITS.
+        key (str): a key of COMBAT_SKILL_TRAITS, FIRST_AID_TRAITS or
+            FISHING_TRAITS.
 
     Returns:
         dict or None: the keyword arguments, with `base` and `current` at
             `base_for(char, key)`; None when that base cannot be worked out.
 
     Raises:
-        KeyError: `key` is in neither table.
+        KeyError: `key` is in none of the three tables.
     """
-    if key not in COMBAT_SKILL_TRAITS and key not in FIRST_AID_TRAITS:
+    if key not in COMBAT_SKILL_TRAITS | FIRST_AID_TRAITS | FISHING_TRAITS:
         raise KeyError(key)
     return _counter_kwargs(char, key)
 
