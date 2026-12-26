@@ -1,5 +1,6 @@
 # PolishedWorld — Forest Species Design Notes (the forest's animals, plants and fungi in the order of what holds each one back: the roe deer, three plants that feed, the wood pigeon and the first arrow, the oak and its bark, and six waves that wait)
 
+> **Rev 5 · 2026-12-26** — two dated notes, docs only, on `main`, in FI-T19a (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 20), with BACKLOG Rev 211 and README Rev 250, after the shore's merge `e21a7ae` (PR #56) and the fish's `d84f6ec` (PR #57, tagged `alpha-20261226`, not deployed): `shore` is a key now (FAQ16), and the earthworm has its use (Appendix A). No decision is rewritten.
 > **Rev 4 · 2026-12-25** — a dated note at FAQ16, docs only, with `docs/system_designs/PolishedWorld_Coast_Design.md` Rev 1 (new), Biome Fragments Design Rev 7, BACKLOG Rev 206, roadmap Rev 143, `docs/system_designs/HANDOFF.md` Rev 68 and README Rev 230: the coast is a biome key of its own, `shore`, so an animal of the coast is a row under it (Coast Design SH1, SH4). No decision is rewritten.
 > **Rev 3 · 2026-12-21** — **wave 1a, the roe deer, is built and on the box**, docs only, in the commit that closes it (`docs/PolishedWorld_Roe_Deer_Decomposition.md` Rev 3, RD-T5), with BACKLOG Rev 196, roadmap Rev 138, `docs/system_designs/HANDOFF.md` Rev 63 and README Rev 216: merged as `f8f6c30` (PR #53), tagged `alpha-20261221` and deployed on `pw-alpha`. No decision is rewritten; the status line and one dated note at the end of §5 say what the build found against FA5–FA8 and §10.
 > **Rev 2 · 2026-12-20** — wave 1a, the roe deer, is decomposed, docs only, with `docs/PolishedWorld_Roe_Deer_Decomposition.md` Rev 1 (new), roadmap Rev 135, BACKLOG Rev 194, README Rev 211 and `docs/system_designs/HANDOFF.md` Rev 60. No decision is rewritten; three dated notes are added — at the status, at the end of §5 and at §10. The decomposition reads FA5–FA8 again against `main` at `d603e65` (its §3) and runs FA8's row through the generator once more (its §4): the same 36 rooms. Three things it found belong here: the two warrens the row takes are named; a row passes every test today with no prototype behind it; and on a database that holds the rooms, the rabbits of those two warrens stay until they are hunted (its RDD3, RDD4).
@@ -195,7 +196,7 @@ After the rabbit's row a side of 10 gives 34 deer rooms and leaves all 84 warren
 - **FAQ13** — Does the roe deer give fat, lean as it is, when the tallow chain counts the deer as its first?
 - **FAQ14** — Tusk, antler, tooth and claw: one carver's sink for all four, or each waits for the queue's *bone, horn & antler*.
 - **FAQ15** — Is Creature Harvesting HTQ1 settled before a species above SIZ 10 enters? A stag at the template's divisors gives eleven of meat and seven hides.
-- **FAQ16** — A sub-habitat in a row (coast, river, height), or the animals of the water placed by hand. *(Rev 4, 2026-12-25: **answered for the coast** — it is a key of its own, `shore`, and an animal of the shore is a row in `CREATURES["shore"]`, empty for now (Coast Design SH1, SH4, OQ-SH4). A river and a height stay this question's.)*
+- **FAQ16** — A sub-habitat in a row (coast, river, height), or the animals of the water placed by hand. *(Rev 4, 2026-12-25: **answered for the coast** — it is a key of its own, `shore`, and an animal of the shore is a row in `CREATURES["shore"]`, empty for now (Coast Design SH1, SH4, OQ-SH4). A river and a height stay this question's.)* *(Rev 5, 2026-12-26: the key is built, FI-T1 and FI-T2; `CREATURES` has no row for it.)*
 - **FAQ17** — Fields for the hour and the season on a creature: the badger by night, the bear asleep in winter.
 - **FAQ18** — Where salt comes from. Water VP5 proposes a source and the code has none; salted meat, fish and mushrooms wait for it.
 - **FAQ19** — Does Textiles' choice of no mordant stand, and are woad, weld and madder wild or grown?
@@ -218,7 +219,7 @@ Not checked against a source, but for the page numbers and the pointers into the
 | Pheasant | feather and meat; the registry's own example | a place that is a park or a manor | `forest_fauna_candidates` |
 | Woodcock | meat; a fine feather for a brush | hour on a creature | `forest_fauna_candidates` |
 | Bats | guano, toward Farming's saltpetre | a node in a cave or a hollow tree | `forest_fauna_candidates` |
-| Earthworms and grubs | bait | fishing | `forest_fauna_candidates` |
+| Earthworms and grubs *(Rev 5: the worms are built, from a rotting log, Fishing Decomposition FI-T12; no grubs)* | bait | fishing | `forest_fauna_candidates` |
 | Wood ants | a mound as a node | a job; a conifer forest | `forest_fauna_candidates` |
 | Oyster mushroom | something to find in winter | a season | `forest_fungi_lichens` |
 | Honey fungus | a mushroom that must be boiled and salted | salt (FAQ18) | `forest_fungi_lichens` |

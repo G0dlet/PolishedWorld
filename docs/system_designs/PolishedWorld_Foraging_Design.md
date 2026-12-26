@@ -1,5 +1,6 @@
 # PolishedWorld — Foraging & Herbalism Design Notes (wild plants, herbs, remedies, healing, sickness)
 
+> **Rev 7 · 2026-12-26** — one dated note, docs only, on `main`, in FI-T19a (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 20), with BACKLOG Rev 211 and README Rev 250, after the fish's merge `d84f6ec` (PR #57, tagged `alpha-20261226`, not deployed): the worms are built. No proposal is rewritten.
 > **Rev 6 · 2026-12-24** — one dated note, docs only, in FO-T14b, with BACKLOG Rev 199, Food Decomposition Rev 6 and README Rev 222, after the food's merge `39b8b11` (PR #54, tagged `alpha-20261224`, not deployed): RP6 says that the clock and the rack it waited for are built, and what RP11 finds in `eat`. No proposal is rewritten.
 > **Rev 5 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): RP13 says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 5 (CO-T4a): 9 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. 1 line that only gives the order of things, or a past revision's record, is left as it is.
@@ -181,7 +182,7 @@ Yarrow and foxglove share a look-alike group in v1 only if foxglove has a harm t
 
 - **Wild grain and straw** — Farming GP4's wild grain node, which also gives straw; registry open decision 4 calls it cheap and says it unblocks the straw hat (`world/material_registry.py:500`; straw `:153–158`; hat `world/prototypes.py:615`). A plain node, no roll (RP1).
 - **Oak bark** — the registry's source is *oak tree + knife* (`world/material_registry.py:114–118`); a second yield of a tree node, with a knife as `required_tool`, for BACKLOG *Tanning upgrade*.
-- **Worms and grubs** — Fishing FP10's bait, a plain forage yield.
+- **Worms and grubs** — Fishing FP10's bait, a plain forage yield. *(Rev 7, 2026-12-26: the worms are built, FI-T12: a rotting log in the forest, one to a block of 8 × 8, foraged with no tool and no roll. It gives four a forage, the first node to give more than one, by `yield_count` on its prototype. Grubs are not built.)*
 - **Wild herbs as spice** — Cooking §15's spices that lengthen *well fed* (CP15): thyme and juniper as RP4 rows when cooking ships it.
 
 ---

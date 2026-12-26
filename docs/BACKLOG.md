@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 211 · 2026-12-26** — **three entries annotated and one added**, docs only, on `main`, in FI-T19a (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 20), with the Alpha Runbook Rev 42 and README Rev 250, after the shore's merge `e21a7ae` (PR #56) and the fish's `d84f6ec` (PR #57, tagged `alpha-20261226`, not deployed). BACKLOG was searched for *before FI-T16*, *No command*, `raw_fish`, *stale comment* and *docstring* before it was written (lesson 699): four entries are of a stale text's kind, and none owns this one. **Annotated:** *Dried berries* (its trigger has come), *`drink sea` finds a sea bass in the pack* (a player can have one now) and *A thing whose class is missing holds everyone in its room* (the tag adds two such classes, and the runbook has their paths). **Added:** *Two comments say no command lands a fish* (Tooling & Process). 239 entries, counted by `tools/due.py`.
 > **Rev 210 · 2026-12-25** — **one entry added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 13 (FI-T12) and README Rev 243. BACKLOG was searched for `_availability_phrase`, *ripe*, *heavy with*, *gatherer*, *flint scatter* and *clay bank* before it was written (lesson 699): two entries name the phrase as a seam, and none owns its words. **Added:** *Stone, flint and clay are ripe for the gathering* (World & Rooms). 238 entries, counted by `tools/due.py`.
 > **Rev 209 · 2026-12-25** — **one entry added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 11 (FI-T10) and README Rev 241. BACKLOG was searched for *sea bass*, *drink sea*, `SEA_WORDS`, *waterskin*, *multimatch* and `caller.search` before it was written (lesson 699); no entry owns it. **Added:** *`drink sea` finds a sea bass in the pack* (Survival). 237 entries, counted by `tools/due.py`.
 > **Rev 208 · 2026-12-25** — **one entry DONE, one annotated and one added**, docs only, with `docs/PolishedWorld_Fishing_Decomposition.md` Rev 6 (FI-T5: the shore merged as `e21a7ae`, PR #56) and README Rev 236. BACKLOG was searched for *shadow*, *fragment*, *time line* and *weather line* before anything was written (lesson 699): *A room's own line for one layer, beside a biome key* is near and is about a room's own words, so no entry owns the added one. **DONE:** *A creature whose home no longer names its species* (FI-T4's pass, run at home). **Annotated:** *The seed in `evennia shell`, with the server stopped* (tried on a copy, and it holds). **Added:** *A time of day's line may speak of light the weather has taken* (World & Rooms). 236 entries, counted by `tools/due.py`.
@@ -2797,6 +2798,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the food's code merged (FO-T12), and then the first of: a player's report that berries only rot; Foraging's fresh and dried herbs (RP6), which want the same row; or Fishing's slice 1, which adds fish to the table.
 - **Origin:** the food's decomposition, STOPP 0 (Adam, 2026-12-21, as recommended).
 - **Annotation (2026-12-24, Food Decomposition Rev 6, FO-T14b):** half of the trigger is here: the food's code is merged (`39b8b11`). The rack takes what has a row in `DRIED_FORMS` (`world/prototypes.py`), so the smallest fix stands as written, a prototype and a row. A berry is fresh for 48 hours and needs twelve on the drying counter, so its margin is the widest on the rack. It waits for the first of the three things the trigger names. The status is unchanged.
+- **Annotation (2026-12-26, Fishing Decomposition Rev 20, FI-T19a):** **the trigger has come:** Fishing's slice 1 is merged (`d84f6ec`), and `DRIED_FORMS` has eight rows of fish beside the three meats (FI-T9). The smallest fix stands as written, a prototype and a row, with a test that the rack takes it. Whether it is done now is Adam's to say.
 - **Status:** OPEN
 
 ### Sticks as fuel
@@ -3143,6 +3145,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   otherwise say the salt.
 - **Trigger:** The next change to `CmdDrink`, or the first player who meets it.
 - **Origin:** FI-T10's STOPP 0, tried in a test database (2026-12-25).
+- **Annotation (2026-12-26, Fishing Decomposition Rev 20, FI-T19a):** fishing is merged (`d84f6ec`), so a player can have a sea bass, at home today and on the box when `alpha-20261226` is deployed. No one has met it. The trigger stands.
 - **Status:** OPEN
 
 ---
@@ -6345,6 +6348,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-24, Food Decomposition Rev 7, FO-T14c):** **DONE.** The narrowed trigger came at FO-T8, which gave `tests/test_min_skill_ladder.py` its row for the drying rack, and FO-T8 took the figure out: the docstring says *the locked table* (`216941a`). The entry was not closed then.
 - **Status:** DONE (`c61f1dd`, and `216941a`, merged as `39b8b11`)
 
+### Two comments say no command lands a fish
+- **What:** the comment above `raw_fish` in `world/material_registry.py` (`:226–227`) says that no command lands a fish before FI-T16 and that nothing more may be built on the row until then, and the docstring of `tests/test_fish.py` (`:8`) that no command calls `world.fishing.land` before FI-T16. FI-T16 is shipped (`bbae7a8`) and merged (`d84f6ec`): `reel` lands the fish, and the row's own `source` says so.
+- **Why deferred:** found while the documents were written (FI-T19a), on `main`, where code does not go. Nothing reads either text but a person.
+- **Smallest fix:** drop the comment's last sentence, and the docstring's with it.
+- **Trigger:** the next code commit that touches `world/material_registry.py` or `tests/test_fish.py`.
+- **Origin:** Fishing Decomposition FI-T19's STOPP 0 (Adam, 2026-12-26).
+- **Status:** OPEN
+
 ### `world/client_state.py`'s docstring names three of `char`'s fields
 - **What:** The module docstring of `world/client_state.py` lists the `char` snapshot as `name`, `health` and `encumbrance` (lines 11–12 at `bf8c278`). The snapshot has had `inventory` since W7.1 and `locations`, `hero_points` and `combat_actions` since slice CL (CL-T3, CL-T7, CL-T8); `char_snapshot`'s own docstring names all seven and is right.
 - **Why deferred:** three lines of comment; a branch, the suite and a merge for them alone were not worth it (CL-T12's STOPP 0, choice 4, Adam, 2026-12-13).
@@ -6359,6 +6370,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** the two loops leave out what cannot answer, in one helper that reads the method with a default and answers False; a test with an object whose stored path names no class, in a room a character walks out of. *Rejected already:* the setting `BASE_OBJECT_TYPECLASS` as the fallback — a stored path that fails to load goes straight to the library's own `__defaultclasspath__` (`evennia/typeclasses/models.py:286–292`, v6.1.0), whatever the docstring under it says of the setting.
 - **Trigger:** the next branch that opens `world/fight.py` or `world/creature_turn.py`; or the next tag that adds a class for a thing that can stand in a room, whose deploy owes the list in the runbook's line its path.
 - **Origin:** Water Vessels Decomposition VS-T5, the road back rehearsed in the sandbox, 2026-12-25.
+- **Annotation (2026-12-26, Fishing Decomposition Rev 20, FI-T19a):** the second half of the trigger has come: `alpha-20261226`, tagged and not deployed, adds `typeclasses.resources.FishingGround`, which stands in 52 rooms, and `typeclasses.consumables.Fish`. Both paths are in the runbook's stanza for that tag (§7, *The shore and the fish on a running database*). The branch opened neither `world/fight.py` nor `world/creature_turn.py`, so the fix is not made.
 - **Status:** OPEN
 
 ### An upgrade restarts the game with no word to the players
