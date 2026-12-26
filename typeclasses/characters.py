@@ -1779,20 +1779,22 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # with the wound test's (ML20, WN8; Close Combat ML-T13b). The styles are
     # BD8's "own rule": read from the table, not listed, since a style is a
     # trait only once used (BD3) and a row that has not been used is not
-    # shown; the ranged styles wait for the slice that rolls them. Brawn waits
+    # shown; the ranged styles wait for the slice that rolls them. Fishing joined
+    # with the strike (FID10; Fishing FI-T15). Brawn waits
     # too (ML20: nothing rolls it yet), and perception, stealth and athletics
     # have no call-site at all; an empty bar beside them reads as broken, and
     # hiding the rows would hide the fact that they are untrained content.
     #
     # ⚠️ NOT A GATE. The policy of which uses teach is "which call-sites exist"
-    # (P-6, eleven of them), and this set must never be read to decide whether a
+    # (P-6, thirteen of them), and this set must never be read to decide whether a
     # tick may fire -- that would be two knobs for one job, and the second one
     # would be the wrong one. It is a label, so drift costs a wrong caption and
     # nothing else. tests/test_improvement_engine.py::TestImprovableSkillsSet
     # holds it against the call-sites and the harvest table so the drift is
     # caught rather than trusted.
     improvable_skills = frozenset(
-        {"craft", "hunting", "first_aid", "healing", "evade", "unarmed", "resilience"}
+        {"craft", "hunting", "first_aid", "healing", "evade", "unarmed", "resilience",
+         "fishing"}
         | {key for key, row in combat_styles.STYLES.items() if not row["ranged"]}
     )
 
@@ -1816,13 +1818,14 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
              "experience check on success" and stops failure from paying.
           2. Real difficulty: `meaningful` must be True. A call site passes
              meaningful=False when the task is too easy to teach, so AFK-farmable
-             work does not reward. Eleven call sites: craft (do_craft) and
+             work does not reward. Thirteen call sites: craft (do_craft) and
              disassemble pass meaningful= from world.knowledge.routine_for (the
              E.2 trivial-work gate); repair, hunt-attack, hunt-harvest, scribe,
              First Aid (`treatment.first_aid`, HL6), surgery
              (`treatment.surgery`, HL9), the exchange's attack and defence
-             (`fight.exchange`, ML20) and the wound's Resilience test
-             (`wounds.resilience_test`, WN8) pass the default -- each site
+             (`fight.exchange`, ML20), the leap's defence (DR11), the wound's
+             Resilience test (`wounds.resilience_test`, WN8) and the strike on
+             a fish (`fishing.strike`, FID9) pass the default -- each site
              says why.
           3. Cooldown: at most one tick per skill per `improvement_cooldown` real
              seconds (Cooldowns contrib). The direct anti-spam rate-limiter -- a
@@ -1887,15 +1890,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Presentation layer for on-use skill growth: the improvement primitive
         (world/improvement.py) stays pure and silent; every call site that fires
         a tick routes its result dict through here and messages the return. One
-        place for the copy across all ELEVEN call sites (craft, repair, hunt-attack,
+        place for the copy across all THIRTEEN call sites (craft, repair, hunt-attack,
         hunt-harvest, disassemble, scribe -- P-6 -- First Aid, whose rule
         returns the result and whose command, `treat`, messages it: Healing
         HL-T9, HL-T10 -- surgery, whose rule returns it for `operate`:
         HL-T12 -- and the exchange's two and the wound test's one, whose
         answers wait in `fight.Exchange` and the door's answer until
-        `fight._say` messages them: ML20, WN8, ML-T13b, ML-T15), and the single seam the threshold
-        celebration composes onto. The count has been wrong here twice; if
-        you add a twelfth, this line is part of the change.
+        `fight._say` messages them: ML20, WN8, ML-T13b, ML-T15 -- the leap's
+        defence, DR-T22 -- and the strike on a fish, FI-T15), and the single
+        seam the threshold celebration composes onto. The count has been wrong
+        here three times; if you add a fourteenth, this line is part of the
+        change.
 
         THREE OUTCOMES, ONE SIGNAL EACH (Stage 4.5, C.2 then D.1)
         ---------------------------------------------------------

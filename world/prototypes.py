@@ -1392,8 +1392,8 @@ WORMS = {
     "key": "worm",
     "aliases": ["worms"],
     "desc": "An earthworm, pink and slick, curling in on itself.",
-    # SOURCE: the rotting_log node. SINK: a take or a nibble uses one
-    # (`strike`, FI-T15); the wait asks for one and leaves it.
+    # SOURCE: the rotting_log node. SINK: `fishing.strike` uses one at
+    # any sign, and a take nobody strikes at goes off with one.
     # The category `bait` is what makes a thing bait, and the tag's key is what
     # `fishing.bite_modifier` takes. No crafting_material tag: no recipe takes
     # a worm. Not `Food`, and no clock.

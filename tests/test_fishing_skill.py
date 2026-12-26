@@ -10,8 +10,8 @@ trait, so the pair (`chargen.SKILL_BASE_PAIRS`), the six words
 (`skill_base.FISHING_TRAITS`) and the backfill land together, as First Aid's
 did (tests/test_first_aid.py).
 
-It is not in `improvable_skills` yet: the label moves with the first call,
-in FI-T15. That set's own tests are in tests/test_improvement_engine.py.
+It is in `improvable_skills` from FI-T15, whose strike is the first call. That
+set's own tests are in tests/test_improvement_engine.py.
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------

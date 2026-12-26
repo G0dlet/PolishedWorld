@@ -7,7 +7,8 @@ character's set always, and each says why it can do nothing here and now.
 
 `fish` casts a line and waits. What the wait is, what may come and every line
 the angler reads is `world/fishing.py`'s; the command asks the body's own bars
-and hands over. `strike` is FI-T15's, `reel` and `slack` FI-T16's.
+and hands over. `strike` answers a sign: it hooks the fish or loses the worm.
+`reel` and `slack` are FI-T16's.
 """
 
 from commands.command import Command
@@ -26,8 +27,8 @@ class CmdFish(Command):
     worm for the hook. Worms live in rotting logs in the forest.
 
     The wait lasts about a minute, and you feel what happens through the
-    line. A new angler can only tell that something is there. A practised
-    one can tell a nibble from a take.
+    line. Use |wstrike|n when a fish takes. A new angler can only tell that
+    something is there. A practised one can tell a nibble from a take.
 
     Everyone who fishes a ground shares its fish. Look at it to see how it
     is doing. The season, the hour and the weather decide what bites.
@@ -51,3 +52,35 @@ class CmdFish(Command):
         if caller.refuse_if_out_of_the_fight():
             return
         fishing.cast(caller)
+
+
+class CmdStrike(Command):
+    """
+    Strike when a fish takes the bait.
+
+    Usage:
+        strike
+
+    Pull hard on the line to set the hook. You have a few seconds from the
+    moment you feel something. Strike at a take, and the fish is on. Strike
+    at a nibble, and you lose the worm and draw in a bare hook. Wait too long
+    at a take, and the fish goes off with the worm.
+
+    A nibble you leave alone costs nothing, and another fish may come.
+
+    You can only strike while you |wfish|n. To hit something, use |wattack|n.
+    """
+
+    # What follows the word is not read, as with `fish`.
+    key = "strike"
+    aliases = []
+    locks = "cmd:all()"
+    help_category = "Survival"
+
+    def func(self):
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
+        fishing.strike(caller)

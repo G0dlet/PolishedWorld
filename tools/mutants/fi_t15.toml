@@ -1,0 +1,141 @@
+# FI-T15 -- `strike` (Fishing Decomposition §10; FID9, FQ2).
+# Run: python3 tools/mutate.py tools/mutants/fi_t15.toml --parallel 4
+#
+# The kills named before the run:
+#   FIM38 4 -- the stock is not taken at the strike: one fish, a second strike,
+#         the fish that gets away, the last fish.
+#   FIM39 1 -- the worm is kept on a nibble.
+#   FIM40 2 -- the window is not read: a quiet beat, the beat after a nibble.
+#   FIM41 4 -- a late strike hooks: too late, the worm let go, the end of the
+#         wait, the sign on the last beat.
+#   FIM77 2 -- a take let go leaves the worm: let go, too late.
+#   FIM78 3 -- the worm is kept on a take: one worm, a second strike, the last
+#         fish.
+#   FIM79 3 -- a hooked fish keeps the wait's marker: the slot, the wait's last
+#         beat, the way out.
+#   FIM80 1 -- an empty ground's answer is not read: the last fish.
+#   FIM81 3 -- a hooked fish teaches nothing: the call, the bar, the census.
+#   FIM82 2 -- a strike that hooks nothing teaches: the last fish, the census.
+#   FIM83 1 -- the label is left out of `improvable_skills`.
+#   FIM84 1 -- a strike does not ask again for what a cast needs.
+#   FIM85 1 -- a strike does not ask whether a fish is on.
+# FIM77 to FIM85 are not in the decomposition's block: they were given while
+# FI-T15 was built.
+# Run (2026-12-26, in worktrees at home): FIM38 4, FIM39 1, FIM40 2, FIM41 4,
+# FIM77 2, FIM78 3, FIM79 3, FIM80 1, FIM81 3, FIM82 2, FIM83 1, FIM84 1,
+# FIM85 1; thirteen killed, none survived, each count as predicted. Baseline
+# 111 OK.
+
+modules = ["tests.test_fishing", "tests.test_improvement_engine"]
+
+[[mutant]]
+id = "FIM38"
+file = "world/fishing.py"
+old = '''    if not ground_in(angler.location).harvest():'''
+new = '''    if ground_in(angler.location).get_available() <= 0:'''
+expect = "test_one_fish_and_one_worm"
+
+[[mutant]]
+id = "FIM39"
+file = "world/fishing.py"
+old = '''    bait_of(angler).delete()
+    if sign.kind == NIBBLE:'''
+new = '''    if sign.kind != NIBBLE:
+        bait_of(angler).delete()
+    if sign.kind == NIBBLE:'''
+expect = "test_the_worm_and_not_the_stock"
+
+[[mutant]]
+id = "FIM40"
+file = "world/fishing.py"
+old = '''    sign = note.sign
+    if sign is None:'''
+new = '''    sign = note.sign or Sign(TAKE, "flounder", {"success": True})
+    if sign is None:'''
+expect = ["test_a_quiet_beat_leaves_the_line_out", "test_the_beat_after_a_nibble_is_quiet"]
+
+[[mutant]]
+id = "FIM41"
+file = "world/fishing.py"
+old = '''        bait_of(angler).delete()
+        over = LET_GO'''
+new = '''        note.sign = past'''
+expect = "test_too_late"
+
+[[mutant]]
+id = "FIM77"
+file = "world/fishing.py"
+old = '''        bait_of(angler).delete()
+        over = LET_GO'''
+new = '''        over = LET_GO'''
+expect = "test_a_take_let_go_costs_the_worm"
+
+[[mutant]]
+id = "FIM78"
+file = "world/fishing.py"
+old = '''    bait_of(angler).delete()
+    if sign.kind == NIBBLE:'''
+new = '''    if sign.kind == NIBBLE:
+        bait_of(angler).delete()
+    if sign.kind == NIBBLE:'''
+expect = "test_one_fish_and_one_worm"
+
+[[mutant]]
+id = "FIM79"
+file = "world/fishing.py"
+old = '''    note.marker = timed_actions.start(
+        angler, KEY, BEAT, _gets_away, label="playing a fish", interrupt_msg=AWAY
+    )'''
+new = '''    timed_actions.start(
+        angler, KEY, BEAT, _gets_away, label="playing a fish", interrupt_msg=AWAY
+    )
+    angler.ndb.timed_action.marker = note.marker'''
+expect = "test_the_waits_last_beat_leaves_the_fish_alone"
+
+[[mutant]]
+id = "FIM80"
+file = "world/fishing.py"
+old = '''    if not ground_in(angler.location).harvest():'''
+new = '''    if ground_in(angler.location).harvest() is None:'''
+expect = "test_the_first_strike_has_it"
+
+[[mutant]]
+id = "FIM81"
+file = "world/fishing.py"
+old = '''    learnt = angler.attempt_skill_improvement("fishing", sign.bite)'''
+new = '''    learnt = None'''
+expect = "test_a_hooked_fish_teaches"
+
+[[mutant]]
+id = "FIM82"
+file = "world/fishing.py"
+old = '''        angler.msg(f"{BARE} {EMPTY}")'''
+new = '''        angler.msg(f"{BARE} {EMPTY}")
+        angler.attempt_skill_improvement("fishing", sign.bite)'''
+expect = "test_the_first_strike_has_it"
+
+[[mutant]]
+id = "FIM83"
+file = "typeclasses/characters.py"
+old = '''"resilience",
+         "fishing"}'''
+new = '''"resilience"}'''
+expect = "test_every_literal_call_site_key_is_declared_improvable"
+
+[[mutant]]
+id = "FIM84"
+file = "world/fishing.py"
+old = '''    reason = refusal(angler)
+    if reason:
+        timed_actions.claim'''
+new = '''    reason = None
+    if reason:
+        timed_actions.claim'''
+expect = "test_what_was_put_down_since_the_sign_ends_the_cast"
+
+[[mutant]]
+id = "FIM85"
+file = "world/fishing.py"
+old = '''    if note.hooked is not None:'''
+new = '''    if False:'''
+expect = "test_a_second_strike"

@@ -799,8 +799,9 @@ class TestImprovableSkillsSet(EvenniaTest):
 
     character_typeclass = CHARACTER
 
-    #: The modules holding the eleven call-sites (P-6, First Aid's, HL6,
-    #: surgery's, HL9, the exchange's two, ML20, and the wound test's, WN8).
+    #: The modules holding the thirteen call-sites (P-6, First Aid's, HL6,
+    #: surgery's, HL9, the exchange's two, ML20, the wound test's, WN8, the
+    #: leap's, DR11, and the strike's, FID9).
     #: The exchange's keys are names, not literals -- the style, Unarmed,
     #: Evade -- so they are held as data by the test after the harvest's.
     CALL_SITE_MODULES = (
@@ -811,6 +812,7 @@ class TestImprovableSkillsSet(EvenniaTest):
         "world/treatment.py",
         "world/fight.py",
         "world/wounds.py",
+        "world/fishing.py",
     )
 
     def _literal_skill_keys(self, path):
@@ -895,7 +897,7 @@ class TestImprovableSkillsSet(EvenniaTest):
 
 class TestImprovementCallSiteCensus(EvenniaTest):
     """
-    E.2 (T2.1): `attempt_skill_improvement` has exactly twelve call sites.
+    E.2 (T2.1): `attempt_skill_improvement` has exactly thirteen call sites.
     The seventh is First Aid's (Healing HL-T9, HL6), which passes the
     default `meaningful`: the test is at +0, costs a bandage and minutes, and
     a location takes one won test until it is whole -- never routine. The
@@ -910,13 +912,15 @@ class TestImprovementCallSiteCensus(EvenniaTest):
     rate -- PV's question, not this census's. The twelfth is the leap's
     defence (Dangerous Rooms DR-T22, DR11 (1)): an Evade or a ready shield
     that won against a creature's leap, which passes the default as the
-    exchange's defence does -- a leap comes once a fight.
+    exchange's defence does -- a leap comes once a fight. The thirteenth is
+    the strike's (Fishing FI-T15, FID9), on a fish that was hooked, which
+    passes the default: each costs a worm and a fish of a shared stock.
 
     The docstring once said "both live call sites" while there were six
     (lesson 191: count the calls, do not trust the prose). Two shapes are
     counted, by ast rather than grep: a direct `.attempt_skill_improvement(`
     call, and do_craft's `getattr(crafter, "attempt_skill_improvement", ...)`
-    lookup. A thirteenth site must be added here on purpose, with a decision about
+    lookup. A fourteenth site must be added here on purpose, with a decision about
     `meaningful` (Skill Progression decomp section 7 E.3, Trivial Work TD5).
     """
 
@@ -929,6 +933,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
         "world/fight.py": 3,                  # the attack, the defence (ML20; ML-T13b),
                                               # the leap's defence (DR-T22)
         "world/wounds.py": 1,                 # resilience_test (WN8; ML-T13b)
+        "world/fishing.py": 1,                # strike (FI-T15)
     }
 
     @staticmethod
@@ -949,7 +954,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 count += 1
         return count
 
-    def test_twelve_call_sites_in_the_game_code(self):
+    def test_thirteen_call_sites_in_the_game_code(self):
         root = Path(__file__).resolve().parent.parent
         found = {}
         for package in ("commands", "server", "typeclasses", "web", "world"):
@@ -958,7 +963,7 @@ class TestImprovementCallSiteCensus(EvenniaTest):
                 if n:
                     found[path.relative_to(root).as_posix()] = n
         self.assertEqual(found, self.EXPECTED)
-        self.assertEqual(sum(found.values()), 12)
+        self.assertEqual(sum(found.values()), 13)
 
 
 class TestImproveIsLogged(ActivityLogMixin, EvenniaTest):
