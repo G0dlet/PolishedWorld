@@ -59,7 +59,7 @@ drawn and tested once, there and then: a made test is a TAKE, a failed one a
 NIBBLE. After a nibble the wait goes on and another fish may come, so sitting
 still is worth it. A sign stands until the next beat, so one beat is also the
 window an angler has to `strike` (FQ2), with no clock of its own. A take left
-alone goes off with the worm, and that cast is over.
+alone goes off, and that cast is over.
 
 Below `CLEAR_AT` the two signs read as one line, word for word (Fishing
 Design G2): nothing in the text can tell them apart, for a script either.
@@ -69,26 +69,27 @@ healer's note is (`wounds.note_treatment`), and is believed only while that
 marker is the live action. A reload empties both; a cast cut short leaves a
 note no one reads, which the next cast writes over. `sign_of` is the reader.
 
-The wait takes no fish. Two anglers may each feel the last one; it is the
-first `strike`'s. A nibble let be costs nothing, nor does a wait cut short.
+A cast costs a worm, whatever comes of it (Adam, 2026-12-26): it goes on the
+hook when the line goes out, and is spent there and nowhere else. The note
+keeps its kind, `bait`, which is what the fish are tested against. The rest of
+the cast is free: a nibble let be costs nothing more. The wait takes no fish.
+Two anglers may each feel the last one; it is the first `strike`'s.
 
-What the cast needs, a ground, a line and a bait, is asked again at each beat
-(`refusal`), so none of the three is held: what was put down or given away
-during the wait ends it.
+A ground and a whole line are asked for again at each beat (`refusal`), so
+neither is held: a line put down or given away during the wait ends it.
 
 THE STRIKE
 ----------
 `strike` rolls nothing: the bite was tested when the fish came. On a sign it
-uses the worm and ends the wait, whatever was there. On a take it draws the
-fish's numbers and then claims one from the ground, there and not at the
-landing, so two anglers cannot play the last one (Fishing Design section 11);
-who finds none left has lost the worm and learnt nothing. A fish that gets
-away is not given back (FQ8).
+ends the wait, whatever was there. On a take it draws the fish's numbers and
+then claims one from the ground, there and not at the landing, so two anglers
+cannot play the last one (Fishing Design section 11); who finds none left has
+learnt nothing. A fish that gets away is not given back (FQ8).
 
 A hooked fish has a slot and a marker of its own, so the beat that was still
 to come belongs to no one. What was hooked lies in the same note, as `measure`
-gave it, for the play to read. On a quiet beat a strike does nothing and
-costs nothing: who strikes blindly pays at the first nibble.
+gave it, for the play to read. On a quiet beat a strike does nothing: who
+strikes blindly draws in a bare hook at the first nibble.
 """
 
 import random
@@ -135,8 +136,9 @@ LINE_WEAR = 10
 HARM = {"whole": 0.0, "bruised": 0.25, "torn": 0.5}
 
 # The wait (FI-T14's STOPP 0; starting values). In a simulation of the four
-# seasons with a worm, an angler at 22 who strikes at every sign had a take in
-# about two minutes, for three worms; one at 60 who reads them, in under one.
+# seasons with a worm to a cast, an angler at 22 who strikes at every sign had
+# a take in under two minutes, for 3.2 worms; one at 60 who reads them, in
+# under one, for 1.2.
 BEAT = 8                 # real seconds, and so the window for a strike (FQ2)
 BEATS = 8                # the most in one cast
 SIGN_CHANCE = 1 / 3      # a fish comes, on each beat but the first
@@ -174,9 +176,9 @@ LET_GO = (
     "The line goes slack. Whatever it was has taken the worm, and you draw in "
     "a bare hook."
 )
-NOTHING = "Nothing takes. You draw in the line, the worm untouched."
+NOTHING = "Nothing takes. You draw in the line, and the hook is bare."
 EMPTY = "Nothing is stirring here for now."
-STOPPED = "You draw in your line."
+STOPPED = "You draw in your line. The worm has come off the hook."
 
 # The strike (FI-T15's STOPP 0).
 NOT_OUT = "You have no line in the water."
@@ -202,6 +204,7 @@ class _Cast:
     """One cast, in `angler.ndb.fishing`. In memory only, as the slot is."""
 
     marker: object
+    bait: str                      # what is on the hook: the bait tag's key
     left: int = BEATS              # beats not yet begun
     sign: Optional[Sign] = None    # what stands on this beat
     said: Optional[str] = None     # the last quiet line, not said twice running
@@ -395,8 +398,9 @@ def refusal(angler):
     """
     Why this angler cannot have a line out here, or None when nothing hinders.
 
-    The place first, then the tackle, then the bait. Asked at the cast and
-    again at each beat.
+    The place first, then the tackle. Asked at the cast, again at each beat
+    and at the strike. The bait is the cast's own question: once the line is
+    out, it is on the hook.
     """
     if ground_in(angler.location) is None:
         return NO_GROUND
@@ -405,17 +409,17 @@ def refusal(angler):
         return NO_LINE
     if all(line.is_broken for line in lines):
         return WORN_LINE.format(name=lines[0].get_display_name(angler))
-    if bait_of(angler) is None:
-        return NO_BAIT
     return None
 
 
 def cast(angler):
     """
-    Throw out a line and begin the wait, or say why not.
+    Bait the hook, throw out the line and begin the wait, or say why not.
 
     The slot is asked last, by `timed_actions.start`, which says what the
-    angler is busy with. Nobody hears of a cast that did not begin.
+    angler is busy with. An angler who is busy and has no bait hears that too:
+    the last worm may be the one on the hook. Nobody hears of a cast that did
+    not begin, and it costs no worm.
 
     Returns:
         bool: True when the line is out.
@@ -424,12 +428,17 @@ def cast(angler):
     if reason:
         angler.msg(reason)
         return False
+    bait = bait_of(angler)
+    if bait is None and not timed_actions.is_busy(angler):
+        angler.msg(NO_BAIT)
+        return False
     marker = timed_actions.start(
         angler, KEY, BEAT, _beat, label="fishing", interrupt_msg=STOPPED
     )
     if marker is None:
         return False
-    angler.ndb.fishing = _Cast(marker)
+    angler.ndb.fishing = _Cast(marker, bait.tags.get(category="bait"))
+    bait.delete()
     angler.msg(CAST)
     angler.location.msg_contents(CAST_ROOM, from_obj=angler, exclude=angler)
     return True
@@ -456,8 +465,8 @@ def strike(angler):
     """
     Strike at what stirs on the line, and say what came of it.
 
-    The numbers are drawn before anything is spent, so a fault in the draw
-    costs neither the worm nor the ground's fish.
+    The numbers are drawn before the stock is touched, so a fault in the draw
+    costs the ground no fish.
 
     Args:
         angler (Character): who strikes. The command has asked the body's bars.
@@ -481,7 +490,6 @@ def strike(angler):
 
     catch = measure(sign.species)
     timed_actions.claim(angler, note.marker)
-    bait_of(angler).delete()
     if sign.kind == NIBBLE:
         angler.msg(BARE)
         return
@@ -530,7 +538,6 @@ def _beat(angler, marker):
 
     over = refusal(angler)
     if over is None and past is not None and past.kind == TAKE:
-        bait_of(angler).delete()
         over = LET_GO
     if over is None and note.left <= 0:
         over = NOTHING
@@ -542,7 +549,7 @@ def _beat(angler, marker):
         return
 
     if note.left < BEATS and random.random() < SIGN_CHANCE:
-        note.sign = _fish_comes(angler)
+        note.sign = _fish_comes(angler, note.bait)
     note.left -= 1
     if note.sign is not None:
         angler.msg(_told(note.sign, skill_base.value_of(angler, "fishing")))
@@ -552,12 +559,16 @@ def _beat(angler, marker):
     delay(BEAT, _beat, angler, marker)
 
 
-def _fish_comes(angler):
+def _fish_comes(angler, bait):
     """
     A fish at the bait: drawn, and tested once.
 
     The test is physical (W3.1): it takes the angler's load, weariness and
     wounds, as `hunt`'s does.
+
+    Args:
+        angler (Character): who has the line out.
+        bait (str): what is on the hook, as `bite_modifier` takes it.
 
     Returns:
         Sign or None: None when the ground is empty, or holds no species this
@@ -569,7 +580,6 @@ def _fish_comes(angler):
     species = draw(WATER, get_season(), skill)
     if species is None:
         return None
-    bait = bait_of(angler).tags.get(category="bait")
     bite = skill_check(
         skill,
         bite_modifier(species, get_time_of_day(), get_current_weather(), bait)

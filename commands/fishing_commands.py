@@ -7,7 +7,7 @@ character's set always, and each says why it can do nothing here and now.
 
 `fish` casts a line and waits. What the wait is, what may come and every line
 the angler reads is `world/fishing.py`'s; the command asks the body's own bars
-and hands over. `strike` answers a sign: it hooks the fish or loses the worm.
+and hands over. `strike` answers a sign: it hooks the fish or ends the cast.
 `reel` and `slack` are FI-T16's.
 """
 
@@ -25,6 +25,8 @@ class CmdFish(Command):
     You fish where the fish come in to feed: look for a feeding ground along
     the shore. You need a hand line, made from a bone and some twine, and a
     worm for the hook. Worms live in rotting logs in the forest.
+
+    Each cast costs a worm, whatever comes of it.
 
     The wait lasts about a minute, and you feel what happens through the
     line. Use |wstrike|n when a fish takes. A new angler can only tell that
@@ -63,10 +65,10 @@ class CmdStrike(Command):
 
     Pull hard on the line to set the hook. You have a few seconds from the
     moment you feel something. Strike at a take, and the fish is on. Strike
-    at a nibble, and you lose the worm and draw in a bare hook. Wait too long
+    at a nibble, and you draw in a bare hook and must cast again. Wait too long
     at a take, and the fish goes off with the worm.
 
-    A nibble you leave alone costs nothing, and another fish may come.
+    Leave a nibble alone, and another fish may come.
 
     You can only strike while you |wfish|n. To hit something, use |wattack|n.
     """

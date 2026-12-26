@@ -1392,8 +1392,8 @@ WORMS = {
     "key": "worm",
     "aliases": ["worms"],
     "desc": "An earthworm, pink and slick, curling in on itself.",
-    # SOURCE: the rotting_log node. SINK: `fishing.strike` uses one at
-    # any sign, and a take nobody strikes at goes off with one.
+    # SOURCE: the rotting_log node. SINK: every cast uses one
+    # (`fishing.cast`).
     # The category `bait` is what makes a thing bait, and the tag's key is what
     # `fishing.bite_modifier` takes. No crafting_material tag: no recipe takes
     # a worm. Not `Food`, and no clock.
@@ -1424,7 +1424,7 @@ ROTTING_LOG = {
     "max_yield": 12,
     "regen_interval": 1800,          # game-seconds per worm; empty to full in 1.5 real hours
     "available": 12,
-    "yield_count": 4,                # worms a forage; one is used a bite
+    "yield_count": 4,                # worms a forage; one is used a cast
     "yield_prototype": "worms",      # must equal WORMS' prototype_key
 }
 

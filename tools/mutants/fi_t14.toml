@@ -26,6 +26,8 @@
 # FIM37 1, FIM69 2, FIM70 2, FIM71 2, FIM72 3, FIM73 1, FIM74 1, FIM75 1,
 # FIM76 4; thirteen killed, none survived, each count as predicted. Baseline
 # 45 OK.
+# FIM35 was cut again on 2026-12-26, when the cast came to spend the worm: the
+# bait is asked for in `cast` and no longer in `refusal`.
 
 modules = ["tests.test_fishing"]
 
@@ -50,7 +52,7 @@ expect = ["test_no_line", "test_a_line_on_the_ground_is_not_carried"]
 [[mutant]]
 id = "FIM35"
 file = "world/fishing.py"
-old = '''    if bait_of(angler) is None:'''
+old = '''    if bait is None and not timed_actions.is_busy(angler):'''
 new = '''    if False:'''
 expect = "test_no_bait"
 

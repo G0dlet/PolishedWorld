@@ -25,6 +25,24 @@
 # FIM77 2, FIM78 3, FIM79 3, FIM80 1, FIM81 3, FIM82 2, FIM83 1, FIM84 1,
 # FIM85 1; thirteen killed, none survived, each count as predicted. Baseline
 # 111 OK.
+#
+# 2026-12-26, a second commit: a cast costs a worm, whatever comes of it. The
+# strike and the wait spend none, so FIM39, FIM77 and FIM78, which kept a worm
+# there, have nothing left to change and are gone. FIM41 was cut again.
+#   FIM86 15 -- the cast leaves the worm in the pack.
+#   FIM87 1 -- a cast the slot refused costs a worm.
+#   FIM88 4 -- a strike takes a second worm: however it ends, one fish, a
+#         second strike, a nibble.
+#   FIM89 2 -- the bait is asked for though the angler is busy: a second cast,
+#         and one with a fish on.
+#   FIM90 2 -- the fish are tested against the pack's bait and not the hook's.
+# The others as above, but FIM41 4: too late, however it ends, the end of the
+# wait, the sign on the last beat.
+# Run (2026-12-26, in worktrees at home): FIM86 15, FIM87 1, FIM88 5, FIM89 2,
+# FIM90 3, and the other ten as named; fifteen killed, none survived. FIM88
+# and FIM90 were killed by one test more than named: the lesson's, which has
+# no worm left for its second cast, and the hour and the weather's, since a
+# flounder likes a worm too. Baseline 111 OK.
 
 modules = ["tests.test_fishing", "tests.test_improvement_engine"]
 
@@ -34,16 +52,6 @@ file = "world/fishing.py"
 old = '''    if not ground_in(angler.location).harvest():'''
 new = '''    if ground_in(angler.location).get_available() <= 0:'''
 expect = "test_one_fish_and_one_worm"
-
-[[mutant]]
-id = "FIM39"
-file = "world/fishing.py"
-old = '''    bait_of(angler).delete()
-    if sign.kind == NIBBLE:'''
-new = '''    if sign.kind != NIBBLE:
-        bait_of(angler).delete()
-    if sign.kind == NIBBLE:'''
-expect = "test_the_worm_and_not_the_stock"
 
 [[mutant]]
 id = "FIM40"
@@ -57,28 +65,9 @@ expect = ["test_a_quiet_beat_leaves_the_line_out", "test_the_beat_after_a_nibble
 [[mutant]]
 id = "FIM41"
 file = "world/fishing.py"
-old = '''        bait_of(angler).delete()
-        over = LET_GO'''
+old = '''        over = LET_GO'''
 new = '''        note.sign = past'''
 expect = "test_too_late"
-
-[[mutant]]
-id = "FIM77"
-file = "world/fishing.py"
-old = '''        bait_of(angler).delete()
-        over = LET_GO'''
-new = '''        over = LET_GO'''
-expect = "test_a_take_let_go_costs_the_worm"
-
-[[mutant]]
-id = "FIM78"
-file = "world/fishing.py"
-old = '''    bait_of(angler).delete()
-    if sign.kind == NIBBLE:'''
-new = '''    if sign.kind == NIBBLE:
-        bait_of(angler).delete()
-    if sign.kind == NIBBLE:'''
-expect = "test_one_fish_and_one_worm"
 
 [[mutant]]
 id = "FIM79"
@@ -139,3 +128,47 @@ file = "world/fishing.py"
 old = '''    if note.hooked is not None:'''
 new = '''    if False:'''
 expect = "test_a_second_strike"
+
+[[mutant]]
+id = "FIM86"
+file = "world/fishing.py"
+old = '''    bait.delete()
+'''
+new = ''''''
+expect = "test_one_worm_leaves_the_pack"
+
+[[mutant]]
+id = "FIM87"
+file = "world/fishing.py"
+old = '''    if marker is None:
+        return False
+    angler.ndb'''
+new = '''    if marker is None:
+        if bait:
+            bait.delete()
+        return False
+    angler.ndb'''
+expect = "test_another_action_under_way"
+
+[[mutant]]
+id = "FIM88"
+file = "world/fishing.py"
+old = '''    if sign.kind == NIBBLE:'''
+new = '''    if bait_of(angler):
+        bait_of(angler).delete()
+    if sign.kind == NIBBLE:'''
+expect = "test_one_worm_however_it_ends"
+
+[[mutant]]
+id = "FIM89"
+file = "world/fishing.py"
+old = '''    if bait is None and not timed_actions.is_busy(angler):'''
+new = '''    if bait is None:'''
+expect = "test_a_second_cast"
+
+[[mutant]]
+id = "FIM90"
+file = "world/fishing.py"
+old = '''_fish_comes(angler, note.bait)'''
+new = '''_fish_comes(angler, (bait_of(angler) or angler).tags.get(category="bait"))'''
+expect = "test_the_wait_asks_for_no_second_worm"

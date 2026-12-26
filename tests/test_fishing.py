@@ -7,6 +7,7 @@ apart, at most eight of them. From the second one a fish may come: a species
 is drawn and tested once, and the sign says how it went, a take or a nibble.
 A sign stands for its own beat, which is the window `strike` reads. A strike
 on a take takes the fish from the stock and hooks it; the play is FI-T16's.
+The worm goes on the hook at the cast, and is gone whatever comes of it.
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------
@@ -14,7 +15,8 @@ WHAT EACH CLASS PUTS PRESSURE ON
   body, the ground (FIM33), the line (FIM34), a broken line (FIM69), the bait
   (FIM35), the slot. A refusal leaves the slot empty and the room unaware.
 * TestTheCast -- the slot is taken under its key and label (FIM36), the first
-  beat is set eight seconds off, and the room hears the cast.
+  beat is set eight seconds off, the room hears the cast, and one worm leaves
+  the pack (FIM86), but none for a cast that was refused (FIM87).
 * TestTheBeats -- one line a beat to the angler alone, eight beats and an
   end, and no fish on the first.
 * TestTheSign -- a made test is a take and a failed one a nibble (FIM72), the
@@ -24,15 +26,15 @@ WHAT EACH CLASS PUTS PRESSURE ON
 * TestCutShort -- a move, `stop`, a reload and a log-out; what is dropped
   during the wait ends it (FIM71); a beat of a cast that is over does nothing
   (FIM37), and neither is its sign read (FIM75).
-* TestWhatTheWaitSpends -- a take let go costs the worm (FIM77) and nothing
-  else; a nibble let be, or a wait cut short, costs nothing.
+* TestWhatACastSpends -- one worm and no more, however it ends (FIM88), and
+  nothing of the line, the stock or the log.
 * TestStrikeRefused -- the body, no line out, a quiet beat (FIM40), a strike
   after the window (FIM41), and what was put down since the sign (FIM84).
-* TestStrikeOnATake -- one fish from the stock at the strike (FIM38), one worm
-  (FIM78), the catch that is kept, a slot of its own that the wait's last beat
+* TestStrikeOnATake -- one fish from the stock at the strike (FIM38), no second
+  worm (FIM88), the catch that is kept, a slot of its own that the wait's last beat
   leaves alone (FIM79), a second strike (FIM85), what the room reads, and the
   way out.
-* TestStrikeOnANibble -- the worm (FIM39) and not the stock, and the cast.
+* TestStrikeOnANibble -- the cast, and neither the stock nor a second worm.
 * TestTheLastFish -- two anglers, one fish: the second hooks nothing (FIM80).
 * TestTheLesson -- a hooked fish teaches (FIM81), and nothing else does
   (FIM82). The label, FIM83, is tests/test_improvement_engine.py's.
@@ -81,9 +83,9 @@ EITHER = "Something stirs on the line."
 NIBBLE = "The line trembles twice against your finger and lies still."
 TAKE = "The line draws tight and slides away to one side."
 LET_GO = "The line goes slack. Whatever it was has taken the worm, and you draw in a bare hook."
-NOTHING = "Nothing takes. You draw in the line, the worm untouched."
-EMPTY = "Nothing takes. You draw in the line, the worm untouched. Nothing is stirring here for now."
-STOPPED = "You draw in your line."
+NOTHING = "Nothing takes. You draw in the line, and the hook is bare."
+EMPTY = "Nothing takes. You draw in the line, and the hook is bare. Nothing is stirring here for now."
+STOPPED = "You draw in your line. The worm has come off the hook."
 
 NOT_OUT = "You have no line in the water."
 STILL = "Nothing pulls at the line. You leave it where it is."
@@ -243,7 +245,9 @@ class TestRefused(FishingBase):
             self.refused("You are bleeding too fast for that.")
 
     def test_a_second_cast(self):
+        # The last worm is on the hook, and the answer is still the slot's.
         self.fish()
+        self.assertEqual(self.worms(), [])
         marker = self.marker()
         self.assertEqual(self.fish(), "You are already fishing.")
         self.assertIs(self.marker(), marker)
@@ -252,6 +256,7 @@ class TestRefused(FishingBase):
         timed_actions.start(self.char1, "work", 5, lambda *a: None, label="working")
         self.assertEqual(self.fish(), "You are already working.")
         self.assertEqual(timed_actions.is_busy(self.char1).key, "work")
+        self.assertEqual(self.worms(), [self.worm])
 
 
 class TestTheCast(FishingBase):
@@ -271,6 +276,11 @@ class TestTheCast(FishingBase):
         self.assertEqual(out, CAST)
         self.assertEqual(len(room), 1)
         self.assertIn("A weathered woman casts a line out over the water.", room[0])
+
+    def test_one_worm_leaves_the_pack(self):
+        self.lay("worms", self.char1)
+        self.fish()
+        self.assertEqual(len(self.worms()), 1)
 
 
 class TestTheBeats(FishingBase):
@@ -297,6 +307,7 @@ class TestTheBeats(FishingBase):
     def test_every_quiet_line_is_said(self):
         said = set()
         for _ in range(60):
+            self.lay("worms", self.char1)
             self.fish()
             said.update(self.beat())
             timed_actions.interrupt(self.char1)
@@ -390,6 +401,10 @@ class TestTheSign(FishingBase):
 
 
 class TestTheWords(FishingBase):
+    def setUp(self):
+        super().setUp()
+        self.lay("worms", self.char1)
+
     def test_a_novice_reads_one_line_for_both(self):
         self.assertEqual(self.fish_comes(MADE, skill=39), [EITHER])
         timed_actions.interrupt(self.char1)
@@ -419,6 +434,7 @@ class TestCutShort(FishingBase):
 
     def test_a_reload_leaves_nothing(self):
         # What a reload does: every ndb is gone. Nothing may be in the db.
+        self.lay("worms", self.char1)
         self.fish_comes(MADE)
         marker = self.marker()
         self.assertEqual(
@@ -436,6 +452,7 @@ class TestCutShort(FishingBase):
         self.later.assert_not_called()
 
     def test_a_beat_of_an_old_cast_leaves_the_new_one_alone(self):
+        self.lay("worms", self.char1)
         self.fish()
         old = self.marker()
         timed_actions.interrupt(self.char1)
@@ -453,16 +470,18 @@ class TestCutShort(FishingBase):
         self.assertIsNone(fishing.sign_of(self.char1))
 
     def test_what_is_put_down_ends_the_wait(self):
-        faults = []
-        for thing, line in ((self.line, NO_LINE), (self.worm, NO_BAIT)):
-            self.fish()
-            thing.move_to(self.room1, quiet=True, move_hooks=False)
-            seen = self.beat()
-            if seen != [line] or self.marker() is not None:
-                faults.append((thing.key, seen))
-            timed_actions.interrupt(self.char1)
-            thing.move_to(self.char1, quiet=True, move_hooks=False)
-        self.assertEqual(faults, [])
+        self.fish()
+        self.line.move_to(self.room1, quiet=True, move_hooks=False)
+        self.assertEqual(self.beat(), [NO_LINE])
+        self.assertIsNone(self.marker())
+
+    def test_the_wait_asks_for_no_second_worm(self):
+        # And the bait is the hook's: a cod likes a worm, +10, with none left.
+        with mock.patch("world.fishing.draw", return_value="cod"):
+            self.assertEqual(self.fish_comes(FAILED, skill=35), [EITHER])
+        self.assertEqual(self.worms(), [])
+        self.check.assert_called_once_with(35, 10)
+        self.assertIn(self.beat()[0], QUIET)
 
     def test_a_move_without_hooks_ends_the_wait(self):
         self.fish()
@@ -471,37 +490,64 @@ class TestCutShort(FishingBase):
         self.assertIsNone(self.marker())
 
 
-class TestWhatTheWaitSpends(FishingBase):
-    def test_a_take_let_go_costs_the_worm(self):
-        self.lay("worms", self.char1)
-        with mock.patch("world.activity_log.record") as log:
+class TestWhatACastSpends(FishingBase):
+    def ends(self):
+        """Every end of a cast but a hooked fish: its name and how it comes."""
+        def quiet():
+            self.fish()
+            for _ in range(9):
+                self.beat()
+
+        def let_go():
             self.fish_comes(MADE)
-            self.assertEqual(len(self.worms()), 2)
-            self.assertEqual(self.beat(), [LET_GO])
-        self.assertEqual(len(self.worms()), 1)
+            self.beat()
+
+        def let_be():
+            self.fish_comes(FAILED)
+            while self.marker():
+                self.beat()
+
+        def bare():
+            self.fish_comes(FAILED)
+            self.strike()
+
+        def stopped():
+            self.fish()
+            self.call(CmdStop(), "", caller=self.char1)
+
+        return {"quiet": quiet, "a take let go": let_go, "a nibble let be": let_be,
+                "a strike on a nibble": bare, "stopped": stopped}
+
+    def test_one_worm_however_it_ends(self):
+        faults = []
+        with mock.patch("world.activity_log.record") as log:
+            for name, end in self.ends().items():
+                for worm in self.worms():
+                    worm.delete()
+                self.lay("worms", self.char1)
+                self.lay("worms", self.char1)
+                end()
+                if len(self.worms()) != 1 or self.marker() is not None:
+                    faults.append((name, len(self.worms())))
+        self.assertEqual(faults, [])
         self.assertEqual(self.line.condition, 100)
         self.assertEqual(self.ground.available, 6)
         log.assert_not_called()
 
-    def test_a_nibble_let_be_costs_nothing(self):
-        self.fish_comes(FAILED)
-        self.beat()
-        self.assertEqual(self.worms(), [self.worm])
-        self.assertEqual(self.ground.available, 6)
-
-    def test_a_wait_cut_short_on_a_take_costs_nothing(self):
-        self.fish_comes(MADE)
-        self.call(CmdStop(), "", caller=self.char1)
-        self.assertEqual(self.worms(), [self.worm])
-        self.assertEqual(self.ground.available, 6)
-
 
 class TestStrikeRefused(FishingBase):
+    def setUp(self):
+        super().setUp()
+        # One to spare, so that a second worm taken would be seen.
+        self.spare = self.lay("worms", self.char1)
+
     def nothing_spent(self):
-        self.assertEqual(self.worms(), [self.worm])
+        """Nothing beyond the worm that went on the hook."""
+        self.assertEqual(len(self.worms()), 1)
         self.assertEqual(self.ground.available, 6)
 
     def test_no_line_out(self):
+        self.spare.delete()
         self.assertEqual(self.strike(), [NOT_OUT])
         self.nothing_spent()
 
@@ -532,21 +578,14 @@ class TestStrikeRefused(FishingBase):
         self.fish_comes(MADE)
         self.assertEqual(self.beat(), [LET_GO])
         self.assertEqual(self.strike(), [NOT_OUT])
-        self.assertEqual(self.worms(), [])
-        self.assertEqual(self.ground.available, 6)
+        self.nothing_spent()
         self.assertIsNone(self.marker())
 
     def test_what_was_put_down_since_the_sign_ends_the_cast(self):
-        faults = []
-        for thing, line in ((self.line, NO_LINE), (self.worm, NO_BAIT)):
-            self.fish_comes(MADE)
-            thing.move_to(self.room1, quiet=True, move_hooks=False)
-            seen = self.strike()
-            if seen != [line] or self.marker() is not None:
-                faults.append((thing.key, seen))
-            timed_actions.interrupt(self.char1)
-            thing.move_to(self.char1, quiet=True, move_hooks=False)
-        self.assertEqual(faults, [])
+        self.fish_comes(MADE)
+        self.line.move_to(self.room1, quiet=True, move_hooks=False)
+        self.assertEqual(self.strike(), [NO_LINE])
+        self.assertIsNone(self.marker())
         self.nothing_spent()
 
     def test_a_collapsed_body(self):
@@ -589,8 +628,7 @@ class TestStrikeOnATake(FishingBase):
         self.assertIsNone(fishing.sign_of(self.char1))
 
     def test_a_slot_of_its_own(self):
-        # A worm to spare: `fish` asks for the bait before the slot.
-        self.lay("worms", self.char1)
+        # The last worm is on the hook, and `fish` answers with the slot.
         self.fish_comes(MADE)
         old = self.marker()
         self.first.reset_mock()
@@ -648,7 +686,7 @@ class TestStrikeOnATake(FishingBase):
 
 
 class TestStrikeOnANibble(FishingBase):
-    def test_the_worm_and_not_the_stock(self):
+    def test_neither_the_stock_nor_a_second_worm(self):
         self.lay("worms", self.char1)
         self.fish_comes(FAILED)
         with captured_messages(self.char2) as room:
@@ -715,9 +753,9 @@ class TestTheLesson(FishingBase):
     def test_nothing_else_does(self):
         with mock.patch.object(type(self.char1), "attempt_skill_improvement") as lesson:
             self.strike()
+            self.lay("worms", self.char1)
             self.fish_comes(FAILED)
             self.strike()
-            self.lay("worms", self.char1)
             self.fish_comes(MADE)
             self.beat()
         lesson.assert_not_called()
@@ -739,6 +777,7 @@ class TestTheCommands(FishingBase):
 
     def test_the_help_names_the_place_and_what_to_bring(self):
         text = CmdFish.__doc__
-        missing = [word for word in ("feeding ground", "shore", "hand line", "worm", "strike")
+        missing = [word for word in ("feeding ground", "shore", "hand line", "worm", "strike",
+                                     "Each cast costs a worm")
                    if word not in text]
         self.assertEqual(missing, [])
