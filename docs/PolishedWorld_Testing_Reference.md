@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 51 · 2026-12-26** — **The shore and the fish** (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 21, FI-T19b; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed). New **§46**, in §45's form: the suite in a worktree, what the tests pin and the two things each beat's test holds still, the mutants, a protocol whose luck is set, and two traps, a setting that no one saw was missing and a server that will not start after the computer has. §18.1's `gather` row says what a cast writes. The facts are the FI slice's, sent here at FI-T19b.
 > **Rev 50 · 2026-12-25** — **The water vessels** (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b; merged as `31a838d`, PR #55, tagged `alpha-20261225` and deployed). New **§45**, in §42's form: the suite run at home, what the tests pin, the mutants with `tools/due.py` beside them, the protocol at home and on the box, and a road back that is walked and not looked at. §18.1's `consume` row says what a draught from a bucket writes. The facts are the VS slice's, sent here at VS-T6b.
 > **Rev 49 · 2026-12-25** — two dated notes, docs only, in VS-T6a (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 6), with BACKLOG Rev 204 and README Rev 227: §42's clock and §44's food, both written as *not deployed*, are on the box, since 2026-12-21 and 2026-12-25. The vessels' own section comes with the slice's close, VS-T6b.
 > **Rev 48 · 2026-12-24** — **The food** (`docs/PolishedWorld_Food_Decomposition.md` Rev 7, FO-T14c; merged as `39b8b11`, PR #54, tagged `alpha-20261224`, not deployed). New **§44**, in §42's form: the suite run at home, what the ten test modules pin, the three shared expressions that move time and what each cannot show, the mutants with three older specs mended, the protocol as FO-T12 ran it with one real wait, and an older database read and a road back tried. §18.1's table gains what a `crumble`, a `consume` and a `craft` line are since the slice. The facts are the FO slice's, sent here at FO-T14c.
@@ -1135,7 +1136,7 @@ From `docs/PolishedWorld_Launch_Minimum_Decomposition.md` (§12 has every task's
 
 | kind | written by | fields |
 | --- | --- | --- |
-| gather | `forage`, `harvest` | `command`, `node`, `prototype`, `yields` (list), `success`; harvest also `part` (on a clean take and a botch, not on a plain failure) |
+| gather | `forage`, `harvest` *(Rev 51: and a cast)* | `command`, `node`, `prototype`, `yields` (list), `success`; harvest also `part` (on a clean take and a botch, not on a plain failure) *(Rev 51: and `fish`, one line a cast, written when it ends: `node`; `prototype`, the species, or null when none was hooked; `success`; a landed fish has `species`, `length_cm`, `weight_kg` and `damage`, and every other cast `spent`, the worm and with it the line when that is lost. A cast that a `reload` or a log-out ended writes none)* |
 | craft | `post_craft` *(Rev 48: and `build fire`, and the drying rack when a piece gets dry)* | `recipe`, `consumed`, `product`, `quality`, `tier`, `duration` *(Rev 48: a fire and a dried piece have `quality`, `tier` and `duration` null; the actor of a dried piece is who hung it, or the rack, and it has `in_room`, where the rack stands)* |
 | dismantle | `disassemble` | `target`, `recipe`, `learned` |
 | repair | `repair` | `item`, `consumed`, `tier`, `before`, `after` |
@@ -2231,6 +2232,47 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 
 - **The trial of a road back walks out of the room** with the new thing standing in it, on the old code, and not only looks at the thing (lesson 869). A class the old code lacks gives Evennia's own `DefaultObject`, and no one can leave a room it stands in. The two lines that mend it are the runbook's, *The road back from the vessels*, and a tag with a new class for a thing that can stand in a room adds its path to the first.
 - **The older database** is made as §44.6 says.
+
+## 46. The shore and the fish
+
+*(Fishing Decomposition: the Coast note whole and the Fishing note's slice 1, FI-T1–FI-T17, 2026-12-25 – 2026-12-26; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed. New tests, 236 in seven modules: `tests/test_fishing_skill.py` (15), `tests/test_fishing_draw.py` (25), `tests/test_fish.py` (19), `tests/test_fishing_ground.py` (16), `tests/test_hand_line.py` (18), `tests/test_rotting_log.py` (21) and `tests/test_fishing.py` (122). Grown: `test_atlas_maps` from 86 to 96, `test_seeding` from 89 to 101, `test_water` from 62 to 75, `test_roast` from 29 to 41, `test_drying` from 26 to 33, `test_drying_rack` from 22 to 23 and `test_room_fragments` from 26 to 27. The mutants' records are `tools/mutants/fi_t2.toml`–`fi_t16.toml`; FI-T1, FI-T5 and FI-T13 have none.)*
+
+### 46.1 Running it
+
+- **The suite:** 5 861, +292 on the vessels' 5 569 (§45.1), and +292 by a static count of `def test_` in `tests/` (5 540 → 5 832). Run whole in a worktree on the merge's tree: `Ran 5861 tests in 1007.927s`, `OK (skipped=1)`. The shore's merge had 5 603. The skip is still §40.1's.
+- **In a worktree** the local line of `settings.py` is not there, so nothing is stashed, and the game's own tree is left alone (`CLAUDE.md`, *Tests*).
+
+### 46.2 What the tests pin
+
+- **The shore's rooms** (`test_atlas_maps`): the counts on the five maps typed by hand, 152 rooms, 52 grounds and 52 logs, and `room_keys` against the plan's own coast, reached by two roads.
+- **The seed's pass** (`test_seeding`): bare it counts and names, with `remove_gone=True` it deletes; the settlement's nodes, and a creature whose home is off the map, are never asked.
+- **The draw** (`test_fishing_draw`, no database): the table's words are the world's own, a season or a floor shuts a species out, and an hour or a weather never does.
+- **A beat** (`test_fishing`): both `delay`s are mocked and each beat is called by hand, so no reactor runs. Two things are held still, the die (`random.random`: 0.99 for no fish and a rest, 0.0 for a fish and a run) and the tests (`skill_check`, `opposed_check`).
+- **Names** (`test_fishing_ground`, `test_hand_line`, `test_rotting_log`): what `eat fish`, `drink water`, `line` and `look log` find beside the new things (lesson 878).
+- **What they cannot show:** a reload in the middle of a cast, and the pace of eight real seconds. Both were read on a server.
+
+### 46.3 The mutants
+
+- **Thirteen specs, 99 mutants,** FIM1–FIM103 without FIM39, FIM47, FIM77 and FIM78, which later tasks took out with the code they aimed at. All were killed: the shore's sixteen and the 37 of FI-T6 to FI-T12 again at their merge, the 46 of FI-T14 to FI-T16 at their own tasks the same day.
+
+### 46.4 The protocol, with its luck set
+
+- **Set and shown in one line.** Until the next `reload`, a value of `world.fishing` can be set in the game. This one makes a fish come on every beat that may have one, always a cod, and answers `(1, 'cod')`; it was tried through `CmdPy`:
+
+```
+@py self.msg(repr((lambda m: (setattr(m, "SIGN_CHANCE", 1), setattr(m, "draw", lambda *a: "cod"), m.SIGN_CHANCE, m.draw())[2:])(__import__("world.fishing", fromlist=["x"]))))
+```
+
+- **No answer, no cast** (lesson 881). `reload` puts the real values back, and that is also how the protocol ends.
+- **Below Fishing 40 both signs read *Something stirs on the line.*** A protocol for a new character says to strike at that line. *The line draws tight and slides away to one side.* is never read there.
+- **Begin with no fish in the pack,** or `look 2-cod` is not the one just landed (lesson 71).
+- **Seen at home:** a new character from the forest's log to a roast fish, two players at one ground, a large fish landed before another's eyes, and a log-out. **Not seen by anyone:** one player landing a fish while the other logs out.
+
+### 46.5 `evennia start` refuses after the computer was restarted
+
+- **What it is:** a computer that goes down with the game running may leave `server/portal.pid` and `server/server.pid`. When other programs have been given those numbers since, `evennia start` refuses: Twisted reads the file, finds a live process of that number and says that another server is running (`twisted/scripts/_twistd_unix.py`, `checkPID`).
+- **The way out:** see that the numbers in the two files are not Evennia's (`ps -p <number>`), remove the two files, and start.
+- **The way round it:** `evennia stop` before the computer is shut down.
 
 ## Domain quick-refs
 

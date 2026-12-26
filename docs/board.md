@@ -16,7 +16,6 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## In progress
 
-- The coast, and fishing
 - The closed alpha
 - A wider world to explore
 
@@ -37,3 +36,4 @@ a top-level bullet under one of them, and anything else is ignored.
 - Roe deer in the forest
 - Food that spoils, and drying and cooking it to keep it
 - Leather waterskins and buckets
+- The coast, and fishing
