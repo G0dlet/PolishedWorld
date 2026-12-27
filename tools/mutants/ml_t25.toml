@@ -14,8 +14,8 @@
 #   MLM114  1 -- the record read past `intent_of`: after the slot moved on
 #           the old record still names the rabbit. The gone and deleted
 #           targets read no line either way, by the room test.
-#   MLM115  5 -- the target's key: *rabbit* for *the rabbit* (the stranger,
-#           the recog, the attacker's own line, the order's last line) and
+#   MLM115  4 -- the target's key: *rabbit* for *the rabbit* (the stranger,
+#           the attacker's own line, the order's last line) and
 #           *Char2* for a broad-shouldered man (the third). The target
 #           itself still reads *you*.
 #   MLM115b 2 -- the room test gone: the target gone from the room and the
@@ -27,6 +27,8 @@
 #           (Dangerous Rooms DR-T20: the lying line joined the tuple, last;
 #           the spec widened to it, the swap and the test unchanged. Cold and
 #           Heat TH-T5: the same for the warmth line, first.)
+#   Look as one text (2026-12-27): MLM115 was 5; the recog's test went with
+#           the name, which the title alone says. MLM115e moves the part.
 
 modules = ["tests.test_fight_look"]
 
@@ -48,10 +50,9 @@ new = '''        whom = "you" if looker == target else target.key
 '''
 expect = [
     "test_a_stranger_reads_the_attacker_and_the_rabbit",
-    "test_a_looker_who_knows_the_attacker_reads_the_name",
     "test_a_third_reads_a_character_target_as_it_knows_it",
     "test_the_attacker_reads_its_own_line",
-    "test_the_line_comes_after_the_clothes_and_the_held_line",
+    "test_it_comes_after_the_clothes_and_the_hands",
 ]
 
 [[mutant]]
@@ -87,8 +88,12 @@ expect = ["test_the_target_reads_you"]
 [[mutant]]
 id = "MLM115e"
 file = "typeclasses/characters.py"
-old = '''        return "\n".join([desc] + [text for text in (warmth, line, fight, lying) if text])
+old = '''            self._dressed_and_armed(looker),
+            thermal.comfort_of(self).seen,
+            self._attacking(looker),
 '''
-new = '''        return "\n".join([desc] + [text for text in (warmth, fight, line, lying) if text])
+new = '''            self._attacking(looker),
+            self._dressed_and_armed(looker),
+            thermal.comfort_of(self).seen,
 '''
-expect = ["test_the_line_comes_after_the_clothes_and_the_held_line"]
+expect = ["test_it_comes_after_the_clothes_and_the_hands"]

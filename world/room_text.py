@@ -50,7 +50,52 @@ from evennia.utils.utils import inherits_from
 LISTS_KWARG = "room_lists"
 
 
-def numbered_names(objs, viewer, **kwargs):
+# Names that take no article: a pair, a set, or a stuff and no one thing. By
+# key, so a garment made before the list was written reads right too; not
+# guessed, since the word library takes *linen cuirass* for a plural.
+# tests/test_look_one_text.py holds the list against every prototype.
+NO_ARTICLE = frozenset({
+    "bone armour",
+    "breeches",
+    "dried rabbit meat",
+    "dried venison",
+    "dried wolf meat",
+    "fallen branches",
+    "hard leather vambraces",
+    "leather boots",
+    "milling stones",
+    "plant fiber",
+    "raw rabbit meat",
+    "raw venison",
+    "raw wolf meat",
+    "reversible clothes",
+    "roast venison",
+    "shoes",
+    "soft leather trews",
+})
+
+
+def with_article(obj, viewer):
+    """
+    One thing in a sentence, as `viewer` reads it: *a wool tunic*, *leather
+    boots*. Read by a look at a body (`Character.get_display_desc`) and by
+    nothing else yet: the other lists wait for BACKLOG *Article and number in
+    messages built from item keys*.
+
+    Args:
+        obj (Object): the thing to name.
+        viewer (Object): whose display name is asked for.
+
+    Returns:
+        str: the name, with *a* or *an* unless its key is in `NO_ARTICLE`.
+    """
+    name = obj.get_display_name(viewer)
+    if obj.key in NO_ARTICLE:
+        return name
+    return obj.get_numbered_name(1, viewer, key=name, return_string=True)
+
+
+def numbered_names(objs, viewer, single=None, **kwargs):
     """
     Display strings for `objs` as `viewer` sees them: grouped by display
     name and numbered as DefaultObject.get_display_things does ("two
@@ -60,6 +105,8 @@ def numbered_names(objs, viewer, **kwargs):
     Args:
         objs (iterable): the objects to name.
         viewer (Object): whose display names are asked for.
+        single (callable, optional): `single(obj, viewer)` names a thing there
+            is one of; Evennia's singular otherwise.
         **kwargs: passed on to `get_display_name`.
 
     Returns:
@@ -70,6 +117,9 @@ def numbered_names(objs, viewer, **kwargs):
         grouped.setdefault(obj.get_display_name(viewer, **kwargs), []).append(obj)
     names = []
     for name, group in sorted(grouped.items()):
+        if single is not None and len(group) == 1:
+            names.append(single(group[0], viewer))
+            continue
         singular, plural = group[0].get_numbered_name(len(group), viewer, key=name)
         names.append(singular if len(group) == 1 else plural)
     return names

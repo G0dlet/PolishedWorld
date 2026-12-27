@@ -6,10 +6,11 @@ Includes survival mechanics (hunger, thirst, fatigue) and skill system.
 """
 
 from evennia.contrib.game_systems.clothing import ClothedCharacter
+from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
 from evennia.contrib.rpg.rpsystem import ContribRPCharacter, RPSystemCmdSet
 from evennia.objects.objects import DefaultCharacter, DefaultObject
 from evennia.utils import lazy_property
-from evennia.utils.utils import delay, inherits_from, make_iter
+from evennia.utils.utils import delay, inherits_from, iter_to_str, make_iter
 from evennia.contrib.rpg.traits import TraitHandler
 from evennia.contrib.rpg.buffs import BuffHandler
 from evennia.contrib.game_systems.cooldowns import CooldownHandler
@@ -974,9 +975,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def get_display_name(self, looker=None, **kwargs):
         """
-        Show 'stone statue of X' in room listings when in statue state.
+        Show 'stone statue of X' in room listings when in statue state. With
+        `title=True`, as `return_appearance` asks, the name has a capital: it
+        is the title of a look, and one's own key may be in lower case.
         """
         base_name = super().get_display_name(looker=looker, **kwargs)
+        if kwargs.get("title"):
+            base_name = capital(base_name)
         if self.is_statue:
             return f"|wstone statue of {base_name}|n"
         return base_name
@@ -1040,6 +1045,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def return_appearance(self, looker, **kwargs):
         """
         Statue description instead of character description in statue state.
+        A living body's look names it once, in the title (`title`, which
+        `get_display_name` reads); the text under it says *she*, *they* or
+        *you* (`get_display_desc`).
         """
         if self.is_statue:
             return (
@@ -1048,60 +1056,81 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 "its features captured in fine detail. "
                 "It seems to be waiting."
             )
-        return super().return_appearance(looker, **kwargs)
+        return super().return_appearance(looker, **{**kwargs, "title": True})
 
     def get_display_desc(self, looker, **kwargs):
         """
-        The contrib's description and its line of clothes, then one line when
-        the body shivers or swelters (Cold and Heat TH-T5, KP2), then one of
-        what the hands hold (Gear GR-T9, GR5), then one line of whom this
-        body is attacking (Close Combat ML-T25, ML16, MLD10), then one line
-        when it lies on the ground (DR10, DRD7 (3); Dangerous Rooms DR-T20),
-        every name the looker's.
+        The body's own description, then one text of what it shows: *She is
+        wearing a robe and holding a club in the right hand. She is attacking
+        the rabbit.* A sentence each, in this order: the clothes and what the
+        hands hold (Gear GR-T9, GR5); that it shivers or swelters (Cold and
+        Heat TH-T5, KP2); whom it is attacking (Close Combat ML-T25, ML16,
+        MLD10); that it lies on the ground (DR10, DRD7 (3); Dangerous Rooms
+        DR-T20). A part with nothing to say is left out, but for the clothes:
+        that a body wears nothing is what another can answer with a cloak.
+
+        The title above has named the body, so the text does not: a pronoun
+        to others (`gender`), *you* to the body itself.
+
+        The clothing contrib's own text is not asked for. It is one line that
+        begins with the name and gives its garments no article
+        (clothing.py:348); which garments show is still the contrib's rule.
 
         A statue never reaches this: `return_appearance` answers for it
-        first, so a statue shows nothing held and no fight. A useless hand
-        shows nothing (GR22): `gear.held` reads it as empty.
+        first, so a statue shows nothing held and no fight.
         """
-        desc = super().get_display_desc(looker, **kwargs)
-        warmth = self._warmth_line(looker)
-        line = self._held_line(looker)
-        fight = self._attacking_line(looker)
-        lying = self._lying_line(looker)
-        return "\n".join([desc] + [text for text in (warmth, line, fight, lying) if text])
+        # At the call, as `_attacking` imports `world.fight`.
+        from world import names
 
-    def _warmth_line(self, looker):
-        """
-        *X is shivering, blue about the lips.*, its like for the heat, or ""
-        (Cold and Heat TH-T5; KP2, THD6). Read live, as `status` reads it, so
-        a body that has stepped in from the snow no longer shows it. One a
-        wound keeps senseless still shivers.
-        """
-        return thermal.comfort_of(self).seen.format(name=capital(self.get_display_name(looker)))
+        subject = "You are"
+        if looker != self:
+            subject = capital(names.pronoun(self, "you"))
+            subject += " are" if self.gender == "plural" else " is"
+        parts = (
+            self._dressed_and_armed(looker),
+            thermal.comfort_of(self).seen,
+            self._attacking(looker),
+            self._lying(),
+        )
+        text = " ".join(f"{subject} {part}." for part in parts if part)
+        return f"{self.db.desc}\n\n{text}" if self.db.desc else text
 
-    def _held_line(self, looker):
-        """*X is holding a in the right hand and b in the left hand.*, or ""."""
+    def _dressed_and_armed(self, looker):
+        """
+        *wearing a, b and c, and holding d in the right hand*, each as the
+        looker reads it. A covered garment is not named, and a wear style
+        follows its garment, as the contrib has it. The hands say nothing
+        when they are empty, and a useless hand is (GR22): `gear.held` reads
+        it so.
+        """
+        worn = []
+        for garment in get_worn_clothes(self, exclude_covered=True):
+            name = room_text.with_article(garment, looker)
+            style = garment.db.worn
+            worn.append(f"{name} {style}" if isinstance(style, str) else name)
+        text = f"wearing {iter_to_str(worn, endsep=' and') or 'nothing'}"
+
         hands = gear.held(self)
-        if hands[gear.RIGHT] is None and hands[gear.LEFT] is None:
-            return ""
-        if hands[gear.RIGHT] == hands[gear.LEFT]:
-            parts = [f"{hands[gear.RIGHT].get_display_name(looker)} in both hands"]
+        if hands[gear.RIGHT] is not None and hands[gear.RIGHT] == hands[gear.LEFT]:
+            held = [f"{room_text.with_article(hands[gear.RIGHT], looker)} in both hands"]
         else:
-            parts = [
-                f"{hands[hand].get_display_name(looker)} in the {hand} hand"
+            held = [
+                f"{room_text.with_article(hands[hand], looker)} in the {hand} hand"
                 for hand in gear.HANDS
                 if hands[hand] is not None
             ]
-        name = self.get_display_name(looker)
-        return f"{name[:1].upper()}{name[1:]} is holding {' and '.join(parts)}."
+        if not held:
+            return text
+        # The comma keeps a list of garments apart from the hands.
+        return f"{text}{',' if len(worn) > 1 else ''} and holding {' and '.join(held)}"
 
-    def _attacking_line(self, looker):
+    def _attacking(self, looker):
         """
-        *X is attacking Y.*, or "" (Close Combat ML-T25, ML16, MLD10).
+        *attacking Y*, or "" (Close Combat ML-T25, ML16, MLD10).
 
         Read from this body's own intent through `fight.intent_of`, so a
         record whose slot moved on -- a `stop`, a walk, a collapse, a
-        knock-out -- shows nothing, and a body that only defends has no line.
+        knock-out -- shows nothing, and a body that only defends has no part.
         The target must still be there, by the beat's test (`_beat`, TR2):
         a target dead, deleted or gone from the room is not named, though the
         record holds until the next beat ends it. A deleted target reads no
@@ -1123,38 +1152,42 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         if self.location is None or target.location != self.location:
             return ""
         whom = "you" if looker == target else target.name_in_sentence(looker)
-        return f"{capital(self.get_display_name(looker))} is attacking {whom}."
+        return f"attacking {whom}"
 
-    def _lying_line(self, looker):
+    def _lying(self):
         """
-        *X lies on the ground.*, or "" (DR10, DRD7 (3); Dangerous Rooms
+        *lying on the ground*, or "" (DR10, DRD7 (3); Dangerous Rooms
         DR-T20): read from `fight.lies`, which writes nothing. A body a wound
         keeps out shows nothing more: its *senseless* already lies (ML16,
         `wounds.lies_senseless`, which wakes no one).
         """
-        # At the call, as `_attacking_line` imports it.
+        # At the call, as `_attacking` imports it.
         from world import fight
 
         if not fight.lies(self) or wounds.lies_senseless(self):
             return ""
-        return fight.LIES.format(name=capital(self.get_display_name(looker)))
+        return fight.LYING
 
     def get_display_things(self, looker, **kwargs):
         """
-        Hide the carried-items list from other observers.
+        What the body carries, to itself alone: *You are carrying a club.*
 
-        Inherited behaviour (DefaultObject.get_display_things, reached via
-        ClothedCharacter) lists everything a character carries when looked at.
-        This predates the clothing contrib -- ClothedCharacter only added a
-        worn-item filter on top of the same exposure. For PolishedWorld a looker
-        should see what someone is *wearing* (that line comes from
-        get_display_desc) but not inventory their pockets, so we return the carry
-        list only to the character themselves. Builders can still use `examine`
-        to inspect contents.
+        Evennia lists everything a character carries to whoever looks, and
+        the clothing contrib only takes away what is worn. A looker should
+        see what someone wears and holds (`get_display_desc`) and not
+        inventory their pockets. What is held is left out here too, since
+        the text above has just said it; `inventory` lists it in its own
+        table (GR-T9). Builders can still use `examine`.
         """
         if looker is not self:
             return ""
-        return super().get_display_things(looker, **kwargs)
+        held = [obj for obj in gear.held(self).values() if obj is not None]
+        loose = [
+            obj for obj in self.filter_visible(self.contents_get(content_type="object"), looker)
+            if not obj.db.worn and obj not in held
+        ]
+        names = room_text.numbered_names(loose, looker, single=room_text.with_article)
+        return f"You are carrying {iter_to_str(names, endsep=' and')}." if names else ""
 
     # === Properties ===
     
@@ -2301,7 +2334,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         if killer == "wound" or not self.location:
             return
-        # At the call: see `_attacking_line`.
+        # At the call: see `_attacking`.
         from world import fight
 
         lying = self.is_helpless() or fight.lies(self)

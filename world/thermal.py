@@ -93,10 +93,11 @@ RELIEF = {
 }
 
 # What others read of a body at the last word of its side, and at no other
-# (KP2, THD6): a line for every word would stand under most people.
+# (KP2, THD6): a word for every step would stand under most people. The part
+# of `look`'s text after *She is* (`Character.get_display_desc`).
 SEEN = {
-    "cold": "{name} is shivering, blue about the lips.",
-    "heat": "{name} is flushed and running with sweat.",
+    "cold": "shivering, blue about the lips",
+    "heat": "flushed and running with sweat",
 }
 
 
@@ -119,7 +120,7 @@ class Comfort(NamedTuple):
 
     @property
     def seen(self):
-        """The line others read, with a `{name}` to fill; "" but at the last word."""
+        """What others read after *She is*; "" but at the last word."""
         if self.side is None or self.step < len(WORDS[self.side]):
             return ""
         return SEEN[self.side]
