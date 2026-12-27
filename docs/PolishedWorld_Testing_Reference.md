@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 55 · 2026-12-27** — **a room reads a player's death** (merged as `75d1b88`, PR #59), docs only, with BACKLOG Rev 217, roadmap Rev 154 and README Rev 258. New **§47.4**, a death by hand with a watcher, and a dated note in §47.2: the watcher reads a line now.
 > **Rev 54 · 2026-12-27** — one dated note in §47, docs only, with the Alpha Runbook Rev 45, roadmap Rev 152 and README Rev 256: the mends are tagged and on the box.
 > **Rev 53 · 2026-12-27** — **The mends before the first player** (roadmap Rev 151; merged as `31a09fb`, PR #58, not tagged). New **§47**: the suite and the mutants, a creature's blow made by hand on a prepared body and its two traps, and a thing whose class is missing.
 > **Rev 52 · 2026-12-26** — two dated notes in §46, docs only, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22), with the Alpha Runbook Rev 43 and README Rev 252: the tag is deployed, and §46.4's line that sets the luck needs four values for a fish on the first cast, as played on the box.
@@ -2314,7 +2315,7 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 @py __import__("world.fight").fight._say(self.search("wolf"), self, __import__("world.fight").fight.exchange(self.search("wolf"), self), self.location)
 ```
 
-- **The bite can kill,** at the head, the chest or the abdomen. Then *You have died.* stands for the bite (MLD11), and the watcher reads nothing (BACKLOG, *A blow that kills a player tells the room nothing*). A protocol says so before the step: at the first playing the first bite killed. Set the two values again and bite again.
+- **The bite can kill,** at the head, the chest or the abdomen. Then *You have died.* stands for the bite (MLD11), and the watcher reads nothing (BACKLOG, *A blow that kills a player tells the room nothing*) *(Rev 55: since `71b7e29` the watcher reads the death's own line, §47.4)*. A protocol says so before the step: at the first playing the first bite killed. Set the two values again and bite again.
 - **Five seconds between two bites.** A creature with no Combat Action left makes `exchange` answer None, and `_say` raises *'NoneType' object has no attribute 'hit'*. That is the line typed by hand, not the game: the beat asks first.
 - **The blood's line comes once a limb,** at the blow that starts its clock.
 - **Healed again:**
@@ -2330,6 +2331,25 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 ```
 @py __import__("evennia").ObjectDB.objects.filter(db_key="pot").update(db_typeclass_path="typeclasses.gone.Pot")
 ```
+
+### 47.4 What a room reads at a death
+
+*(`71b7e29`, merged as `75d1b88`, PR #59; suite 5 893, +10 on §47.1's: `Ran 5893 tests in 718.738s`, `OK (skipped=1)`, in a worktree on the branch, whose code is the merge's. New test module: `test_death_room_line`; mutants DTM1–DTM7 in `room_death.toml`, all killed as predicted.)*
+
+- **By hand, with a second character to die:** both in the Old Temple, where a body comes back. `NAME` is the second character's. The whole body at once, `location="all"`, kills every time; 99 to the head alone does not: with no attack roll there is no test, and the body lies senseless with its clock running.
+
+```
+@py self.search("NAME").apply_health_damage(99, location="all", source=self)
+```
+
+- **Hunger's door** is the same line with `source="survival"`. After a `rest` the room reads *… gets up.* first.
+- **A body that lies already:** the line below, then the first one within 25 seconds. The room reads *… gives a last shudder and is still.* and, when the fall's time is out, *… scrambles up.* where the body came back (BACKLOG, *A body brought down and killed gets up where it comes back*).
+
+```
+@py __import__("world.fight").fight.fall(self.search("NAME"), extra=5)
+```
+
+- **Each death leaves a body,** a `death` line in the activity log and the second character Wearied.
 
 ## Domain quick-refs
 
