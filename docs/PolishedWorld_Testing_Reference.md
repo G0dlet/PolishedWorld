@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 54 · 2026-12-27** — one dated note in §47, docs only, with the Alpha Runbook Rev 45, roadmap Rev 152 and README Rev 256: the mends are tagged and on the box.
 > **Rev 53 · 2026-12-27** — **The mends before the first player** (roadmap Rev 151; merged as `31a09fb`, PR #58, not tagged). New **§47**: the suite and the mutants, a creature's blow made by hand on a prepared body and its two traps, and a thing whose class is missing.
 > **Rev 52 · 2026-12-26** — two dated notes in §46, docs only, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22), with the Alpha Runbook Rev 43 and README Rev 252: the tag is deployed, and §46.4's line that sets the luck needs four values for a fish on the first cast, as played on the box.
 > **Rev 51 · 2026-12-26** — **The shore and the fish** (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 21, FI-T19b; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed). New **§46**, in §45's form: the suite in a worktree, what the tests pin and the two things each beat's test holds still, the mutants, a protocol whose luck is set, and two traps, a setting that no one saw was missing and a server that will not start after the computer has. §18.1's `gather` row says what a cast writes. The facts are the FI slice's, sent here at FI-T19b.
@@ -2290,7 +2291,7 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 
 ## 47. The mends before the first player
 
-*(Roadmap Rev 150, *Next*; seven commits on `feature/first-player`, 2026-12-27; merged as `31a09fb`, PR #58, not tagged. New test module: `test_missing_class`.)*
+*(Roadmap Rev 150, *Next*; seven commits on `feature/first-player`, 2026-12-27; merged as `31a09fb`, PR #58, not tagged *(Rev 54: tagged `alpha-20261227` and deployed the same day)*. New test module: `test_missing_class`.)*
 
 ### 47.1 Running it
 
