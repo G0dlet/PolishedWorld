@@ -1,10 +1,11 @@
 # PolishedWorld — Cold and Heat Decomposition (Temperature Design's words and its fire: TH)
 
+> **Rev 2 · 2026-12-27** — docs only, on `main`, with README Rev 260: the status line, the *Shipped* lines of TH-T1 and TH-T2, and a dated note at TH-T3's *Approach*. `feature/cold-and-heat` holds two commits, `ea3e5f2` and `3f15a42`; nothing is merged. No choice of §2 changes. TH-T3 is next, and the next free mutant is THM15.
 > **Rev 1 · 2026-12-27** — first version, docs only, with `docs/system_designs/PolishedWorld_Temperature_Design.md` Rev 6, BACKLOG Rev 218, roadmap Rev 155, `docs/system_designs/HANDOFF.md` Rev 73 and README Rev 259. Decomposes the part of Temperature Design the roadmap's *Next* puts first: the cold and the heat get words (KP1, KP2), and the fire warms (KP8). Eight choices (THD1–THD8), all taken by Adam on 2026-12-27, each as recommended, and eight tasks (TH-T1–TH-T8). **In short:** the state is a word read when it is asked for, never a stored one; the drains it speaks of are first made real, since a gauge rounds them away today; the fire takes away cold and never adds heat; the reserve that can run out, and its harm (KP3, KP4), are not here.
 > **Canonical:** `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Temperature_Design.md` KP1, KP2, KP8, KG1–KG8, J1 and §16; `docs/roadmap.md`, *Next*; BACKLOG *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* and *Armour's warmth in the comfort bands*.
-**Status:** decomposed, nothing built. THD1–THD8 are locked. TH-T1 is next.
+**Status:** **IN PROGRESS** (Rev 2). THD1–THD8 are locked (§2). TH-T1 and TH-T2 are built on `feature/cold-and-heat` as `ea3e5f2` and `3f15a42`, not merged; TH-T3 is next.
 **Feature branch:** `feature/cold-and-heat`, one branch and one merge. Create it with `git switch -c feature/cold-and-heat --no-track origin/main`, or in a worktree, when TH-T1 writes code. TH-T8 goes on `main`.
 **Rough scope:** eight tasks, of which six write code (TH-T1–TH-T6), one is the suite, the protocol and the merge (TH-T7) and one writes documents (TH-T8). No new command, trait, typeclass, recipe or item, and no migration. Two small Attributes, written only when there is a fraction to carry (TH-T1).
 **Philosophy:** skynda långsamt — players meet the words before anyone decides whether the cold may kill.
@@ -127,6 +128,7 @@ TH-T1 stands alone and comes first, so that no word is said before it is true. T
 - **Mutations:** the remainder dropped; the remainder of one gauge read by the other; the Attribute never removed.
 - **In-game check:** none of its own; TH-T7's.
 - **Commit:** `fix: a drain's fraction is carried to the next tick (THD3)`
+- **Shipped (Rev 2):** `ea3e5f2` on `feature/cold-and-heat`, tree `e90f44a`, parent `6b77d94`. **STOPP 0** (Adam, 2026-12-27, as recommended): `db.hunger_remainder` and `db.thirst_remainder`, gone at 0 and rounded to six decimals; food, drink and death leave them alone, since they are under a point. *Rejected:* gauges with a decimal base, which asks for a migration; a rounding by chance, right on average and different for two alike players. **Built:** `survival_ticker._whole_points`. Seven tests, red before; the ring 822 OK. THM1–THM6 killed; THM6's first form changed nothing and was rewritten. HEM9 (`he_t2.toml`), which had matched nothing since `c1b5a0f`, is aimed again.
 
 ### Task TH-T2 — The reading, and `status`
 - **Goal:** `status` says how warm the body is and what that costs (THD1, THD2, THD5).
@@ -137,11 +139,12 @@ TH-T1 stands alone and comes first, so that no word is said before it is true. T
 - **Mutations:** a threshold moved by one, each side; the `or 100` back; `apply` and the reading fed from two sums.
 - **In-game check:** `status` naked and dressed in a room pinned *cold*, *temperate* and *hot*.
 - **Commit:** `feat: status says how warm you are and what it costs (THD1, THD2, THD5)`
+- **Shipped (Rev 2):** `3f15a42` on `feature/cold-and-heat`, tree `1609a2a`, parent `ea3e5f2`. **STOPP 0** (Adam, 2026-12-27, as recommended): the cost stands in a parenthesis, as fatigue's does; no number and no bar. Whether *Warmth: warm* reads as a comfort is looked at in TH-T7's protocol. **Built:** `thermal.comfort_of(character)`, which gives `Comfort(word, side, stacks)` with a `cost`, and which `status` and `apply_thermal_stress` both read; `WORDS` and `COSTS` beside it. Eleven tests, red before; 1,203 tests in the modules around it OK. THM7–THM14 killed, each by the tests predicted.
 
 ### Task TH-T3 — The line when it changes, and the help
 - **Goal:** the player is told when it gets worse, and when it lets go (KP1, THD7).
 - **Dependencies:** TH-T2.
-- **Approach:** the last word told is kept in `ndb`, as the gauges' buckets are; an empty one reads as *comfortable*, so a body that is cold after a reload is told once more and not never. `apply_thermal_stress` says the line, so that it comes from the tick, `wear`, `remove` and `repair` and from no other place. From cold straight to heat is worse, and is told as heat. A `help warmth` entry, aliases `cold` and `heat`: what makes it, what it costs, and the answers there are.
+- **Approach:** the last word told is kept in `ndb`, as the gauges' buckets are; an empty one reads as *comfortable*, so a body that is cold after a reload is told once more and not never. `apply_thermal_stress` says the line, so that it comes from the tick, `wear`, `remove` and `repair` and from no other place. From cold straight to heat is worse, and is told as heat. A `help warmth` entry, aliases `cold` and `heat`: what makes it, what it costs, and the answers there are. *(Rev 2, 2026-12-27: `apply_thermal_stress` has the reading in its hand already, as `comfort`; the line is said from that and not from a second one.)*
 - **Testing:** each worsening has its line, once; an easing to a milder word has none; a return to *comfortable* has its own; the same word tick after tick is silent; after a reload; from cold to heat; no line from a step, nor to a character without a session; the help names no number.
 - **Red before green:** nothing is said.
 - **Mutations:** the line at every change; the baseline not written; the relief said from *comfortable* to *comfortable*.
