@@ -34,6 +34,7 @@ from world import decay
 from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
+from world import thermal
 from world import combat_styles
 from world.progression import (
     level_for_xp,
@@ -1051,7 +1052,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def get_display_desc(self, looker, **kwargs):
         """
-        The contrib's description and its line of clothes, then one line of
+        The contrib's description and its line of clothes, then one line when
+        the body shivers or swelters (Cold and Heat TH-T5, KP2), then one of
         what the hands hold (Gear GR-T9, GR5), then one line of whom this
         body is attacking (Close Combat ML-T25, ML16, MLD10), then one line
         when it lies on the ground (DR10, DRD7 (3); Dangerous Rooms DR-T20),
@@ -1062,10 +1064,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         shows nothing (GR22): `gear.held` reads it as empty.
         """
         desc = super().get_display_desc(looker, **kwargs)
+        warmth = self._warmth_line(looker)
         line = self._held_line(looker)
         fight = self._attacking_line(looker)
         lying = self._lying_line(looker)
-        return "\n".join([desc] + [text for text in (line, fight, lying) if text])
+        return "\n".join([desc] + [text for text in (warmth, line, fight, lying) if text])
+
+    def _warmth_line(self, looker):
+        """
+        *X is shivering, blue about the lips.*, its like for the heat, or ""
+        (Cold and Heat TH-T5; KP2, THD6). Read live, as `status` reads it, so
+        a body that has stepped in from the snow no longer shows it. One a
+        wound keeps senseless still shivers.
+        """
+        return thermal.comfort_of(self).seen.format(name=capital(self.get_display_name(looker)))
 
     def _held_line(self, looker):
         """*X is holding a in the right hand and b in the left hand.*, or ""."""

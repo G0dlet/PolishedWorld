@@ -92,6 +92,13 @@ RELIEF = {
     "heat": "The heat lets go of you.",
 }
 
+# What others read of a body at the last word of its side, and at no other
+# (KP2, THD6): a line for every word would stand under most people.
+SEEN = {
+    "cold": "{name} is shivering, blue about the lips.",
+    "heat": "{name} is flushed and running with sweat.",
+}
+
 
 class Comfort(NamedTuple):
     """How warm a body is: `side` is "cold", "heat" or None in comfort."""
@@ -109,6 +116,13 @@ class Comfort(NamedTuple):
     def cost(self):
         """What it costs, in words; "" in comfort."""
         return COSTS.get(self.side, "")
+
+    @property
+    def seen(self):
+        """The line others read, with a `{name}` to fill; "" but at the last word."""
+        if self.side is None or self.step < len(WORDS[self.side]):
+            return ""
+        return SEEN[self.side]
 
 
 def thermal_regime(room):
