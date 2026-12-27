@@ -564,7 +564,8 @@ is not told of a miss, a parry or a dodge.
 character's `wounds`, a creature's table `row` or stored `state`. When the
 answer says the body has spoken -- `dies`, a creature's test at 0 or
 table test lost, a character's wound that knocks it out -- ML says nothing:
-the body's line is the exchange's (MLD11's reading of ML18). The cost: at
+the body's line is the exchange's (MLD11's reading of ML18); a character's
+death tells the room its own (`Character._tell_room_of_death`). The cost: at
 a fall or a death the attacker does not read how the blow went in. A body
 that lay senseless before the blow (`record.senseless`) and does not die
 says nothing, so the exchange's line is said, and to the room. A
