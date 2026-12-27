@@ -1,0 +1,233 @@
+# PolishedWorld — Cold and Heat Decomposition (Temperature Design's words and its fire: TH)
+
+> **Rev 1 · 2026-12-27** — first version, docs only, with `docs/system_designs/PolishedWorld_Temperature_Design.md` Rev 6, BACKLOG Rev 218, roadmap Rev 155, `docs/system_designs/HANDOFF.md` Rev 73 and README Rev 259. Decomposes the part of Temperature Design the roadmap's *Next* puts first: the cold and the heat get words (KP1, KP2), and the fire warms (KP8). Eight choices (THD1–THD8), all taken by Adam on 2026-12-27, each as recommended, and eight tasks (TH-T1–TH-T8). **In short:** the state is a word read when it is asked for, never a stored one; the drains it speaks of are first made real, since a gauge rounds them away today; the fire takes away cold and never adds heat; the reserve that can run out, and its harm (KP3, KP4), are not here.
+> **Canonical:** `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
+
+**Design source:** `docs/system_designs/PolishedWorld_Temperature_Design.md` KP1, KP2, KP8, KG1–KG8, J1 and §16; `docs/roadmap.md`, *Next*; BACKLOG *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* and *Armour's warmth in the comfort bands*.
+**Status:** decomposed, nothing built. THD1–THD8 are locked. TH-T1 is next.
+**Feature branch:** `feature/cold-and-heat`, one branch and one merge. Create it with `git switch -c feature/cold-and-heat --no-track origin/main`, or in a worktree, when TH-T1 writes code. TH-T8 goes on `main`.
+**Rough scope:** eight tasks, of which six write code (TH-T1–TH-T6), one is the suite, the protocol and the merge (TH-T7) and one writes documents (TH-T8). No new command, trait, typeclass, recipe or item, and no migration. Two small Attributes, written only when there is a fraction to carry (TH-T1).
+**Philosophy:** skynda långsamt — players meet the words before anyone decides whether the cold may kill.
+**Labels:** TH (the slice), THD (choices, §2), TH-T (tasks), THM (mutations), OQ-TH (open questions). None of them had a hit before a digit in `docs/`, `world/`, `commands/`, `typeclasses/`, `server/`, `tests/`, `tools/` and `web/` at `3939a50`.
+
+---
+
+## 1. What the slice is
+
+Clothing, season and weather already make a body cold or hot: `world/thermal.py` sets worn warmth against a band and turns the gap into stacks of `ColdStress` or `HeatStress`. Nothing in the game says so. A player in armour thirsts and is not told why; one who sews a hood cannot see that it helped.
+
+After the slice, `status` names the state and what it costs, a line comes when it gets worse, others can see who shivers, the panel shows the same word, and a fire is an answer to the cold.
+
+**What it leaves alone, by decision:**
+
+- **The reserve and *Exposed*** (KP3, KP4). A decision of its own, after players have met the words (roadmap Rev 150). So nobody is harmed by cold or heat in this slice, and the words that warn of harm are kept for it (THD1).
+- **A direction** (*getting colder*, KP1). It says which way the reserve is going, and there is no reserve. It comes with KP3.
+- **Night and the summer day** (KP5), **wet** (KP7), **wind** (KP9) and **shelter's two halves** (KP6).
+- **The numbers:** the bands, the multipliers and every garment's warmth stay. BACKLOG *Survival loop tuning* owns them, and it wants players' data.
+- **Sticks as fuel** (BACKLOG). Its trigger comes with TH-T4, since the fire is then warmth and not only a cooking place; it is annotated and not taken.
+
+---
+
+## 2. The source, and eight choices this document makes
+
+THD1–THD6 were put to Adam at STOPP 0 on 2026-12-27, and THD7 and THD8 with this document the same day. All eight were taken as recommended.
+
+- **THD1 — Three words a side, from the stacks.** Cold: *chilly* at 1, *cold* at 2, *very cold* at 3 and over. Heat: *warm*, *hot*, *sweltering*. None: *comfortable*. *Rejected:* *freezing*, *heat-sick* and *exposed* now. They are the reserve's words (KP1), and a word that has meant discomfort cannot warn of harm later.
+- **THD2 — The word is read when it is asked for.** `status`, the panel and a look compute it from the room and the clothes, and say what it costs. The buffs stay as they are: the survival tick sets them first and reads them after, so what a reading says is what the next tick will charge. *Rejected:* reading the buff. It is set at the tick, at `wear`, `remove` and `repair`, and not at a step through a door, so it can be ten minutes old.
+- **THD3 — The drains are made real first.** A gauge rounds on read, so a fraction is lost at every write (§4, 1): cold has never made anyone hungrier, and heat begins at three stacks. The remainder is carried from tick to tick, as `db.heal_progress` carries healing's. This is what BACKLOG's entry names this slice for. *Rejected:* saying only *you tire faster*, which leaves the code claiming more than it does; and larger multipliers, which tune a number to hide a fault.
+- **THD4 — The fire takes away cold and never adds heat.** A lit fire takes up to three stacks of cold from everyone in its room. **Departs from KP8,** which adds +3 to the worn warmth: by that, a character in four pieces of clothing who cooks in spring is *sweltering* beside the pot, and a naked one in summer is *hot* (§4, 3). Everyone in the room, since a room has no distances outside a fight. As long as it is lit, embers and all.
+- **THD5 — A garment worn to nothing warms nothing.** `worn_warmth` reads `garment.db.condition or 100`, so a condition of 0 counts as whole. Mended in the function that is opened anyway. A garment with no condition at all still counts as whole, which is what the `or` was for.
+- **THD6 — Others see the two ends alone.** A look at someone has one more line from *very cold* or from *sweltering*. *Rejected:* a line for every state, which would put one under most people one looks at.
+- **THD7 — One line when it lets go.** KP1 sends a line only when the word gets worse. Then a player who builds a fire in the snow is never told that it helped. So a return to *comfortable* has a line of its own, as hunger's and thirst's conditions have when they end; a step to a milder word on the way there has none. *Rejected:* a line at every change, which speaks twice as often and says less.
+- **THD8 — The panel hears of a step and of a turn in the weather.** The panel gets its `survival` snapshot at the tick today. With THD2 that would leave it up to ten minutes behind `status` after a walk indoors. So `survival` is sent as well when a character has moved, when a garment goes on or off, when a fire is lit or put out, and when the weather turns, by the pushes that are there already. **No line of text** is sent from a move (KP1): an exception in `at_post_move` tells a player who did walk that they could not. `push_soon` never raises. *Rejected:* leaving the panel to the tick, which makes two places say two things.
+
+---
+
+## 3. Verified source anchors (read 2026-12-27, `main` at `3939a50`)
+
+Temperature Design §16 was read at `764ac79`, before Stage 5. The rows this slice reads, as they stand now:
+
+| Need | Where |
+|---|---|
+| Bands, regime, stress, worn warmth | `world/thermal.py`: `COMFORT_BANDS` `:38`, `thermal_regime` `:46`, `thermal_stress` `:83`, `worn_warmth` `:104`, the `or 100` `:124` |
+| Applying it | `apply_thermal_stress` `:129`, `_set_stress` `:148` |
+| Who applies it | the tick, `world/survival_ticker.py:99`; `wear` and `remove`, `typeclasses/clothing.py:119` and `:138`; `repair`, `commands/repair_commands.py:196` |
+| The buffs | `ColdStress` `world/survival_buffs.py:51` (hunger 8 %, tiredness 8 % a stack), `HeatStress` `:75` (thirst 10 %, tiredness 4 %) |
+| The drain | `BASE_RATES` `world/survival_ticker.py:24`, `trait.current -= rate` `:105` |
+| The rounding | `GaugeTrait._update_current`, `evennia/contrib/rpg/traits/traits.py`: `round(current)` when `base` is an int |
+| The warnings' pattern | `_check_survival_warnings` `world/survival_ticker.py:212`, baseline in `ndb.survival_buckets` |
+| `status` | `CmdStatus`, `commands/character_commands.py:62` |
+| The fire | `typeclasses/fire.py`: `fire_in` `:66`, `read_all` `:81`, `is_lit` `:161`, `kindle` `:187`; `CmdBuildFire`, `commands/fire_commands.py:28` |
+| A look at someone | `Character.get_display_desc` `typeclasses/characters.py:1048`, `_lying_line` `:1112` as the form |
+| A step | `Character.at_post_move` `typeclasses/characters.py:2781` |
+| The panel | `SURVIVAL_GAUGES` `world/client_state.py:63`, `survival_snapshot` `:182`, `push_online` `:339`, `push_soon` `:410`; `web/static/polishedworld/js/pw_survival.js`; `web/templates/webclient/webclient.html`, `#pw-survival` |
+| The weather's turn | `broadcast_weather_change`, `world/weather.py:76` |
+
+**`pw_survival.js` waits for this slice by name:** its header says that the panel may not show the stacks because no command prints them, and that the worded state is this design's.
+
+**`fire.is_lit` can write.** A reading puts out a fire that rain or snow falls on (`Fire.read`), and says nothing. So a `status` can put out a fire the turn of the weather missed, exactly as a look at it does today. That is the fire's own rule and stays.
+
+---
+
+## 4. What was run
+
+At home, 2026-12-27, outside the game and its database: Evennia's own `GaugeTrait` and the live functions of `world/thermal.py`.
+
+1. **The drain.** Survival ticks for a gauge to go from 100 to 0, today and with the remainder carried:
+
+   | Stacks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+   |---|---|---|---|---|---|---|---|---|---|
+   | Hunger today | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 50 | 50 |
+   | Hunger, carried | 100 | 93 | 87 | 81 | 76 | 72 | 68 | 65 | 61 |
+   | Thirst today | 50 | 50 | 50 | 34 | 34 | 34 | 34 | 34 | 25 |
+   | Thirst, carried | 50 | 46 | 42 | 39 | 36 | 34 | 32 | 30 | 28 |
+
+   Cold reaches four stacks at the most, so cold has never touched hunger. **Two things follow.** A whole kit of armour in spring is two stacks, and empties thirst in 42 ticks where it takes 50 today. And at three, four and eight stacks of heat the drain is a little *gentler* than now, since there the rounding went the other way.
+2. **The words a wardrobe gives,** by worn warmth:
+
+   | Worn warmth | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+   |---|---|---|---|---|---|---|---|---|
+   | Winter, or snow | very cold | very cold | cold | chilly | comfortable | comfortable | comfortable | comfortable |
+   | Spring, autumn, indoors | chilly | comfortable | comfortable | comfortable | comfortable | warm | hot | sweltering |
+   | Summer, outdoors | comfortable | comfortable | warm | hot | sweltering | sweltering | sweltering | sweltering |
+
+   A new character wears nothing, and so is *chilly* in the temple from the first tick. That is true today and unsaid.
+3. **The fire at +3 worn warmth, as KP8 has it,** against THD4. Spring, four pieces worn: three stacks of heat, against none. Summer, nothing worn: two stacks, against none. Winter, nothing worn: one stack of cold by both.
+4. **The seasons on the box,** counted from its fresh database of 2026-12-17 at `TIME_FACTOR` 4, if it has run without a break: summer from about 2027-01-07, autumn from about 2027-02-04 and winter from about 2027-02-25. **Players meet the heat before the cold.**
+
+**Not run:** anything in the game; the panel; the cost of reading the room's contents at each tick.
+
+---
+
+## 5. Dependency graph
+
+```
+TH-T1  the remainder of a drain is carried
+TH-T2  the reading, and `status`
+  ├── TH-T3  the line when it changes, and the help
+  ├── TH-T4  the fire warms
+  ├── TH-T5  others see it
+  └── TH-T6  the panel
+        └── TH-T7  suite, mutants, protocol, merge
+              └── TH-T8  the documents
+```
+
+TH-T1 stands alone and comes first, so that no word is said before it is true. TH-T4 comes after TH-T3, so that the fire's effect has the line that tells of it.
+
+---
+
+## 6. The tasks
+
+### Task TH-T1 — The remainder of a drain is carried
+- **Goal:** a hunger or thirst multiplier takes what it says, whatever its size (THD3).
+- **Dependencies:** none.
+- **Approach:** `world/survival_ticker.py`, `_deplete_character`: the rate and the gauge's carried fraction are added, the whole points are taken, and the rest is kept in an Attribute per gauge, removed when it is 0, so a body in comfort has none and nothing is written. The gauge is written with whole points only.
+- **Testing:** the hunger of one, two and four stacks after a run of ticks is §4's; no stack drains as today, tick for tick, and leaves no Attribute; a fraction survives a tick in comfort; a float's error never costs a point (ten times 0.1 is one). `tests.test_fatigue`, `tests.test_survival_death` and `tests.test_client_state`'s census of writers.
+- **Red before green:** twenty ticks at four stacks take 20 hunger, where 26 are due.
+- **Mutations:** the remainder dropped; the remainder of one gauge read by the other; the Attribute never removed.
+- **In-game check:** none of its own; TH-T7's.
+- **Commit:** `fix: a drain's fraction is carried to the next tick (THD3)`
+
+### Task TH-T2 — The reading, and `status`
+- **Goal:** `status` says how warm the body is and what that costs (THD1, THD2, THD5).
+- **Dependencies:** TH-T1.
+- **Approach:** `world/thermal.py`: one reading of a character that gives the side, the stacks and the word, from the room and the clothes; `apply_thermal_stress` uses it, so the word and the buffs have one source. The words in one table there. `worn_warmth` reads a condition of 0 as 0. `CmdStatus`: a row *Warmth* under *Fatigue*, with the word and, unless comfortable, the cost in words (*you hunger and tire faster*; *you thirst and tire faster*). No number (KQ6).
+- **Testing:** §4's table of words, all of it; an indoor room and a pinned one; no room at all; a garment at condition 0, at 50 and with none; the row in `status` for each side; the reading writes nothing and leaves the buffs alone; the word after a step differs from the buff until the tick, and the tick then agrees.
+- **Red before green:** `status` has no such row; a garment at 0 warms as new.
+- **Mutations:** a threshold moved by one, each side; the `or 100` back; `apply` and the reading fed from two sums.
+- **In-game check:** `status` naked and dressed in a room pinned *cold*, *temperate* and *hot*.
+- **Commit:** `feat: status says how warm you are and what it costs (THD1, THD2, THD5)`
+
+### Task TH-T3 — The line when it changes, and the help
+- **Goal:** the player is told when it gets worse, and when it lets go (KP1, THD7).
+- **Dependencies:** TH-T2.
+- **Approach:** the last word told is kept in `ndb`, as the gauges' buckets are; an empty one reads as *comfortable*, so a body that is cold after a reload is told once more and not never. `apply_thermal_stress` says the line, so that it comes from the tick, `wear`, `remove` and `repair` and from no other place. From cold straight to heat is worse, and is told as heat. A `help warmth` entry, aliases `cold` and `heat`: what makes it, what it costs, and the answers there are.
+- **Testing:** each worsening has its line, once; an easing to a milder word has none; a return to *comfortable* has its own; the same word tick after tick is silent; after a reload; from cold to heat; no line from a step, nor to a character without a session; the help names no number.
+- **Red before green:** nothing is said.
+- **Mutations:** the line at every change; the baseline not written; the relief said from *comfortable* to *comfortable*.
+- **In-game check:** `remove` and `wear` in a room pinned *cold*.
+- **Commit:** `feat: the cold and the heat are told when they change (KP1, THD7)`
+- **OQ-TH1, OQ-TH2.**
+
+### Task TH-T4 — The fire warms
+- **Goal:** a lit fire takes away cold (THD4).
+- **Dependencies:** TH-T3.
+- **Approach:** `typeclasses/fire.py`: `radiant_warmth()`, 3 while it is lit and 0 when not. `world/thermal.py`: the strongest `radiant_warmth` of what stands in the room, asked with a default, so that a thing without one or without its class answers nothing, and taken from the cold alone. The strongest and not the sum (**departs from KP8**): two fires do not dress anyone. A hearth in a house (Housing Design BP7) gives the same answer later, with no change here. `build fire` applies the stress to those in the room when it has caught, so the builder reads at once that the cold lets go; so does a fire's end by rain or snow, which already speaks to its room.
+- **Testing:** §4's third point as tests; embers warm and ash does not; two fires as one; a thing with no class in the room; a fire in the next room does nothing; the line at `build fire` and at the rain; outdoors in snow no fire burns, so nobody is warmed.
+- **Red before green:** a naked body by a fire in winter is *very cold*.
+- **Mutations:** the warmth added to the worn; the sum of two; ash that warms.
+- **In-game check:** `build fire` in a room pinned *cold*.
+- **Commit:** `feat: a fire keeps the cold off (THD4)`
+
+### Task TH-T5 — Others see it
+- **Goal:** a look at someone shows who shivers and who swelters (KP2, THD6).
+- **Dependencies:** TH-T2.
+- **Approach:** `Character.get_display_desc`: one more line in `_lying_line`'s form, from *very cold* or *sweltering* alone. A statue never reaches it.
+- **Testing:** the line at each end and at no other word; a statue; a name as the looker knows it; the line in the body's own look.
+- **Red before green:** the look says nothing.
+- **Mutations:** the threshold one lower; the statue's guard is `return_appearance`'s and is held by a test.
+- **In-game check:** two characters, one of them naked in a room pinned *cold*.
+- **Commit:** `feat: a shivering body is seen (KP2, THD6)`
+- **OQ-TH3, OQ-TH4.**
+
+### Task TH-T6 — The panel
+- **Goal:** the survival panel says the word `status` says, when it says it (THD8).
+- **Dependencies:** TH-T2, TH-T4.
+- **Approach:** `survival_snapshot` gets `warmth`, a word and a side, beside the gauges and not among them: it has no number and no bar. `pw_survival.js` writes it to a row of its own under *Fatigue*; the header's lock 1 gets a dated line. The pushes of THD8. The module docstring of `world/client_state.py` is mended in the same commit, as BACKLOG *`world/client_state.py`'s docstring names three of `char`'s fields* asks of the next branch that opens it.
+- **Testing:** the snapshot's word is `status`'s, for each side; the pushes at a step, a garment, a fire and a turn of the weather, by the census in `tests/test_client_state.py`; a step with a fault in the snapshot still moves the body; `node --test tests/js/*.js`; the markup's ids in `tests/test_webclient_template.py`; the row's words have the contrast the theme's tests ask.
+- **Red before green:** the snapshot has no such key.
+- **Mutations:** each push removed, one at a time.
+- **In-game check:** the panel beside `status`, through a door between two rooms.
+- **Commit:** `feat(webclient): the survival panel says how warm you are (THD8)`
+
+### Task TH-T7 — The suite, the mutants, the protocol and the merge
+- **Goal:** the branch is tried whole, played and merged.
+- **Dependencies:** TH-T1–TH-T6.
+- **Approach:** the whole suite and the mutants in a worktree; the protocol first on a sandbox server and then by Adam. **The protocol pins its rooms** (`db.thermal_regime`), since the season decides otherwise, and takes the pins off at the end. Adam merges and tags. A `reload` is enough: no migration, no seed, no spawn.
+- **To see in the protocol:** the row in `status`, naked and dressed; the line down and the line back; the fire; the look; the panel through a door; and a whole kit of armour in spring, which will say *hot* for the first time.
+
+### Task TH-T8 — The documents
+- **Goal:** the documents say what is built.
+- **Approach:** this document's *Shipped* lines and status; Temperature Design (J1 shipped, KP8's departure, §15's order); BACKLOG (the rounding DONE; *Armour's warmth in the comfort bands*, whose buff is no longer silent; *Sticks as fuel*, whose trigger has come; *Webclient: mockup elements without server data*, part 4, whose trigger is J1); the System Map; Testing Reference; Lessons; roadmap; the board; README.
+
+---
+
+## 7. Open questions
+
+Each is its task's STOPP 0.
+
+- **OQ-TH1** (TH-T3) — The lines. Proposed, to be read against the Tone Guide §5:
+
+  | Word | To the body |
+  |---|---|
+  | chilly | *A chill settles on your skin.* |
+  | cold | *The cold has found its way in, and your fingers are stiff.* |
+  | very cold | *You are shivering, and you cannot stop.* |
+  | warm | *You are too warm in what you wear.* |
+  | hot | *Sweat runs down your back.* |
+  | sweltering | *The heat sits on your chest, and every breath is heavy.* |
+  | comfortable, from cold | *The cold lets go of you.* |
+  | comfortable, from heat | *The heat lets go of you.* |
+
+- **OQ-TH2** (TH-T3) — A new character is *chilly* at the first tick, in the temple, dressed in nothing (§4, 2). *Leaning:* say it. It is the first thing that tells a newcomer that clothes matter, and the weaver's trade begins there. The alternative, a silent first reading, hides the state from everyone who logs in cold.
+- **OQ-TH3** (TH-T5) — The two lines others read. Proposed: *… is shivering, blue about the lips.* and *… is flushed and running with sweat.*
+- **OQ-TH4** (TH-T5) — BACKLOG *What a looker reads of a dressed and armed body* names the next change to `get_display_desc` as its trigger. *Leaning:* not taken here. It wants a choice of form for four things, and this task adds one line in the form that is there.
+
+Carried from Temperature Design and not this slice's: KQ1–KQ5 and KQ7–KQ11. KQ6 is closed by THD1 and THD2: words, and no number.
+
+---
+
+## 8. Handed on
+
+1. **To the reserve's decision** (KP3, KP4): the words *freezing*, *heat-sick* and *exposed*, and the direction, are free for it. What it can read first is what players did with the words: whether anyone sewed, or built a fire, because of one.
+2. **To *Survival loop tuning*:** after TH-T1 the multipliers do what they say for the first time, so any figure for hunger or thirst read from the alpha before this slice's tag is another game's.
+3. **To Housing's hearth** (BP7): `radiant_warmth()` is the one method it needs.
+
+---
+
+## 9. Lesson candidates
+
+For the Lessons register at TH-T8, read against the register first.
+
+1. A document's claim about an effect is measured and not read: roadmap and code both said that cold speeds hunger, and a gauge's rounding had kept it from ever happening (§4, 1).
+2. A term taken from a design note is run through the table it joins before it is locked: +3 worn warmth answered the cold, and overheated every cook in spring (§4, 3).

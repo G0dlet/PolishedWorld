@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 218 · 2026-12-27** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 1 (new), Temperature Design Rev 6, roadmap Rev 155 and README Rev 259. **Annotated:** *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* (its trigger is here, and TH-T1 takes it). Four entries the slice meets are named in its TH-T8 and annotated there. No status changes. 244 entries, counted by `tools/due.py`.
 > **Rev 217 · 2026-12-27** — **one entry DONE, one added**, docs only, on `main`, with roadmap Rev 154, Testing Reference Rev 55 and README Rev 258. **DONE:** *A blow that kills a player tells the room nothing* (`71b7e29`, merged as `75d1b88`, PR #59). BACKLOG was searched for *scramble*, *prone* and *lies on the ground* before the other was written (lesson 699); no entry owns it. **Added:** *A body brought down and killed gets up where it comes back* (Death & Corpses), found in the first one's protocol. 244 entries, counted by `tools/due.py`.
 > **Rev 216 · 2026-12-27** — **one entry added**, docs only, on `main`, with roadmap Rev 153 and README Rev 257: *Limbo greets a new player as an Evennia developer*, found when the first login was walked for the invitation. 243 entries, counted by `tools/due.py`.
 > **Rev 215 · 2026-12-27** — **six entries DONE, one annotated, three added**, docs only, on `main`, with roadmap Rev 151, Testing Reference Rev 53 and README Rev 255: the mends before the first player are merged (`31a09fb`, PR #58). **DONE:** *Character creation says combat is not in the game yet*, *Account names on the Public channel*, *A stabilised limb is refused as tended, not as maimed*, *A blow's line comes after "Blood comes fast", or not at all*, *A pursuer arrives with no line for whoever is there* and *A thing whose class is missing holds everyone in its room*. **Annotated:** *Article and number in messages built from item keys* (`forage`'s line alone is mended). **Added:** *A blow that kills a player tells the room nothing*, *A creature's walk: "bolts temple", and a quarry's arrival with no line* and *`attack` on a thing whose class is missing raises*. 242 entries, counted by `tools/due.py`.
@@ -3119,6 +3120,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   or *Survival loop tuning*, whichever comes first.
 - **Origin:** Survival loop decomposition S3.1 (Rev 9), at Adam's request,
   2026-11-13.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 1):** the trigger is here, and it is **taken** as TH-T1 (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md`, THD3): the remainder is carried per gauge. Measured with Evennia's own `GaugeTrait`: cold changes nothing below seven stacks and reaches four at the most; heat speeds thirst from three stacks, not one step at a time.
 - **Status:** OPEN
 
 ### A collapsed body's instant commands
