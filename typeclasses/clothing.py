@@ -99,7 +99,8 @@ class ClothingWithBuffs(ObjectParent, DurableObject, ContribClothing):
 
         W7.1: the garment moves to the panel's worn list without a move, so
         no move hook pushes; this does. Soon, as the move hooks push, so the
-        frame is built after the wear has finished.
+        frame is built after the wear has finished. `survival` goes with it,
+        for the warmth (Cold and Heat THD8).
 
         Returns:
             bool: True when the garment is worn, False when it was refused.
@@ -117,7 +118,7 @@ class ClothingWithBuffs(ObjectParent, DurableObject, ContribClothing):
             return False
         super().wear(wearer, wearstyle, quiet=quiet)
         apply_thermal_stress(wearer)
-        client_state.push_soon(wearer, "char")
+        client_state.push_soon(wearer, "char", "survival")
         # Names NM-T17: the garment others see is in the wearer's short
         # description (OQ-NM9 (3)), so the memo goes and the room is pushed.
         _forget_look(wearer)
@@ -136,7 +137,7 @@ class ClothingWithBuffs(ObjectParent, DurableObject, ContribClothing):
         """
         super().remove(wearer, quiet=quiet)
         apply_thermal_stress(wearer)
-        client_state.push_soon(wearer, "char")
+        client_state.push_soon(wearer, "char", "survival")
         _forget_look(wearer)   # NM-T17, as wear() does
         client_state.push_room_soon(getattr(wearer, "location", None))
 

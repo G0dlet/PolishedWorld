@@ -1,0 +1,58 @@
+# The survival panel's row of warmth: the script's mutants (Cold and Heat
+# TH-T6). The server's are in tools/mutants/th_t6.toml.
+#
+# Not a spec for tools/mutate.py: they are killed in Node, which `evennia
+# test` never runs (Testing Reference §22.1). Run by hand, in a copy: the
+# file's `old` must occur exactly once; replace it with `new`; run
+#     node --test tests/js/test_pw_survival.js
+# and read the failing `it` names.
+#
+# Predicted: exactly the `expect` lists.
+#   THM55 -- comfort's missing side becomes the word "null".
+#   THM56 -- the side's mark stays when the body is comfortable again.
+#   THM57 -- an older page, without the row, throws.
+#   THM58 -- the row shows for a snapshot without the warmth.
+#
+# Run 2026-12-27 (a copy of the worktree, Node 22; baseline 16 of 16): all
+# four killed by exactly the predicted tests.
+
+modules = ["tests/js/test_pw_survival.js"]
+
+[[mutant]]
+id = "THM55"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''            side: warmth.side ? String(warmth.side) : null,
+'''
+new = '''            side: String(warmth.side),
+'''
+expect = [
+    "has no side in comfort",
+    "writes the warmth and marks its side, and unmarks it in comfort",
+]
+
+[[mutant]]
+id = "THM56"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''            row.removeAttribute("data-side");
+'''
+new = ''
+expect = ["writes the warmth and marks its side, and unmarks it in comfort"]
+
+[[mutant]]
+id = "THM57"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''        if (!row) {
+            return;   // an older page
+        }
+'''
+new = ''
+expect = ["writes the gauges on an older page, without the warmth's row"]
+
+[[mutant]]
+id = "THM58"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''        row.hidden = warmth === null;
+'''
+new = '''        row.hidden = false;
+'''
+expect = ["hides the warmth when the snapshot has none"]

@@ -518,6 +518,14 @@ body {
 #pw-survival-thirst-bar { background: var(--pw-water); }
 #pw-survival-fatigue-bar { background: var(--pw-highlight); }
 
+/* The warmth (Cold and Heat TH-T6): a gauge's row without a bar, and without
+   an icon until one is drawn; its place stands empty, so the labels keep one
+   column. pw_survival.js names the side in data-side. The word carries the
+   meaning (WC14), and the colour keeps *warm* from reading as a comfort. In
+   comfort there is no side, and the word is as muted as a gauge's. */
+#pw-survival-warmth[data-side="cold"] .pw-gauge-desc { color: var(--pw-info); }
+#pw-survival-warmth[data-side="heat"] .pw-gauge-desc { color: var(--pw-warning); }
+
 /* World panel (W5.3). Its rows start hidden until the first world frame,
    and the weather row hides indoors. The label in the muted colour, as a
    gauge's description is, so the value reads first. Since V3.3 every row

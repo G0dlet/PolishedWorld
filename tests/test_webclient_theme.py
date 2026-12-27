@@ -842,6 +842,24 @@ class TestSurvivalBars(_ThemeTest):
             "fatigue": ["var(--pw-highlight)"],
         })
 
+    def test_the_warmths_word_has_its_sides_colour(self):
+        # Cold and Heat TH-T6: *warm* reads as a comfort, so the side has a
+        # colour, and comfort keeps the description's own. Both are text
+        # colours that can be read on the panel's surface.
+        surface = self.palette["panel"]["hex"]
+        for side, name in (("cold", "info"), ("heat", "warning")):
+            with self.subTest(side=side):
+                got = _decl_values(
+                    self.rules, '#pw-survival-warmth[data-side="%s"] .pw-gauge-desc' % side,
+                    ("color",))
+                self.assertEqual(got, ["var(--pw-%s)" % name])
+                self.assertTrue(self.palette[name]["text"])
+                self.assertGreaterEqual(contrast(self.palette[name]["hex"], surface), 4.5)
+        self.assertEqual(
+            [r.selectors for r in self.rules if any("warmth" in s for s in r.selectors)],
+            [('#pw-survival-warmth[data-side="cold"] .pw-gauge-desc',),
+             ('#pw-survival-warmth[data-side="heat"] .pw-gauge-desc',)])
+
 
 class TestWorldPanelHidden(_ThemeTest):
     """

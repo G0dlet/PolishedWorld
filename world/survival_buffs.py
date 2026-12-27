@@ -54,11 +54,12 @@ class ColdStress(BaseBuff):
 
     Stacks = cold_stress from world.thermal.thermal_stress, set fresh each tick
     by apply_thermal_stress(). Drives faster hunger depletion and a shorter
-    waking day (the awake clock counts `fatigue_rate`, S3.3) via mult mods. Silent on purpose: it is reset (remove+add) every tick, so an onset or
-    relief message in its hooks would fire every tick. No message, command or
-    `status` line names the stress yet; the worded state with a direction is
-    roadmap *Temperature & exposure* (docs/system_designs/
-    PolishedWorld_Temperature_Design.md, J1, KP1-KP2).
+    waking day (the awake clock counts `fatigue_rate`, S3.3) via mult mods.
+    Silent on purpose: it is reset (remove+add) every tick, so an onset or
+    relief message in its hooks would fire every tick. The player reads the
+    state as a word from `world.thermal.comfort_of`, in `status` (Cold and Heat
+    TH-T2), and is told when it changes by `apply_thermal_stress` (TH-T3);
+    that module's COSTS says in words what the mods below do.
     """
     key = "cold_stress"
     name = "Cold"

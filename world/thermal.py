@@ -7,11 +7,20 @@ This module is pure logic with no global ticker of its own. It exposes:
     thermal_regime(room)            -> "cold" | "temperate" | "hot"
     thermal_stress(regime, warmth)  -> (cold_stress, heat_stress)
     worn_warmth(character)          -> int
+    radiant_warmth(room)            -> int
+    comfort_of(character)           -> Comfort(word, side, stacks)
 
-The survival ticker (Task A.3) calls these per character each tick: it reads
-the character's regime, sums their worn warmth, and turns the resulting stress
-into stacks on two silent buffs (ColdStress / HeatStress). Clothing pieces only
-carry a db.warmth value — there are no per-garment buffs.
+`comfort_of` is the one reading of how warm a body is (Cold and Heat THD2):
+the room's regime against the worn warmth, now, and what a fire in the room
+takes off the cold (THD4). `status` prints its word, and
+`apply_thermal_stress` turns it into stacks on two silent buffs (ColdStress /
+HeatStress), so the word and the cost cannot part. The survival ticker applies
+it each tick before it drains, so what a reading says is what the next tick
+will charge. It also tells the player when the word gets worse and when it
+lets go (KP1, THD7), so the line comes from the tick, `wear`, `remove`,
+`repair` and a fire that is lit or put out (`apply_to_room`), and never from a
+step. Clothing pieces only carry a db.warmth value — there are no per-garment
+buffs.
 
 Design: the *penalty depends on the gap* between how warmly you are dressed and
 what the climate demands. Warmth helps in cold, hurts when overdressed, and the
@@ -19,6 +28,10 @@ mismatch is graded — full winter gear is penalised in a temperate room, just
 less than in a hot one. All numbers below are tunable; start conservative and
 adjust empirically.
 """
+
+from typing import NamedTuple
+
+from evennia.utils import logger
 
 # Per-regime comfort band (lo, hi) of worn warmth. A character is comfortable
 # (zero stress) while their summed warmth sits within [lo, hi] inclusive; below
@@ -41,6 +54,75 @@ COMFORT_BANDS = {
     "temperate": (1, 4),   # a light layer is comfortable; wide, forgiving band
     "hot":       (0, 1),   # comfortable near-naked; overheats fast under layers
 }
+
+
+# The word for each side at one, two and three or more stacks (THD1). They say
+# discomfort and not danger: *freezing*, *heat-sick* and *exposed* are kept for
+# the reserve that can run out (Temperature Design KP3, KP4), which is not built.
+COMFORTABLE = "comfortable"
+WORDS = {
+    "cold": ("chilly", "cold", "very cold"),
+    "heat": ("warm", "hot", "sweltering"),
+}
+
+# What each side costs, as the player reads it: the two rates its buff
+# multiplies (world/survival_buffs.py). In words, never a number (KQ6).
+COSTS = {
+    "cold": "you hunger and tire faster",
+    "heat": "you thirst and tire faster",
+}
+
+# The line for each of WORDS, told when the state gets worse, and the one for
+# each side when it is over (KP1, THD7; Tone Guide section 5). They speak of
+# the body and promise no cost there is none of.
+WORSE = {
+    "cold": (
+        "Gooseflesh rises on your arms.",
+        "The cold has found its way in, and you hunch against it.",
+        "You are shivering, and you cannot stop.",
+    ),
+    "heat": (
+        "You are too warm in what you wear.",
+        "Sweat runs down your back.",
+        "The heat sits on your chest, and every breath is heavy.",
+    ),
+}
+RELIEF = {
+    "cold": "The cold lets go of you.",
+    "heat": "The heat lets go of you.",
+}
+
+# What others read of a body at the last word of its side, and at no other
+# (KP2, THD6): a line for every word would stand under most people.
+SEEN = {
+    "cold": "{name} is shivering, blue about the lips.",
+    "heat": "{name} is flushed and running with sweat.",
+}
+
+
+class Comfort(NamedTuple):
+    """How warm a body is: `side` is "cold", "heat" or None in comfort."""
+    word: str
+    side: str | None
+    stacks: int
+
+    @property
+    def step(self):
+        """Which of its side's words it is, from 1; 0 in comfort. The last
+        word holds every count past it."""
+        return min(self.stacks, len(WORDS[self.side])) if self.side else 0
+
+    @property
+    def cost(self):
+        """What it costs, in words; "" in comfort."""
+        return COSTS.get(self.side, "")
+
+    @property
+    def seen(self):
+        """The line others read, with a `{name}` to fill; "" but at the last word."""
+        if self.side is None or self.step < len(WORDS[self.side]):
+            return ""
+        return SEEN[self.side]
 
 
 def thermal_regime(room):
@@ -106,8 +188,9 @@ def worn_warmth(character):
     Sum the effective warmth of everything `character` is currently wearing.
 
     Each piece contributes warmth * condition/100 -- a worn-out garment insulates
-    less. Covered layers count: a shirt under a coat still insulates. Garments
-    with no warmth contribute 0; garments with no condition (a plain contrib
+    less, and one worn to 0 not at all (Cold and Heat THD5). Covered layers
+    count: a shirt under a coat still insulates. Garments with no warmth
+    contribute 0; garments with no condition (a plain contrib
     garment, not a ClothingWithBuffs) default to full condition, so an item that
     predates the condition system is never penalised. Works whether or not the
     clothing contrib's typeclasses are installed -- get_worn_clothes only inspects
@@ -120,29 +203,126 @@ def worn_warmth(character):
     # Lazy import keeps this module import-light (mirrors weather.py's pattern).
     from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
 
-    total = sum(
-        (garment.db.warmth or 0) * (garment.db.condition or 100) / 100
-        for garment in get_worn_clothes(character)
-    )
+    total = 0
+    for garment in get_worn_clothes(character):
+        condition = garment.db.condition
+        if condition is None:      # 0 is worn out, not whole
+            condition = 100
+        total += (garment.db.warmth or 0) * condition / 100
     return round(total)
+
+
+def radiant_warmth(room):
+    """
+    The stacks of cold that what burns in `room` takes from everyone in it:
+    the strongest `radiant_warmth()` of the things that stand there, 0 for
+    none or for no room.
+
+    The strongest and not the sum: two fires do not dress anyone. Any thing
+    with the method is asked (`typeclasses/fire.py` has it, and a hearth in a
+    house can), and one without it answers nothing.
+    """
+    if room is None:
+        return 0
+    warmth = 0
+    for thing in room.contents:
+        radiant = getattr(thing, "radiant_warmth", None)
+        if callable(radiant):
+            warmth = max(warmth, radiant())
+    return warmth
+
+
+def comfort_of(character):
+    """
+    How warm `character` is now: the word, the side and the stacks.
+
+    Computed from the room and the clothes each time it is asked for. The buffs
+    are not read: they are set at the tick and when a garment goes on or off,
+    and not at a step through a door, so they can be ten minutes old.
+
+    A fire takes from the cold alone (THD4): added to the worn warmth it would
+    overheat a clothed cook in spring. This writes nothing of its own, but a
+    fire is asked, and one that rain or snow falls on goes out, unheard, at
+    any reading (`Fire.read`).
+
+    Returns:
+        Comfort: (word, side, stacks); ("comfortable", None, 0) in comfort.
+    """
+    room = character.location
+    cold, heat = thermal_stress(thermal_regime(room), worn_warmth(character))
+    if cold:
+        cold = max(0, cold - radiant_warmth(room))
+    side, stacks = ("cold", cold) if cold else ("heat", heat)
+    if not stacks:
+        return Comfort(COMFORTABLE, None, 0)
+    words = WORDS[side]
+    return Comfort(words[min(stacks, len(words)) - 1], side, stacks)
+
 
 def apply_thermal_stress(character):
     """
     Recompute and apply the character's thermal stress buffs.
 
-    Called by the survival ticker each tick (before gauges deplete) and, later,
-    by the clothing wear/remove hooks for immediate feedback. Sets ColdStress and
-    HeatStress to exact stack counts from the character's regime and worn warmth.
-    Either may be zero, in which case that buff is removed.
+    Called by the survival ticker each tick (before gauges deplete), and by the
+    clothing wear/remove hooks, `repair` and `apply_to_room` for immediate
+    feedback. Sets ColdStress and HeatStress to the exact stack counts of
+    `comfort_of`. Either may be zero, in which case that buff is removed. Then
+    the player is told, if there is something to tell (`_tell_change`).
     """
     from world.survival_buffs import ColdStress, HeatStress
 
-    regime = thermal_regime(character.location)
-    warmth = worn_warmth(character)
-    cold_stress, heat_stress = thermal_stress(regime, warmth)
+    comfort = comfort_of(character)
+    _set_stress(character, ColdStress, comfort.stacks if comfort.side == "cold" else 0)
+    _set_stress(character, HeatStress, comfort.stacks if comfort.side == "heat" else 0)
+    _tell_change(character, comfort)
 
-    _set_stress(character, ColdStress, cold_stress)
-    _set_stress(character, HeatStress, heat_stress)
+
+def apply_to_room(room):
+    """
+    Apply it to every player in `room`, when a fire there has been lit or put
+    out. Call it after the fire's own line, so the cold is heard to let go
+    because of it. Their panels follow, once the reactor has turned (THD8).
+
+    Only one with a player, as at the tick: a creature has no buffs, and a
+    statue does not tick. A fault in one is logged and keeps no other from
+    being told.
+    """
+    # Imported here, as `weather` does it: client_state imports this module.
+    from world import client_state
+
+    for character in room.contents:
+        if not character.has_account:
+            continue
+        try:
+            apply_thermal_stress(character)
+        except Exception:
+            logger.log_trace(f"thermal.apply_to_room: {character.dbref} was not reckoned")
+        client_state.push_soon(character, "survival")
+
+
+def _tell_change(character, comfort):
+    """
+    One line when `comfort` is worse than what was told last, and one when it
+    is over (KP1, THD7). A milder word on the way back is silent, and so is
+    the same word tick after tick. The other side is always worse.
+
+    What was told last is `ndb.comfort_told`. Empty reads as comfortable, so a
+    body that is cold after a reload is told once more and not never;
+    `Character.at_post_puppet` empties it, since ndb outlives a logout.
+
+    Two are not told, and nothing counts as told, so the next tick tells them:
+    a dying body, whose clothes come off one by one on the way to its corpse,
+    and a character still in the creation menu.
+    """
+    if character.ndb._dying or character.db.chargen_complete is False:
+        return
+    last = character.ndb.comfort_told or Comfort(COMFORTABLE, None, 0)
+    character.ndb.comfort_told = comfort
+    if comfort.side is None:
+        if last.side is not None:
+            character.msg(f"|g{RELIEF[last.side]}|n")
+    elif comfort.side != last.side or comfort.step > last.step:
+        character.msg(f"|y{WORSE[comfort.side][comfort.step - 1]}|n")
 
 
 def _set_stress(character, buffclass, stacks):

@@ -63,10 +63,12 @@ expect = "test_the_second_after_earns_one_and_carries_nothing"
 
 [[mutant]]
 id = "HEM9"
-# The tick calls with a constant instead of its own span.
+# The tick calls with a constant instead of its own span. (Re-aimed in
+# Cold and Heat TH-T1: the line has held its answer in `landed` since the
+# character panel's CLD4 (c1b5a0f), and the old text matched nothing.)
 file = "world/survival_ticker.py"
-old = '''    if hero_points.accrue(char, elapsed):
+old = '''    landed = hero_points.accrue(char, elapsed)
 '''
-new = '''    if hero_points.accrue(char, 2400):
+new = '''    landed = hero_points.accrue(char, 2400)
 '''
 expect = ["test_a_collapsed_body_earns", "test_a_tick_short_of_a_point_counts_and_says_nothing"]

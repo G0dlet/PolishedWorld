@@ -34,6 +34,7 @@ from world import decay
 from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
+from world import thermal
 from world import combat_styles
 from world.progression import (
     level_for_xp,
@@ -724,6 +725,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # survives an unpuppet on the cached object, so without this the
         # first tick would credit the whole time spent as a statue.
         self.ndb.survival_tick_at = None
+        # TH-T3: what was told of the cold or the heat goes the same way, so
+        # one who comes back cold hears of it at the next tick, and
+        # yesterday's cold does not let go today (world/thermal.py).
+        self.ndb.comfort_told = None
         # S3.4: a body that logged out collapsed is still down; the statue
         # logout cleared its slot, so the recovery starts again here.
         if self.db.collapsed:
@@ -1047,7 +1052,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def get_display_desc(self, looker, **kwargs):
         """
-        The contrib's description and its line of clothes, then one line of
+        The contrib's description and its line of clothes, then one line when
+        the body shivers or swelters (Cold and Heat TH-T5, KP2), then one of
         what the hands hold (Gear GR-T9, GR5), then one line of whom this
         body is attacking (Close Combat ML-T25, ML16, MLD10), then one line
         when it lies on the ground (DR10, DRD7 (3); Dangerous Rooms DR-T20),
@@ -1058,10 +1064,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         shows nothing (GR22): `gear.held` reads it as empty.
         """
         desc = super().get_display_desc(looker, **kwargs)
+        warmth = self._warmth_line(looker)
         line = self._held_line(looker)
         fight = self._attacking_line(looker)
         lying = self._lying_line(looker)
-        return "\n".join([desc] + [text for text in (line, fight, lying) if text])
+        return "\n".join([desc] + [text for text in (warmth, line, fight, lying) if text])
+
+    def _warmth_line(self, looker):
+        """
+        *X is shivering, blue about the lips.*, its like for the heat, or ""
+        (Cold and Heat TH-T5; KP2, THD6). Read live, as `status` reads it, so
+        a body that has stepped in from the snow no longer shows it. One a
+        wound keeps senseless still shivers.
+        """
+        return thermal.comfort_of(self).seen.format(name=capital(self.get_display_name(looker)))
 
     def _held_line(self, looker):
         """*X is holding a in the right hand and b in the left hand.*, or ""."""
@@ -2811,6 +2827,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         tightened in session 6). No message of its own: the warning and the
         `inventory` line say what happened and why.
 
+        The panel's `survival` is asked for at every step, however it was
+        made, since another room is another warmth (Cold and Heat THD8).
+        `push_soon` never raises, and builds the snapshot when this hook is
+        done, so an overloaded step's fatigue rides in the same frame. No line
+        tells of the cold here (KP1), and a statue has no panel.
+
         The gauge is read with `traits.get()` and skipped if absent, as the
         ticker does: an exception here would make `move_to` return False after
         the move has happened (`objects.py:1331`), and the exit would tell a
@@ -2821,6 +2843,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.reset_pose()
         if self.location is not None and self.location.access(self, "view"):
             room_text.room_look(self, self.location)
+        if self.has_account:
+            client_state.push_soon(self, "survival")
         if move_type != "traverse":
             return
         if self.encumbrance_state == encumbrance.FREE:
@@ -2831,7 +2855,6 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         survival_ticker._check_survival_warnings(self)   # baseline (reload)
         fatigue.current -= encumbrance.OVERLOAD_MOVE_FATIGUE
         survival_ticker._check_survival_warnings(self)
-        client_state.push(self, "survival")   # W4.2; push never raises
 
     def at_pre_object_receive(self, arriving_object, source_location, **kwargs):
         """

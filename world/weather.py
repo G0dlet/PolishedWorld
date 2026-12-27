@@ -74,6 +74,11 @@ def broadcast_weather_change(new_state):
     from world import client_state
 
     client_state.push_online("world")
+    # Cold and Heat THD8: the weather moves how warm a body is, and the panel
+    # says it. Soon and not at once: the snapshot asks a fire whether it burns,
+    # which puts it out in silence under this rain, and both writers of the
+    # weather let `fire.read_all` tell its room right after this call.
+    client_state.push_online_soon("survival")
     message = WEATHER_MESSAGES.get(new_state)
     if not message:
         return

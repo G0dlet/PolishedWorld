@@ -8,7 +8,9 @@
 #
 # Predicted fail counts, in tests, worked through against every test of
 # tests.test_melee_look after it was written (candidate 96). Every name is
-# unique to the module (candidate 81).
+# unique to the module (candidate 81). (Cold and Heat TH-T7: COD5, f05a45e,
+# renamed the module tests.test_fight_look and world/melee.py world/fight.py;
+# `modules` and MLM114 follow, and MLM114 had matched nothing since.)
 #   MLM114  1 -- the record read past `intent_of`: after the slot moved on
 #           the old record still names the rabbit. The gone and deleted
 #           targets read no line either way, by the room test.
@@ -23,16 +25,17 @@
 #   MLM115d 1 -- *you* gone: the target reads its own key.
 #   MLM115e 1 -- the fight's line before the held line: the order.
 #           (Dangerous Rooms DR-T20: the lying line joined the tuple, last;
-#           the spec widened to it, the swap and the test unchanged.)
+#           the spec widened to it, the swap and the test unchanged. Cold and
+#           Heat TH-T5: the same for the warmth line, first.)
 
-modules = ["tests.test_melee_look"]
+modules = ["tests.test_fight_look"]
 
 [[mutant]]
 id = "MLM114"
 file = "typeclasses/characters.py"
-old = '''        intent = melee.intent_of(self)
+old = '''        intent = fight.intent_of(self)
 '''
-new = '''        intent = getattr(self.ndb, melee._INTENT, None)
+new = '''        intent = getattr(self.ndb, fight._INTENT, None)
 '''
 expect = ["test_a_record_whose_slot_moved_on_shows_nothing"]
 
@@ -84,8 +87,8 @@ expect = ["test_the_target_reads_you"]
 [[mutant]]
 id = "MLM115e"
 file = "typeclasses/characters.py"
-old = '''        return "\n".join([desc] + [text for text in (line, fight, lying) if text])
+old = '''        return "\n".join([desc] + [text for text in (warmth, line, fight, lying) if text])
 '''
-new = '''        return "\n".join([desc] + [text for text in (fight, line, lying) if text])
+new = '''        return "\n".join([desc] + [text for text in (warmth, fight, line, lying) if text])
 '''
 expect = ["test_the_line_comes_after_the_clothes_and_the_held_line"]

@@ -102,7 +102,7 @@ def _deplete_character(char):
         if trait is None:
             continue
         rate = char.buffs.check(base, f"{key}_rate")
-        trait.current -= rate
+        trait.current -= _whole_points(char, key, rate)
     _apply_survival_conditions(char)
     gauge = char.traits.get("fatigue")
     if gauge is not None:
@@ -134,6 +134,34 @@ def _deplete_character(char):
     # lands one pushes `char`, after the write; every other tick does not.
     if landed:
         client_state.push(char, "char")
+
+
+def _whole_points(char, key, rate):
+    """
+    The whole points this tick takes from the gauge `key`; the fraction left
+    over is carried to the next tick (Cold and Heat THD3), as
+    `db.heal_progress` carries healing's.
+
+    A gauge with a whole-number base is rounded at every read (Evennia's
+    `GaugeTrait._update_current`), so a rate of 1.32 written to it straight is
+    1, tick after tick, and any multiplier below x1.5 on hunger is lost.
+
+    The fraction is `db.hunger_remainder` / `db.thirst_remainder`, gone when
+    it is 0: a body in comfort has none, and nothing is written for it. It is
+    always under one point, so food, drink and death leave it alone. Six
+    decimals keep a float's error from ever costing a point.
+    """
+    name = f"{key}_remainder"
+    carried = char.attributes.get(name, default=0)
+    due = round(carried + rate, 6)
+    whole = int(due)
+    remainder = round(due - whole, 6)
+    if remainder != carried:
+        if remainder:
+            char.attributes.add(name, remainder)
+        else:
+            char.attributes.remove(name)
+    return whole
 
 
 def _resting(char):

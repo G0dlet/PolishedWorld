@@ -20,13 +20,18 @@ nothing: the look that follows says what put it out.
 Its state shows in its display name, so the room's list and the webclient's
 panel both follow it with no field of their own (OQ-FO12). The key stays
 `fire`, which is what a player types.
+
+While it is lit it takes away cold (Cold and Heat THD4): `radiant_warmth` is
+read by `world/thermal.py`, and the players in the room are reckoned anew when
+it is built and when the weather takes it. One that burns out by itself tells
+nobody; the next survival tick does.
 """
 
 from evennia import AttributeProperty
 from evennia.utils import logger
 
 from typeclasses.objects import Object
-from world import activity_log, client_state, gametime_utils, weather
+from world import activity_log, client_state, gametime_utils, thermal, weather
 
 HOUR = 3600
 
@@ -41,6 +46,9 @@ BUILD_WOOD = 2
 CAP_HOURS = 12
 # Hours its ash lies before it is swept.
 COLD_HOURS = 6
+
+# Stacks of cold a lit fire takes from everyone in its room.
+RADIANT_WARMTH = 3
 
 # The weathers that put a fire out: what the room reads as it happens, and
 # what a look at the ash says after.
@@ -91,6 +99,7 @@ def read_all():
             state = fire.read()
             if state:
                 fire.location.msg_contents(PUTS_OUT[state][0])
+                thermal.apply_to_room(fire.location)
         except Exception:
             logger.log_trace(f"fire.read_all: {fire.dbref} was not read")
 
@@ -161,6 +170,10 @@ class Fire(Object):
     def is_lit(self):
         """True while it burns, embers included."""
         return self.hours_left > 0
+
+    def radiant_warmth(self):
+        """The stacks of cold it takes away: the same from blaze to embers."""
+        return RADIANT_WARMTH if self.is_lit else 0
 
     @property
     def is_expired(self):

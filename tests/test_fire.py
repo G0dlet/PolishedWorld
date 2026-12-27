@@ -66,6 +66,7 @@ NO_FIRE = "There is no fire here."
 COLD = "The fire here is cold. Build it again to light it."
 RAIN_TAKES_IT = "The rain beats down on the fire and puts it out."
 SNOW_TAKES_IT = "The snow smothers the fire."
+VERY_COLD = "You are shivering, and you cannot stop."
 SCATTERED = "The cold ash of a fire has scattered."
 NOT_TAKEN = "A fire stays where it was built."
 
@@ -363,7 +364,8 @@ class TestRain(FireMixin, EvenniaCommandTest):
         self.script.set_weather("snowing")
         self.lines.clear()
         fires.read_all()
-        self.assertEqual(self.lines, [SNOW_TAKES_IT])
+        # The snow is cold, and char1 wears nothing (Cold and Heat TH-T4).
+        self.assertEqual(self.lines, [SNOW_TAKES_IT, VERY_COLD])
         self.assertFalse(fire.is_lit)
         self.lines.clear()
         fires.read_all()

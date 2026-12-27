@@ -260,8 +260,9 @@ class TestSurvivalSnapshot(EvenniaTest):
     def test_gauges_read_like_status(self):
         self.char1.traits.hunger.current = 37
         snap = client_state.survival_snapshot(self.char1)
-        self.assertEqual(set(snap), {"hunger", "thirst", "fatigue"})
-        for key in snap:
+        # `warmth` is no gauge (Cold and Heat TH-T6): tests/test_warmth_panel.py
+        self.assertEqual(set(snap), {"hunger", "thirst", "fatigue", "warmth"})
+        for key in client_state.SURVIVAL_GAUGES:
             trait = self.char1.traits.get(key)
             # status's readers: fatigue's word is fatigue_desc() (S3.1)
             desc = self.char1.fatigue_desc() if key == "fatigue" else trait.desc()
@@ -601,7 +602,7 @@ from typeclasses.characters import _rest_tick
 from world import survival_ticker
 
 PUSH_NAMES = {"push", "push_soon", "push_room", "push_room_soon",
-              "push_online", "push_after_removal"}
+              "push_online", "push_online_soon", "push_after_removal"}
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PRODUCTION = ("commands", "server", "typeclasses", "web", "world")
 
@@ -844,7 +845,7 @@ class TestHookSites(ReactorMixin, EvenniaTest):
             self.assertTrue(garment.delete())
         soon.assert_called_once_with(self.char1, "char")
 
-    def test_wear_and_remove_push_char(self):
+    def test_wear_and_remove_push_char_and_survival(self):
         shirt = create_object(CLOTHING, key="shirt", location=self.char1)
         with mock.patch.object(client_state, "push_soon") as soon:
             shirt.wear(self.char1, True, quiet=True)
@@ -852,7 +853,8 @@ class TestHookSites(ReactorMixin, EvenniaTest):
             soon.reset_mock()
             shirt.remove(self.char1, quiet=True)
             removed = list(soon.call_args_list)
-        self.assertEqual([worn, removed], [[mock.call(self.char1, "char")]] * 2)
+        # `survival` for the warmth (Cold and Heat TH-T6).
+        self.assertEqual([worn, removed], [[mock.call(self.char1, "char", "survival")]] * 2)
 
     def test_wear_moves_the_garment_in_the_pushed_frame(self):
         shirt = create_object(CLOTHING, key="shirt", location=self.char1)
@@ -923,7 +925,10 @@ class TestHookSites(ReactorMixin, EvenniaTest):
 
 
 class TestImmediateSites(EvenniaTest):
-    """Pressures the synchronous sites: tick, rest, overload step, health."""
+    """
+    Pressures the synchronous sites: tick, rest, health, the weather; and that
+    a step has none left (Cold and Heat TH-T6: one frame, on the next turn).
+    """
 
     def _pushed(self, push):
         return [c.args for c in push.call_args_list]
@@ -945,19 +950,23 @@ class TestImmediateSites(EvenniaTest):
             _rest_tick(self.char1, object())
         self.assertIn((self.char1, "survival"), self._pushed(push))
 
-    def test_overloaded_step_pushes_survival(self):
+    def test_overloaded_step_asks_for_survival_once_and_soon(self):
         with mock.patch.object(type(self.char1), "encumbrance_state",
                                new_callable=mock.PropertyMock,
                                return_value=encumbrance.OVERLOADED), \
+                mock.patch.object(client_state, "push_soon") as soon, \
                 mock.patch.object(client_state, "push") as push:
             self.char1.at_post_move(self.room2, move_type="traverse")
-        self.assertEqual(self._pushed(push), [(self.char1, "survival")])
+        self.assertEqual(self._pushed(soon), [(self.char1, "survival")])
+        push.assert_not_called()
 
-    def test_free_step_pushes_nothing(self):
+    def test_free_step_asks_for_survival_too(self):
         with mock.patch.object(client_state, "push") as push, \
+                mock.patch.object(client_state, "push_soon") as soon, \
                 mock.patch.object(survival_ticker, "_check_survival_warnings") as warn:
             self.char1.at_post_move(self.room2, move_type="traverse")
         warn.assert_not_called()   # receipt: the FREE return stopped it
+        self.assertEqual(self._pushed(soon), [(self.char1, "survival")])
         push.assert_not_called()
 
     def test_damage_pushes_char(self):
@@ -980,6 +989,16 @@ class TestImmediateSites(EvenniaTest):
                 mock.patch.object(client_state, "push") as push:
             client_state.push_online("world")
         self.assertEqual(self._pushed(push), [(self.char1, "world")])
+
+    def test_push_online_soon_once_per_puppet_and_not_at_once(self):
+        twin = mock.Mock(name="second session", puppet=self.char1)
+        with mock.patch.object(evennia.SESSION_HANDLER, "get_sessions",
+                               return_value=[self.session, twin]), \
+                mock.patch.object(client_state, "push_soon") as soon, \
+                mock.patch.object(client_state, "push") as push:
+            client_state.push_online_soon("survival")
+        self.assertEqual(self._pushed(soon), [(self.char1, "survival")])
+        push.assert_not_called()
 
 
 class TestCommandSites(EvenniaCommandTest):
@@ -1078,7 +1097,13 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/characters.py", "Character.apply_health_damage", "push"): 1,
         ("typeclasses/characters.py", "Character.at_character_death", "push_soon"): 1,
         ("typeclasses/characters.py", "Character.at_character_death", "push_room_soon"): 2,
-        ("typeclasses/characters.py", "Character.at_post_move", "push"): 1,
+        # Cold and Heat TH-T6 (THD8): every step, for the warmth; an
+        # overloaded one's fatigue rides in the same frame.
+        ("typeclasses/characters.py", "Character.at_post_move", "push_soon"): 1,
+        # Cold and Heat TH-T6: what else moves the warmth.
+        ("commands/repair_commands.py", "CmdRepair.func", "push_soon"): 1,
+        ("world/thermal.py", "apply_to_room", "push_soon"): 1,
+        ("world/weather.py", "broadcast_weather_change", "push_online_soon"): 1,
         ("typeclasses/characters.py", "Character.at_object_leave", "push_soon"): 1,
         ("typeclasses/characters.py", "Character.at_object_receive", "push_soon"): 1,
         ("typeclasses/characters.py", "_rest_tick", "push"): 1,

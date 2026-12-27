@@ -8,10 +8,11 @@ Every snapshot is built only from readers the text stream already uses,
 so a panel cannot say something `status`, `inventory` or `look` does not
 (WC1):
 
-    char      name, health (status's numbers and health_desc()),
-              encumbrance (inventory's one read of carried/limit/band)
+    char      name, health, encumbrance, inventory, locations, hero_points
+              and combat_actions (`char_snapshot` says how each is read)
     survival  hunger, thirst, fatigue (status's numbers; trait.desc(),
-              and fatigue_desc() for fatigue)
+              and fatigue_desc() for fatigue), and warmth, the word status
+              prints and its side
     world     absolute game seconds, TIME_FACTOR, server wall-clock ms,
               global weather, and the calendar tables the browser needs
               to advance and name the time itself (WC9)
@@ -35,17 +36,28 @@ a domain that fails is logged and skipped while the others still go out
 (lock 6B).
 
 Where a push is made (W4.2, WC8). Commands, the survival tick, chargen's
-end and the weather change push at once, with `push`, after their last
-write. Hooks that run in the middle of a `move_to` or a `delete()` -- the
-leave hooks, `at_object_delete`, death's relocation, puppet and unpuppet --
-use `push_soon` and `push_room_soon` instead, which send on the next
-reactor turn (`delay(0, ...)`): `at_object_leave` runs before the object
-has moved (objects.py:1290; `location` is set at :1305), so a snapshot
-built there would still show it, while one built a moment later reads the
-settled world through the same readers `look` and `inventory` use (W4.2
+end and the weather change (its `world`) push at once, with `push`, after
+their last write. Hooks that run in the middle of a `move_to` or a `delete()`
+-- the leave hooks, `at_post_move`, `at_object_delete`, death's relocation,
+puppet and unpuppet -- use `push_soon` and `push_room_soon` instead, which
+send on the next reactor turn (`delay(0, ...)`): `at_object_leave` runs before
+the object has moved (objects.py:1290; `location` is set at :1305), so a
+snapshot built there would still show it, while one built a moment later reads
+the settled world through the same readers `look` and `inventory` use (W4.2
 lock 1B). Pending sends are coalesced per character and domain, and per
 room, in `ndb`, so a burst of moves (`drop all`) costs one snapshot each.
 Every site is pinned by an AST census in tests/test_client_state.py.
+
+The warmth has no writer: `thermal.comfort_of` reads it from the room, the
+clothes and a fire. So what is pushed is what moves it (Cold and Heat THD8): a
+step, a garment on, off or mended, a fire lit or put out, and the weather's
+turn. That last one is `push_online_soon`, though its writers are a command
+and a script: the snapshot asks a fire whether it burns, and a fire that rain
+falls on goes out at any reading without a word (`Fire.read`), so one built
+inside the turn would take the line `fire.read_all` is about to tell the room.
+Four things that move the warmth push nothing and wait for the survival tick,
+ten minutes at the most: clothes that wear thin, a new season, a fire that
+burns out by itself, and a builder who changes the room.
 """
 
 import time
@@ -56,7 +68,8 @@ from evennia.utils import logger
 from evennia.utils.ansi import strip_ansi, strip_mxp
 from evennia.utils.utils import delay, inherits_from
 
-from world import encumbrance, gametime_utils, hero_points, room_text, weather, wounds
+from world import (
+    encumbrance, gametime_utils, hero_points, room_text, thermal, weather, wounds)
 
 DOMAINS = ("char", "survival", "world", "room")
 
@@ -181,12 +194,19 @@ def combat_actions(char):
 
 def survival_snapshot(char):
     """
-    Hunger, thirst and fatigue, each with the word `status` prints.
+    Hunger, thirst and fatigue, each with the word `status` prints, and the
+    warmth.
 
     Hunger and thirst carry the gauge's own `desc()`. Fatigue carries
     `char.fatigue_desc()`, Legend's level (S3.1): a character made before
     S3.1 still stores the old fatigue `descs`, so the gauge's own `desc()`
     would put another word in the panel than `status` puts in the text.
+
+    `warmth` stands beside the gauges and is not one (Cold and Heat TH-T6): it
+    is {"word", "side"} from `thermal.comfort_of`, the reading `status` prints,
+    with "cold", "heat" or None for the side. It has no number, as `status`
+    has none (KQ6), and the cost `status` adds in words is left out, as
+    fatigue's penalty is.
     """
     snap = {}
     for key in SURVIVAL_GAUGES:
@@ -196,6 +216,8 @@ def survival_snapshot(char):
             continue
         desc = char.fatigue_desc() if key == "fatigue" else trait.desc()
         snap[key] = _gauge(trait, desc)
+    comfort = thermal.comfort_of(char)
+    snap["warmth"] = {"word": comfort.word, "side": comfort.side}
     return snap
 
 
@@ -336,24 +358,29 @@ def push_room(room):
         push(viewer, "room")
 
 
-def push_online(*domains):
+def _online():
     """
-    Push `domains` to every puppeted character, once each however many
-    sessions it has (the survival ticker's dedupe). Never raises.
+    Every puppeted character, once each however many sessions it has (the
+    survival ticker's dedupe). Never raises.
     """
     from evennia import SESSION_HANDLER
 
-    seen = set()
     try:
         sessions = list(SESSION_HANDLER.get_sessions())
     except Exception:
         logger.log_trace("client_state: could not list sessions")
-        return
+        return []
+    puppets = {}
     for sess in sessions:
         char = getattr(sess, "puppet", None)
-        if not char or char.id in seen:
-            continue
-        seen.add(char.id)
+        if char:
+            puppets.setdefault(char.id, char)
+    return list(puppets.values())
+
+
+def push_online(*domains):
+    """`push(char, *domains)` for every puppeted character. Never raises."""
+    for char in _online():
         push(char, *domains)
 
 
@@ -416,6 +443,12 @@ def push_soon(obj, *domains):
         return
     for domain in domains:
         _schedule(obj, domain, _send_soon, obj, domain)
+
+
+def push_online_soon(*domains):
+    """`push_soon(char, *domains)` for every puppeted character. Never raises."""
+    for char in _online():
+        push_soon(char, *domains)
 
 
 def push_room_soon(room):
