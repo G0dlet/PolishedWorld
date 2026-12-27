@@ -4,11 +4,14 @@
 # Predicted, worked through before the run:
 #   THM36 -- the threshold one word lower.
 #   THM37 -- one line for both sides.
-#   THM38 -- the body's key, and not the name the looker has for it.
 #   THM39 -- the line last of all.
 #   THM40 -- a senseless body shows nothing.
 #   THM41 -- a statue is looked at as a body.
 #   THM42 -- the last tick's stacks shown, and not the reading.
+#
+# Look as one text (2026-12-27): THM38, the body's key for the name the looker
+# has, is gone with the name (the title alone says it: LKM1 and LKM2 in
+# look_one_text.toml); THM39, THM40 and THM42 follow the part to its new place.
 #
 # Run 2026-12-27 (copies of the worktree; baseline 8 tests OK): all seven
 # killed by exactly the predicted tests.
@@ -34,33 +37,25 @@ new = '''        return SEEN["cold"]
 expect = "test_the_two_ends"
 
 [[mutant]]
-id = "THM38"
-file = "typeclasses/characters.py"
-old = '''seen.format(name=capital(self.get_display_name(looker)))
-'''
-new = '''seen.format(name=capital(self.key))
-'''
-expect = [
-    "test_the_two_ends",
-    "test_a_looker_who_knows_the_body_reads_the_name",
-]
-
-[[mutant]]
 id = "THM39"
 file = "typeclasses/characters.py"
-old = '''for text in (warmth, line, fight, lying) if text])
+old = '''            thermal.comfort_of(self).seen,
+            self._attacking(looker),
+            self._lying(),
 '''
-new = '''for text in (line, fight, lying, warmth) if text])
+new = '''            self._attacking(looker),
+            self._lying(),
+            thermal.comfort_of(self).seen,
 '''
-expect = "test_after_the_clothes_and_before_the_rest"
+expect = "test_after_the_clothes_and_the_hands_and_before_the_rest"
 
 [[mutant]]
 id = "THM40"
 file = "typeclasses/characters.py"
-old = '''        return thermal.comfort_of(self).seen.format('''
-new = '''        if wounds.lies_senseless(self):
-            return ""
-        return thermal.comfort_of(self).seen.format('''
+old = '''            thermal.comfort_of(self).seen,
+'''
+new = '''            "" if wounds.lies_senseless(self) else thermal.comfort_of(self).seen,
+'''
 expect = "test_a_senseless_body_still_shivers"
 
 [[mutant]]
@@ -77,8 +72,8 @@ expect = "test_a_statue_shows_nothing"
 [[mutant]]
 id = "THM42"
 file = "typeclasses/characters.py"
-old = '''        return thermal.comfort_of(self).seen.format('''
-new = '''        if self.buffs.has("cold_stress"):
-            return thermal.SEEN["cold"].format(name=capital(self.get_display_name(looker)))
-        return thermal.comfort_of(self).seen.format('''
+old = '''            thermal.comfort_of(self).seen,
+'''
+new = '''            thermal.SEEN["cold"] if self.buffs.has("cold_stress") else thermal.comfort_of(self).seen,
+'''
 expect = "test_it_is_read_and_not_remembered"

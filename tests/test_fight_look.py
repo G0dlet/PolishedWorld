@@ -1,15 +1,15 @@
 """
 A fighter in `look` (Close Combat Decomposition ML-T25; ML16, MLD10).
 
-`look` at a character who is attacking shows one line after the held line,
-*X is attacking Y.*: X as the held line names it, Y through ML-T4's
-`name_in_sentence` as the looker reads it, and *you* to the target itself
-(ML-T25's STOPP 0, choices 1-3).
+`look` at a character who is attacking says so after the hands, *They are
+attacking Y.*: Y through ML-T4's `name_in_sentence` as the looker reads it,
+and *you* to the target itself (ML-T25's STOPP 0, choices 1-3). Until `look`
+became one text (tests/test_look_one_text.py) it was a line of its own that
+began with the attacker's name.
 
-    TestTheLine   a stranger and a recognised looker; a character as the
-                  target, read by a third and by the target itself; the
-                  attacker's own look; the order after the clothes and the
-                  held line
+    TestTheLine   a stranger; a character as the target, read by a third and
+                  by the target itself; the attacker's own look; the order
+                  after the clothes and the hands
     TestNoLine    a record whose slot moved on (`stop`); a target gone from
                   the room, or deleted, while the record still holds; an
                   attacker and a target both in no room; the body that only
@@ -28,6 +28,8 @@ the five of TestNoLine pass -- they hold what must not change.
     evennia test --settings settings.py tests.test_fight_look
 """
 
+import re
+
 from evennia.utils.ansi import strip_ansi
 from evennia.utils.create import create_object
 
@@ -36,10 +38,6 @@ from tests.test_fight_beat import _Beat
 from tests.test_fight_exchange import CHARACTER
 from tests.test_fight_leave import _accounts
 from world import timed_actions
-
-
-def _capital(name):
-    return name[:1].upper() + name[1:]
 
 
 class _Look(_Beat):
@@ -59,11 +57,9 @@ class _Look(_Beat):
         return strip_ansi(target.return_appearance(looker))
 
     def fighting(self, looker):
-        """What `looker` reads of char1 after `is attacking`, or None."""
-        for line in self.look(self.char1, looker).splitlines():
-            if " is attacking " in line:
-                return line
-        return None
+        """The sentence `looker` reads of whom char1 is attacking, or None."""
+        found = re.search(r"\w+ are attacking [^.]*\.", self.look(self.char1, looker))
+        return found and found.group()
 
 
 class TestTheLine(_Look):
@@ -71,37 +67,32 @@ class TestTheLine(_Look):
         self.begin()
         self.assertEqual(
             self.fighting(self.char2),
-            f"{_capital(shown(self.char1))} is attacking the rabbit.")
-
-    def test_a_looker_who_knows_the_attacker_reads_the_name(self):
-        self.char2.recog.add(self.char1, "Mia")
-        self.begin()
-        self.assertEqual(self.fighting(self.char2), "Mia is attacking the rabbit.")
+            "They are attacking the rabbit.")
 
     def test_a_third_reads_a_character_target_as_it_knows_it(self):
         self.begin(self.char2)
         self.assertEqual(
             self.fighting(self.char3),
-            f"{_capital(shown(self.char1))} is attacking {shown(self.char2)}.")
+            f"They are attacking {shown(self.char2)}.")
 
     def test_the_target_reads_you(self):
         self.begin(self.char2)
         self.assertEqual(
             self.fighting(self.char2),
-            f"{_capital(shown(self.char1))} is attacking you.")
+            "They are attacking you.")
 
     def test_the_attacker_reads_its_own_line(self):
         self.begin()
-        self.assertEqual(self.fighting(self.char1), "Char is attacking the rabbit.")
+        self.assertEqual(self.fighting(self.char1), "You are attacking the rabbit.")
 
-    def test_the_line_comes_after_the_clothes_and_the_held_line(self):
+    def test_it_comes_after_the_clothes_and_the_hands(self):
         self.hold(self.char1, "club")
         self.begin()
         text = self.look(self.char1, self.char2)
-        self.assertIn("is attacking", text)
-        self.assertLess(text.index("is wearing"), text.index("is holding"))
-        self.assertLess(text.index("is holding"), text.index("is attacking"))
-        self.assertTrue(text.rstrip().endswith("is attacking the rabbit."), text)
+        self.assertIn("are attacking", text)
+        self.assertLess(text.index("wearing"), text.index("holding"))
+        self.assertLess(text.index("holding"), text.index("attacking"))
+        self.assertTrue(text.rstrip().endswith("are attacking the rabbit."), text)
 
 
 class TestNoLine(_Look):
@@ -128,4 +119,4 @@ class TestNoLine(_Look):
 
     def test_the_body_that_only_defends_has_no_line(self):
         self.begin(self.char2)
-        self.assertNotIn("is attacking", self.look(self.char2, self.char3))
+        self.assertNotIn("attacking", self.look(self.char2, self.char3))

@@ -72,7 +72,7 @@ expect = [
     "test_it_gets_up_at_the_stamps_time",
     "test_a_later_fall_silences_the_earlier_call",
     "test_a_shorter_fall_sets_no_call",
-    "test_a_character_that_lies_shows_one_line",
+    "test_a_character_that_lies_shows_it_last",
     "test_a_rabbit_that_lies",
     "test_after_its_hurt_line",
     "test_standing_gives_way",

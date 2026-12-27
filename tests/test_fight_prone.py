@@ -380,21 +380,20 @@ class TestTheLook(_Prone):
     def desc(self, body):
         return body.get_display_desc(self.char1)
 
-    def test_a_character_that_lies_shows_one_line(self):
+    def test_a_character_that_lies_shows_it_last(self):
         fight.fall(self.char2)
-        self.assertEqual(self.desc(self.char2).splitlines()[-1], fight.LIES.format(
-            name=capital(self.char2.get_display_name(self.char1))))
+        self.assertTrue(self.desc(self.char2).endswith(" They are lying on the ground."))
 
     def test_one_that_stands_shows_none(self):
-        self.assertNotIn("lies on the ground", self.desc(self.char2))
+        self.assertNotIn("on the ground", self.desc(self.char2))
         fight.fall(self.char2)
         self.now = START + CHAR_BEAT
-        self.assertNotIn("lies on the ground", self.desc(self.char2))
+        self.assertNotIn("on the ground", self.desc(self.char2))
 
-    def test_one_that_lies_and_is_senseless_shows_no_second_line(self):
+    def test_one_that_lies_and_is_senseless_is_not_said_to_lie_twice(self):
         fight.fall(self.char2)
         with mock.patch("world.wounds.lies_senseless", return_value=True):
-            self.assertNotIn("lies on the ground", self.desc(self.char2))
+            self.assertNotIn("on the ground", self.desc(self.char2))
 
     def test_a_rabbit_that_lies(self):
         fight.fall(self.target)

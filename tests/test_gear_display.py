@@ -6,8 +6,8 @@ with a useless arm is not held, and the two lines' words).
     TestInventory   a held item under *carrying* as well as *holding* (the
                     red-before-green test, against the contrib's tables); a
                     useless hand not said; the ENC line or its count lost
-    TestLook        the line for the owner only; a name not the looker's; a
-                    statue that shows what its hands held
+    TestLook        the hands for the owner only; a statue that shows what
+                    its hands held (the whole text is test_look_one_text's)
 
 The fixture's char1 has a session (`setup_session`), so it is a living body;
 char2 has none and is a statue (tests/test_currency_commands.py explains).
@@ -21,7 +21,7 @@ from evennia.utils.ansi import strip_ansi
 from evennia.utils.test_resources import EvenniaCommandTest
 
 from commands.inventory_commands import CmdInventory
-from tests.names_fixture import describe, shown
+from tests.names_fixture import describe
 from world import gear
 
 CHARACTER = "typeclasses.characters.Character"
@@ -139,7 +139,7 @@ class TestLook(_Display):
     def test_a_stranger_reads_one_item(self):
         gear.hold(self.char1, self.knife)
         self.assertIn(
-            f"{shown(self.char1).capitalize()} is holding stone knife in the right hand.",
+            " and holding a stone knife in the right hand.",
             self.look(self.char1, self.char2),
         )
 
@@ -147,34 +147,34 @@ class TestLook(_Display):
         gear.hold(self.char1, self.knife)
         gear.hold(self.char1, self.club)
         self.assertIn(
-            f"{shown(self.char1).capitalize()} is holding stone knife in the right hand"
-            " and club in the left hand.",
+            " and holding a stone knife in the right hand and a club in the left hand.",
             self.look(self.char1, self.char2),
         )
 
     def test_a_stranger_reads_both_hands(self):
         gear.hold(self.char1, self.staff)
         self.assertIn(
-            f"{shown(self.char1).capitalize()} is holding quarterstaff in both hands.",
+            " and holding a quarterstaff in both hands.",
             self.look(self.char1, self.char2),
         )
 
-    def test_the_line_comes_after_the_clothes(self):
+    def test_the_hands_come_after_the_clothes(self):
         gear.hold(self.char1, self.knife)
         text = self.look(self.char1, self.char2)
-        self.assertLess(text.index("is wearing"), text.index("is holding"))
+        self.assertLess(text.index("wearing"), text.index("holding"))
 
-    def test_nothing_held_no_line(self):
-        self.assertNotIn("is holding", self.look(self.char1, self.char2))
+    def test_nothing_held_says_nothing_in_a_look(self):
+        self.assertNotIn("holding", self.look(self.char1, self.char2))
 
     def test_a_useless_hand_shows_nothing(self):
         gear.hold(self.char1, self.knife)
         self.char1.db.wound_states = {"right_arm": "maimed"}
-        self.assertNotIn("is holding", self.look(self.char1, self.char2))
+        self.assertNotIn("holding", self.look(self.char1, self.char2))
 
     def test_the_owner_reads_it_too(self):
         gear.hold(self.char1, self.knife)
-        self.assertIn("is holding stone knife in the right hand.", self.look(self.char1, self.char1))
+        self.assertIn(" and holding a stone knife in the right hand.",
+                      self.look(self.char1, self.char1))
 
     def test_a_statue_shows_nothing_held(self):
         knife = self._carried("stone_knife", who=self.char2)

@@ -1,0 +1,170 @@
+# A look at a body is one text (BACKLOG *What a looker reads of a dressed and
+# armed body*; the choices of its STOPP 0, 2026-12-27).
+# Run: python3 tools/mutate.py tools/mutants/look_one_text.toml --parallel 4
+#
+# Predicted, worked through before the run; the tests of the module alone:
+#   LKM1 3 -- the title keeps the case it is stored in.
+#   LKM2 3 -- a body reads a pronoun of itself.
+#   LKM3 1 -- *They is*.
+#   LKM4 5 -- nothing worn, and it is not said.
+#   LKM5 3 -- a comma before the hands whatever is worn.
+#   LKM6 1 -- what a garment covers is named.
+#   LKM7 1 -- the wear style is lost.
+#   LKM8 3 -- what is held is in the owner's list too.
+#   LKM9 1 -- the owner's list has Evennia's articles.
+#   LKM10 5 -- every name takes an article.
+#   LKM11 2 -- a plural key is missing from the list.
+#   LKM12 3 -- the body's own description is lost.
+#   LKM13 3 -- anyone reads what is carried.
+#
+# Run 2026-12-27 (copies of the branch; baseline 19 tests OK): all thirteen
+# killed by exactly the predicted tests.
+
+modules = ["tests.test_look_one_text"]
+
+[[mutant]]
+id = "LKM1"
+file = "typeclasses/characters.py"
+old = '''            base_name = capital(base_name)
+'''
+new = '''            pass
+'''
+expect = [
+    "test_a_stranger",
+    "test_the_one_attacked",
+    "test_a_name_in_lower_case_takes_the_capital_in_the_title",
+]
+
+[[mutant]]
+id = "LKM2"
+file = "typeclasses/characters.py"
+old = '''        if looker != self:
+            subject'''
+new = '''        if True:
+            subject'''
+expect = [
+    "test_herself",
+    "test_the_pronouns",
+    "test_no_line_when_all_of_it_is_held",
+]
+
+[[mutant]]
+id = "LKM3"
+file = "typeclasses/characters.py"
+old = '''" are" if self.gender == "plural" else " is"'''
+new = '''" is"'''
+expect = [
+    "test_the_pronouns",
+]
+
+[[mutant]]
+id = "LKM4"
+file = "typeclasses/characters.py"
+old = '''or 'nothing'}'''
+new = '''or ''}'''
+expect = [
+    "test_the_one_attacked",
+    "test_nothing_worn_is_said",
+    "test_nothing_worn_and_something_held",
+    "test_the_pronouns",
+    "test_no_line_when_all_of_it_is_held",
+]
+
+[[mutant]]
+id = "LKM5"
+file = "typeclasses/characters.py"
+old = '''{',' if len(worn) > 1 else ''}'''
+new = ''','''
+expect = [
+    "test_nothing_worn_and_something_held",
+    "test_one_garment_and_something_held",
+    "test_no_line_when_all_of_it_is_held",
+]
+
+[[mutant]]
+id = "LKM6"
+file = "typeclasses/characters.py"
+old = '''get_worn_clothes(self, exclude_covered=True)'''
+new = '''get_worn_clothes(self)'''
+expect = [
+    "test_a_garment_under_another_is_not_named",
+]
+
+[[mutant]]
+id = "LKM7"
+file = "typeclasses/characters.py"
+old = '''if isinstance(style, str) else name'''
+new = '''if False else name'''
+expect = [
+    "test_a_wear_style_follows_the_garment",
+]
+
+[[mutant]]
+id = "LKM8"
+file = "typeclasses/characters.py"
+old = '''if not obj.db.worn and obj not in held'''
+new = '''if not obj.db.worn'''
+expect = [
+    "test_herself",
+    "test_without_what_is_held_or_worn",
+    "test_no_line_when_all_of_it_is_held",
+]
+
+[[mutant]]
+id = "LKM9"
+file = "typeclasses/characters.py"
+old = '''looker, single=room_text.with_article)'''
+new = '''looker)'''
+expect = [
+    "test_without_what_is_held_or_worn",
+]
+
+[[mutant]]
+id = "LKM10"
+file = "world/room_text.py"
+old = '''    if obj.key in NO_ARTICLE:
+'''
+new = '''    if False:
+'''
+expect = [
+    "test_a_stranger",
+    "test_one_who_knows_her",
+    "test_herself",
+    "test_without_what_is_held_or_worn",
+    "test_what_is_no_one_thing_takes_none",
+]
+
+[[mutant]]
+id = "LKM11"
+file = "world/room_text.py"
+old = '''    "shoes",
+'''
+new = ''''''
+expect = [
+    "test_without_what_is_held_or_worn",
+    "test_every_plural_key_is_in_the_list",
+]
+
+[[mutant]]
+id = "LKM12"
+file = "typeclasses/characters.py"
+old = '''return f"{self.db.desc}\n\n{text}" if self.db.desc else text'''
+new = '''return text'''
+expect = [
+    "test_a_stranger",
+    "test_one_who_knows_her",
+    "test_herself",
+]
+
+[[mutant]]
+id = "LKM13"
+file = "typeclasses/characters.py"
+old = '''        if looker is not self:
+            return ""
+        held'''
+new = '''        held'''
+expect = [
+    "test_a_stranger",
+    "test_one_who_knows_her",
+    "test_nobody_else_reads_it",
+]

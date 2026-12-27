@@ -758,7 +758,7 @@ What it does: `_target_lies` and `_striker_lies` among the rows; no Evade
 in `_defence`; no walk out of the room -- `Character.at_pre_move` says
 `STILL_DOWN` and `Creature.at_pre_move` refuses in silence, a traverse
 only, so a teleport and a death move it (DR10 (4)); the pursuit and the
-walk home ask it (`creature_turn`). `look` shows it in one line, `LIES`
+walk home ask it (`creature_turn`). `look` shows it in one line, `LYING`
 for a character and `LIES_IT` for a creature, unless the body already
 shows as lying senseless. Its sources in an exchange are *Stumble* and
 *Knockback* (DR-T21; step 9 of THE EXCHANGE); beside it, the leap (THE
@@ -2662,12 +2662,12 @@ STOPPED = "$You(attacker) $conj(stop) fighting."
 
 # The prone state's lines (DR10, DRD7 (3); Dangerous Rooms DR-T20): the fall
 # and the getting up to the whole room, the body reading *you*; a walk
-# refused, to the body; and `look`'s line, a character's named as the looker
-# reads it, a creature's in the form of its other lines (CE12).
+# refused, to the body; and what `look` says, a character's the part of its
+# text after *She is*, a creature's in the form of its other lines (CE12).
 FELL = "$You(body) $conj(go) down."
 ROSE = "$You(body) $conj(scramble) up."
 STILL_DOWN = "You are still on the ground."
-LIES = "{name} lies on the ground."
+LYING = "lying on the ground"
 LIES_IT = "It lies on the ground."
 
 # The leap's lines (DRD7 (3); Dangerous Rooms DR-T22): the leap to the two

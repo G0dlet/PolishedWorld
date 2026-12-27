@@ -7,7 +7,9 @@
 #   GRM30 1 -- the held knife under carrying as well; what a useless hand
 #              held is not held, so it is under carrying either way
 #   GRM31 4 -- a stranger reads one item, two, both hands, and the order
-#              after the clothes; the owner still reads the line
+#              after the clothes; the owner still reads the line. (Look as
+#              one text, 2026-12-27: `_held_line` is a part of
+#              `_dressed_and_armed`, and the spec follows it.)
 #   GRM32 1 -- the statue's branch gone: the living appearance, held line
 #              and all
 #   GRM33 2 -- the staff reads in the good hand; and there it is in the way,
@@ -29,15 +31,17 @@ expect = [
 [[mutant]]
 id = "GRM31"
 file = "typeclasses/characters.py"
-old = '''        line = self._held_line(looker)
+old = '''        if not held:
+            return text
 '''
-new = '''        line = self._held_line(looker) if looker is self else ""
+new = '''        if not held or looker is not self:
+            return text
 '''
 expect = [
     "test_a_stranger_reads_one_item",
     "test_a_stranger_reads_two",
     "test_a_stranger_reads_both_hands",
-    "test_the_line_comes_after_the_clothes",
+    "test_the_hands_come_after_the_clothes",
 ]
 
 [[mutant]]
