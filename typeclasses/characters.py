@@ -731,6 +731,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # one who comes back cold hears of it at the next tick, and
         # yesterday's cold does not let go today (world/thermal.py).
         self.ndb.comfort_told = None
+        # WT-T4: and what was told of the wet (world/wet.py).
+        self.ndb.wet_told = None
         # S3.4: a body that logged out collapsed is still down; the statue
         # logout cleared its slot, so the recovery starts again here.
         if self.db.collapsed:
@@ -2550,7 +2552,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # of the death: that line asks whether the body lay.
             from world import fight
             fight.stand(self)
-            # WTD11: it wakes under a roof, and dry.
+            # WTD11: it wakes under a roof, and dry; no line says so.
             wet.clear(self)
 
             # The contract line names the room the corpse is in, read from the

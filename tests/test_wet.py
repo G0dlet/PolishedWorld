@@ -2,7 +2,7 @@
 Rain and snow wet a body, and a roof, a fire and fair weather dry it. Wet,
 Task WT-T1 (docs/PolishedWorld_Wet_Decomposition.md, WTD1, WTD2, WTD7, WTD8,
 WTD11). A hood keeps half of it off: Task WT-T2 (WTD4). Wet clothes warm less:
-Task WT-T3 (WTD3, OQ-WT1).
+Task WT-T3 (WTD3, OQ-WT1). The body is told: Task WT-T4 (WTD6).
 
 WHY THIS MODULE EXISTS
 ----------------------
@@ -36,6 +36,14 @@ WHAT EACH TEST PUTS PRESSURE ON
   condition and the wet go into one sum, which is rounded once.
 - A body that wears nothing that warms is a step colder when it is soaked, and
   not before (OQ-WT1). One worn garment, however poor, keeps that step off.
+- The lines, typed and not read from the module: one for each worse word, once;
+  an easing silent; one when dry, for a body that was wet to its own knowledge.
+- One who logs in wet is told in the rain, where the number may stand still at
+  its end, and not while it dries: the lines say that the wet gets in.
+- The wet's line stands before the cold's that it brings, and after the cold
+  that the snow brings by itself, which the tick charges for (WTD7).
+- A death is silent about the wet, then and at the next tick; nothing is said
+  in the creation menu, at a step or as a garment goes on.
 - The row in `status`: under *Warmth*, only when the body is not dry, with no
   digit; the reading writes nothing. What stands in its parenthesis is true: the
   clothes warm less than they would dry, by the rounded sum, or the skin is bare.
@@ -79,6 +87,15 @@ WARMTH = {
     },
 }
 WARDROBE = ("hood", "linen_shirt", "reversible_clothes", "robe", "breeches", "leather_boots")
+
+DAMP = "Water trickles down the back of your neck."
+WET = "The wet has got through at your shoulders and your knees."
+SOAKED = "You are soaked to the skin."
+DRY = "You are dry again."
+LINES = (DAMP, WET, SOAKED, DRY)
+CHILLY = "Gooseflesh rises on your arms."
+COLD = "The cold has found its way in, and you hunch against it."
+COLD_GONE = "The cold lets go of you."
 
 LESS = " (your clothes warm you less)"
 BARE = " (it chills your bare skin)"
@@ -455,7 +472,117 @@ class TestTheTick(_Wet, EvenniaTest):
         self.assertIn("The heat lets go of you.", self.lines)
 
 
-class TestADeath(_Wet, EvenniaTest):
+class _Told(_Wet):
+    def told(self, ticks=1, state=None):
+        """What char1 hears at each of `ticks` steps, under this weather."""
+        if state:
+            self.script.set_weather(state)
+        said = []
+        for _ in range(ticks):
+            self.lines.clear()
+            wet.advance(self.char1)
+            said.append(list(self.lines))
+        return said
+
+    def tick(self):
+        """What char1 hears of a whole survival tick."""
+        self.lines.clear()
+        survival_ticker._deplete_character(self.char1)
+        return list(self.lines)
+
+    def of_wet(self):
+        return [line for line in self.lines if line in LINES]
+
+
+class TestTheLines(_Told, EvenniaTest):
+    """WTD6."""
+
+    def test_each_worse_word_is_told_once(self):
+        self.assertEqual(self.told(4, "raining"), [[DAMP], [WET], [SOAKED], []])
+
+    def test_and_not_when_only_the_number_moves(self):
+        self.assertEqual(self.told(7, "snowing"), [[DAMP], [], [WET], [], [SOAKED], [], []])
+
+    def test_an_easing_is_silent_and_dry_is_told_once(self):
+        self.told(3, "raining")
+        self.assertEqual(self.told(4, "clear"), [[], [], [DRY], []])
+
+    def test_a_new_fall_after_an_easing_is_told(self):
+        self.told(3, "raining")
+        self.told(1, "clear")
+        self.assertEqual(self.told(1, "raining"), [[SOAKED]])
+
+    def test_a_body_that_was_dry_is_not_dry_again(self):
+        self.assertEqual(self.told(2, "clear"), [[], []])
+
+    def test_worse_is_yellow_and_over_is_green(self):
+        self.told(1, "raining")
+        self.told(1, "clear")
+        said = [call.kwargs.get("text") or call.args[0]
+                for call in self.char1.msg.call_args_list if call.args or "text" in call.kwargs]
+        self.assertIn(f"|y{DAMP}|n", said)
+        self.assertIn(f"|g{DRY}|n", said)
+
+
+class TestTheLinesAfterALogin(_Told, EvenniaTest):
+    """`ndb.wet_told` is empty, as a reload leaves it, but in the last test."""
+
+    def test_in_the_rain_it_is_told_though_the_number_stands_still(self):
+        self.char1.db.wet = 12
+        self.assertEqual(self.told(2, "raining"), [[SOAKED], []])
+
+    def test_the_last_word_alone(self):
+        self.char1.db.wet = 5
+        self.assertEqual(self.told(1, "raining"), [[SOAKED]])
+
+    def test_one_that_dries_hears_only_that_it_is_over(self):
+        self.char1.db.wet = 12
+        self.assertEqual(self.told(4, "clear"), [[], [], [DRY], []])
+
+    def test_what_dries_at_once_has_no_line(self):
+        self.char1.db.wet = 4
+        self.assertEqual(self.told(2, "clear"), [[], []])
+
+    def test_a_login_tells_anew(self):
+        self.told(3, "raining")
+        self.account.unpuppet_object(self.session)
+        self.account.puppet_object(self.session, self.char1)
+        self.assertEqual(self.told(2), [[SOAKED], []])
+
+
+class TestWhereItIsTold(_Told, EvenniaTest):
+    def test_the_wet_before_the_cold_it_brings(self):
+        self.field.db.thermal_regime = "cold"
+        self.garment(4)                                 # enough, when dry
+        self.script.set_weather("raining")
+        self.assertEqual(self.tick(), [DAMP, CHILLY])
+        self.script.set_weather("clear")
+        self.assertEqual(self.tick(), [DRY, COLD_GONE])
+
+    def test_the_cold_of_the_snow_itself_before_the_wet(self):
+        self.garment(3)
+        self.tick()
+        self.script.set_weather("snowing")
+        self.assertEqual(self.tick(), [CHILLY, DAMP, COLD])
+
+    def test_not_at_a_step_nor_as_a_garment_goes_on(self):
+        self.script.set_weather("raining")
+        self.char1.db.wet = 12
+        self.lines.clear()
+        self.char1.move_to(self.cellar)
+        self.char1.move_to(self.field)
+        self.wears("hood")
+        self.assertEqual(self.of_wet(), [])
+        self.assertEqual(self.told(), [[SOAKED]])               # receipt
+
+    def test_one_in_the_creation_menu_is_told_when_made(self):
+        self.char1.db.chargen_complete = False
+        self.assertEqual(self.told(1, "raining"), [[]])
+        self.char1.db.chargen_complete = True
+        self.assertEqual(self.told(), [[DAMP]])
+
+
+class TestADeath(_Told, EvenniaTest):
     def setUp(self):
         super().setUp()
         self.char1.db.respawn_location = self.cellar
@@ -467,8 +594,20 @@ class TestADeath(_Wet, EvenniaTest):
         self.assertIs(self.char1.location, self.cellar)         # receipt
         self.assertFalse(self.has_wet())
 
+    def test_and_says_nothing_of_it(self):
+        self.assertEqual(self.told(3)[-1], [SOAKED])            # receipt
+        self.lines.clear()
+        self.char1.at_character_death()
+        self.assertTrue(any("You have died" in line for line in self.lines))    # receipt
+        self.assertEqual(self.of_wet(), [])
+        self.tick()
+        self.assertEqual(self.of_wet(), [])
+        self.char1.location = self.field
+        self.assertEqual(self.told(), [[DAMP]])                 # and starts from dry
+
     def test_so_does_one_in_the_tick(self):
-        self.char1.db.wet = 12
+        self.told(3)
+        self.assertEqual(self.char1.db.wet, 12)                 # receipt
         real = survival_ticker._apply_survival_conditions
 
         def dies(char):
@@ -476,9 +615,10 @@ class TestADeath(_Wet, EvenniaTest):
             char.at_character_death()
 
         with mock.patch.object(survival_ticker, "_apply_survival_conditions", side_effect=dies):
-            survival_ticker._deplete_character(self.char1)
+            self.tick()
         self.assertIs(self.char1.location, self.cellar)         # receipt
         self.assertFalse(self.has_wet())
+        self.assertEqual(self.of_wet(), [])
 
 
 class TestStatus(_Wet, EvenniaCommandTest):

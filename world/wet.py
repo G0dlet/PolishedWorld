@@ -1,6 +1,7 @@
 # world/wet.py
 """
-How wet a body is (Temperature Design KP7; Wet Decomposition WTD1-WTD4).
+How wet a body is (Temperature Design KP7; Wet Decomposition WTD1-WTD4
+and WTD6).
 
 This module is the one writer of `db.wet`, a whole number from 0 to MOST. Four
 points are a word: 1-4 *damp*, 5-8 *wet*, 9-12 *soaked*. A dry body has no
@@ -10,8 +11,8 @@ Attribute, so nothing is stored for one who keeps under a roof.
     word_of(char)     -> "damp", "wet", "soaked", or None
     warmth_left(char) -> the share of their warmth that the clothes keep
     cost_of(char)     -> what the wet does to it, in words; "" for nothing
-    advance(char)     -> one survival tick; True if the word moved
-    clear(char)       -> dry at once; a death
+    advance(char)     -> one survival tick, and its line; True if the word moved
+    clear(char)       -> dry at once and in silence; a death
 
 There is no ticker of its own: `world/survival_ticker.py` calls `advance` once
 a tick, after the drains, so what `status` says is what the next tick will
@@ -37,6 +38,15 @@ WARMTH_LEFT = (1, 0.75, 0.5, 0.25)
 # What the wet costs, as `status` says it: in words, never a number (KQ6).
 CLOTHES_COST = "your clothes warm you less"
 BARE_COST = "it chills your bare skin"
+
+# The line for each of WORDS, told when it gets worse, and the one when it is
+# over (WTD6). They hold in rain and in snow, dressed and naked.
+WORSE = (
+    "Water trickles down the back of your neck.",
+    "The wet has got through at your shoulders and your knees.",
+    "You are soaked to the skin.",
+)
+DRY = "You are dry again."
 
 # Points a tick (WTD2). Every weather is named; one with no row would neither
 # wet nor dry. BACKLOG *Survival loop tuning* owns the numbers.
@@ -90,10 +100,12 @@ def cost_of(char):
 
 def advance(char):
     """
-    Let `char` be wetted or dried by one survival tick where it stands.
+    Let `char` be wetted or dried by one survival tick where it stands, and
+    tell it (`_tell_change`): here, so that the wet's line comes before that of
+    the cold it brings, which the tick reckons next.
 
     A character that is nowhere, or still in the creation menu, is left as it
-    is (WTD11).
+    is (WTD11) and told nothing.
 
     Returns:
         bool: True if the word is another than before.
@@ -103,18 +115,41 @@ def advance(char):
         return False
     points, before = char.db.wet or 0, step_of(char)
     now = min(MOST, max(0, points + _rate(char, room)))
-    if now == points:
-        return False
-    if now:
-        char.db.wet = now
-    else:
-        clear(char)
+    if now != points:
+        if now:
+            char.db.wet = now
+        else:
+            char.attributes.remove("wet")
+    _tell_change(char, drying=now < points)
     return step_of(char) != before
 
 
 def clear(char):
-    """Leave `char` dry."""
+    """
+    Leave `char` dry, and say nothing of it: what was told is forgotten, or the
+    next tick would tell one who has just died that it is dry again.
+    """
     char.attributes.remove("wet")
+    char.ndb.wet_told = None
+
+
+def _tell_change(char, drying):
+    """
+    One line when the word is worse than what was told last, and one when
+    `char` is dry again (WTD6). A milder word on the way back is silent.
+
+    What was told last is `ndb.wet_told`, a step. Empty reads as dry, and
+    `Character.at_post_puppet` empties it, so one who comes back wet is told
+    once more, also when the number stands still at its end. But not while it
+    dries: the lines say that the wet gets in. The word is noted then all the
+    same, so that *dry again* comes.
+    """
+    step, last = step_of(char), char.ndb.wet_told or 0
+    char.ndb.wet_told = step
+    if step > last and not drying:
+        char.msg(f"|y{WORSE[step - 1]}|n")
+    elif last and not step:
+        char.msg(f"|g{DRY}|n")
 
 
 def _rate(char, room):

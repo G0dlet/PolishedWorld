@@ -33,6 +33,10 @@
 # Run again 2026-12-27 for WT-T3 (baseline 50 tests OK): the tick reckons the
 # stress again when the word has moved, so WTM8 is aimed again, and WTM7 and
 # WTM14 are predicted by the new tests too; all eighteen killed.
+#
+# Run again 2026-12-27 for WT-T4 (baseline 66 tests OK): `advance` tells the
+# body also when the number stands still, so its early return is gone and WTM15
+# is aimed again; all eighteen killed.
 
 modules = ["tests.test_wet"]
 
@@ -182,10 +186,10 @@ expect = [
 [[mutant]]
 id = "WTM15"
 file = "world/wet.py"
-old = '''    if now == points:
-        return False
+old = '''    if now != points:
 '''
-new = ""
+new = '''    if True:
+'''
 expect = "test_a_dry_body_in_fair_weather_is_not_written_to"
 
 [[mutant]]
