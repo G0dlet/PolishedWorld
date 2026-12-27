@@ -9,7 +9,8 @@ in it (Temperature Design KQ6).
 A module of its own, as `help shooting`'s is and for the same reason:
 `world/help_entries.py` is imported while Evennia builds `default_cmds`, so
 nothing reached from there may import a contrib that defines a command at
-import. `world.thermal` imports nothing of the game's until it is called.
+import. `world.thermal` imports only `world.wet` and `world.weather`, and
+none of them reaches further until it is called.
 
 The topic is built once, when `world/help_entries.py` is imported, and so
 follows a change at a reload.

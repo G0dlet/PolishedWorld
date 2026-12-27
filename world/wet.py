@@ -1,21 +1,26 @@
 # world/wet.py
 """
-How wet a body is (Temperature Design KP7; Wet Decomposition WTD1, WTD2, WTD4).
+How wet a body is (Temperature Design KP7; Wet Decomposition WTD1-WTD4).
 
 This module is the one writer of `db.wet`, a whole number from 0 to MOST. Four
 points are a word: 1-4 *damp*, 5-8 *wet*, 9-12 *soaked*. A dry body has no
 Attribute, so nothing is stored for one who keeps under a roof.
 
-    step_of(char)   -> 0 to 3, 0 for dry
-    word_of(char)   -> "damp", "wet", "soaked", or None
-    advance(char)   -> one survival tick; True if the word moved
-    clear(char)     -> dry at once; a death
+    step_of(char)     -> 0 to 3, 0 for dry
+    word_of(char)     -> "damp", "wet", "soaked", or None
+    warmth_left(char) -> the share of their warmth that the clothes keep
+    cost_of(char)     -> what the wet does to it, in words; "" for nothing
+    advance(char)     -> one survival tick; True if the word moved
+    clear(char)       -> dry at once; a death
 
 There is no ticker of its own: `world/survival_ticker.py` calls `advance` once
 a tick, after the drains, so what `status` says is what the next tick will
 charge (WTD7). The number is the memory between the ticks that a roof, a fire
 and the turns of the weather ask for (WTD1). One who logs out keeps it, since a
 statue does not tick (WTD11).
+
+`world/thermal.py` imports this module at its top, so what is wanted from there
+is imported here at the call.
 """
 
 from world import weather
@@ -24,6 +29,14 @@ from world import weather
 WORDS = ("damp", "wet", "soaked")
 POINTS_A_WORD = 4
 MOST = POINTS_A_WORD * len(WORDS)
+
+# The share of the clothes' warmth that is left, dry first and then for each of
+# WORDS: a word takes a quarter (WTD3). `thermal.worn_warmth` multiplies by it.
+WARMTH_LEFT = (1, 0.75, 0.5, 0.25)
+
+# What the wet costs, as `status` says it: in words, never a number (KQ6).
+CLOTHES_COST = "your clothes warm you less"
+BARE_COST = "it chills your bare skin"
 
 # Points a tick (WTD2). Every weather is named; one with no row would neither
 # wet nor dry. BACKLOG *Survival loop tuning* owns the numbers.
@@ -52,6 +65,27 @@ def word_of(char):
     """How wet `char` is, one of WORDS; None when dry."""
     step = step_of(char)
     return WORDS[step - 1] if step else None
+
+
+def warmth_left(char):
+    """The share of their warmth that `char`'s clothes keep as wet as it is."""
+    return WARMTH_LEFT[step_of(char)]
+
+
+def cost_of(char):
+    """
+    What the wet takes from `char`'s warmth, in words; "" when it takes nothing
+    (WTD8).
+
+    By the rounded sums that `status`'s *Warmth* is read from: a quarter off a
+    single shirt is rounded away, and then nothing is said to be lost.
+    """
+    from world import thermal
+
+    now = thermal.worn_warmth(char)
+    if now < 0:
+        return BARE_COST
+    return CLOTHES_COST if now < thermal.worn_warmth(char, dry=True) else ""
 
 
 def advance(char):

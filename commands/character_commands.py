@@ -72,7 +72,8 @@ class CmdStatus(Command):
     Shows your current health, hunger, thirst, and fatigue levels, and
     how warm you are. Cold and heat come from the weather, the season and
     what you wear, and a fire takes the cold away. The line says what they
-    cost you. When you are not dry, a line under it says how wet you are.
+    cost you. When you are not dry, a line under it says how wet you are,
+    and whether that takes from your warmth.
     Under health, a line for each badly wounded part of your body: its
     Hit Points, the wound, and what it does to you.
     Only you can see this information.
@@ -131,10 +132,15 @@ class CmdStatus(Command):
             msg += f" ({comfort.cost})"
         msg += "\n"
         
-        # Wet: a row only for a body that is not dry (WTD8).
+        # Wet: a row only for a body that is not dry, with what it costs when
+        # it costs anything (WTD8).
         wet_word = wet.word_of(char)
         if wet_word:
-            msg += f"  |yWet:|n     {wet_word}\n"
+            wet_cost = wet.cost_of(char)
+            msg += f"  |yWet:|n     {wet_word}"
+            if wet_cost:
+                msg += f" ({wet_cost})"
+            msg += "\n"
 
         msg += "|g" + "=" * 40 + "|n"
         

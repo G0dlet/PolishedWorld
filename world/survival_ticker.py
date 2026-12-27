@@ -98,7 +98,9 @@ def _deplete_character(char):
     (Character Panel CLD4 (4)).
 
     The wet moves last (WTD7): a tick charges for the state `status` has
-    shown, and never for one nobody has been told of.
+    shown, and never for one nobody has been told of. If its word moved, the
+    stress is reckoned again, so the cold's own line comes now and its cost at
+    the next tick.
     """
     elapsed = _tick_game_seconds(char)
     apply_thermal_stress(char)
@@ -131,7 +133,8 @@ def _deplete_character(char):
     landed = hero_points.accrue(char, elapsed)
     if landed:
         char.msg(hero_points.EARNED)
-    wet.advance(char)
+    if wet.advance(char):
+        apply_thermal_stress(char)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).

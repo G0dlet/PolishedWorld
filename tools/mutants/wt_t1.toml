@@ -29,6 +29,10 @@
 #
 # Run again 2026-12-27 for WT-T2 (baseline 35 tests OK): `_rate` takes the body
 # too, so WTM2 and WTM3 are aimed again; all eighteen killed.
+#
+# Run again 2026-12-27 for WT-T3 (baseline 50 tests OK): the tick reckons the
+# stress again when the word has moved, so WTM8 is aimed again, and WTM7 and
+# WTM14 are predicted by the new tests too; all eighteen killed.
 
 modules = ["tests.test_wet"]
 
@@ -99,16 +103,22 @@ new = '''    from types import SimpleNamespace
     elapsed = _tick_game_seconds(char)
     apply_thermal_stress(char)
 '''
-expect = "test_the_wet_moves_after_the_drains_and_before_the_warnings"
+expect = [
+    "test_the_wet_moves_after_the_drains_and_before_the_warnings",
+    "test_the_stress_is_reckoned_again_only_when_the_word_moved",
+    "test_a_new_word_is_told_at_once_and_charged_at_the_next_tick",
+]
 
 [[mutant]]
 id = "WTM8"
 file = "world/survival_ticker.py"
-old = '''    wet.advance(char)
+old = '''    if wet.advance(char):
+        apply_thermal_stress(char)
     _check_survival_warnings(char)
 '''
 new = '''    _check_survival_warnings(char)
-    wet.advance(char)
+    if wet.advance(char):
+        apply_thermal_stress(char)
 '''
 expect = "test_the_wet_moves_after_the_drains_and_before_the_warnings"
 
@@ -164,7 +174,10 @@ old = '''    return step_of(char) != before
 '''
 new = '''    return True
 '''
-expect = "test_it_tells_when_the_word_moved"
+expect = [
+    "test_it_tells_when_the_word_moved",
+    "test_the_stress_is_reckoned_again_only_when_the_word_moved",
+]
 
 [[mutant]]
 id = "WTM15"
