@@ -21,7 +21,7 @@ a top-level bullet under one of them, and anything else is ignored.
 
 ## Done
 
-- Survival: hunger, thirst, rest, warmth and what you can carry
+- Survival: hunger, thirst, rest, cold and heat, and what you can carry
 - Seasons, weather and the thirteen-month calendar
 - Gathering and hunting
 - Crafting, tools and teaching recipes

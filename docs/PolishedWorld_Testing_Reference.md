@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 56 · 2026-12-27** — **cold and heat** (merged as `b2d40de`, PR #60, tagged `alpha-20261227-2`, not deployed), docs only, in TH-T8b (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 9), with Lessons Rev 51, roadmap Rev 156 and README Rev 267. New **§48**: the suite in two halves, a fixture that mutes the weather's turn, and what to know when it is played. Dated notes in §22 and §44.3.
 > **Rev 55 · 2026-12-27** — **a room reads a player's death** (merged as `75d1b88`, PR #59), docs only, with BACKLOG Rev 217, roadmap Rev 154 and README Rev 258. New **§47.4**, a death by hand with a watcher, and a dated note in §47.2: the watcher reads a line now.
 > **Rev 54 · 2026-12-27** — one dated note in §47, docs only, with the Alpha Runbook Rev 45, roadmap Rev 152 and README Rev 256: the mends are tagged and on the box.
 > **Rev 53 · 2026-12-27** — **The mends before the first player** (roadmap Rev 151; merged as `31a09fb`, PR #58, not tagged). New **§47**: the suite and the mutants, a creature's blow made by hand on a prepared body and its two traps, and a thing whose class is missing.
@@ -1404,7 +1405,7 @@ Three clients: G = `G0dlet` (Developer), W = `warden` (Admin, `#167`), C = `test
 
   At W6.1 the first read gave `"false"` with the toggle untouched; after clearing, the trap showed only Adam's own writes, each from the toggle's `change` listener. The first `"false"` is unexplained.
 - **Objects for a protocol**: start with `inventory` (lesson 71); a step that moves a number picks an object whose value moves (`enc` 0 items do not); a garment to wear needs a type without a cap (`CLOTHING_TYPE_LIMIT`, `server/conf/settings.py:210`: `undershirt` is capped at one), so W7.1 spawned an `accessory` with a unique key; `spawn` places by assignment (`building.py:4620`), so a step after it predicts no room-panel frame.
-- **A tab open across a deploy keeps the old scripts** *(Rev 27, Names NM-T17)*. The server runs the new Python at once; `server/.static` keeps the old JavaScript until the shell's `evennia reload`, because the in-game `reload` does not run `collectstatic`. When a snapshot changes shape, the old `pw_room.js` writes *[object Object]* where a name should be, and no error shows. Receipt: `grep -c <new string> server/.static/polishedworld/js/<file> web/static/polishedworld/js/<file>` gives the same count for both; then hard-reload every window. A step run before the receipt does not count: run it again and read its picture on its own (NM-T17's first `recog`).
+- **A tab open across a deploy keeps the old scripts** *(Rev 27, Names NM-T17)*. The server runs the new Python at once; `server/.static` keeps the old JavaScript until the shell's `evennia reload`, because the in-game `reload` does not run `collectstatic`. When a snapshot changes shape, the old `pw_room.js` writes *[object Object]* where a name should be, and no error shows. Receipt: `grep -c <new string> server/.static/polishedworld/js/<file> web/static/polishedworld/js/<file>` gives the same count for both; then hard-reload every window. A step run before the receipt does not count: run it again and read its picture on its own (NM-T17's first `recog`). *(Rev 56: a page opened after the `reload` can keep an old script too. At TH-T7 one browser lacked the panel's *Warmth* row though the server sent the new page and script, and another had it; the server sends no `Cache-Control`, so the browser's own cache is the likely cause.)*
 - **A Shipped claim needs a picture of it, or "per Adam"** — and a claim about *how* something was done (Tab, Space, Enter) needs a picture of the way, not just of the result.
 - **A screen reader that says nothing**: try a control page with the same markup and no project code (W8.1: `/tmp/live.html`, one `#messagewindow` with `role="log"` and `aria-live="polite"`). Silent there too → the tool, not the page. Next time, read Firefox's `about:support` → *Accessibility* → *Activated* first (BACKLOG, the Orca entry).
 
@@ -2179,7 +2180,7 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 ### 44.3 Moving time
 
 - **Three expressions, each shared by the tests and the protocol,** beside the thing it moves: `decay.age_by(obj, hours)` makes a thing older; `drying_rack.dry_by(piece, hours)` is that many hours of clear weather for a piece that hangs, dried and older; `fire.burn_by(fire, hours)` lets a fire have burned or lain cold.
-- **Each moves its thing past the weather.** `dry_by` dries in any weather, so it cannot show that rain stops the drying; `burn_by` meets no rain. Those take a test that turns the weather and moves the clock (`ClockMixin`, `DryingMixin`), or real time in play (lesson 868).
+- **Each moves its thing past the weather.** `dry_by` dries in any weather, so it cannot show that rain stops the drying; `burn_by` meets no rain. Those take a test that turns the weather and moves the clock (`ClockMixin`, `DryingMixin`), or real time in play (lesson 868). *(Rev 56: `ClockMixin` mutes `broadcast_weather_change`, §48.2.)*
 - **`Fire` is made cold.** One made with `create_object` and never given `kindle()` reads as ash of long ago and ends at the first look; `build fire` is the road.
 
 ### 44.4 The mutants
@@ -2350,6 +2351,28 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 ```
 
 - **Each death leaves a body,** a `death` line in the activity log and the second character Wearied.
+
+## 48. Cold and heat
+
+*(Cold and Heat Decomposition TH-T1–TH-T7; seven commits on `feature/cold-and-heat`, 2026-12-27; merged as `b2d40de`, PR #60, tagged `alpha-20261227-2`, not deployed. New test modules: `test_drain_remainder`, `test_comfort_words`, `test_comfort_lines`, `test_fire_warmth`, `test_comfort_seen` and `test_warmth_panel`, 72 tests.)*
+
+### 48.1 Running it
+
+- **The suite:** 5 968, run in two worktrees of the merge's tree at the same time, half the modules in each: `Ran 2986 tests in 1118.701s`, `OK`, and `Ran 2982 tests in 1094.448s`, `OK (skipped=1)`. The sum is read against a count of `tests`, since two halves can miss a module between them.
+- **The mutants:** THM1–THM54 in `th_t1.toml` to `th_t6.toml`, all killed as predicted. THM55–THM58, in `th_t6_node.toml`, are the panel's script and are run by hand in a copy, as its header says: `tools/mutate.py` runs `evennia test`, which never starts Node (§22.1).
+
+### 48.2 A test of the weather's turn
+
+- **`ClockMixin` mutes it.** The mixin in `tests/test_decay.py` puts a mock in place of `broadcast_weather_change` for both who turn the weather, the script and the admin's command. What that function does is then not tried, and a test that something else happens *in spite of it* is green for nothing: the test that a room hears the snow take its fire was (lesson 185).
+- **Put the real one back** after `super().setUp()`, under both names, as `tests/test_warmth_panel.py` does: `mock.patch(name, broadcast_weather_change)` for `world.weather.broadcast_weather_change` and `commands.admin_commands.broadcast_weather_change`. The receipt that it ran is the weather's own line to someone outdoors.
+
+### 48.3 In play
+
+- **Pin the room,** or the season decides what is read: §18.4's `@py here.db.thermal_regime = "cold"`, or `"temperate"` or `"hot"`, and the pin taken off at the end as there.
+- **At a fire, wear one garment.** Naked in the cold a fire takes *very cold* to *chilly*, and an easing says nothing (THD7), so the fire looks as if it did nothing. With one garment on, *The cold lets go of you.*
+- **`status` is right at once; a line waits.** `status`, a look and the panel read the room and the clothes as they are. A line comes at the tick, at `wear`, `remove` and `repair`, and when a fire is lit or put out, and never from a step.
+- **The panel is up to ten minutes behind** when clothes wear thin, the season turns, a fire burns out by itself, or the room is pinned by hand (the docstring of `world/client_state.py`). Pin first and walk in after, or read `status`.
+- **A new row in the panel that does not show** may be the browser's old script and not the code (§22's *A tab open across a deploy keeps the old scripts*). Compare with `status`, then reload with the cache bypassed.
 
 ## Domain quick-refs
 
