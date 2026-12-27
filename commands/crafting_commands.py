@@ -776,6 +776,7 @@ class CmdDisassemble(Command):
     goods (a bought rival's garment teaches; loot and spawned items do not).
     Recipes everyone already knows, and ones you've already learned, can't be
     learned this way -- taking those apart is refused before anything breaks.
+    Something you are wearing has to come off first.
     """
 
     key = "disassemble"
@@ -832,6 +833,18 @@ class CmdDisassemble(Command):
             left = caller.cooldowns.time_left("disassemble", use_int=True)
             caller.msg(
                 f"Your hands are unsteady. Try taking something apart again in {left}s."
+            )
+            return
+
+        # A worn garment comes off first (Adam, 2026-12-27), as `offer` asks in
+        # world/barter.py: a deletion runs no remove(), so the warmth would go
+        # with no word to the wearer and none to their panel. Last of the
+        # guards, because taking it off costs that warmth: whoever would learn
+        # nothing, or must wait, has heard so by now and undresses for neither.
+        if target.db.worn:
+            caller.msg(
+                f"You can't take your {target.get_display_name(caller)} apart "
+                "while you're wearing it \u2014 remove it first."
             )
             return
 

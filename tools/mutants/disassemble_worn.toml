@@ -1,0 +1,168 @@
+# `disassemble` refuses a garment that is worn (BACKLOG, *`disassemble` takes a
+# garment that is worn*), and the guards and tiers the command had before.
+# Run: python3 tools/mutate.py tools/mutants/disassemble_worn.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   DWM1  5 -- no refusal: the four that ask for its line or what it keeps,
+#              and the worn one of two.
+#   DWM2  2 -- the refusal first, as `offer` has it: the two that ask the order.
+#   DWM3  5 -- the refusal is said and not kept: DWM1's five.
+#   DWM4  3 -- the refusal is said and the piece gone all the same.
+#   DWM5  2 -- the die falls before the refusal.
+#   DWM6  7 -- every garment is refused as if worn: all that take one apart.
+#   DWM7  2 -- the cooldown is not asked.
+#   DWM8  1 -- a common recipe is taken apart for nothing.
+#   DWM9  1 -- a known recipe is not said.
+#   DWM10 3 -- every roll teaches: the failure, the fumble, and the second
+#              piece, which is known by then.
+#
+# Run 2026-12-27 (worktree, --parallel 4; baseline 18 tests OK in 18 s): all ten
+# killed, nine by exactly the predicted tests. DWM5 fell to 3 and not 2: the one
+# that takes the robe off counts the die after `remove`, and it falls twice.
+
+modules = ["tests.test_disassemble"]
+
+[[mutant]]
+id = "DWM1"
+file = "commands/crafting_commands.py"
+old = '''        if target.db.worn:
+'''
+new = '''        if False:
+'''
+expect = [
+    "test_the_line_says_to_remove_it",
+    "test_nothing_is_spent",
+    "test_the_room_is_told_nothing",
+    "test_taken_off_it_comes_apart",
+    "test_the_worn_one_is_refused",
+]
+
+[[mutant]]
+id = "DWM2"
+file = "commands/crafting_commands.py"
+old = '''        # The recipe stamp (Component E.1). Only player-crafted output carries
+'''
+new = '''        if target.db.worn:
+            caller.msg(
+                f"You can't take your {target.get_display_name(caller)} apart "
+                "while you're wearing it \u2014 remove it first."
+            )
+            return
+        # The recipe stamp (Component E.1). Only player-crafted output carries
+'''
+expect = [
+    "test_a_recipe_already_known_is_said_first",
+    "test_unsteady_hands_are_said_first",
+]
+
+[[mutant]]
+id = "DWM3"
+file = "commands/crafting_commands.py"
+old = '''                "while you're wearing it \u2014 remove it first."
+            )
+            return
+'''
+new = '''                "while you're wearing it \u2014 remove it first."
+            )
+'''
+expect = [
+    "test_the_line_says_to_remove_it",
+    "test_nothing_is_spent",
+    "test_the_room_is_told_nothing",
+    "test_taken_off_it_comes_apart",
+    "test_the_worn_one_is_refused",
+]
+
+[[mutant]]
+id = "DWM4"
+file = "commands/crafting_commands.py"
+old = '''                "while you're wearing it \u2014 remove it first."
+            )
+            return
+'''
+new = '''                "while you're wearing it \u2014 remove it first."
+            )
+            target.delete()
+            return
+'''
+expect = [
+    "test_nothing_is_spent",
+    "test_taken_off_it_comes_apart",
+    "test_the_worn_one_is_refused",
+]
+
+[[mutant]]
+id = "DWM5"
+file = "commands/crafting_commands.py"
+old = '''        if target.db.worn:
+'''
+new = '''        skill_check(0)
+        if target.db.worn:
+'''
+expect = [
+    "test_nothing_is_spent",
+    "test_taken_off_it_comes_apart",
+    "test_the_worn_one_is_refused",
+]
+
+[[mutant]]
+id = "DWM6"
+file = "commands/crafting_commands.py"
+old = '''        if target.db.worn:
+'''
+new = '''        if True:
+'''
+expect = [
+    "test_taken_off_it_comes_apart",
+    "test_the_carried_one_comes_apart_and_the_worn_one_stays_on",
+    "test_a_second_piece_within_the_window_waits",
+    "test_a_critical_teaches",
+    "test_a_success_teaches",
+    "test_a_failure_does_not",
+    "test_a_fumble_does_not",
+]
+
+[[mutant]]
+id = "DWM7"
+file = "commands/crafting_commands.py"
+old = '''        if not caller.cooldowns.ready("disassemble"):
+'''
+new = '''        if False:
+'''
+expect = [
+    "test_unsteady_hands_are_said_first",
+    "test_a_second_piece_within_the_window_waits",
+]
+
+[[mutant]]
+id = "DWM8"
+file = "commands/crafting_commands.py"
+old = '''        if not getattr(cls, "requires_knowledge", False) or caller.knows_recipe(recipe_name):
+'''
+new = '''        if caller.knows_recipe(recipe_name):
+'''
+expect = "test_a_recipe_everyone_knows"
+
+[[mutant]]
+id = "DWM9"
+file = "commands/crafting_commands.py"
+old = '''        if not getattr(cls, "requires_knowledge", False) or caller.knows_recipe(recipe_name):
+'''
+new = '''        if not getattr(cls, "requires_knowledge", False):
+'''
+expect = "test_a_recipe_already_known_is_said_first"
+
+[[mutant]]
+id = "DWM10"
+file = "commands/crafting_commands.py"
+old = '''        if outcome["success"]:
+            caller.learn_recipe(recipe_name)
+'''
+new = '''        if True:
+            caller.learn_recipe(recipe_name)
+'''
+expect = [
+    "test_a_failure_does_not",
+    "test_a_fumble_does_not",
+    "test_a_second_piece_within_the_window_waits",
+]
