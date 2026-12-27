@@ -33,7 +33,7 @@ FIXTURE = {"str": 7, "dex": 9, "con": 14, "siz": 8, "int": 12, "pow": 17, "cha":
 FIXTURE_LINE = "7 9 14 8 12 17 13"
 # STR 12, DEX 13, CON 7, SIZ 14, INT 16, POW 8, CHA 10: 80 points.
 BODY_LINE = "12 13 7 14 16 8 10"
-COMBAT_SENTENCE = "These three are read in combat, which is not in the game yet."
+COMBAT_SENTENCE = "These three are read in a fight."
 
 # Derived by hand from FIXTURE: athletics STR+DEX, perception INT+POW,
 # stealth DEX+INT, craft DEX+INT, hunting INT+CON, fishing POW+CON (FID10);
