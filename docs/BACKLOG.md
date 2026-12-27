@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 219 · 2026-12-27** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 7 and README Rev 265. BACKLOG was searched for *disassemble* and *worn* before it was written (lesson 699); no entry owns it. **Added:** *`disassemble` takes a garment that is worn* (Crafting & Tools), found in TH-T7's protocol. No status changes. 245 entries, counted by `tools/due.py`.
 > **Rev 218 · 2026-12-27** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 1 (new), Temperature Design Rev 6, roadmap Rev 155 and README Rev 259. **Annotated:** *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* (its trigger is here, and TH-T1 takes it). Four entries the slice meets are named in its TH-T8 and annotated there. No status changes. 244 entries, counted by `tools/due.py`.
 > **Rev 217 · 2026-12-27** — **one entry DONE, one added**, docs only, on `main`, with roadmap Rev 154, Testing Reference Rev 55 and README Rev 258. **DONE:** *A blow that kills a player tells the room nothing* (`71b7e29`, merged as `75d1b88`, PR #59). BACKLOG was searched for *scramble*, *prone* and *lies on the ground* before the other was written (lesson 699); no entry owns it. **Added:** *A body brought down and killed gets up where it comes back* (Death & Corpses), found in the first one's protocol. 244 entries, counted by `tools/due.py`.
 > **Rev 216 · 2026-12-27** — **one entry added**, docs only, on `main`, with roadmap Rev 153 and README Rev 257: *Limbo greets a new player as an Evennia developer*, found when the first login was walked for the invitation. 243 entries, counted by `tools/due.py`.
@@ -799,6 +800,28 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   stays outside the gate, filed as *Scribe teaches Craft with no difficulty
   datum*.
 - **Status:** DONE (E.1: Alpha Content AC5.1, merged `a4bf108`; E.2: merged `d5450ad`, Trivial Work decomposition Rev 2)
+
+### `disassemble` takes a garment that is worn
+- **What:** `CmdDisassemble` searches everything the caller carries, worn or not
+  (`commands/crafting_commands.py`, `caller.search(…, candidates=caller.contents)`),
+  so a player-made garment can be taken apart on the body. The body's warmth
+  then changes with no line until the next survival tick, and the panel keeps
+  the old word as long, ten minutes at the most: a deletion pushes `char` alone
+  (`world/client_state.py`, `push_after_removal`). `status` is right at once.
+  Seen on a sandbox server at `425d19b`, with a robe.
+- **Decided:** a worn garment is refused; the player takes it off first (Adam,
+  2026-12-27). A trade already says so (`world/barter.py`: *You can't offer …
+  while you're wearing it — remove it first.*).
+- **Why deferred:** a rule of the craft's and not of the cold's, found when the
+  slice's suite had run; the tick mends the panel.
+- **Smallest fix:** one refusal in `CmdDisassemble`, after the search and before
+  anything is read or spent, in barter's form. `remove` then tells the player and
+  the panel, and `push_after_removal` needs no change for it.
+- **Trigger:** the next task that touches `CmdDisassemble`, or a small task of its
+  own. *Repair, disassemble and hunt have no command tests of their own* asks for
+  the command's tests first, in the same task.
+- **Origin:** Cold and Heat Decomposition TH-T7, the protocol.
+- **Status:** OPEN
 
 ### Disassemble yields parts and raw materials — decide the salvage economy before code
 - **What:** `disassemble` today has one purpose: reverse-engineer an *unknown*
