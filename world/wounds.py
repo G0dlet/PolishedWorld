@@ -115,6 +115,10 @@ OUT_COLD = "You lie senseless where you fell."
 CLOCK_START = "Blood comes fast, and it will not stop on its own."
 CLOCK_OUT = "The cold spreads from the wound, and you stop fighting it."
 CLOCK_OUT_ROOM = "$You() gives a last shudder and is still."
+# Every other death, by a blow, hunger or thirst, to the room (Adam,
+# 2026-12-27). A body that lies already gives `CLOCK_OUT_ROOM`'s shudder:
+# `Character._tell_room_of_death` chooses.
+DEATH_ROOM = "$You() sinks to the ground and does not get up."
 # What a running clock forbids (ML14; Close Combat ML-T23): `attack`, `hunt`,
 # `work` and `craft` are refused with it, and an attack under way ends with
 # it. To the body alone; `status` already says *bleeding out*.

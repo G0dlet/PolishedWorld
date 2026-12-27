@@ -2273,6 +2273,25 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             fields["after"] = wounds.source_of(self)
         activity_log.record("death", self, **fields)
 
+    def _tell_room_of_death(self, killer):
+        """
+        Say this death to the room, the dead left out. A fatal blow has no
+        line of its own (Close Combat ML5, MLD11), so this one stands for it.
+
+        A body that lies already -- senseless, collapsed or brought down --
+        does not sink to the ground. A wound's clock ("wound") has told the
+        room itself (`wounds._clock_due`), and a body that is nowhere has no
+        room to tell.
+        """
+        if killer == "wound" or not self.location:
+            return
+        # At the call: see `_attacking_line`.
+        from world import fight
+
+        lying = self.is_helpless() or fight.lies(self)
+        line = wounds.CLOCK_OUT_ROOM if lying else wounds.DEATH_ROOM
+        self.location.msg_contents(line, from_obj=self, exclude=self)
+
     def _get_respawn_location(self):
         """
         Resolve where this character respawns on death.
@@ -2309,7 +2328,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         and a collapse, applies a timed post-death weakness, and tells the
         player the contract: where the body lies, how long it keeps their
         belongings (owner-first for a grace window), that the weakness passes,
-        and that rest mends the weariness. The coin stays with the character
+        and that rest mends the weariness. The room is told before the body is
+        moved (`_tell_room_of_death`). The coin stays with the character
         when there is no corpse, or when the pile cannot be made or filled
         (DLD12; `_leave_coin_in`).
 
@@ -2364,6 +2384,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 logger.log_trace(
                     f"at_character_death: timed-action interrupt failed for {self}"
                 )
+
+            # After the interrupt, so a rester gets up before it falls, and
+            # before the body is moved: `$You()` is read while it is here.
+            try:
+                self._tell_room_of_death(killer)
+            except Exception:
+                logger.log_trace(f"at_character_death: the room was not told of {self}")
 
             location = self.location
 
