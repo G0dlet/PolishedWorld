@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 255 · 2026-12-27** — no row changed, docs only, with BACKLOG Rev 215, roadmap Rev 151 and Testing Reference Rev 53: the mends before the alpha's first player are merged (`31a09fb`, PR #58). The three rows still hold. No document added.
 > **Rev 254 · 2026-12-26** — no row changed, docs only, with roadmap Rev 150 and BACKLOG Rev 214: what is done before the alpha's first player, who is let in, and the slice after it. The two rows still hold. No document added.
 > **Rev 253 · 2026-12-26** — no row changed, docs only, with the Alpha Runbook Rev 44, BACKLOG Rev 213 and roadmap Rev 149: an upgrade no longer restarts the game on `pw-alpha`. The three rows still hold. No document added.
 > **Rev 252 · 2026-12-26** — three rows changed, docs only, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22), with the Alpha Runbook Rev 43, BACKLOG Rev 212, Testing Reference Rev 52, roadmap Rev 148, `docs/system_designs/HANDOFF.md` Rev 72, Fishing Design Rev 13, Coast Design Rev 5 and Cooking Design Rev 9. The fishing decomposition's row says DONE, and the Fishing and Coast design notes' that the box has them. No document added; the directory-vs-list loop was run (91/0).

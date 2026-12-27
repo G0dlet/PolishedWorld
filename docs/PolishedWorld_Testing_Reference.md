@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 53 · 2026-12-27** — **The mends before the first player** (roadmap Rev 151; merged as `31a09fb`, PR #58, not tagged). New **§47**: the suite and the mutants, a creature's blow made by hand on a prepared body and its two traps, and a thing whose class is missing.
 > **Rev 52 · 2026-12-26** — two dated notes in §46, docs only, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22), with the Alpha Runbook Rev 43 and README Rev 252: the tag is deployed, and §46.4's line that sets the luck needs four values for a fish on the first cast, as played on the box.
 > **Rev 51 · 2026-12-26** — **The shore and the fish** (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 21, FI-T19b; merged as `e21a7ae`, PR #56, and `d84f6ec`, PR #57, tagged `alpha-20261226`, not deployed). New **§46**, in §45's form: the suite in a worktree, what the tests pin and the two things each beat's test holds still, the mutants, a protocol whose luck is set, and two traps, a setting that no one saw was missing and a server that will not start after the computer has. §18.1's `gather` row says what a cast writes. The facts are the FI slice's, sent here at FI-T19b.
 > **Rev 50 · 2026-12-25** — **The water vessels** (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b; merged as `31a838d`, PR #55, tagged `alpha-20261225` and deployed). New **§45**, in §42's form: the suite run at home, what the tests pin, the mutants with `tools/due.py` beside them, the protocol at home and on the box, and a road back that is walked and not looked at. §18.1's `consume` row says what a draught from a bucket writes. The facts are the VS slice's, sent here at VS-T6b.
@@ -2286,6 +2287,48 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 - **What it is:** a computer that goes down with the game running may leave `server/portal.pid` and `server/server.pid`. When other programs have been given those numbers since, `evennia start` refuses: Twisted reads the file, finds a live process of that number and says that another server is running (`twisted/scripts/_twistd_unix.py`, `checkPID`).
 - **The way out:** see that the numbers in the two files are not Evennia's (`ps -p <number>`), remove the two files, and start.
 - **The way round it:** `evennia stop` before the computer is shut down.
+
+## 47. The mends before the first player
+
+*(Roadmap Rev 150, *Next*; seven commits on `feature/first-player`, 2026-12-27; merged as `31a09fb`, PR #58, not tagged. New test module: `test_missing_class`.)*
+
+### 47.1 Running it
+
+- **The suite:** 5 883, +22 on §46.1's 5 861. Run whole in a worktree on `4d2d230`, whose tree is the merge's: `Ran 5883 tests in 722.617s`, `OK (skipped=1)`.
+- **The mutants:** FPM1–FPM15 in `first_player.toml`, `first_player_fight.toml` and `first_player_missing.toml`, all killed by as many tests as predicted. `ml_t1.toml`'s MLM1 is aimed at `row_for`'s new order and killed.
+
+### 47.2 A creature's blow by hand
+
+- **What it is for:** the lines of one blow, on a body prepared first, with a second character watching. A creature does not attack in a haven, so the Old Temple is still between the blows. `hero glancing off` first, or a Hero Point turns the Major Wound.
+
+```
+@py self.db.body_damage = {"right_arm": 7, "left_arm": 7, "right_leg": 9, "left_leg": 9}
+```
+
+```
+@py self.db.wound_unconscious = {"location": "head", "until": __import__("world.wounds").wounds._now() + 600}
+```
+
+```
+@py __import__("world.fight").fight._say(self.search("wolf"), self, __import__("world.fight").fight.exchange(self.search("wolf"), self), self.location)
+```
+
+- **The bite can kill,** at the head, the chest or the abdomen. Then *You have died.* stands for the bite (MLD11), and the watcher reads nothing (BACKLOG, *A blow that kills a player tells the room nothing*). A protocol says so before the step: at the first playing the first bite killed. Set the two values again and bite again.
+- **Five seconds between two bites.** A creature with no Combat Action left makes `exchange` answer None, and `_say` raises *'NoneType' object has no attribute 'hit'*. That is the line typed by hand, not the game: the beat asks first.
+- **The blood's line comes once a limb,** at the blow that starts its clock.
+- **Healed again:**
+
+```
+@py [self.attributes.remove(name) for name in ("body_damage", "wound_states", "wound_tended", "wound_clocks", "wound_unconscious")]
+```
+
+### 47.3 A thing whose class is missing
+
+- **Made in the game:** `create pot`, `drop pot`, the line below, then `reload`. The pot is Evennia's own `DefaultObject` from then on, and an `ImportError` in `server.log` is expected. Name the thing something no other object is called: the line changes every object of that key. `destroy pot` ends it.
+
+```
+@py __import__("evennia").ObjectDB.objects.filter(db_key="pot").update(db_typeclass_path="typeclasses.gone.Pot")
+```
 
 ## Domain quick-refs
 

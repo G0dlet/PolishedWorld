@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 215 · 2026-12-27** — **six entries DONE, one annotated, three added**, docs only, on `main`, with roadmap Rev 151, Testing Reference Rev 53 and README Rev 255: the mends before the first player are merged (`31a09fb`, PR #58). **DONE:** *Character creation says combat is not in the game yet*, *Account names on the Public channel*, *A stabilised limb is refused as tended, not as maimed*, *A blow's line comes after "Blood comes fast", or not at all*, *A pursuer arrives with no line for whoever is there* and *A thing whose class is missing holds everyone in its room*. **Annotated:** *Article and number in messages built from item keys* (`forage`'s line alone is mended). **Added:** *A blow that kills a player tells the room nothing*, *A creature's walk: "bolts temple", and a quarry's arrival with no line* and *`attack` on a thing whose class is missing raises*. 242 entries, counted by `tools/due.py`.
 > **Rev 214 · 2026-12-26** — **eight entries annotated, one of them DONE, none added**, docs only, on `main`, with roadmap Rev 150 and README Rev 254: the entries whose *Trigger* names the alpha's opening or its first player, read against the source, and Adam's choice for each. **Taken**, as *Next*'s six mends: *Character creation says combat is not in the game yet*, *Account names on the Public channel*, *Article and number in messages built from item keys* (`forage`'s line alone), *A stabilised limb is refused as tended, not as maimed*, *A pursuer arrives with no line for whoever is there* and *A blow's line comes after "Blood comes fast", or not at all*. **DONE:** *A senseless player who types an exit is offered `chardelete`*, mended by `d9afdbb`. **Annotated:** *A screen-reader pass*. The seven read and left are named in roadmap Rev 150, and not touched here. 239 entries, counted by `tools/due.py`.
 > **Rev 213 · 2026-12-26** — **one entry DONE, none added**, docs only, on `main`, with the Alpha Runbook Rev 44, roadmap Rev 149 and README Rev 253. **DONE:** *An upgrade restarts the game with no word to the players* (Adam chose its second way; the exception is on `pw-alpha` and tried). 239 entries, counted by `tools/due.py`.
 > **Rev 212 · 2026-12-26** — **four entries annotated, none added**, docs only, on `main`, in the commit that closes FI-T18 (`docs/PolishedWorld_Fishing_Decomposition.md` Rev 22: `alpha-20261226` runs on `pw-alpha`), with the Alpha Runbook Rev 43 and README Rev 252. BACKLOG was searched for *upgrade*, *restart*, *panel*, *shell* and *whose class* before it was written (lesson 699). **Annotated:** *A creature whose home no longer names its species* (the box's are gone), *The seed in `evennia shell`, with the server stopped* (read at the deploy, not fired), *A thing whose class is missing holds everyone in its room* (the tag is deployed; its road back is the backup) and *An upgrade restarts the game with no word to the players* (seen a second time). No trigger or status changes. 239 entries, counted by `tools/due.py`.
@@ -1682,11 +1683,21 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next commit that changes `world/chargen_menu.py`, or the first account for someone who is not staff, whichever comes first.
 - **Origin:** Water Vessels Decomposition VS-T1, the rehearsal in the sandbox, 2026-12-24.
 - **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the first of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). The Trigger fires with that account. Read again: `COMBAT_SENTENCE` still says it (`world/chargen_menu.py`), and *Smallest fix* stands.
-- **Status:** OPEN
+- **Annotation (2026-12-27, roadmap Rev 151):** mended as *Smallest fix* says: *These three are read in a fight.*, in the constant and its copy in the test. Read in character creation on a sandbox server.
+- **Status:** DONE (`1fbe8d6`, merged in `31a09fb`, PR #58)
 
 ---
 
 ## Death & Corpses
+
+### A blow that kills a player tells the room nothing
+- **What:** when a blow kills a character, the exchange's line is not said, since the body's own is to stand for it (ML5, MLD11), and the body's own, *You have died.*, goes to the dead alone: `at_character_death` moves the body with `quiet=True` and says nothing to the room. Whoever stands there reads no blow and no death; the player is gone and a body lies there. A death by a wound's clock does tell the room (`wounds.CLOCK_OUT_ROOM`, *… gives a last shudder and is still.*).
+- **Why deferred:** older than the mends, found in their protocol after the suite had run; the words are Adam's to choose.
+- **Smallest fix:** one line to the room where the body fell, the dead left out, said before the body is moved, while `$You()` still finds it there; and a choice whether a death by hunger or thirst says the same.
+- **Trigger:** before two invited players play at the same time, or a player's report.
+- **Origin:** the protocol of the mends before the first player (roadmap Rev 150, *Next*), part D: a wolf's bite killed one character while a second watched, 2026-12-27.
+- **Status:** OPEN
+
 
 ### `harvest_templates.py` credits the book with a rule it does not have
 - **What:** The module docstring of `world/harvest_templates.py` says *"AoL puts
@@ -2642,7 +2653,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Close Combat Decomposition ML-T1's STOPP 0, choice 4,
   2026-11-29.
 - **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the fourth of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). The Trigger has not fired; it is taken because the line tells a player to wait for what never comes. Read again: `treatment.row_for` still asks the mark before the state, and `hl_t9.toml` and `hl_t12a.toml` are read against the change first.
-- **Status:** OPEN
+- **Annotation (2026-12-27, roadmap Rev 151):** mended: `treatment.row_for` asks the clock, then the state, then the mark, so the line is *Your left arm is maimed; that is past bandages, and wants a surgeon.* Played by Adam. `ml_t1.toml`'s MLM1 is aimed at the new order. *A new blow on a tended location keeps the mark* is a question of the rule, and stays open.
+- **Status:** DONE (`2adf2d2`, merged in `31a09fb`, PR #58)
 
 ### A new blow on a tended location keeps the mark
 - **What:** A location's First Aid mark (`db.wound_tended`, HL7) outlives a new blow. `wounds.damage` writes the location's damage and its state and does not touch the mark; `heal`, `mend` and `restore_at_respawn` alone empty it (`world/wounds.py`, `:686`, `:799`, `:894` at `bf8c278`). Seen at CL-T11a's protocol on the work database: after `treat me` had bound `tester`'s left arm (*left arm 1/3 tended*), the wolf's bites left it *−6/3 major wound, maimed, bleeding out, tended*, in the panel and in `status` alike. What follows depends on the blow. A Major Wound starts a clock, and `treatment.row_for` reads the clock before the mark (ML7), so First Aid on it is not refused. A new Minor or Serious Wound starts none, and `row_for` returns `TENDED`: `treat` refuses it with *has been tended already*. CL-T11a's line said the mark refuses no treatment; that holds for a Major Wound alone (found at CL-T12b, reading `row_for` at `bf8c278`).
@@ -2660,7 +2672,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Dangerous Rooms Decomposition DR-T26, finding 5's second and third roads (§12, 12), written at DR-T27b, 2026-12-08.
 - **Annotation (2026-12-14, Combat Closeout Decomposition Rev 10, CO-T8):** seen again, a neighbour of road (2): `tester`, senseless in The Den, read *The wolf bites you, and the bite goes deep.* and *You twist at the last instant, and the bite that should have broken you only wounds.* at 687.9, and at 690.5 *The bite that should have broken you only wounds.* alone, with no line of the bite before it. Not read in the code. The module is `world/fight.py` on `feature/combat-closeout` (CO-T7), so `melee._line` above is `fight._line` there.
 - **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the sixth of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). Both roads. Read again: `wounds.start_clock` still speaks inside `exchange`, before `_say`; and `fight._line` gives None whenever `_spoken` does, a senseless body's lost test among them, so the room reads nothing.
-- **Status:** OPEN
+- **Annotation (2026-12-27, roadmap Rev 151):** both roads mended. (1) The fight asks the damage door to leave the clock's line to it (`quiet_clock`), and says it after the blow's. (2) A blow on a body that lay senseless before it, and does not die of it, has the exchange's line, and the room reads it. What stays as designed (ML5, MLD11): a blow that knocks a waking body out, or kills, is told by the body's own line and not by the blow's. Played by Adam, a second character watching. What the room reads of a death is an entry of its own: *A blow that kills a player tells the room nothing*.
+- **Status:** DONE (`c360c0a`, merged in `31a09fb`, PR #58)
 
 ### A useless arm lets go without a word
 - **What:** An arm whose wound state is *disabled*, *maimed* or *severed* makes its hand read empty (`gear.held`, GR22): what it held stays in its entry and does nothing, and nothing says so. The bite that does it reads *The wolf bites you, and the bite goes deep.*; a slinger whose right arm it was reads, at her next shot, *You have nothing to shoot with.* (`NOTHING_TO_SHOOT`, `world/fight.py`), and a shield in a left arm so wounded stops parrying with no line at all. On the game's own code a slinger alone against the wolf loses her sling this way in 11 to 18 fights in a hundred (PJ-T24's probe); at PJ-T24's check `Tester2`'s left arm went *disabled* on *aggressive*, his shield's hand read empty, and he read nothing of it.
@@ -3834,6 +3847,16 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Projectiles Decomposition PJ-T26a's protocol, P3, 2026-12-12; for BACKLOG at Adam's word, at the protocol's STOPP, val 2 (Rev 157).
 - **Annotation (2026-12-20, Launch Minimum Rev 8, L6.3):** L6.3 is run and the alpha is not open; it opens with the first account for someone who is not staff (roadmap, the alpha entry, Rev 130), and the Trigger's second half is due before that day.
 - **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the fifth of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). Read again: `_pursue` still tells only the room it leaves. The same gap is in a creature's flight, whose `FLED` is said to the room left and to no one where it arrives (`world/creature_turn.py`), and the mend takes both.
+- **Annotation (2026-12-27, roadmap Rev 151):** mended, and the flight with it: *The wolf comes in after you.*, before *The wolf goes for you.*, and *The rabbit bolts in.* Neither names a direction, since an exit need not have one that leads back. The pursuit was played by Adam, the flight on a sandbox server. What is left of a creature's walk is the entry below.
+- **Status:** DONE (`0be2723`, merged in `31a09fb`, PR #58)
+
+
+### A creature's walk: *bolts temple*, and a quarry's arrival with no line
+- **What:** two gaps left beside the mended pursuit (the entry above), read in the source. **(1)** `creature_turn.FLED` is *The rabbit bolts* and the exit's name, right for a direction and wrong for a name: out of Temple Clearing by its exit `temple` it reads *The rabbit bolts temple.*, seen on a sandbox server. `FOLLOWED` has the same slot: *The wolf goes temple after you.* **(2)** A quarry that `hunt` frightens off is told to the room it leaves alone (`commands/hunting_commands.py`). A creature's walk home is not this entry's: that nobody sees it is a choice, with the question of it in OQ-DR4 (Combat Design §7).
+- **Why deferred:** (1) is older than the mends and was found after the suite; (2) is another road than the two that were taken.
+- **Smallest fix:** (1) words for an exit that is not a direction, in one helper for both lines; (2) a line to the room it comes to, as `BOLTED_IN` is.
+- **Trigger:** the next change to `world/creature_turn.py` or to `commands/hunting_commands.py`.
+- **Origin:** the mends before the first player (roadmap Rev 150, *Next*), mend 5 and the protocol's rehearsal, 2026-12-27.
 - **Status:** OPEN
 
 ### A creature whose home no longer names its species
@@ -4456,6 +4479,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   all three. The lines *is wearing* and *is holding*, which carry no article
   at all, are *What a looker reads of a dressed and armed body*.
 - **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the third of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). **Only `forage`'s line is taken:** *You forage stick* is among the first things a new player reads, a node that gives one unit takes `get_display_name`, and one that gives several already takes `get_numbered_name` (`commands/foraging_commands.py`). None of the nine things foraged has a plural key. The rest stands here, and waits for the rule for an item that says it is plural.
+- **Annotation (2026-12-27, roadmap Rev 151):** `forage`'s line is mended (`a255cc4`, merged in `31a09fb`, PR #58): *You forage a handful of berries from the berry bush.* The rest stands as the annotation above leaves it.
 - **Status:** OPEN
 
 ### What a looker reads of a dressed and armed body
@@ -4740,7 +4764,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   any session Adam picks it for.
 - **Origin:** Combat Decomposition Rev 6, OQ-NM10 (2026-11-16).
 - **Annotation (2026-12-26, roadmap Rev 150):** **taken**, the second of *Next*'s six mends on `feature/first-player`, before the alpha's first account (Adam, as recommended). The Trigger is met: `help alpha` itself sends the cohort to Public (`world/alpha_contract.py`). **Way (3) is chosen:** the names are accepted, and `help alpha` says that an account's name is its character's and is read there; the invitation should say it too. *Rejected:* (1), a name apart from the key, a larger change than the alpha needs; (2), Public not joined, which takes away the one place to reach the whole group.
-- **Status:** OPEN
+- **Annotation (2026-12-27, roadmap Rev 151):** way (3) is built: `help alpha`, after `pub <message>`, says *The channel shows your account's name, which is your character's name too, so everyone there reads it.* The invitation is to say it too; that is *Next*'s (roadmap), not this entry's.
+- **Status:** DONE (`e73c590`, merged in `31a09fb`, PR #58)
 
 ### A screen-reader pass
 - **What:** Play the core loop with Evennia's `SCREENREADER` option on (a
@@ -6385,6 +6410,16 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Water Vessels Decomposition VS-T5, the road back rehearsed in the sandbox, 2026-12-25.
 - **Annotation (2026-12-26, Fishing Decomposition Rev 20, FI-T19a):** the second half of the trigger has come: `alpha-20261226`, tagged and not deployed, adds `typeclasses.resources.FishingGround`, which stands in 52 rooms, and `typeclasses.consumables.Fish`. Both paths are in the runbook's stanza for that tag (§7, *The shore and the fish on a running database*). The branch opened neither `world/fight.py` nor `world/creature_turn.py`, so the fix is not made.
 - **Annotation (2026-12-26, Fishing Decomposition Rev 22, FI-T18):** the tag is deployed, so the box has things of both classes. Its road back is the backup, tried on a copy, and holds until someone else has played there; after that it is the runbook's line with the two paths, not tried for this tag.
+- **Annotation (2026-12-27, roadmap Rev 151):** mended. The first half of the trigger came with the mends, which open both modules. It was **three loops, not two**: `fight.attackers_of` (`may_hold_slot`), `creature_turn._look_about` (`has_temper`) and `creature_turn._candidates` (`is_prey`) ask through one helper, `fight.answers`, which answers False for a thing without the method; `tests/test_missing_class.py`. Played by Adam: a pot whose path names no class, a `reload`, and out of the room. The runbook's line for the road back still holds for a tag older than this mend. `attack` straight at such a thing is the entry below.
+- **Status:** DONE (`4d2d230`, merged in `31a09fb`, PR #58)
+
+
+### `attack` on a thing whose class is missing raises
+- **What:** `commands/fight_commands.py` asks its target `target.is_body()` in three places. An object whose stored path names no class is Evennia's own `DefaultObject`, without `ObjectParent`'s methods, so the command should fail with an `AttributeError` where it should say that the thing is no body. Read in the source; not tried.
+- **Why deferred:** it holds no one in a room and hurts the one who types it alone, and only while the running code lacks a class its database names.
+- **Smallest fix:** `fight.answers(target, "is_body")`, the helper the entry above gave the three loops, and a test beside `tests/test_missing_class.py`'s.
+- **Trigger:** the next change to `commands/fight_commands.py`.
+- **Origin:** the mends before the first player (roadmap Rev 150, *Next*), mend 7, 2026-12-27.
 - **Status:** OPEN
 
 ### An upgrade restarts the game with no word to the players
