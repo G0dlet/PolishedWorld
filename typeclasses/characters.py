@@ -724,6 +724,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # survives an unpuppet on the cached object, so without this the
         # first tick would credit the whole time spent as a statue.
         self.ndb.survival_tick_at = None
+        # TH-T3: what was told of the cold or the heat goes the same way, so
+        # one who comes back cold hears of it at the next tick, and
+        # yesterday's cold does not let go today (world/thermal.py).
+        self.ndb.comfort_told = None
         # S3.4: a body that logged out collapsed is still down; the statue
         # logout cleared its slot, so the recovery starts again here.
         if self.db.collapsed:

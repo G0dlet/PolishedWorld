@@ -1,0 +1,125 @@
+# The line when the cold or the heat changes, and `help warmth` (Cold and Heat
+# TH-T3).
+# Run: python3 tools/mutate.py tools/mutants/th_t3.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   THM15 -- the line at every change of word.
+#   THM16 -- what was told is not kept: told at every tick.
+#   THM17 -- the relief said from comfort to comfort.
+#   THM18 -- the count compared and not the word: *very cold* told twice.
+#   THM19 -- the side ignored: from cold to heat says nothing.
+#   THM20 -- a dying body hears a line for each garment.
+#   THM21 -- a line in the middle of the creation menu.
+#   THM22 -- a login keeps what was told before the logout.
+#   THM23 -- a step tells.
+#   THM24 -- the help types a cost that `thermal` owns.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 17 tests OK): all ten
+# killed by exactly the predicted tests.
+
+modules = ["tests.test_comfort_lines"]
+
+[[mutant]]
+id = "THM15"
+file = "world/thermal.py"
+old = '''    elif comfort.side != last.side or comfort.step > last.step:
+'''
+new = '''    elif comfort.word != last.word:
+'''
+expect = "test_an_easing_is_silent_and_a_new_fall_is_told"
+
+[[mutant]]
+id = "THM16"
+file = "world/thermal.py"
+old = '''    character.ndb.comfort_told = comfort
+'''
+new = '''    pass
+'''
+expect = [
+    "test_each_word_has_its_line_once",
+    "test_colder_than_the_last_word_is_silent",
+    "test_an_easing_is_silent_and_a_new_fall_is_told",
+    "test_comfort_is_told_from_each_side_once",
+    "test_the_tick_tells_and_a_step_does_not",
+    "test_wear_and_remove_tell_after_the_deed",
+]
+
+[[mutant]]
+id = "THM17"
+file = "world/thermal.py"
+old = '''        if last.side is not None:
+            character.msg(f"|g{RELIEF[last.side]}|n")
+'''
+new = '''        character.msg(f"|g{RELIEF[last.side or 'cold']}|n")
+'''
+expect = [
+    "test_step_by_step_each_worsening_is_told",
+    "test_comfort_is_told_from_each_side_once",
+    "test_comfort_from_the_start_is_silent",
+    "test_a_dying_body_is_not_told_as_its_clothes_come_off",
+    "test_a_login_starts_from_comfort",
+]
+
+[[mutant]]
+id = "THM18"
+file = "world/thermal.py"
+old = '''comfort.step > last.step:
+'''
+new = '''comfort.stacks > last.stacks:
+'''
+expect = "test_colder_than_the_last_word_is_silent"
+
+[[mutant]]
+id = "THM19"
+file = "world/thermal.py"
+old = '''    elif comfort.side != last.side or comfort.step > last.step:
+'''
+new = '''    elif comfort.step > last.step:
+'''
+expect = "test_from_one_side_to_the_other_is_worse"
+
+[[mutant]]
+id = "THM20"
+file = "world/thermal.py"
+old = '''    if character.ndb._dying or character.db.chargen_complete is False:
+'''
+new = '''    if character.db.chargen_complete is False:
+'''
+expect = "test_a_dying_body_is_not_told_as_its_clothes_come_off"
+
+[[mutant]]
+id = "THM21"
+file = "world/thermal.py"
+old = '''    if character.ndb._dying or character.db.chargen_complete is False:
+'''
+new = '''    if character.ndb._dying:
+'''
+expect = "test_one_in_the_creation_menu_is_told_when_made"
+
+[[mutant]]
+id = "THM22"
+file = "typeclasses/characters.py"
+old = '''        self.ndb.comfort_told = None
+'''
+new = ''''''
+expect = "test_a_login_starts_from_comfort"
+
+[[mutant]]
+id = "THM23"
+file = "typeclasses/characters.py"
+old = '''        self.reset_pose()
+        if self.location is not None and self.location.access(self, "view"):
+'''
+new = '''        self.reset_pose()
+        from world.thermal import apply_thermal_stress
+        apply_thermal_stress(self)
+        if self.location is not None and self.location.access(self, "view"):
+'''
+expect = "test_the_tick_tells_and_a_step_does_not"
+
+[[mutant]]
+id = "THM24"
+file = "world/warmth_help.py"
+old = '''f"in any season, and {thermal.COSTS['heat']}.'''
+new = '''f"in any season, and you thirst and tire faster.'''
+expect = "test_the_words_follow_thermal"

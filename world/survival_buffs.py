@@ -58,7 +58,8 @@ class ColdStress(BaseBuff):
     Silent on purpose: it is reset (remove+add) every tick, so an onset or
     relief message in its hooks would fire every tick. The player reads the
     state as a word from `world.thermal.comfort_of`, in `status` (Cold and Heat
-    TH-T2); that module's COSTS says in words what the mods below do.
+    TH-T2), and is told when it changes by `apply_thermal_stress` (TH-T3);
+    that module's COSTS says in words what the mods below do.
     """
     key = "cold_stress"
     name = "Cold"

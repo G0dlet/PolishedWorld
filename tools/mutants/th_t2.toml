@@ -64,7 +64,8 @@ old = '''    comfort = comfort_of(character)
     _set_stress(character, ColdStress, comfort.stacks if comfort.side == "cold" else 0)
     _set_stress(character, HeatStress, comfort.stacks if comfort.side == "heat" else 0)
 '''
-new = '''    cold, heat = thermal_stress(thermal_regime(character.location), worn_warmth(character))
+new = '''    comfort = comfort_of(character)
+    cold, heat = thermal_stress(thermal_regime(character.location), worn_warmth(character))
     _set_stress(character, ColdStress, cold)
     _set_stress(character, HeatStress, heat)
 '''

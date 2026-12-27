@@ -14,7 +14,9 @@ the room's regime against the worn warmth, now. `status` prints its word, and
 `apply_thermal_stress` turns it into stacks on two silent buffs (ColdStress /
 HeatStress), so the word and the cost cannot part. The survival ticker applies
 it each tick before it drains, so what a reading says is what the next tick
-will charge. Clothing pieces only carry a db.warmth value — there are no
+will charge. It also tells the player when the word gets worse and when it
+lets go (KP1, THD7), so the line comes from the tick, `wear`, `remove` and
+`repair`, and never from a step. Clothing pieces only carry a db.warmth value — there are no
 per-garment buffs.
 
 Design: the *penalty depends on the gap* between how warmly you are dressed and
@@ -65,12 +67,38 @@ COSTS = {
     "heat": "you thirst and tire faster",
 }
 
+# The line for each of WORDS, told when the state gets worse, and the one for
+# each side when it is over (KP1, THD7; Tone Guide section 5). They speak of
+# the body and promise no cost there is none of.
+WORSE = {
+    "cold": (
+        "Gooseflesh rises on your arms.",
+        "The cold has found its way in, and you hunch against it.",
+        "You are shivering, and you cannot stop.",
+    ),
+    "heat": (
+        "You are too warm in what you wear.",
+        "Sweat runs down your back.",
+        "The heat sits on your chest, and every breath is heavy.",
+    ),
+}
+RELIEF = {
+    "cold": "The cold lets go of you.",
+    "heat": "The heat lets go of you.",
+}
+
 
 class Comfort(NamedTuple):
     """How warm a body is: `side` is "cold", "heat" or None in comfort."""
     word: str
     side: str | None
     stacks: int
+
+    @property
+    def step(self):
+        """Which of its side's words it is, from 1; 0 in comfort. The last
+        word holds every count past it."""
+        return min(self.stacks, len(WORDS[self.side])) if self.side else 0
 
     @property
     def cost(self):
@@ -192,13 +220,40 @@ def apply_thermal_stress(character):
     Called by the survival ticker each tick (before gauges deplete), and by the
     clothing wear/remove hooks and `repair` for immediate feedback. Sets ColdStress and
     HeatStress to exact stack counts from the character's regime and worn warmth.
-    Either may be zero, in which case that buff is removed.
+    Either may be zero, in which case that buff is removed. Then the player is
+    told, if there is something to tell (`_tell_change`).
     """
     from world.survival_buffs import ColdStress, HeatStress
 
     comfort = comfort_of(character)
     _set_stress(character, ColdStress, comfort.stacks if comfort.side == "cold" else 0)
     _set_stress(character, HeatStress, comfort.stacks if comfort.side == "heat" else 0)
+    _tell_change(character, comfort)
+
+
+def _tell_change(character, comfort):
+    """
+    One line when `comfort` is worse than what was told last, and one when it
+    is over (KP1, THD7). A milder word on the way back is silent, and so is
+    the same word tick after tick. The other side is always worse.
+
+    What was told last is `ndb.comfort_told`. Empty reads as comfortable, so a
+    body that is cold after a reload is told once more and not never;
+    `Character.at_post_puppet` empties it, since ndb outlives a logout.
+
+    Two are not told, and nothing counts as told, so the next tick tells them:
+    a dying body, whose clothes come off one by one on the way to its corpse,
+    and a character still in the creation menu.
+    """
+    if character.ndb._dying or character.db.chargen_complete is False:
+        return
+    last = character.ndb.comfort_told or Comfort(COMFORTABLE, None, 0)
+    character.ndb.comfort_told = comfort
+    if comfort.side is None:
+        if last.side is not None:
+            character.msg(f"|g{RELIEF[last.side]}|n")
+    elif comfort.side != last.side or comfort.step > last.step:
+        character.msg(f"|y{WORSE[comfort.side][comfort.step - 1]}|n")
 
 
 def _set_stress(character, buffclass, stacks):
