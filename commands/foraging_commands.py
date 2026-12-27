@@ -170,11 +170,8 @@ class CmdForage(Command):
             yields=[item.key for item in items],
             success=True,
         )
-        # Counted where a node gives by the count: "four worms", "a worm".
-        if node.yield_count > 1:
-            name = items[0].get_numbered_name(got, caller, return_string=True)
-        else:
-            name = items[0].get_display_name(caller)
+        # Counted, whatever the node gives: "four worms", "a worm", "a stick".
+        name = items[0].get_numbered_name(got, caller, return_string=True)
         caller.msg(f"You forage {name} from the {node.get_display_name(caller)}.")
         if set_down:
             caller.msg(caller.set_down_message(set_down))

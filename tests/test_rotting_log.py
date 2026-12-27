@@ -12,7 +12,7 @@ WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------
 * TestForage -- no tool is asked for (FIM31); four worms come at a time
   (FIM63), or what is left; a spawn that fails gives all of them back
-  (FIM67); a node that states no count gives one, in the words it had.
+  (FIM67); a node that states no count gives one, named with its article.
 * TestTheStock -- twelve, and one back each half game hour.
 * TestTheWords -- each stock has its line and no number (FIM68), and a node
   without `stock_lines` keeps the base's.
@@ -139,10 +139,10 @@ class TestForage(ActivityLogMixin, LogBase):
              "prototype": "worms", "yields": ["worm"] * 4, "success": True},
         )
 
-    def test_a_node_with_no_count_gives_one_in_its_old_words(self):
+    def test_a_node_with_no_count_gives_one_with_its_article(self):
         bush = self.lay("berry_bush", self.room1)
         out = self.forage("bush")
-        self.assertIn("You forage handful of berries", out)
+        self.assertIn("You forage a handful of berries from the berry bush.", out)
         self.assertEqual(bush.get_available(), 4)
         self.assertEqual([o.key for o in self.char1.contents], ["handful of berries"])
 
