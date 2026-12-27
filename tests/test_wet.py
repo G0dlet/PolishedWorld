@@ -3,7 +3,7 @@ Rain and snow wet a body, and a roof, a fire and fair weather dry it. Wet,
 Task WT-T1 (docs/PolishedWorld_Wet_Decomposition.md, WTD1, WTD2, WTD7, WTD8,
 WTD11). A hood keeps half of it off: Task WT-T2 (WTD4). Wet clothes warm less:
 Task WT-T3 (WTD3, OQ-WT1). The body is told: Task WT-T4 (WTD6). Others see it:
-Task WT-T5 (WTD9).
+Task WT-T5 (WTD9). The survival panel says it: Task WT-T6 (WTD10).
 
 WHY THIS MODULE EXISTS
 ----------------------
@@ -48,6 +48,9 @@ WHAT EACH TEST PUTS PRESSURE ON
 - The row in `status`: under *Warmth*, only when the body is not dry, with no
   digit; the reading writes nothing. What stands in its parenthesis is true: the
   clothes warm less than they would dry, by the rounded sum, or the skin is bare.
+- The survival panel's word is the one `status` prints, *damp* too, and null for
+  a dry body; the reading writes nothing. The tick's frame has the word the tick
+  came to, and the frame of a death has none.
 - A look, typed: a sentence at *wet* and at *soaked* and none at *damp*, to
   another and to oneself, after the clothes and before the cold.
 - The short description's word, after a wound's and before tiredness's; the
@@ -65,6 +68,7 @@ HOW TO RUN
     evennia test --settings settings.py tests.test_wet
 """
 
+import json
 from unittest import mock
 
 from evennia import create_object
@@ -73,7 +77,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.character_commands import CmdStatus
 from tests.names_fixture import describe
-from tests.test_client_state import ReactorMixin, _awake
+from tests.test_client_state import ReactorMixin, _awake, _sent
 from tests.test_fire import FireMixin
 from typeclasses import fire as fires
 from typeclasses.clothing import ClothingWithBuffs
@@ -683,6 +687,46 @@ class TestStatus(_Wet, EvenniaCommandTest):
         self.assertTrue(any("Warmth:" in row for row in rows))  # receipt
         self.assertFalse(any("Wet:" in row for row in rows))
         self.assertFalse(self.has_wet())
+
+
+class TestThePanel(ReactorMixin, _Told, EvenniaCommandTest):
+    """WTD10. The page's side is in tests/js/test_pw_survival.js."""
+
+    def frames(self, act):
+        """What `wet` is in each `survival` frame char1's browser gets for `act`."""
+        self.reactor.run()
+        with mock.patch.object(self.session, "data_out") as spy:
+            act()
+            self.reactor.run()
+        return [payload[0][0]["wet"] for domain, payload in _sent(spy) if domain == "survival"]
+
+    def test_it_is_the_word_status_prints(self):
+        for points, word in WORDS.items():
+            if points:
+                self.char1.db.wet = points
+            with self.subTest(points=points):
+                snap = client_state.survival_snapshot(self.char1)
+                self.assertEqual(snap["wet"], word)
+                self.assertEqual(json.loads(json.dumps(snap)), snap)
+                self.assertEqual(self.char1.db.wet, points or None)     # read, not written
+                rows = self.call(CmdStatus(), "", caller=self.char1).splitlines()
+                said = [row.split("Wet:")[1].split("(")[0].strip() for row in rows if "Wet:" in row]
+                self.assertEqual(said, [word] if word else [])
+
+    def test_the_tick_tells_the_word_it_came_to(self):
+        self.script.set_weather("raining")
+        self.assertEqual([self.frames(self.tick) for _ in range(3)],
+                         [["damp"], ["wet"], ["soaked"]])
+        self.script.set_weather("clear")
+        self.assertEqual([self.frames(self.tick) for _ in range(3)],
+                         [["wet"], ["damp"], [None]])
+
+    def test_a_death_tells_that_it_is_dry(self):
+        self.char1.db.wet = 12
+        self.char1.db.respawn_location = self.cellar
+        got = self.frames(self.char1.at_character_death)
+        self.assertIs(self.char1.location, self.cellar)         # receipt
+        self.assertEqual(got, [None])
 
 
 class _Seen(_Wet):

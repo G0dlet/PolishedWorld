@@ -860,6 +860,17 @@ class TestSurvivalBars(_ThemeTest):
             [('#pw-survival-warmth[data-side="cold"] .pw-gauge-desc',),
              ('#pw-survival-warmth[data-side="heat"] .pw-gauge-desc',)])
 
+    def test_the_wets_word_has_the_descriptions_colour(self):
+        # Wet WT-T6: the row is there only for a body that is not dry, which
+        # is mark enough. Blue is the cold's, on the row above. No rule of its
+        # own, so what is read on the panel's surface is the muted colour.
+        self.assertEqual(
+            [r.selectors for r in self.rules if any("survival-wet" in s for s in r.selectors)], [])
+        self.assertEqual(_decl_values(self.rules, ".pw-gauge-desc", ("color",)), ["var(--pw-muted)"])
+        self.assertTrue(self.palette["muted"]["text"])
+        self.assertGreaterEqual(
+            contrast(self.palette["muted"]["hex"], self.palette["panel"]["hex"]), 4.5)
+
 
 class TestWorldPanelHidden(_ThemeTest):
     """

@@ -15,6 +15,9 @@
  *               a side, the row shows a word a snapshot without one does not
  *               have, or a missing row takes the gauges with it (Cold and
  *               Heat TH-T6).
+ *   wet         a dry body has a row, or a wet one has none; the word status
+ *               says is lost; or a server or a page that is older than the row
+ *               takes the rest of the panel with it (Wet WT-T6).
  *   writer      the renderer is not registered for "survival", writes into
  *               the wrong element, writes markup instead of text, or a row
  *               hidden once never shows again.
@@ -50,6 +53,8 @@ const IDS = [
     "pw-survival-fatigue-bar",
     "pw-survival-warmth",
     "pw-survival-warmth-word",
+    "pw-survival-wet",
+    "pw-survival-wet-word",
 ];
 
 function snapshot(overrides) {
@@ -59,6 +64,7 @@ function snapshot(overrides) {
             thirst: { current: 12, max: 100, desc: "dying of thirst" },
             fatigue: { current: 81, max: 100, desc: "fresh" },
             warmth: { word: "chilly", side: "cold" },
+            wet: "damp",
         },
         overrides || {}
     );
@@ -126,6 +132,27 @@ describe("warmth", () => {
         const view = survivalView(snap);
         assert.equal(view.warmth, null);
         assert.equal(view.hunger.numbers, "45/100");
+    });
+});
+
+describe("wet", () => {
+    it("says each word", () => {
+        assert.deepEqual(
+            ["damp", "wet", "soaked"].map((word) => survivalView(snapshot({ wet: word })).wet),
+            ["damp", "wet", "soaked"]
+        );
+    });
+
+    it("has no row for a dry body", () => {
+        assert.equal(survivalView(snapshot({ wet: null })).wet, null);
+    });
+
+    it("has no row from a server that does not send the wet", () => {
+        const snap = snapshot();
+        delete snap.wet;
+        const view = survivalView(snap);
+        assert.equal(view.wet, null);
+        assert.deepEqual(view.warmth, { word: "chilly", side: "cold" });
     });
 });
 
@@ -266,6 +293,34 @@ describe("writer", () => {
         const { registrations, elements } = load(IDS.filter((id) => !id.includes("warmth")));
         registrations[0][1](snapshot(), null);
         assert.equal(elements["pw-survival-fatigue-numbers"].textContent, "81/100");
+    });
+
+    it("shows the wet while there is any, and hides it when dry", () => {
+        const { registrations, elements } = load(IDS);
+        const seen = [];
+        for (const word of [null, "damp", "<b>soaked</b>", null, "wet"]) {
+            registrations[0][1](snapshot({ wet: word }), null);
+            const row = elements["pw-survival-wet"];
+            seen.push(row.hidden ? null : elements["pw-survival-wet-word"].textContent);
+        }
+        assert.deepEqual(seen, [null, "damp", "<b>soaked</b>", null, "wet"]);
+    });
+
+    it("hides the wet when the snapshot has none, and keeps the warmth", () => {
+        const { registrations, elements } = load(IDS);
+        const snap = snapshot();
+        delete snap.wet;
+        registrations[0][1](snap, null);
+        assert.equal(elements["pw-survival-wet"].hidden, true);
+        assert.equal(elements["pw-survival-warmth"].hidden, false);
+        assert.equal(elements["pw-survival-warmth-word"].textContent, "chilly");
+    });
+
+    it("writes the rest on an older page, without the wet's row", () => {
+        const { registrations, elements } = load(IDS.filter((id) => !id.includes("-wet")));
+        registrations[0][1](snapshot(), null);
+        assert.equal(elements["pw-survival-fatigue-numbers"].textContent, "81/100");
+        assert.equal(elements["pw-survival-warmth-word"].textContent, "chilly");
     });
 
     it("registers nothing on a page without the panel", () => {

@@ -8,7 +8,8 @@
  * fatigue is energy (100 fresh, 0 debilitated; Legend's levels in
  * world/fatigue.py, and rest adds to it), so a full bar is always the good
  * end and no bar is drawn inverted. Under them, how warm the body is: the
- * word alone, since `status` prints no number for it.
+ * word alone, since `status` prints no number for it. Last, how wet it is,
+ * for as long as it is.
  *
  * A renderer like pw_char.js, not an Evennia plugin: it registers with
  * pw_state.on("survival") only, so it has to load after pw_state.js and,
@@ -39,6 +40,11 @@
  *   7   It is written last and only where the page has the row, so a page
  *       older than this script keeps its gauges; a snapshot without it hides
  *       the row.
+ *
+ * Locked at WT-T6's STOPP 0 (Wet WTD10):
+ *   8   How wet the body is, is a row of its own under the warmth: the word
+ *       alone, in the descriptions' colour, and no row for a dry body. What it
+ *       costs is left to `status`. Lock 7 holds for it as well.
  */
 (function () {
     "use strict";
@@ -66,6 +72,7 @@
             word: String(warmth.word),
             side: warmth.side ? String(warmth.side) : null,
         } : null;
+        view.wet = snapshot.wet ? String(snapshot.wet) : null;
         return view;
     }
 
@@ -86,6 +93,14 @@
         }
     }
 
+    function writeWet(byId, word) {
+        var row = byId("pw-survival-wet");
+        if (row) {   // not on an older page
+            row.hidden = word === null;
+            byId("pw-survival-wet-word").textContent = word || "";
+        }
+    }
+
     function writeSurvival(byId, view) {
         GAUGES.forEach(function (key) {
             var id = "pw-survival-" + key;
@@ -98,6 +113,7 @@
             }
         });
         writeWarmth(byId, view.warmth);
+        writeWet(byId, view.wet);
     }
 
     function start() {

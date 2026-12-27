@@ -23,8 +23,9 @@ body_base.png (32x64) at four times its size (WC10); its alt is replaced
 with the name and state when the first snapshot arrives. The survival
 panel follows it in the same drawer (W5.2); its ids are the ones
 pw_survival.js writes (tests SURVIVAL_IDS), and its rows keep `status`'s
-order: hunger, thirst, fatigue, and warmth, which has a word and no bar
-(Cold and Heat TH-T6).
+order: hunger, thirst, fatigue, warmth, which has a word and no bar (Cold
+and Heat TH-T6), and wet, which has the same and shows only when there is any
+(Wet WT-T6).
 
 The text area is the page's one live region (W6.1, lock 1A, WC14):
 #messagewindow, the element default_out appends to, is role="log" with
@@ -157,6 +158,10 @@ leaves one tab in the Tab sequence. Each tab's unread mark starts hidden
     <p id="pw-survival-warmth" class="pw-gauge" hidden>
       <span class="pw-gauge-label">Warmth</span>
       <span class="pw-gauge-value"><span id="pw-survival-warmth-word" class="pw-gauge-desc"></span></span>
+    </p>
+    <p id="pw-survival-wet" class="pw-gauge" hidden>
+      <span class="pw-gauge-label">Wet</span>
+      <span class="pw-gauge-value"><span id="pw-survival-wet-word" class="pw-gauge-desc"></span></span>
     </p>
   </section>
   <section id="pw-inventory" aria-labelledby="pw-inventory-title">
