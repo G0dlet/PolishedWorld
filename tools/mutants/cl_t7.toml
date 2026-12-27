@@ -49,6 +49,7 @@ file = "world/survival_ticker.py"
 old = '''    landed = hero_points.accrue(char, elapsed)
     if landed:
         char.msg(hero_points.EARNED)
+    wet.advance(char)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).
@@ -62,6 +63,7 @@ new = '''    client_state.push(char, "char")
     landed = hero_points.accrue(char, elapsed)
     if landed:
         char.msg(hero_points.EARNED)
+    wet.advance(char)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).

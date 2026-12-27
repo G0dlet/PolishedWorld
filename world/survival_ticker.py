@@ -4,7 +4,8 @@ Global survival ticker callback.
 Registered with Evennia's TICKER_HANDLER (see server/conf/at_server_startstop.py).
 A single module-level callable iterates all currently puppeted characters and
 applies survival depletion (hunger and thirst), the awake clock that tires a
-body (world/fatigue.py, S3.3) and natural healing (world/healing.py).
+body (world/fatigue.py, S3.3), natural healing (world/healing.py) and what
+rain and shelter do to a body (world/wet.py).
 Module-level (not a closure/lambda) so the callback is picklable, which
 TICKER_HANDLER requires for persistent tickers.
 """
@@ -14,7 +15,7 @@ from evennia.utils import logger
 from world.survival_buffs import Starving, Dehydrated
 from world.thermal import apply_thermal_stress
 from world import wounds
-from world import client_state, fatigue, gametime_utils, healing, hero_points, timed_actions
+from world import client_state, fatigue, gametime_utils, healing, hero_points, timed_actions, wet
 
 # Base depletion per tick, before buff modifiers. Tunable.
 # Thirst bites faster than hunger (loosely echoes Legend: thirst in hours,
@@ -71,7 +72,8 @@ def deplete_all_survival_traits():
 def _deplete_character(char):
     """
     Recompute thermal stress, deplete hunger and thirst, apply
-    zero-conditions, run the awake clock, heal, earn Hero Points, warn.
+    zero-conditions, run the awake clock, heal, earn Hero Points, wet or dry
+    the body, warn.
 
     The awake clock (S3.3) runs after the conditions (lock D1), so a
     Starving or Dehydrated condition applied this tick already adds its -20
@@ -94,6 +96,9 @@ def _deplete_character(char):
     still counted -- death touches neither the points nor the counter (HE5).
     A tick that lands a point pushes `char` as well, and only such a tick
     (Character Panel CLD4 (4)).
+
+    The wet moves last (WTD7): a tick charges for the state `status` has
+    shown, and never for one nobody has been told of.
     """
     elapsed = _tick_game_seconds(char)
     apply_thermal_stress(char)
@@ -126,6 +131,7 @@ def _deplete_character(char):
     landed = hero_points.accrue(char, elapsed)
     if landed:
         char.msg(hero_points.EARNED)
+    wet.advance(char)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).

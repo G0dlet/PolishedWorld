@@ -1,0 +1,261 @@
+"""
+Rain and snow wet a body, and a roof, a fire and fair weather dry it. Wet,
+Task WT-T1 (docs/PolishedWorld_Wet_Decomposition.md, WTD1, WTD2, WTD7, WTD8,
+WTD11).
+
+WHY THIS MODULE EXISTS
+----------------------
+Rain fell on a third of the spring and did nothing to the one who stood in it.
+`world/wet.py` is the one writer of `db.wet`, stepped by the survival tick, and
+`status` says the word.
+
+WHAT EACH TEST PUTS PRESSURE ON
+-------------------------------
+- Each cell of WTD2's table, typed and not read from the module; every weather
+  of the game has a row, so a new one is a choice and not a silent nothing.
+- What comes before what: the rain before a thing that warms in the open, and
+  a fire's rate in place of the roof's, never the two together.
+- Cold ash dries nothing of its own; a room pinned cold under a roof dries.
+- Both ends: twelve is the most, dry leaves no Attribute, and a dry body in
+  fair weather is not written to.
+- The words at each side of each bound, and that `advance` tells when the word
+  moved and not when only the number did.
+- Who is left alone: nowhere, in the creation menu, and one with no session. A
+  character from before the menu (`chargen_complete` None) is not.
+- The tick changes the wet last: nothing of it is there when the stress is
+  reckoned or the conditions are applied, and all of it when the warnings are.
+- A death leaves the body dry, also one that comes in the tick, in the rain.
+- The row in `status`: under *Warmth*, only when the body is not dry, with no
+  digit and no parenthesis; the reading writes nothing.
+
+HOW TO RUN
+----------
+    evennia test --settings settings.py tests.test_wet
+"""
+
+from unittest import mock
+
+from evennia import create_object
+from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
+
+from commands.character_commands import CmdStatus
+from tests.test_fire import FireMixin
+from typeclasses import fire as fires
+from world import survival_ticker, weather, wet
+
+START = 6       # the middle of the scale, so that no cell meets an end but -8
+
+OUTDOORS = {"raining": 10, "snowing": 8, "clear": 2, "foggy": 4}
+STEPS = (0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3)
+WORDS = {0: None, 1: "damp", 4: "damp", 5: "wet", 8: "wet", 9: "soaked", 12: "soaked"}
+
+
+class _Wet(FireMixin):
+    """char1 stands in the summer field under a clear sky; the cellar is room2."""
+
+    def after(self, points=START, ticks=1):
+        """What `db.wet` holds after `ticks` steps from `points`."""
+        self.char1.db.wet = points
+        for _ in range(ticks):
+            wet.advance(self.char1)
+        return self.char1.db.wet
+
+    def has_wet(self, char=None):
+        return (char or self.char1).attributes.has("wet")
+
+
+class TestTheRates(_Wet, EvenniaTest):
+    def test_outdoors_by_the_weather(self):
+        for state, points in OUTDOORS.items():
+            self.script.set_weather(state)
+            with self.subTest(state=state):
+                self.assertEqual(self.after(), points)
+
+    def test_every_weather_has_a_row(self):
+        self.assertEqual(set(wet.OUTDOORS), set(weather.WEATHER_STATES))
+
+    def test_under_a_roof_it_dries_in_any_weather(self):
+        self.char1.location = self.cellar
+        for state in OUTDOORS:
+            self.script.set_weather(state)
+            with self.subTest(state=state):
+                self.assertEqual(self.after(), 2)
+
+    def test_a_fire_dries_in_place_of_the_roof(self):
+        self.char1.location = self.cellar
+        self.lit()
+        self.assertEqual(self.after(points=12), 4)
+
+    def test_a_fire_dries_in_place_of_the_weather(self):
+        self.lit()
+        self.assertEqual(self.after(points=12), 4)
+        self.script.set_weather("foggy")
+        self.assertEqual(self.after(points=12), 4)
+
+    def test_ash_dries_nothing(self):
+        fire = self.lit()
+        fires.burn_by(fire, 5)
+        self.script.set_weather("foggy")
+        self.assertEqual(self.after(), 4)
+
+    def test_rain_falls_on_one_who_stands_by_what_warms(self):
+        hearth = create_object("typeclasses.objects.Object", key="hearth", location=self.field)
+        hearth.radiant_warmth = lambda: 3
+        self.assertEqual(self.after(points=12), 4)              # receipt
+        self.script.set_weather("raining")
+        self.assertEqual(self.after(), 10)
+
+    def test_a_cold_room_under_a_roof_dries(self):
+        self.cellar.db.thermal_regime = "cold"
+        self.char1.location = self.cellar
+        self.assertEqual(self.after(), 2)
+
+
+class TestTheEnds(_Wet, EvenniaTest):
+    def test_twelve_is_the_most(self):
+        self.script.set_weather("raining")
+        self.assertEqual(self.after(points=0, ticks=3), 12)
+        self.assertEqual(self.after(points=11), 12)
+        self.assertEqual(self.after(points=12), 12)
+
+    def test_dry_leaves_nothing_behind(self):
+        for points in (4, 3):
+            self.after(points=points)
+            with self.subTest(points=points):
+                self.assertFalse(self.has_wet())
+
+    def test_a_dry_body_in_fair_weather_is_not_written_to(self):
+        with mock.patch.object(self.char1.attributes, "add") as add, \
+                mock.patch.object(self.char1.attributes, "remove") as remove:
+            self.assertFalse(wet.advance(self.char1))
+        add.assert_not_called()
+        remove.assert_not_called()
+
+
+class TestTheWords(_Wet, EvenniaTest):
+    def test_each_bound(self):
+        for points, word in WORDS.items():
+            self.char1.db.wet = points
+            with self.subTest(points=points):
+                self.assertEqual(wet.word_of(self.char1), word)
+
+    def test_the_steps(self):
+        for points, step in enumerate(STEPS):
+            self.char1.db.wet = points
+            with self.subTest(points=points):
+                self.assertEqual(wet.step_of(self.char1), step)
+
+    def test_never_wetted_is_dry(self):
+        self.assertFalse(self.has_wet())
+        self.assertEqual((wet.step_of(self.char1), wet.word_of(self.char1)), (0, None))
+
+    def test_it_tells_when_the_word_moved(self):
+        self.script.set_weather("snowing")
+        told = [wet.advance(self.char1) for _ in range(7)]
+        # 2 and 4 are damp, 6 and 8 wet, 10 and 12 soaked, and then the end.
+        self.assertEqual(told, [True, False, True, False, True, False, False])
+        self.script.set_weather("clear")
+        self.assertEqual([wet.advance(self.char1) for _ in range(4)],
+                         [True, True, True, False])
+
+
+class TestWhoIsLeftAlone(_Wet, EvenniaTest):
+    def setUp(self):
+        super().setUp()
+        self.script.set_weather("raining")
+
+    def test_nowhere(self):
+        self.char1.db_location = None
+        self.assertFalse(wet.advance(self.char1))
+        self.assertFalse(self.has_wet())
+
+    def test_one_in_the_creation_menu(self):
+        self.char1.db.chargen_complete = False
+        self.assertFalse(wet.advance(self.char1))
+        self.assertFalse(self.has_wet())
+        for made in (True, None):       # None: from before the menu
+            self.char1.db.chargen_complete = made
+            self.assertEqual(self.after(points=0), 4)
+
+    def test_one_without_a_session(self):
+        self.char2.location = self.field
+        self.char2.db.wet = 6
+        with mock.patch.object(survival_ticker, "SESSION_HANDLER") as handler:
+            handler.get_sessions.return_value = [self.session]
+            survival_ticker.deplete_all_survival_traits()
+        self.assertEqual(self.char1.db.wet, 4)                  # receipt
+        self.assertEqual(self.char2.db.wet, 6)
+
+
+class TestTheTick(_Wet, EvenniaTest):
+    def test_a_tick_in_the_rain_wets(self):
+        self.script.set_weather("raining")
+        survival_ticker._deplete_character(self.char1)
+        self.assertEqual(self.char1.db.wet, 4)
+
+    def test_the_wet_moves_after_the_drains_and_before_the_warnings(self):
+        self.script.set_weather("raining")
+        seen = {}
+
+        def spy(name):
+            real = getattr(survival_ticker, name)
+
+            def ask(char, *args):
+                seen[name] = char.db.wet
+                return real(char, *args)
+            return mock.patch.object(survival_ticker, name, side_effect=ask)
+
+        with spy("apply_thermal_stress"), spy("_apply_survival_conditions"), \
+                spy("_check_survival_warnings"):
+            survival_ticker._deplete_character(self.char1)
+        self.assertEqual(seen, {"apply_thermal_stress": None,
+                                "_apply_survival_conditions": None,
+                                "_check_survival_warnings": 4})
+
+
+class TestADeath(_Wet, EvenniaTest):
+    def setUp(self):
+        super().setUp()
+        self.char1.db.respawn_location = self.cellar
+        self.script.set_weather("raining")
+
+    def test_a_death_leaves_the_body_dry(self):
+        self.char1.db.wet = 12
+        self.char1.at_character_death()
+        self.assertIs(self.char1.location, self.cellar)         # receipt
+        self.assertFalse(self.has_wet())
+
+    def test_so_does_one_in_the_tick(self):
+        self.char1.db.wet = 12
+        real = survival_ticker._apply_survival_conditions
+
+        def dies(char):
+            real(char)
+            char.at_character_death()
+
+        with mock.patch.object(survival_ticker, "_apply_survival_conditions", side_effect=dies):
+            survival_ticker._deplete_character(self.char1)
+        self.assertIs(self.char1.location, self.cellar)         # receipt
+        self.assertFalse(self.has_wet())
+
+
+class TestStatus(_Wet, EvenniaCommandTest):
+    def rows(self, points):
+        if points:
+            self.char1.db.wet = points
+        out = self.call(CmdStatus(), "", caller=self.char1)
+        return [row.rstrip() for row in out.splitlines()]
+
+    def test_each_word_has_its_row_under_warmth(self):
+        for points, word in ((1, "damp"), (8, "wet"), (9, "soaked")):
+            rows = self.rows(points)
+            warmth = next(i for i, row in enumerate(rows) if "Warmth:" in row)
+            with self.subTest(points=points):
+                self.assertEqual(rows[warmth + 1].strip(), f"Wet:     {word}")
+                self.assertEqual(self.char1.db.wet, points)     # read, not written
+
+    def test_a_dry_body_has_no_row(self):
+        rows = self.rows(0)
+        self.assertTrue(any("Warmth:" in row for row in rows))  # receipt
+        self.assertFalse(any("Wet:" in row for row in rows))
+        self.assertFalse(self.has_wet())

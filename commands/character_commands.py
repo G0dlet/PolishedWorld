@@ -10,6 +10,7 @@ from world import body
 from world import combat_styles
 from world import skill_base
 from world import thermal
+from world import wet
 from world import hero_points
 from world import wounds
 from world import fatigue as fatigue_rules
@@ -71,7 +72,7 @@ class CmdStatus(Command):
     Shows your current health, hunger, thirst, and fatigue levels, and
     how warm you are. Cold and heat come from the weather, the season and
     what you wear, and a fire takes the cold away. The line says what they
-    cost you.
+    cost you. When you are not dry, a line under it says how wet you are.
     Under health, a line for each badly wounded part of your body: its
     Hit Points, the wound, and what it does to you.
     Only you can see this information.
@@ -130,6 +131,11 @@ class CmdStatus(Command):
             msg += f" ({comfort.cost})"
         msg += "\n"
         
+        # Wet: a row only for a body that is not dry (WTD8).
+        wet_word = wet.word_of(char)
+        if wet_word:
+            msg += f"  |yWet:|n     {wet_word}\n"
+
         msg += "|g" + "=" * 40 + "|n"
         
         self.caller.msg(msg)

@@ -36,6 +36,7 @@ from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
 from world import thermal
+from world import wet
 from world import combat_styles
 from world.progression import (
     level_for_xp,
@@ -2373,8 +2374,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         inventory (worn items stripped first) into it, then the whole wallet as
         a `CoinPile` that the corpse holds (DL2), relocates the character to
         their respawn point, restores health/hunger/thirst, sets fatigue to
-        Wearied with the awake clock at zero (S3.5), clears survival conditions
-        and a collapse, applies a timed post-death weakness, and tells the
+        Wearied with the awake clock at zero (S3.5), clears survival conditions,
+        a collapse and the wet, applies a timed post-death weakness, and tells the
         player the contract: where the body lies, how long it keeps their
         belongings (owner-first for a grace window), that the weakness passes,
         and that rest mends the weariness. The room is told before the body is
@@ -2544,6 +2545,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # S3.4 (SL11): death ends a collapse; the interrupt above already
             # emptied its slot.
             self.attributes.remove("collapsed")
+            # WTD11: it wakes under a roof, and dry.
+            wet.clear(self)
 
             # The contract line names the room the corpse is in, read from the
             # corpse itself, so it is never claimed when no corpse was made.
