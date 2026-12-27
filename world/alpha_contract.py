@@ -7,11 +7,13 @@ which order: the world is wiped at close-out; how death works (`help death`);
 every economic act is logged; some accounts are automated test players
 (decomposition Rev 2); GameGold is not part of the alpha and nothing minted is
 a promise of value; a wipe before close-out is announced ahead; how to reach
-staff. After LM7's claims, one paragraph on `bug`, `idea` and `report`
-(`commands/report_commands.py`, BACKLOG `ingame_reports` lock 8), and last
-one on the dev board's address (BACKLOG *Public dev board*, lock E). The
-address is the path only: the host is decided when the instance is
-provisioned, and a port would put a number in the text.
+staff, and that Public shows an account's name, which is its character's
+(BACKLOG *Account names on the Public channel*, way 3). After LM7's claims,
+one paragraph on `bug`, `idea` and `report` (`commands/report_commands.py`,
+BACKLOG `ingame_reports` lock 8), and last one on the dev board's address
+(BACKLOG *Public dev board*, lock E). The address is the path only: the host
+is decided when the instance is provisioned, and a port would put a number in
+the text.
 
 Two surfaces carry it, and both read from HERE so they cannot drift apart:
 
@@ -58,7 +60,9 @@ def help_text():
         "this entry.\n\n"
         "|wTo reach staff|n, use |wpage <name> = <message>|n; your invitation "
         "names the staff accounts. For anything the whole group may hit, say "
-        "it on the Public channel: |wpub <message>|n.\n\n"
+        "it on the Public channel: |wpub <message>|n. The channel shows your "
+        "account's name, which is your character's name too, so everyone "
+        "there reads it.\n\n"
         "|wTo report a bug or an idea|n, use |wbug <message>|n or "
         "|widea <message>|n. Both work anywhere, character creation included. "
         "If one thing is wrong, name it: |wbug <thing> = <message>|n. To "

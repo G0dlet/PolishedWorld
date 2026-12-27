@@ -267,7 +267,7 @@ class TestMisfire(_ShotFumbles):
         record = self.fumbled(17, CHEST, dice=(4,))
         self.assertEqual(record.attacker_fumbles, (fight.MISFIRE,))
         own.assert_called_once_with(4, location="chest", source=self.char1, made=None,
-                                    how=cw.HOW_SHOT)
+                                    how=cw.HOW_SHOT, quiet_clock=True)
         theirs.assert_not_called()
         (blow,) = record.attacker_blows
         self.assertEqual((blow.location, blow.rolled, blow.armour, blow.through),

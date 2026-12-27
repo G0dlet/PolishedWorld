@@ -129,8 +129,8 @@ _DERIVED_FEEDS = {
 }
 
 # Under the derived values on the confirmation (BD9, Tone Guide section 5):
-# what they are for, and no promise of when.
-COMBAT_SENTENCE = "These three are read in combat, which is not in the game yet."
+# what they are for.
+COMBAT_SENTENCE = "These three are read in a fight."
 
 
 def _feeds(stat):

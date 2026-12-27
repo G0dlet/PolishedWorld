@@ -494,7 +494,8 @@ class TestHitAlly(_SelfBlows):
         own, theirs = self.door(self.char1), self.door(self.char2)
         record = self.strike(d100=(99,), fumble=(17, CHEST), dice=(4,))
         self.assertEqual(record.attacker_fumbles, (fight.HIT_ALLY,))
-        own.assert_called_once_with(4, location="chest", source=self.char1, made=None)
+        own.assert_called_once_with(4, location="chest", source=self.char1, made=None,
+                                    quiet_clock=True)
         theirs.assert_not_called()
         (blow,) = record.attacker_blows
         self.assertEqual((blow.location, blow.rolled, blow.armour, blow.through),
@@ -633,6 +634,18 @@ class TestTheSelfBlowLines(_Lines, _SelfBlows):
         seen = self.say(record)
         for who in (self.char1, self.char2, self.char3):
             self.assertFalse([line for line in seen[who] if "wild stroke" in line], who)
+
+    def test_the_blood_comes_after_the_wild_stroke(self):
+        self.no_glancing()
+        self.hurt("right_arm", 1)
+        self.drain(self.char2)
+        with heard(self.char1) as early:
+            record = self.strike(d100=(99,), fumble=(17, RIGHT_ARM), dice=(1,))
+        blood = "Blood comes fast, and it will not stop on its own."
+        self.assertNotIn(blood, early[self.char1])
+        self.assertIn("right_arm", wounds.clocks_of(self.char1))     # premise
+        self.assertEqual(self.heard_self(record)[self.char1],
+                         ["You catch yourself with a wild stroke.", blood])
 
     def test_the_room_the_beat_hands_in(self):
         c1, c3 = self.char1, self.char3

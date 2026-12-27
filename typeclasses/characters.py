@@ -2101,7 +2101,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     rest_recovery = 5     # fatigue restored per interval (integer; gauge is int-based)
     
     def apply_health_damage(self, amount, *, location, source=None, made=None,
-                            how=None):
+                            how=None, quiet_clock=False):
         """
         Single chokepoint for all HP loss. Puts `amount` on the body through
         `wounds.damage`, fires at_character_death() if the call's outcome
@@ -2135,6 +2135,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 character is its own *Misfire*, which reads `character` as
                 a fumbled blow on oneself does. Not checked: the words are
                 the creature's module's, and a character imports none.
+            quiet_clock (bool): True from a fight, which says
+                `wounds.CLOCK_START` itself after the blow's own line
+                (`fight._say_clock`): a wound whose clock starts now has
+                `"clock_unsaid": True` in the answer, and the line is not
+                said here. Not for a wound that lays the body out: the body
+                then speaks of the blow alone, the blood before the dark.
 
         Raises:
             ValueError: for any other `location`, a `made` that is not a
@@ -2175,7 +2181,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             for wound in outcome["wounds"]:
                 minutes = wound["minutes"]
                 if wound["clock"]:
-                    deadline = wounds.start_clock(self, wound["location"])
+                    lays_out = wound["unconscious"] and not wounds.lies_senseless(self)
+                    unsaid = (quiet_clock and not lays_out
+                              and wound["location"] not in wounds.clocks_of(self))
+                    deadline = wounds.start_clock(self, wound["location"], quiet=unsaid)
+                    if unsaid:
+                        wound["clock_unsaid"] = True
                     if minutes is None:
                         minutes = wounds.minutes_until(deadline)
                 if wound["unconscious"] and minutes:

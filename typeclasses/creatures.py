@@ -496,7 +496,7 @@ class Creature(ObjectParent, DefaultObject):
         return None
 
     def apply_health_damage(self, amount, *, location, source=None, made=None,
-                            how=None):
+                            how=None, quiet_clock=False):
         """
         The one door for a creature's hurt, with a character's name and
         arguments (Creatures CE9; Combat Design PV2, PD1): ML's blow and
@@ -520,6 +520,8 @@ class Creature(ObjectParent, DefaultObject):
                 this door hands to `at_death` for the `slay` line:
                 `creature_wounds.HOW_BLOW` or `HOW_SHOT` (PJ12, PJD15).
                 Left out, it is a blow; only the exchange knows a shot.
+            quiet_clock (bool): a character's; taken and not used, since a
+                creature has no wound's clock.
 
         Raises:
             ValueError: for a `how` outside `creature_wounds.DOOR_HOWS`

@@ -309,6 +309,24 @@ class TestRefusals(_Treat):
         self.char1.db.wound_states = {"left_arm": wounds.MAIMED}
         self.refused("left_arm", treatment.MAIMED)
 
+    def test_a_stabilised_limb_is_refused_as_maimed_not_as_tended(self):
+        # The won Major row marks the arm and leaves it maimed. The mark says
+        # *time*, which mends a wound and never a maimed limb.
+        self.hurt(left_arm=1)
+        self.blow(5, "left_arm")           # 6: -3, a Major Wound
+        self.aid("left_arm", WIN)
+        self.assertEqual((self.clocks(), self.marks()), (None, {"left_arm"}))
+        self.assertEqual(wounds.states_of(self.char1), {"left_arm": wounds.MAIMED})
+        self.push.reset_mock()
+        self.refused("left_arm", treatment.MAIMED)
+
+    def test_a_marked_severed_limb_is_refused_as_maimed(self):
+        self.hurt(left_arm=6)
+        self.char1.db.wound_states = {"left_arm": wounds.SEVERED}
+        wounds.mark_tended(self.char1, "left_arm")
+        self.push.reset_mock()
+        self.refused("left_arm", treatment.MAIMED)
+
     def test_one_location_or_none(self):
         for word in (wounds.ALL, wounds.RANDOM, "tail"):
             with self.assertRaises(ValueError):

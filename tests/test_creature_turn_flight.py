@@ -13,8 +13,8 @@ Decomposition DR-T13; Combat Design DR9, SR3, HB3; DRD3, DRD5).
   the rabbit may pass chosen at random, the walk a traverse through
   `Creature.at_pre_move`, so each attacker strikes once (SR3); a rabbit the
   free blow fells or kills does not go; no exit, a locked exit, a helpless
-  rabbit and an old marker leave it standing; the room left is told, the
-  room entered is not; a fault is logged and the slot stays empty.
+  rabbit and an old marker leave it standing; the room left is told, and
+  so is the room entered; a fault is logged and the slot stays empty.
 - **TestNoSurprise** -- HB3 is not read for a creature (DR9 (3)): a blow on
   a fleeing rabbit breaks nothing off and writes no stamp; a character
   is still surprised at a chore.
@@ -46,6 +46,7 @@ from tests.test_fight_leave import _accounts, _chore
 TRACE = "world.creature_turn.logger.log_trace"
 CHOICE = "world.creature_turn.choice"
 FLED = "The rabbit bolts out."
+ARRIVED = "The rabbit bolts in."
 
 
 class _Flight(_Beat):
@@ -215,10 +216,11 @@ class TestTheFlight(_Flight):
         self.assertEqual(self.target.location, self.room1)
         self.assertIsNotNone(timed_actions.is_busy(self.target))
 
-    def test_the_room_left_is_told_and_the_room_entered_is_not(self):
+    def test_the_room_left_and_the_room_entered_are_each_told(self):
         self.fire()
         self.assertIn(FLED, self.seen[self.char1])
-        self.assertEqual(self.seen[self.char2], [])
+        self.assertNotIn(ARRIVED, self.seen[self.char1])
+        self.assertEqual(self.seen[self.char2], [ARRIVED])
 
     def test_a_fault_in_the_flight_is_logged_and_the_slot_empty(self):
         with mock.patch.object(Creature, "move_to", side_effect=RuntimeError("boom")), \
