@@ -401,6 +401,8 @@ THE FIGHT (CT1-CT7, ML3, ML8, ML12, ML19, MLD2, MLD7)
     set_tactics(body, word)    -> whether the setting changed (ML-T19)
     intent_of(body)            -> Intent(marker, target, leap, how), or None
     attackers_of(target)       -> who attacks it, read from the room
+    answers(obj, question)     -> what a thing in a room answers, False for
+                               one whose class is missing
     loaded(body)               -> whether the body's shot is loaded (PJD7 (1))
     disengage(body)            -> whether a body walking out may go (SR3)
 
@@ -2758,12 +2760,33 @@ def intent_of(body):
     return intent
 
 
+def answers(obj, question):
+    """
+    What `obj` answers to one of `ObjectParent`'s questions (`may_hold_slot`,
+    `is_prey`, `has_temper`), False for a thing that has no such answer. A
+    stored path that names no class gives Evennia's own `DefaultObject`,
+    without `ObjectParent`: a tag taken back past a class it added leaves
+    such things. For a loop over a room, where one of them would otherwise
+    stop everyone there; a body is asked by its own method.
+
+    Args:
+        obj (Object): anything that stands in a room.
+        question (str): the method's name.
+
+    Returns:
+        bool
+    """
+    asked = getattr(obj, question, None)
+    return asked is not None and bool(asked())
+
+
 def attackers_of(target):
     """
     Who attacks `target`, read from the room (ML8 (2), MLD7): those present
     that may hold the slot -- a character puppeted, a creature that lives
     (DR2) -- whose intent names it, in the room's order. Everything in the
-    room is asked, so `ObjectParent` answers False.
+    room is asked, so `ObjectParent` answers False, and `answers` for a thing
+    without it.
 
     Args:
         target (Object): the body asked about.
@@ -2776,7 +2799,7 @@ def attackers_of(target):
         return []
     found = []
     for obj in room.contents:
-        if obj is target or not obj.may_hold_slot():
+        if obj is target or not answers(obj, "may_hold_slot"):
             continue
         intent = intent_of(obj)
         if intent is not None and intent.target is target:

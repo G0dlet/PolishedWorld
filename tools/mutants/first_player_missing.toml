@@ -1,0 +1,74 @@
+# A thing whose class is missing (roadmap Rev 150, *Next*; BACKLOG *A thing
+# whose class is missing holds everyone in its room*), the seventh mend.
+# Run: python3 tools/mutate.py tools/mutants/first_player_missing.toml --parallel 6
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run, all in test_missing_class:
+#   FPM12 6 -- every test but the fixture's own: the wolf's choice asks who
+#          attacks it.
+#   FPM13 2 -- the warning, and the look that logs nothing.
+#   FPM14 3 -- the same two, and the pot that is no prey.
+#   FPM15 3 -- the same three: the pot looks about, and is gone for.
+#
+# Run 2026-12-27 (worktree; baseline 7 tests OK, 14 s): all four killed by
+# exactly the predicted tests, 6, 2, 3 and 3, with --parallel 8.
+
+modules = ["tests.test_missing_class"]
+
+[[mutant]]
+id = "FPM12"
+# The fight asks the thing itself who attacks.
+file = "world/fight.py"
+old = '''        if obj is target or not answers(obj, "may_hold_slot"):
+'''
+new = '''        if obj is target or not obj.may_hold_slot():
+'''
+expect = [
+    "test_a_character_walks_out_past_it",
+    "test_and_in_to_it_with_nothing_logged",
+    "test_who_attacks_a_body_is_still_found",
+    "test_a_body_nobody_attacks_is_in_no_fight",
+    "test_a_wolf_beside_it_warns_its_prey",
+    "test_the_pot_is_no_prey",
+]
+
+[[mutant]]
+id = "FPM13"
+# The room's look asks the thing itself.
+file = "world/creature_turn.py"
+old = '''                 if fight.answers(obj, "has_temper")
+'''
+new = '''                 if obj.has_temper()
+'''
+expect = [
+    "test_and_in_to_it_with_nothing_logged",
+    "test_a_wolf_beside_it_warns_its_prey",
+]
+
+[[mutant]]
+id = "FPM14"
+# The choice of prey asks the thing itself.
+file = "world/creature_turn.py"
+old = '''            if obj is not creature and fight.answers(obj, "is_prey")
+'''
+new = '''            if obj is not creature and obj.is_prey()
+'''
+expect = [
+    "test_and_in_to_it_with_nothing_logged",
+    "test_a_wolf_beside_it_warns_its_prey",
+    "test_the_pot_is_no_prey",
+]
+
+[[mutant]]
+id = "FPM15"
+# A thing with no answer says yes.
+file = "world/fight.py"
+old = '''    return asked is not None and bool(asked())
+'''
+new = '''    return asked is None or bool(asked())
+'''
+expect = [
+    "test_and_in_to_it_with_nothing_logged",
+    "test_a_wolf_beside_it_warns_its_prey",
+    "test_the_pot_is_no_prey",
+]

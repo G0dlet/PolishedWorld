@@ -513,7 +513,8 @@ def _look_about(room):
             return []
         setattr(room.ndb, _LOOK_PENDING, False)
         found = [obj for obj in room.contents
-                 if obj.has_temper() and timed_actions.is_busy(obj) is None]
+                 if fight.answers(obj, "has_temper")
+                 and timed_actions.is_busy(obj) is None]
     except Exception:
         logger.log_trace(f"creature_turn: a look failed in {room!r}")
         return []
@@ -585,7 +586,7 @@ def _candidates(creature):
     if room is None:
         return []
     return [obj for obj in room.contents
-            if obj is not creature and obj.is_prey()
+            if obj is not creature and fight.answers(obj, "is_prey")
             and not haven.attack_refusal(creature, obj)]
 
 
