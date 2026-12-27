@@ -281,12 +281,15 @@ def apply_to_room(room):
     """
     Apply it to every player in `room`, when a fire there has been lit or put
     out. Call it after the fire's own line, so the cold is heard to let go
-    because of it.
+    because of it. Their panels follow, once the reactor has turned (THD8).
 
     Only one with a player, as at the tick: a creature has no buffs, and a
     statue does not tick. A fault in one is logged and keeps no other from
     being told.
     """
+    # Imported here, as `weather` does it: client_state imports this module.
+    from world import client_state
+
     for character in room.contents:
         if not character.has_account:
             continue
@@ -294,6 +297,7 @@ def apply_to_room(room):
             apply_thermal_stress(character)
         except Exception:
             logger.log_trace(f"thermal.apply_to_room: {character.dbref} was not reckoned")
+        client_state.push_soon(character, "survival")
 
 
 def _tell_change(character, comfort):

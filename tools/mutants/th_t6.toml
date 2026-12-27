@@ -1,0 +1,173 @@
+# The survival panel says how warm you are (Cold and Heat TH-T6, THD8): the
+# snapshot and each push that keeps it with `status`. The script's mutants are
+# in tools/mutants/th_t6_node.toml.
+# Run: python3 tools/mutate.py tools/mutants/th_t6.toml --parallel 4
+#
+# Predicted, worked through before the run (census = test_push_sites_are_pinned):
+#   THM43 -- no push at a step: the frames of a step, plain, faulty and
+#            overloaded; both of the hook's own tests; the census, and the
+#            one that asks a push of whoever writes a gauge.
+#   THM44 -- a step pushes only through an exit: the teleport's frame.
+#   THM45 -- `wear` pushes `char` alone.
+#   THM46 -- `remove` pushes `char` alone.
+#   THM47 -- no push when a worn garment is mended; census.
+#   THM48 -- no push where a fire is lit or put out; census. The snow's frame
+#            by a fire still comes, from the weather's own push.
+#   THM49 -- no push when the weather turns; census. By a fire in the snow
+#            the frame still comes, from THM48's place.
+#   THM50 -- the weather's push at once: the room never hears what took its
+#            fire; census; and the count of what the turn pushes at once.
+#   THM51 -- a statue is sent a frame no one reads.
+#   THM52 -- the step's push at once: the overloaded one tells the fatigue
+#            from before the step; both of the hook's own tests; census.
+#   THM53 -- comfort has a side: every frame that says *comfortable*.
+#   THM54 -- a fault in the reckoning takes the panel's push with it.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 114 tests OK): all twelve
+# killed by exactly the predicted tests.
+
+modules = ["tests.test_warmth_panel", "tests.test_client_state"]
+
+[[mutant]]
+id = "THM43"
+file = "typeclasses/characters.py"
+old = '''        if self.has_account:
+            client_state.push_soon(self, "survival")
+'''
+new = ''
+expect = [
+    "test_one_frame_with_the_new_rooms_word",
+    "test_a_fault_in_the_snapshot_still_moves_the_body",
+    "test_an_overloaded_step_is_one_frame_with_both",
+    "test_overloaded_step_asks_for_survival_once_and_soon",
+    "test_free_step_asks_for_survival_too",
+    "test_push_sites_are_pinned",
+    "test_every_gauge_write_pushes_its_domain",
+]
+
+[[mutant]]
+id = "THM44"
+file = "typeclasses/characters.py"
+old = '''        if self.has_account:
+            client_state.push_soon(self, "survival")
+'''
+new = '''        if self.has_account and move_type == "traverse":
+            client_state.push_soon(self, "survival")
+'''
+expect = "test_one_frame_with_the_new_rooms_word"
+
+[[mutant]]
+id = "THM45"
+file = "typeclasses/clothing.py"
+old = '''        client_state.push_soon(wearer, "char", "survival")
+        # Names NM-T17'''
+new = '''        client_state.push_soon(wearer, "char")
+        # Names NM-T17'''
+expect = ["test_on_and_off", "test_wear_and_remove_push_char_and_survival"]
+
+[[mutant]]
+id = "THM46"
+file = "typeclasses/clothing.py"
+old = '''        client_state.push_soon(wearer, "char", "survival")
+        _forget_look(wearer)   # NM-T17'''
+new = '''        client_state.push_soon(wearer, "char")
+        _forget_look(wearer)   # NM-T17'''
+expect = ["test_on_and_off", "test_wear_and_remove_push_char_and_survival"]
+
+[[mutant]]
+id = "THM47"
+file = "commands/repair_commands.py"
+old = '''            client_state.push_soon(caller, "survival")   # Cold and Heat THD8
+'''
+new = ''
+expect = ["test_one_that_is_mended_as_it_is_worn", "test_push_sites_are_pinned"]
+
+[[mutant]]
+id = "THM48"
+file = "world/thermal.py"
+old = '''        client_state.push_soon(character, "survival")
+'''
+new = ''
+expect = [
+    "test_the_builder",
+    "test_one_who_stands_there_and_a_fault_in_the_reckoning",
+    "test_push_sites_are_pinned",
+]
+
+[[mutant]]
+id = "THM49"
+file = "world/weather.py"
+old = '''    client_state.push_online_soon("survival")
+'''
+new = ''
+expect = [
+    "test_both_writers_tell_the_panel",
+    "test_a_state_without_a_line_still_reaches_the_panel",
+    "test_push_sites_are_pinned",
+]
+
+[[mutant]]
+id = "THM50"
+file = "world/weather.py"
+old = '''    client_state.push_online_soon("survival")
+'''
+new = '''    client_state.push_online("survival")
+'''
+expect = [
+    "test_the_room_still_hears_the_snow_take_its_fire",
+    "test_weather_change_reaches_indoors_even_without_a_message",
+    "test_push_sites_are_pinned",
+]
+
+[[mutant]]
+id = "THM51"
+file = "typeclasses/characters.py"
+old = '''        if self.has_account:
+            client_state.push_soon(self, "survival")
+'''
+new = '''        client_state.push_soon(self, "survival")
+'''
+expect = "test_statues_get_nothing"
+
+[[mutant]]
+id = "THM52"
+file = "typeclasses/characters.py"
+old = '''        if self.has_account:
+            client_state.push_soon(self, "survival")
+'''
+new = '''        if self.has_account:
+            client_state.push(self, "survival")
+'''
+expect = [
+    "test_an_overloaded_step_is_one_frame_with_both",
+    "test_overloaded_step_asks_for_survival_once_and_soon",
+    "test_free_step_asks_for_survival_too",
+    "test_push_sites_are_pinned",
+]
+
+[[mutant]]
+id = "THM53"
+file = "world/client_state.py"
+old = '''"side": comfort.side}'''
+new = '''"side": comfort.side or "cold"}'''
+expect = [
+    "test_it_is_the_word_status_prints",
+    "test_one_frame_with_the_new_rooms_word",
+    "test_an_overloaded_step_is_one_frame_with_both",
+    "test_one_that_is_mended_as_it_is_worn",
+    "test_both_writers_tell_the_panel",
+]
+
+[[mutant]]
+id = "THM54"
+file = "world/thermal.py"
+old = '''            apply_thermal_stress(character)
+        except Exception:
+            logger.log_trace(f"thermal.apply_to_room: {character.dbref} was not reckoned")
+        client_state'''
+new = '''            apply_thermal_stress(character)
+        except Exception:
+            logger.log_trace(f"thermal.apply_to_room: {character.dbref} was not reckoned")
+            continue
+        client_state'''
+expect = "test_one_who_stands_there_and_a_fault_in_the_reckoning"

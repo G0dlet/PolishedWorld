@@ -22,7 +22,7 @@ from world.skillcheck import skill_check, CRITICAL, FUMBLE
 from world.crafting_quality import quality_band, SUPERIOR
 from world.thermal import apply_thermal_stress
 from typeclasses.durable import DurableObject
-from world import activity_log
+from world import activity_log, client_state
 
 # Realtime seconds before repair can be re-run (in line with the tailoring
 # recipes' craft_duration ~40; a craft waits before it resolves, a repair after).
@@ -194,6 +194,7 @@ class CmdRepair(Command):
         # Tools carry no db.worn, so this naturally skips them.
         if target.db.worn:
             apply_thermal_stress(caller)
+            client_state.push_soon(caller, "survival")   # Cold and Heat THD8
 
     # ------------------------------------------------------------------ helpers
 

@@ -7,7 +7,8 @@
  * and a bar. All three count what the character has left, as health does:
  * fatigue is energy (100 fresh, 0 debilitated; Legend's levels in
  * world/fatigue.py, and rest adds to it), so a full bar is always the good
- * end and no bar is drawn inverted.
+ * end and no bar is drawn inverted. Under them, how warm the body is: the
+ * word alone, since `status` prints no number for it.
  *
  * A renderer like pw_char.js, not an Evennia plugin: it registers with
  * pw_state.on("survival") only, so it has to load after pw_state.js and,
@@ -20,12 +21,24 @@
  *       not show them (WC1). Their worded state belongs to roadmap
  *       *Temperature & exposure* (Temperature Design J1, KP1-KP2), which
  *       names this panel as where it shows once `status` prints it.
+ *       (2026-12-27, Cold and Heat TH-T6: `status` prints it now, as the row
+ *       *Warmth*, so the panel shows its word. The stacks are still printed
+ *       by no command and are not in the snapshot.)
  *   2B  The bar's width comes from pw_gauge.js, shared with pw_char.js.
  *   3C  One palette colour per gauge, set in the stylesheet by the bar's
  *       id; the label and the description carry the meaning (WC14).
  *   4   Own <section> after the character panel, static markup (W5.1 1A).
  *   5   Numbers and description as `status` prints them, without the
  *       percentage (W5.1 lock 4). A missing trait hides its row.
+ *
+ * Locked at TH-T6's STOPP 0 (Cold and Heat THD8):
+ *   6   The warmth is a row of its own after the gauges, without a bar. Its
+ *       side goes into the row's data-side, which the stylesheet colours;
+ *       the word carries the meaning (WC14). What it costs is left to
+ *       `status`, as fatigue's penalty is.
+ *   7   It is written last and only where the page has the row, so a page
+ *       older than this script keeps its gauges; a snapshot without it hides
+ *       the row.
  */
 (function () {
     "use strict";
@@ -48,7 +61,29 @@
                 bar: gauge.barWidth(Number(value.current), Number(value.max)),
             } : null;
         });
+        var warmth = snapshot.warmth;
+        view.warmth = warmth ? {
+            word: String(warmth.word),
+            side: warmth.side ? String(warmth.side) : null,
+        } : null;
         return view;
+    }
+
+    function writeWarmth(byId, warmth) {
+        var row = byId("pw-survival-warmth");
+        if (!row) {
+            return;   // an older page
+        }
+        row.hidden = warmth === null;
+        if (warmth === null) {
+            return;
+        }
+        byId("pw-survival-warmth-word").textContent = warmth.word;
+        if (warmth.side) {
+            row.setAttribute("data-side", warmth.side);
+        } else {
+            row.removeAttribute("data-side");
+        }
     }
 
     function writeSurvival(byId, view) {
@@ -62,6 +97,7 @@
                 byId(id + "-bar").style.width = row.bar;
             }
         });
+        writeWarmth(byId, view.warmth);
     }
 
     function start() {

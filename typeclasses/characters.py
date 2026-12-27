@@ -2827,6 +2827,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         tightened in session 6). No message of its own: the warning and the
         `inventory` line say what happened and why.
 
+        The panel's `survival` is asked for at every step, however it was
+        made, since another room is another warmth (Cold and Heat THD8).
+        `push_soon` never raises, and builds the snapshot when this hook is
+        done, so an overloaded step's fatigue rides in the same frame. No line
+        tells of the cold here (KP1), and a statue has no panel.
+
         The gauge is read with `traits.get()` and skipped if absent, as the
         ticker does: an exception here would make `move_to` return False after
         the move has happened (`objects.py:1331`), and the exit would tell a
@@ -2837,6 +2843,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.reset_pose()
         if self.location is not None and self.location.access(self, "view"):
             room_text.room_look(self, self.location)
+        if self.has_account:
+            client_state.push_soon(self, "survival")
         if move_type != "traverse":
             return
         if self.encumbrance_state == encumbrance.FREE:
@@ -2847,7 +2855,6 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         survival_ticker._check_survival_warnings(self)   # baseline (reload)
         fatigue.current -= encumbrance.OVERLOAD_MOVE_FATIGUE
         survival_ticker._check_survival_warnings(self)
-        client_state.push(self, "survival")   # W4.2; push never raises
 
     def at_pre_object_receive(self, arriving_object, source_location, **kwargs):
         """
