@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 257 · 2026-12-27** — no row changed, docs only, with BACKLOG Rev 216 and roadmap Rev 153: the alpha's invitation is written, outside the repository, and one entry is added. The two rows still hold. No document added.
 > **Rev 256 · 2026-12-27** — no row changed, docs only, with the Alpha Runbook Rev 45, roadmap Rev 152 and Testing Reference Rev 54: `alpha-20261227`, the mends before the first player, runs on `pw-alpha`. The three rows still hold. No document added.
 > **Rev 255 · 2026-12-27** — no row changed, docs only, with BACKLOG Rev 215, roadmap Rev 151 and Testing Reference Rev 53: the mends before the alpha's first player are merged (`31a09fb`, PR #58). The three rows still hold. No document added.
 > **Rev 254 · 2026-12-26** — no row changed, docs only, with roadmap Rev 150 and BACKLOG Rev 214: what is done before the alpha's first player, who is let in, and the slice after it. The two rows still hold. No document added.

@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 216 · 2026-12-27** — **one entry added**, docs only, on `main`, with roadmap Rev 153 and README Rev 257: *Limbo greets a new player as an Evennia developer*, found when the first login was walked for the invitation. 243 entries, counted by `tools/due.py`.
 > **Rev 215 · 2026-12-27** — **six entries DONE, one annotated, three added**, docs only, on `main`, with roadmap Rev 151, Testing Reference Rev 53 and README Rev 255: the mends before the first player are merged (`31a09fb`, PR #58). **DONE:** *Character creation says combat is not in the game yet*, *Account names on the Public channel*, *A stabilised limb is refused as tended, not as maimed*, *A blow's line comes after "Blood comes fast", or not at all*, *A pursuer arrives with no line for whoever is there* and *A thing whose class is missing holds everyone in its room*. **Annotated:** *Article and number in messages built from item keys* (`forage`'s line alone is mended). **Added:** *A blow that kills a player tells the room nothing*, *A creature's walk: "bolts temple", and a quarry's arrival with no line* and *`attack` on a thing whose class is missing raises*. 242 entries, counted by `tools/due.py`.
 > **Rev 214 · 2026-12-26** — **eight entries annotated, one of them DONE, none added**, docs only, on `main`, with roadmap Rev 150 and README Rev 254: the entries whose *Trigger* names the alpha's opening or its first player, read against the source, and Adam's choice for each. **Taken**, as *Next*'s six mends: *Character creation says combat is not in the game yet*, *Account names on the Public channel*, *Article and number in messages built from item keys* (`forage`'s line alone), *A stabilised limb is refused as tended, not as maimed*, *A pursuer arrives with no line for whoever is there* and *A blow's line comes after "Blood comes fast", or not at all*. **DONE:** *A senseless player who types an exit is offered `chardelete`*, mended by `d9afdbb`. **Annotated:** *A screen-reader pass*. The seven read and left are named in roadmap Rev 150, and not touched here. 239 entries, counted by `tools/due.py`.
 > **Rev 213 · 2026-12-26** — **one entry DONE, none added**, docs only, on `main`, with the Alpha Runbook Rev 44, roadmap Rev 149 and README Rev 253. **DONE:** *An upgrade restarts the game with no word to the players* (Adam chose its second way; the exception is on `pw-alpha` and tried). 239 entries, counted by `tools/due.py`.
@@ -1399,6 +1400,20 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 ---
 
 ## Professions & Chargen
+
+### Limbo greets a new player as an Evennia developer
+- **What:** a character made by staff stands in Limbo until its creation is done, and the first login shows that room before the menu. Its description is Evennia's own, *Welcome to your new Evennia-based game! … write batchcommand tutorial_world.build to build tutorial content.* (`evennia/server/initial_setup.py`, v6.1.0), which nothing in the project rewrites. The arrival slice took the text away after character creation (Arrival Decomposition AV-T2) and not before it, so it is the first thing a new player reads. Seen on a sandbox server with an account made by the runbook's line.
+- **Why deferred:** a line typed in the game mends the running database, and the words are the same wherever they are set. Chosen by Adam, 2026-12-27, tried in the sandbox, and typed on `pw-alpha` the same day, where Limbo reads it:
+
+  ```
+  desc #2 = Grey, and very quiet. The world is close by, but you have no shape in it yet.
+  ```
+
+- **Smallest fix:** the first start's seed gives Limbo these words, and only where the description is still Evennia's, so staff's own text is never written over; a test with both. Until then every fresh database needs the line above, the one after the alpha's wipe included.
+- **Trigger:** the alpha's wipe, whose fresh database has Evennia's text again; or the next change to `world/seeding.py`.
+- **Origin:** the first login walked for the alpha's invitation (roadmap Rev 153), 2026-12-27.
+- **Status:** OPEN
+
 
 ### A manoeuvre's words
 - **What:** The exchange records the manoeuvres taken (`Exchange.manoeuvres`, ML-T18), and no line says them: a player who chose *Impale* or *Bypass Armour* reads the blow, not that the manoeuvre was taken.
