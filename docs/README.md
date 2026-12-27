@@ -1,5 +1,6 @@
 # PolishedWorld — docs
 
+> **Rev 268 · 2026-12-27** — no row changed, docs only, with BACKLOG Rev 222 and roadmap Rev 157: `disassemble` refuses a garment that is worn (`696174d`, PR #61). No document added.
 > **Rev 267 · 2026-12-27** — two rows changed, docs only, in TH-T8b (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 9), with Lessons Rev 51, Testing Reference Rev 56, roadmap Rev 156, `docs/system_designs/HANDOFF.md` Rev 74, BACKLOG Rev 221 and `docs/board.md`: the cold and heat decomposition is DONE, and the register goes to 883. No document added; the directory-vs-list loop is 91/0.
 > **Rev 266 · 2026-12-27** — two rows changed, docs only, in TH-T8a (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 8), with Temperature Design Rev 7, BACKLOG Rev 220, the System Map Rev 30 and the Alpha Runbook Rev 46: what the documents say of cold and heat now that they are built, and wet named as the next slice. No document added.
 > **Rev 265 · 2026-12-27** — one row changed, docs only, in the commit that writes TH-T7's *Shipped* line (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 7), with BACKLOG Rev 219: cold and heat are merged (`b2d40de`, PR #60) and tagged `alpha-20261227-2`. No document added.
