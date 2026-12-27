@@ -9,7 +9,9 @@ Each class names the bug it pressures:
                              typo leaves `help cohort` answering "no match".
     TestContractText         the text drifts from LM7: a claim dropped, the
                              order changed, or a number that goes stale typed
-                             into it (the alpha's length lives in the roadmap).
+                             into it (the alpha's length lives in the roadmap);
+                             or `pub` offered without saying that it shows the
+                             account's name, which is the character's.
     TestConnectionScreen     the line never reaches the screen, or reaches it
                              as a SECOND screen: menu_login picks at random
                              among the module's public string globals, so a
@@ -73,6 +75,14 @@ class TestContractText(EvenniaTest):
         positions = [self.text.find(m) for m in markers]
         self.assertNotIn(-1, positions, dict(zip(markers, positions)))
         self.assertEqual(positions, sorted(positions))
+
+    def test_public_says_whose_name_it_shows(self):
+        # An account's name is its character's key, and Public prefixes each
+        # line with it, which the game's own interface never gives.
+        at = self.text.find("|wpub <message>|n")
+        self.assertNotEqual(at, -1)
+        paragraph = self.text[at:].split("\n\n", 1)[0]
+        self.assertIn("your account's name, which is your character's name too", paragraph)
 
     def test_only_number_is_the_wipe_notice(self):
         self.assertEqual(
