@@ -1,5 +1,6 @@
 # PolishedWorld — Cold and Heat Decomposition (Temperature Design's words and its fire: TH)
 
+> **Rev 5 · 2026-12-27** — docs only, on `main`, with README Rev 263: the status line, TH-T5's *Shipped* line, the answers to OQ-TH3 and OQ-TH4 in §7, and dated notes at TH-T7 and at TH-T8's *Approach*. `feature/cold-and-heat` holds a fifth commit, `2f4b8e7`; nothing is merged. No choice of §2 changes. TH-T6 is next, and the next free mutant is THM43.
 > **Rev 4 · 2026-12-27** — docs only, on `main`, with README Rev 262: the status line, TH-T4's *Shipped* line, and dated notes at TH-T6's *Approach* and in TH-T7's protocol. `feature/cold-and-heat` holds a fourth commit, `b15fed5`; nothing is merged. No choice of §2 changes. TH-T5 is next, and the next free mutant is THM36.
 > **Rev 3 · 2026-12-27** — docs only, on `main`, with README Rev 261: the status line, TH-T3's *Shipped* line, and the answers to OQ-TH1 and OQ-TH2 in §7. `feature/cold-and-heat` holds a third commit, `7650d91`; nothing is merged. No choice of §2 changes. TH-T4 is next, and the next free mutant is THM25.
 > **Rev 2 · 2026-12-27** — docs only, on `main`, with README Rev 260: the status line, the *Shipped* lines of TH-T1 and TH-T2, and a dated note at TH-T3's *Approach*. `feature/cold-and-heat` holds two commits, `ea3e5f2` and `3f15a42`; nothing is merged. No choice of §2 changes. TH-T3 is next, and the next free mutant is THM15.
@@ -7,7 +8,7 @@
 > **Canonical:** `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Temperature_Design.md` KP1, KP2, KP8, KG1–KG8, J1 and §16; `docs/roadmap.md`, *Next*; BACKLOG *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* and *Armour's warmth in the comfort bands*.
-**Status:** **IN PROGRESS** (Rev 4). THD1–THD8 are locked (§2). TH-T1 to TH-T4 are built on `feature/cold-and-heat` as `ea3e5f2`, `3f15a42`, `7650d91` and `b15fed5`, not merged; TH-T5 is next.
+**Status:** **IN PROGRESS** (Rev 5). THD1–THD8 are locked (§2). TH-T1 to TH-T5 are built on `feature/cold-and-heat` as `ea3e5f2`, `3f15a42`, `7650d91`, `b15fed5` and `2f4b8e7`, not merged; TH-T6 is next.
 **Feature branch:** `feature/cold-and-heat`, one branch and one merge. Create it with `git switch -c feature/cold-and-heat --no-track origin/main`, or in a worktree, when TH-T1 writes code. TH-T8 goes on `main`.
 **Rough scope:** eight tasks, of which six write code (TH-T1–TH-T6), one is the suite, the protocol and the merge (TH-T7) and one writes documents (TH-T8). No new command, trait, typeclass, recipe or item, and no migration. Two small Attributes, written only when there is a fraction to carry (TH-T1).
 **Philosophy:** skynda långsamt — players meet the words before anyone decides whether the cold may kill.
@@ -176,6 +177,7 @@ TH-T1 stands alone and comes first, so that no word is said before it is true. T
 - **In-game check:** two characters, one of them naked in a room pinned *cold*.
 - **Commit:** `feat: a shivering body is seen (KP2, THD6)`
 - **OQ-TH3, OQ-TH4.**
+- **Shipped (Rev 5):** `2f4b8e7` on `feature/cold-and-heat`, tree `3fff9ef`, parent `b15fed5`. **STOPP 0** (Adam, 2026-12-27, as recommended): the two lines as proposed (§7, OQ-TH3); the line stands right after the clothes, so that the cause and what it does are read together, before what the hands hold, the fight and the ground; a body a wound keeps senseless still shivers; one's own look has it in the third person, as the lines beside it are. *Rejected:* the line in the room's list or in the short description. **Built:** `thermal.SEEN`, `Comfort.seen` and `Character._warmth_line`, which reads `comfort_of` as `status` does, so a body that has stepped in from the snow no longer shows it. 8 tests, 5 of them red before (the other three ask for no line); 3,289 tests in the 112 modules around it OK, one skipped (it times a look, on request). THM36–THM42 killed, each by the tests predicted. MLM115e (`ml_t25.toml`) aimed again and killed, in a copy with its module's new name: the spec still names `tests.test_melee_look`, and its MLM114 matches nothing, both since COD5's renaming. BACKLOG *The mutant specs' `old`s that match other than once* asks a task that runs such a spec to mend it first; that is owed, and TH-T7 does it. **Not tried in the game:** TH-T7's, with two characters.
 
 ### Task TH-T6 — The panel
 - **Goal:** the survival panel says the word `status` says, when it says it (THD8).
@@ -192,10 +194,11 @@ TH-T1 stands alone and comes first, so that no word is said before it is true. T
 - **Dependencies:** TH-T1–TH-T6.
 - **Approach:** the whole suite and the mutants in a worktree; the protocol first on a sandbox server and then by Adam. **The protocol pins its rooms** (`db.thermal_regime`), since the season decides otherwise, and takes the pins off at the end. Adam merges and tags. A `reload` is enough: no migration, no seed, no spawn.
 - **To see in the protocol:** the row in `status`, naked and dressed; the line down and the line back; the fire; the look; the panel through a door; and a whole kit of armour in spring, which will say *hot* for the first time. *(Rev 4, 2026-12-27: at the fire, wear one garment in the room pinned* cold*; naked, the fire helps and says nothing, TH-T4.)*
+- *(Rev 5, 2026-12-27: before the mutants, mend `tools/mutants/ml_t25.toml`: its module's name and MLM114, see TH-T5's* Shipped *line; then run it whole.)*
 
 ### Task TH-T8 — The documents
 - **Goal:** the documents say what is built.
-- **Approach:** this document's *Shipped* lines and status; Temperature Design (J1 shipped, KP8's departure, §15's order); BACKLOG (the rounding DONE; *Armour's warmth in the comfort bands*, whose buff is no longer silent; *Sticks as fuel*, whose trigger has come; *Webclient: mockup elements without server data*, part 4, whose trigger is J1); the System Map; Testing Reference; Lessons; roadmap; the board; README.
+- **Approach:** this document's *Shipped* lines and status; Temperature Design (J1 shipped, KP8's departure, §15's order); BACKLOG (the rounding DONE; *Armour's warmth in the comfort bands*, whose buff is no longer silent; *Sticks as fuel*, whose trigger has come; *Webclient: mockup elements without server data*, part 4, whose trigger is J1; *What a looker reads of a dressed and armed body*, see the note); the System Map; Testing Reference; Lessons; roadmap; the board; README. *(Rev 5, 2026-12-27: the entry of OQ-TH4 is annotated with what TH-T5 made worse, a body's name read up to five times in one look, and with its trigger having come and passed for the third time. Adam then says whether it becomes a small task of its own after the slice.)*
 
 ---
 
@@ -219,8 +222,8 @@ Each is its task's STOPP 0.
   **Answered** (Rev 3, 2026-12-27, TH-T3): as proposed but for two. *Chilly* is *Gooseflesh rises on your arms.*, since a body back from its death is often naked and has just read of *Death's Chill*. *Cold* is *The cold has found its way in, and you hunch against it.*, since stiff fingers promise a cost to the hands that no rule takes.
 
 - **OQ-TH2** (TH-T3) — A new character is *chilly* at the first tick, in the temple, dressed in nothing (§4, 2). *Leaning:* say it. It is the first thing that tells a newcomer that clothes matter, and the weaver's trade begins there. The alternative, a silent first reading, hides the state from everyone who logs in cold. **Answered** (Rev 3, 2026-12-27, TH-T3): said, at the first tick after the creation menu is done and not inside it.
-- **OQ-TH3** (TH-T5) — The two lines others read. Proposed: *… is shivering, blue about the lips.* and *… is flushed and running with sweat.*
-- **OQ-TH4** (TH-T5) — BACKLOG *What a looker reads of a dressed and armed body* names the next change to `get_display_desc` as its trigger. *Leaning:* not taken here. It wants a choice of form for four things, and this task adds one line in the form that is there.
+- **OQ-TH3** (TH-T5) — The two lines others read. Proposed: *… is shivering, blue about the lips.* and *… is flushed and running with sweat.* **Answered** (Rev 5, 2026-12-27, TH-T5): as proposed.
+- **OQ-TH4** (TH-T5) — BACKLOG *What a looker reads of a dressed and armed body* names the next change to `get_display_desc` as its trigger. *Leaning:* not taken here. It wants a choice of form for four things, and this task adds one line in the form that is there. **Answered** (Rev 5, 2026-12-27, TH-T5): not taken; TH-T8 annotates it.
 
 Carried from Temperature Design and not this slice's: KQ1–KQ5 and KQ7–KQ11. KQ6 is closed by THD1 and THD2: words, and no number.
 
