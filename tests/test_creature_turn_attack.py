@@ -68,6 +68,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GLANCED = ("You twist at the last instant, and the bite that should have "
            "broken you only wounds.")
 ALONE = "The bite that should have broken you only wounds."
+DEEP = "The wolf bites you, and the bite goes deep."
+BLOOD = "Blood comes fast, and it will not stop on its own."
 
 
 class _Attack(_Prey):
@@ -471,6 +473,101 @@ class TestTheGlancingLine(_Attack):
         self.assertEqual(hero_points.points(self.char1), 0)
         lines = [line for line in self.seen[self.char1] if line]
         self.assertEqual(lines, ["The pain closes over you, and the world goes dark.", ALONE])
+
+
+class TestTheBloodAndTheSenseless(_Attack):
+    """
+    The wolf's real bite on char1, char2 standing by (BACKLOG *A blow's line
+    comes after "Blood comes fast", or not at all*): a Major Wound's clock is
+    told after the bite that started it, and a bite on a body already
+    senseless is told whatever its Resilience test does.
+    """
+
+    ARM, HEAD = 14, 20                                          # the d20's faces
+
+    def setUp(self):
+        super().setUp()
+        self.char1.db.hero_points = 0
+        self.char2.location = self.room1
+        self.full = wounds.maxima_of(self.char1)
+
+    def lay_senseless(self, clock=None):
+        """char1 out for ten minutes; `clock`, a location whose clock runs."""
+        self.char1.db.wound_unconscious = {"location": "head", "until": wounds._now() + 600}
+        if clock is not None:
+            self.char1.db.wound_clocks = {clock: wounds._now() + 1000}
+        self.assertTrue(wounds.lies_senseless(self.char1))       # premise
+
+    def bite(self, where, d100, rolled=8):
+        """
+        One bite and its lines, as the beat says them; each body's, without
+        the lessons. Not a beat: a wolf turns from a fallen prey to char2.
+        """
+        with self.dice(d100=d100, dice=(rolled,), where=where):
+            record = fight.exchange(self.wolf, self.char1)
+            fight._say(self.wolf, self.char1, record, self.room1)
+        return [[line for line in self.seen[body] if line and "Resilience" not in line]
+                for body in (self.char1, self.char2)]
+
+    def theirs(self, ending="and the bite goes deep."):
+        return f"The wolf bites {self.char1.name_in_sentence(self.char2)}, {ending}"
+
+    def test_the_blood_comes_after_the_bite(self):
+        self.char1.db.body_damage = {"right_arm": self.full["right_arm"]}
+        mine, others = self.bite(self.ARM, d100=(30, 95, 1))     # the test won
+        self.assertEqual(mine, [DEEP, BLOOD])
+        self.assertEqual(others, [self.theirs()])
+        self.assertIn("right_arm", wounds.clocks_of(self.char1))
+
+    def test_a_bite_that_knocks_out_keeps_its_order(self):
+        # The body speaks of it: the blood before the dark, and no bite.
+        self.char1.db.body_damage = {"head": self.full["head"]}
+        mine, others = self.bite(self.HEAD, d100=(30, 95, 1))
+        self.assertEqual(mine, [BLOOD, "The pain closes over you, and the world goes dark."])
+        self.assertEqual(len(others), 1)
+        self.assertIn("crumples and lies still", others[0])
+
+    def test_a_senseless_body_bitten_again_and_the_test_lost(self):
+        # DR-T26, finding 5: nobody was told of this bite.
+        self.char1.db.body_damage = {"right_arm": 2 * self.full["right_arm"]}
+        self.lay_senseless(clock="right_arm")
+        mine, others = self.bite(self.ARM, d100=(99,))
+        self.assertEqual((mine, others), ([DEEP], [self.theirs()]))
+
+    def test_a_senseless_body_that_starts_to_bleed(self):
+        self.char1.db.body_damage = {"right_arm": self.full["right_arm"]}
+        self.lay_senseless()
+        mine, others = self.bite(self.ARM, d100=(99,))
+        self.assertEqual((mine, others), ([DEEP, BLOOD], [self.theirs()]))
+
+    def test_a_bite_that_kills_the_senseless_is_the_deaths_to_tell(self):
+        self.char1.db.body_damage = {"head": self.full["head"]}
+        self.lay_senseless()
+        mine, others = self.bite(self.HEAD, d100=(99,))
+        self.assertFalse([line for line in mine + others if "bites" in line or line == BLOOD])
+        self.assertIsNot(self.char1.location, self.room1)        # premise: it died
+
+    def test_the_senseless_do_not_twist_aside(self):
+        rec = hit(weapon=self.wolf.fighting_with().main, rolled=8, through=8, senseless=True,
+                  outcome={"dies": False, "wounds": [{
+                      "location": "chest", "level": "serious", "test": None, "state": None,
+                      "unconscious": True, "minutes": None, "clock": False, "dies": False,
+                      "glancing": True}]})
+        with heard(self.char1, self.char2) as seen:
+            fight._say(self.wolf, self.char1, rec, self.room1)
+        self.assertEqual((seen[self.char1], seen[self.char2]), ([DEEP, ALONE], [self.theirs()]))
+
+    def test_no_blood_is_told_of_a_clock_that_no_longer_runs(self):
+        # A second door in the same exchange killed the body: it stands
+        # restored somewhere else, and does not bleed.
+        rec = hit(weapon=self.wolf.fighting_with().main, rolled=8, through=8,
+                  outcome={"dies": False, "wounds": [{
+                      "location": "right_arm", "level": "major", "test": None, "state": None,
+                      "unconscious": False, "minutes": None, "clock": True, "dies": False,
+                      "glancing": False, "clock_unsaid": True}]})
+        with heard(self.char1) as seen:
+            fight._say(self.wolf, self.char1, rec, self.room1)
+        self.assertEqual(seen[self.char1], [DEEP])
 
 
 class TestTheBodyAnswers(_Attack):

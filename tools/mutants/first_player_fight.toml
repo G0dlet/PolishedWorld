@@ -1,0 +1,111 @@
+# The blow's line, the blood's, and the senseless (roadmap Rev 150, *Next*, the
+# sixth mend; BACKLOG *A blow's line comes after "Blood comes fast"*). Apart
+# from first_player.toml so that each run takes two modules and not six.
+# Run: python3 tools/mutate.py tools/mutants/first_player_fight.toml --parallel 8
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run, all in test_creature_turn_attack but for the wild stroke
+# (test_fight_fumbles):
+#   FPM5 3 -- both bites on the senseless, and the glancing one's first line.
+#   FPM6 2 -- the bite that starts a clock on a waking body and on one out.
+#   FPM7 3 -- the same two, and the wild stroke.
+#   FPM8 1 -- the bite that knocks out.
+#   FPM9 1 -- the wild stroke.
+#   FPM10 1 -- the clock that no longer runs.
+#   FPM11 1 -- the senseless that do not twist aside.
+#
+# Run 2026-12-27 (worktree; baseline 106 tests OK, 56 s): all seven killed by
+# exactly the predicted tests, 3, 2, 3, 1, 1, 1 and 1, with --parallel 8.
+
+modules = [
+    "tests.test_creature_turn_attack",
+    "tests.test_fight_fumbles",
+]
+
+[[mutant]]
+id = "FPM5"
+# A senseless body's blow silent again.
+file = "world/fight.py"
+old = '''    if _spoken(record.outcome) and (record.outcome.get("dies") or not record.senseless):
+'''
+new = '''    if _spoken(record.outcome):
+'''
+expect = [
+    "test_a_senseless_body_bitten_again_and_the_test_lost",
+    "test_a_senseless_body_that_starts_to_bleed",
+    "test_the_senseless_do_not_twist_aside",
+]
+
+[[mutant]]
+id = "FPM6"
+# The clock's line never said after the blow's.
+file = "world/fight.py"
+old = '''    _say_clock(defender, record.outcome)
+'''
+new = ''''''
+expect = [
+    "test_the_blood_comes_after_the_bite",
+    "test_a_senseless_body_that_starts_to_bleed",
+]
+
+[[mutant]]
+id = "FPM7"
+# The door says the clock's line itself, before the blow's.
+file = "typeclasses/characters.py"
+old = '''                    unsaid = (quiet_clock and not lays_out
+'''
+new = '''                    unsaid = (False and not lays_out
+'''
+expect = [
+    "test_the_blood_comes_after_the_bite",
+    "test_a_senseless_body_that_starts_to_bleed",
+    "test_the_blood_comes_after_the_wild_stroke",
+]
+
+[[mutant]]
+id = "FPM8"
+# A wound that lays the body out leaves the blood until after the dark.
+file = "typeclasses/characters.py"
+old = '''                    lays_out = wound["unconscious"] and not wounds.lies_senseless(self)
+'''
+new = '''                    lays_out = False
+'''
+expect = [
+    "test_a_bite_that_knocks_out_keeps_its_order",
+]
+
+[[mutant]]
+id = "FPM9"
+# The clock's line lost at a blow on oneself.
+file = "world/fight.py"
+old = '''            _say_clock(fumbler, blow.outcome)
+'''
+new = '''            pass
+'''
+expect = [
+    "test_the_blood_comes_after_the_wild_stroke",
+]
+
+[[mutant]]
+id = "FPM10"
+# The line said of a clock that no longer runs.
+file = "world/fight.py"
+old = '''        if wound.get("clock_unsaid") and wound["location"] in wounds.clocks_of(body):
+'''
+new = '''        if wound.get("clock_unsaid"):
+'''
+expect = [
+    "test_no_blood_is_told_of_a_clock_that_no_longer_runs",
+]
+
+[[mutant]]
+id = "FPM11"
+# A senseless body told that it twists.
+file = "world/fight.py"
+old = '''    glancing = GLANCING if said and not record.senseless else GLANCING_ALONE
+'''
+new = '''    glancing = GLANCING if said else GLANCING_ALONE
+'''
+expect = [
+    "test_the_senseless_do_not_twist_aside",
+]

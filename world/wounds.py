@@ -1127,7 +1127,7 @@ def out_of_the_fight(char):
     return bool(clocks_of(char))
 
 
-def start_clock(char, location):
+def start_clock(char, location, quiet=False):
     """
     A Major Wound's clock starts (p. 146; WN4): (CON + POW) minutes for a
     limb, half (CON + POW) rounds for head, chest and abdomen, as a stored
@@ -1136,7 +1136,8 @@ def start_clock(char, location):
     earlier deadline: a second wound does not buy time.
 
     The door behind `Character.apply_health_damage`, its one caller in
-    production, which pushes.
+    production, which pushes. `quiet` leaves `CLOCK_START` to that caller's
+    own, a fight that says it after the blow's line.
 
     Returns:
         float: the location's deadline.
@@ -1150,7 +1151,8 @@ def start_clock(char, location):
     clocks[location] = deadline
     char.db.wound_clocks = clocks
     delay(seconds, _clock_due, char, location, deadline, persistent=True)
-    char.msg(CLOCK_START)
+    if not quiet:
+        char.msg(CLOCK_START)
     return deadline
 
 

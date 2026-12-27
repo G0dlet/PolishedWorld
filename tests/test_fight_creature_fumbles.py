@@ -205,7 +205,8 @@ class TestHitAlly(_Creatures):
         own, theirs = self.door(self.wolf), self.door(self.char2)
         record = self.bite(fumble=(17, CHEST), dice=(5,))
         self.assertEqual(record.attacker_fumbles, ("hit ally",))
-        own.assert_called_once_with(5, location="chest", source=self.wolf, made=None)
+        own.assert_called_once_with(5, location="chest", source=self.wolf, made=None,
+                                    quiet_clock=True)
         theirs.assert_not_called()
         (blow,) = record.attacker_blows
         self.assertEqual((blow.location, blow.rolled, blow.armour, blow.through),
@@ -232,7 +233,8 @@ class TestHitAlly(_Creatures):
         rabbit = self.rabbit(evade=50)
         own = self.door(rabbit)
         self.strike(defender=rabbit, d100=(80, FUMBLE), fumble=(17, CHEST), dice=(1,))
-        own.assert_called_once_with(1, location="chest", source=rabbit, made=None)
+        own.assert_called_once_with(1, location="chest", source=rabbit, made=None,
+                                    quiet_clock=True)
         self.assertEqual(self.dice.call_args_list, [mock.call(1, 3)])
 
 

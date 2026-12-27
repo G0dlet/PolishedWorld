@@ -563,9 +563,12 @@ character's `wounds`, a creature's table `row` or stored `state`. When the
 answer says the body has spoken -- `dies`, a creature's test at 0 or
 table test lost, a character's wound that knocks it out -- ML says nothing:
 the body's line is the exchange's (MLD11's reading of ML18). The cost: at
-a fall or a death the attacker does not read how the blow went in; and a
-character's clock line, to the wounded alone, comes before the exchange's,
-which only DR's bodies reach.
+a fall or a death the attacker does not read how the blow went in. A body
+that lay senseless before the blow (`record.senseless`) and does not die
+says nothing, so the exchange's line is said, and to the room. A
+character's clock line, to the wounded alone, is said by `_say_clock`
+after the blow's; the door says it itself only at a wound that knocks the
+body out.
 
 A blow's verb and noun are its weapon's (DRD7 (1)): a natural weapon's row
 carries them, and everything else -- an item, Unarmed -- strikes a blow,
@@ -1931,7 +1934,8 @@ def _land(body, room, blows, how=None):
     for blow in blows:
         if blow.through > 0 and body.location == room:
             blow = blow._replace(outcome=body.apply_health_damage(
-                blow.through, location=blow.location, source=body, made=None, **word))
+                blow.through, location=blow.location, source=body, made=None,
+                quiet_clock=True, **word))
         landed.append(blow)
     return tuple(landed)
 
@@ -2006,6 +2010,7 @@ class Exchange(NamedTuple):
     knockback: dict | None = None
     aim_broken: bool = False
     shot: bool = False
+    senseless: bool = False
 
 
 # The rows whose answer is a `SelfBlow` (ML-T22, DR-T25, PJ-T22).
@@ -2412,9 +2417,14 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
     if (defence == EVADE and winner == skillcheck.DEFENDER) or parry_made:
         defender_improved = defender.attempt_skill_improvement(
             _EVADE if defence == EVADE else parry_style, defended)
+    senseless = False
     if through > 0:
+        # Read before the door, which may lay the body out: one that was out
+        # already says nothing of this blow (`_line`).
+        senseless = wounds.lies_senseless(defender)
         outcome = defender.apply_health_damage(
-            through, location=location, source=attacker, made=made, how=how)
+            through, location=location, source=attacker, made=made, how=how,
+            quiet_clock=True)
     # ML-T22: a fumbler's blow on itself, after the target's door, the
     # attacker's first; each door may run a death's hooks (ML6). A shot's
     # *Misfire* is handed the shot's word (PJ-T22).
@@ -2469,7 +2479,7 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
                     attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
-                    tuple(fell), knockback, aim_broken, shot)
+                    tuple(fell), knockback, aim_broken, shot, senseless)
 
 
 # -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
@@ -2688,9 +2698,9 @@ WOUNDED = ", and the {noun} goes deep."
 # the struck body alone, no game word (Tone Guide §7); `status` shows the
 # points.
 GLANCING = "You twist at the last instant, and the {noun} that should have broken you only wounds."
-# The same, when the exchange's own line was not said -- the body spoke of
-# the blow itself, knocked out or already senseless -- so the line stands
-# alone and asks nothing of a body that cannot move (DR-T17's in-game check).
+# The same, when the exchange's own line was not said -- the blow knocked the
+# body out, and it spoke of that itself -- or when it lay senseless already:
+# the line asks nothing of a body that cannot move (DR-T17's in-game check).
 GLANCING_ALONE = "The {noun} that should have broken you only wounds."
 
 
@@ -3437,7 +3447,8 @@ def _line(record):
     """
     The exchange's line and whether the room reads it, `(text, to_room)`,
     chosen from the record alone; None when the body's own line is the
-    exchange's (ML5, ML18).
+    exchange's (ML5, ML18). A body that lay senseless before the blow has
+    no line of its own unless it dies, so the exchange's is said.
     """
     if not record.hit:
         if record.defence == EVADE and record.winner == skillcheck.DEFENDER:
@@ -3451,9 +3462,21 @@ def _line(record):
         return opening + NO_WEIGHT, False
     if record.through == 0:
         return opening + GLANCES, False
-    if _spoken(record.outcome):
+    if _spoken(record.outcome) and (record.outcome.get("dies") or not record.senseless):
         return None
     return opening + (WOUNDED if _wounded(record.outcome) else HURT), True
+
+
+def _say_clock(body, outcome):
+    """
+    `wounds.CLOCK_START` to a body whose door left it to the fight
+    (`quiet_clock`), after the line of the blow that started the clock. A
+    clock that no longer runs is not told: another door in the exchange
+    killed the body, which stands restored somewhere else.
+    """
+    for wound in (outcome or {}).get("wounds", ()):
+        if wound.get("clock_unsaid") and wound["location"] in wounds.clocks_of(body):
+            body.msg(wounds.CLOCK_START)
 
 
 def _lesson(body, result):
@@ -3494,6 +3517,8 @@ def _fumble_lines(room, fumbler, other, words, item, blows=(), shot=False):
         room.msg_contents(
             line, from_obj=fumbler, exclude=others,
             mapping={"fumbler": names.InSentence(fumbler), "item": item})
+        if word in _SELF_BLOWS:
+            _say_clock(fumbler, blow.outcome)
 
 
 def _gave_way(room, holder, other, item):
@@ -3523,19 +3548,20 @@ def _words(weapon):
 
 def _say(attacker, defender, record, room):
     """
-    The exchange's line, to the two or to the room (ML5, TR3), then
+    The exchange's line, to the two or to the room (ML5, TR3), then the
+    clock's to a struck body that starts to bleed (`_say_clock`), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
-    (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not
-    said -- then `AIM_BROKEN` to it alone for an aim the exchange broke
-    and the door left it, not to a body the door killed or took out of
-    the fight (PJ-T20b), then `FELL` to the room for each body the
-    exchange laid down (DR10 (3), DR-T21), then a line
-    for each fumble row carried out, the attacker's first (ML9), then
-    `GIVES_WAY` for an item the exchange broke (ML13, ML19) -- not after
-    a shot's *Lose Weapon*, whose line said it (PJ-T22) -- then each
-    lesson to its learner: the attacker's, the defender's, each wound's
-    Resilience test's (ML20, WN8). `room` is the exchange's, read before
-    it: a fumbler its own blow killed stands elsewhere now (ML-T22).
+    (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not said,
+    or the body lay senseless -- then `AIM_BROKEN` to it alone for an aim
+    the exchange broke and the door left it, not to a body the door killed
+    or took out of the fight (PJ-T20b), then `FELL` to the room for each
+    body the exchange laid down (DR10 (3), DR-T21), then a line for each
+    fumble row carried out, the attacker's first (ML9), then `GIVES_WAY` for
+    an item the exchange broke (ML13, ML19) -- not after a shot's *Lose
+    Weapon*, whose line said it (PJ-T22) -- then each lesson to its learner:
+    the attacker's, the defender's, each wound's Resilience test's (ML20,
+    WN8). `room` is the exchange's, read before it: a fumbler its own blow
+    killed stands elsewhere now (ML-T22).
     """
     chosen = _line(record)
     verb, noun = _words(record.weapon)
@@ -3548,7 +3574,9 @@ def _say(attacker, defender, record, room):
             text, from_obj=attacker, exclude=others,
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
-    glancing = GLANCING if chosen is not None and room is not None else GLANCING_ALONE
+    _say_clock(defender, record.outcome)
+    said = chosen is not None and room is not None
+    glancing = GLANCING if said and not record.senseless else GLANCING_ALONE
     for wound in (record.outcome or {}).get("wounds", ()):
         if wound.get("glancing"):
             defender.msg(glancing.format(noun=noun))
