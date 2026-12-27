@@ -1,7 +1,7 @@
 """
 Rain and snow wet a body, and a roof, a fire and fair weather dry it. Wet,
 Task WT-T1 (docs/PolishedWorld_Wet_Decomposition.md, WTD1, WTD2, WTD7, WTD8,
-WTD11).
+WTD11). A hood keeps half of it off: Task WT-T2 (WTD4).
 
 WHY THIS MODULE EXISTS
 ----------------------
@@ -25,6 +25,9 @@ WHAT EACH TEST PUTS PRESSURE ON
 - The tick changes the wet last: nothing of it is there when the stress is
   reckoned or the conditions are applied, and all of it when the warnings are.
 - A death leaves the body dry, also one that comes in the tick, in the rain.
+- A hood and a straw hat, as they are spawned, halve what falls and not what
+  dries; no other garment does. One carried, or worn to nothing, does nothing,
+  and two together are no better than one.
 - The row in `status`: under *Warmth*, only when the body is not dry, with no
   digit and no parenthesis; the reading writes nothing.
 
@@ -41,7 +44,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 from commands.character_commands import CmdStatus
 from tests.test_fire import FireMixin
 from typeclasses import fire as fires
-from world import survival_ticker, weather, wet
+from world import prototypes, survival_ticker, weather, wet
 
 START = 6       # the middle of the scale, so that no cell meets an end but -8
 
@@ -109,6 +112,101 @@ class TestTheRates(_Wet, EvenniaTest):
         self.cellar.db.thermal_regime = "cold"
         self.char1.location = self.cellar
         self.assertEqual(self.after(), 2)
+
+
+class TestTheHood(_Wet, EvenniaTest):
+    """WTD4. Bareheaded, START becomes 10 in rain and 8 in snow."""
+
+    def wears(self, *protos):
+        """char1 puts on each of `protos`; the last one."""
+        for garment in self.give(*protos):
+            self.assertTrue(garment.wear(self.char1, True, quiet=True))
+        return garment
+
+    def test_a_hood_halves_what_falls(self):
+        self.wears("hood")
+        for state, points in (("raining", 8), ("snowing", 7)):
+            self.script.set_weather(state)
+            with self.subTest(state=state):
+                self.assertEqual(self.after(), points)
+
+    def test_so_does_a_straw_hat(self):
+        self.wears("straw_hat")
+        for state, points in (("raining", 8), ("snowing", 7)):
+            self.script.set_weather(state)
+            with self.subTest(state=state):
+                self.assertEqual(self.after(), points)
+
+    def test_the_words_come_later_under_a_hood(self):
+        self.script.set_weather("raining")
+        self.wears("hood")
+        self.char1.db.wet = 0
+        steps = []
+        for _ in range(6):
+            wet.advance(self.char1)
+            steps.append(wet.step_of(self.char1))
+        self.assertEqual(steps, [1, 1, 2, 2, 3, 3])
+
+    def test_a_hood_in_the_pack_keeps_nothing_off(self):
+        self.script.set_weather("raining")
+        hood, = self.give("hood")
+        self.assertEqual(self.after(), 10)
+        hood.wear(self.char1, True, quiet=True)
+        self.assertEqual(self.after(), 8)                       # receipt
+        hood.remove(self.char1, quiet=True)
+        self.assertEqual(self.after(), 10)
+
+    def test_a_hood_worn_to_nothing_keeps_nothing_off(self):
+        self.script.set_weather("raining")
+        hood = self.wears("hood")
+        for condition, points in ((1, 8), (0, 10)):
+            hood.db.condition = condition
+            with self.subTest(condition=condition):
+                self.assertEqual(self.after(), points)
+
+    def test_two_are_no_better_than_one(self):
+        # The `wear` command allows one hat; the reading does not lean on it.
+        self.script.set_weather("raining")
+        self.wears("hood", "straw_hat")
+        self.assertEqual(self.after(), 8)
+
+    def test_other_clothes_keep_nothing_off(self):
+        self.script.set_weather("raining")
+        self.wears("robe", "leather_boots")
+        self.assertEqual(self.after(), 10)
+        plain = create_object("evennia.contrib.game_systems.clothing.clothing.ContribClothing",
+                              key="rag", location=self.char1)
+        plain.db.worn = True                    # has neither Attribute
+        self.assertEqual(self.after(), 10)
+
+    def test_a_garment_with_no_condition_is_whole(self):
+        self.script.set_weather("raining")
+        plain = create_object("evennia.contrib.game_systems.clothing.clothing.ContribClothing",
+                              key="rag", location=self.char1)
+        plain.db.worn = True
+        plain.db.rain_protection = 1
+        self.assertEqual(self.after(), 8)
+
+    def test_only_the_hood_and_the_hat_protect(self):
+        protect = {name for name, proto in vars(prototypes).items()
+                   if isinstance(proto, dict) and proto.get("rain_protection")}
+        self.assertEqual(protect, {"HOOD", "STRAW_HAT"})
+
+    def test_drying_is_not_halved(self):
+        self.wears("hood")
+        for state, points in (("clear", 2), ("foggy", 4)):
+            self.script.set_weather(state)
+            with self.subTest(state=state):
+                self.assertEqual(self.after(), points)
+        self.char1.location = self.cellar
+        self.assertEqual(self.after(), 2)
+        self.lit()
+        self.assertEqual(self.after(points=12), 4)
+
+    def test_the_hood_says_that_it_sheds_rain(self):
+        hood, = self.give("hood")
+        self.assertIn("rain", hood.db.desc)
+        self.assertNotRegex(hood.db.desc, r"\d")
 
 
 class TestTheEnds(_Wet, EvenniaTest):

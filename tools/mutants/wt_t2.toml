@@ -1,0 +1,119 @@
+# A hood keeps half the rain and snow off (Wet WT-T2, WTD4).
+# Run: python3 tools/mutate.py tools/mutants/wt_t2.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   WTM19 -- the sum for the greatest: a hood and a hat together let nothing in.
+#   WTM20 -- the hood in the pack counted.
+#   WTM21 -- a hood worn to nothing keeps the rain off.
+#   WTM22 -- the drying halved too.
+#   WTM23 -- a garment with no condition taken for a worn-out one.
+#   WTM24 -- the hood's protection gone from its prototype.
+#   WTM25 -- the straw hat's.
+#   WTM26 -- a hood that lets nothing through.
+#   WTM27 -- the robe protects too, which WTD4 rejects.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 35 tests OK): all nine
+# killed, each by the tests predicted and by no other.
+
+modules = ["tests.test_wet"]
+
+[[mutant]]
+id = "WTM19"
+file = "world/wet.py"
+old = '''    return max((garment.db.rain_protection or 0 for garment in get_worn_clothes(char)
+                if garment.db.condition != 0), default=0)
+'''
+new = '''    return sum(garment.db.rain_protection or 0 for garment in get_worn_clothes(char)
+               if garment.db.condition != 0)
+'''
+expect = "test_two_are_no_better_than_one"
+
+[[mutant]]
+id = "WTM20"
+file = "world/wet.py"
+old = '''for garment in get_worn_clothes(char)
+'''
+new = '''for garment in char.contents
+'''
+expect = "test_a_hood_in_the_pack_keeps_nothing_off"
+
+[[mutant]]
+id = "WTM21"
+file = "world/wet.py"
+old = '''                if garment.db.condition != 0), default=0)
+'''
+new = '''                ), default=0)
+'''
+expect = "test_a_hood_worn_to_nothing_keeps_nothing_off"
+
+[[mutant]]
+id = "WTM22"
+file = "world/wet.py"
+old = '''    now = min(MOST, max(0, points + _rate(char, room)))
+'''
+new = '''    rate = _rate(char, room)
+    if rate < 0 and _protection(char):
+        rate //= 2
+    now = min(MOST, max(0, points + rate))
+'''
+expect = "test_drying_is_not_halved"
+
+[[mutant]]
+id = "WTM23"
+file = "world/wet.py"
+old = '''                if garment.db.condition != 0), default=0)
+'''
+new = '''                if garment.db.condition), default=0)
+'''
+expect = "test_a_garment_with_no_condition_is_whole"
+
+[[mutant]]
+id = "WTM24"
+file = "world/prototypes.py"
+old = '''    "rain_protection": 1,   # half of what falls (world/wet.py)
+'''
+new = ""
+expect = [
+    "test_a_hood_halves_what_falls",
+    "test_the_words_come_later_under_a_hood",
+    "test_a_hood_in_the_pack_keeps_nothing_off",
+    "test_a_hood_worn_to_nothing_keeps_nothing_off",
+    "test_only_the_hood_and_the_hat_protect",
+]
+
+[[mutant]]
+id = "WTM25"
+file = "world/prototypes.py"
+old = '''    "warmth": 0,
+    "rain_protection": 1,
+'''
+new = '''    "warmth": 0,
+'''
+expect = ["test_so_does_a_straw_hat", "test_only_the_hood_and_the_hat_protect"]
+
+[[mutant]]
+id = "WTM26"
+file = "world/wet.py"
+old = '''FULL_PROTECTION = 2
+'''
+new = '''FULL_PROTECTION = 1
+'''
+expect = [
+    "test_a_hood_halves_what_falls",
+    "test_so_does_a_straw_hat",
+    "test_the_words_come_later_under_a_hood",
+    "test_a_hood_in_the_pack_keeps_nothing_off",
+    "test_a_hood_worn_to_nothing_keeps_nothing_off",
+    "test_two_are_no_better_than_one",
+    "test_a_garment_with_no_condition_is_whole",
+]
+
+[[mutant]]
+id = "WTM27"
+file = "world/prototypes.py"
+old = '''    "look_word": "robed",
+'''
+new = '''    "look_word": "robed",
+    "rain_protection": 1,
+'''
+expect = ["test_other_clothes_keep_nothing_off", "test_only_the_hood_and_the_hat_protect"]

@@ -829,9 +829,10 @@ STRAW_HAT = {
     "aliases": ["hat", "straw"],
     "desc": "A broad-brimmed hat woven from straw, good for keeping sun and rain off the face.",
     "clothing_type": "hat",
-    # warmth 0 on purpose: this is a sun/rain piece. Its protection will live on
-    # the reserved rain_protection hook once that axis lands -- not warmth.
+    # warmth 0 on purpose: this is a sun/rain piece, and what it does is
+    # rain_protection (Wet WTD4). No recipe yet: straw has no source.
     "warmth": 0,
+    "rain_protection": 1,
     "enc": 0,   # Q6: Legend core pp. 98-100 give clothing no ENC
 }
 
@@ -871,13 +872,18 @@ HOOD = {
     "typeclass": "typeclasses.clothing.ClothingWithBuffs",
     "key": "hood",
     "aliases": ["cowl"],
-    "desc": "A deep cloth hood with a short shoulder cape and close-stitched seams.",
-    # SOURCE: HoodRecipe (cloth x1). SINK: worn for warmth (survival).
+    "desc": (
+        "A deep cloth hood with a short shoulder cape and close-stitched seams. "
+        "It sheds the worst of the rain and the snow."
+    ),
+    # SOURCE: HoodRecipe (cloth x1). SINK: worn for warmth and against the rain
+    # (survival; Wet WTD4).
     "clothing_type": "hat",
     # Names NM-T15 (OQ-NM9 (3)): *hooded* in the feature's place; the person
     # is still recognised (a disguise is UP9, later).
     "conceals": ("feature",),
     "warmth": 1,
+    "rain_protection": 1,   # half of what falls (world/wet.py)
     "enc": 0,   # AoL p. 37 / Legend core pp. 98-100: no ENC for clothing
 }
 

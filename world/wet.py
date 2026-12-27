@@ -1,6 +1,6 @@
 # world/wet.py
 """
-How wet a body is (Temperature Design KP7; Wet Decomposition WTD1, WTD2).
+How wet a body is (Temperature Design KP7; Wet Decomposition WTD1, WTD2, WTD4).
 
 This module is the one writer of `db.wet`, a whole number from 0 to MOST. Four
 points are a word: 1-4 *damp*, 5-8 *wet*, 9-12 *soaked*. A dry body has no
@@ -37,6 +37,11 @@ UNDER_A_ROOF = -4
 # By a fire that burns, in place of the roof's rate and not on top of it.
 BY_A_FIRE = -8
 
+# What a garment's `rain_protection` is counted against (WTD4): 1 lets half of
+# the rain and snow through, and this much would let none. Nothing worn has more
+# than 1 (`world/prototypes.py`); 2 is kept for rainwear.
+FULL_PROTECTION = 2
+
 
 def step_of(char):
     """Which of WORDS `char` has come to, from 1; 0 when dry."""
@@ -63,7 +68,7 @@ def advance(char):
     if room is None or char.db.chargen_complete is False:
         return False
     points, before = char.db.wet or 0, step_of(char)
-    now = min(MOST, max(0, points + _rate(room)))
+    now = min(MOST, max(0, points + _rate(char, room)))
     if now == points:
         return False
     if now:
@@ -78,9 +83,10 @@ def clear(char):
     char.attributes.remove("wet")
 
 
-def _rate(room):
+def _rate(char, room):
     """
-    The points a tick in `room` gives or takes (WTD2).
+    The points a tick in `room` gives `char` or takes (WTD2). What `char` wears
+    takes from what falls and never from what dries (WTD4).
 
     The rain is asked for before the fire: what falls, falls on one who stands
     by a hearth in the open too, and a fire that is asked under rain goes out
@@ -93,9 +99,24 @@ def _rate(room):
 
     falls = fire.wet_over(room)
     if falls:
-        return OUTDOORS[falls]
+        through = max(0, FULL_PROTECTION - _protection(char))
+        return OUTDOORS[falls] * through // FULL_PROTECTION
     if thermal.radiant_warmth(room):
         return BY_A_FIRE
     if room.db.is_indoor:
         return UNDER_A_ROOF
     return OUTDOORS.get(weather.get_current_weather(), 0)
+
+
+def _protection(char):
+    """
+    The greatest `rain_protection` of what `char` wears, 0 for none (WTD4).
+
+    The greatest and not the sum: two hats keep no more off than one. A garment
+    worn to nothing keeps nothing off, as it warms nobody, and one with no
+    condition counts as whole (`thermal.worn_warmth`).
+    """
+    from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
+
+    return max((garment.db.rain_protection or 0 for garment in get_worn_clothes(char)
+                if garment.db.condition != 0), default=0)

@@ -26,6 +26,9 @@
 # Run 2026-12-27 (three copies of the worktree; baseline 24 tests OK): all
 # eighteen killed, each by the tests predicted. WTM16 takes the death in the
 # tick too: a body that wakes in the temple is wetted there by the same tick.
+#
+# Run again 2026-12-27 for WT-T2 (baseline 35 tests OK): `_rate` takes the body
+# too, so WTM2 and WTM3 are aimed again; all eighteen killed.
 
 modules = ["tests.test_wet"]
 
@@ -41,18 +44,18 @@ expect = "test_outdoors_by_the_weather"
 [[mutant]]
 id = "WTM2"
 file = "world/wet.py"
-old = '''    now = min(MOST, max(0, points + _rate(room)))
+old = '''    now = min(MOST, max(0, points + _rate(char, room)))
 '''
-new = '''    now = max(0, points + _rate(room))
+new = '''    now = max(0, points + _rate(char, room))
 '''
 expect = "test_twelve_is_the_most"
 
 [[mutant]]
 id = "WTM3"
 file = "world/wet.py"
-old = '''    now = min(MOST, max(0, points + _rate(room)))
+old = '''    now = min(MOST, max(0, points + _rate(char, room)))
 '''
-new = '''    now = min(MOST, points + _rate(room))
+new = '''    now = min(MOST, points + _rate(char, room))
 '''
 expect = "test_dry_leaves_nothing_behind"
 
