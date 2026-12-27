@@ -1,0 +1,99 @@
+# How warm a body is, as a word, and `status` saying it (Cold and Heat TH-T2).
+# Run: python3 tools/mutate.py tools/mutants/th_t2.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   THM7  -- the cold side's threshold one off: *cold* at one stack.
+#   THM8  -- the heat side's *sweltering* never reached.
+#   THM9  -- a garment worn to nothing counts as whole, as before the task.
+#   THM10 -- a garment with no condition counts as worn out.
+#   THM11 -- the buffs fed from a sum of their own (the old code).
+#   THM12 -- `status` applies the stress, so a reading writes.
+#   THM13 -- the cost said in comfort as well.
+#   THM14 -- the two sides' costs change places.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 11 tests OK): all eight
+# killed by exactly the predicted tests.
+
+modules = ["tests.test_comfort_words"]
+
+[[mutant]]
+id = "THM7"
+file = "world/thermal.py"
+old = '''    "cold": ("chilly", "cold", "very cold"),
+'''
+new = '''    "cold": ("cold", "cold", "very cold"),
+'''
+expect = [
+    "test_the_whole_table",
+    "test_indoors_and_nowhere_are_temperate",
+    "test_each_side_says_its_word_and_its_cost",
+    "test_the_word_follows_the_step_and_the_tick_follows_the_word",
+]
+
+[[mutant]]
+id = "THM8"
+file = "world/thermal.py"
+old = '''    "heat": ("warm", "hot", "sweltering"),
+'''
+new = '''    "heat": ("warm", "hot"),
+'''
+expect = "test_the_whole_table"
+
+[[mutant]]
+id = "THM9"
+file = "world/thermal.py"
+old = '''        if condition is None:      # 0 is worn out, not whole
+'''
+new = '''        if not condition:
+'''
+expect = "test_worn_to_nothing_it_warms_nothing"
+
+[[mutant]]
+id = "THM10"
+file = "world/thermal.py"
+old = '''            condition = 100
+'''
+new = '''            condition = 0
+'''
+expect = "test_without_a_condition_it_counts_as_whole"
+
+[[mutant]]
+id = "THM11"
+file = "world/thermal.py"
+old = '''    comfort = comfort_of(character)
+    _set_stress(character, ColdStress, comfort.stacks if comfort.side == "cold" else 0)
+    _set_stress(character, HeatStress, comfort.stacks if comfort.side == "heat" else 0)
+'''
+new = '''    cold, heat = thermal_stress(thermal_regime(character.location), worn_warmth(character))
+    _set_stress(character, ColdStress, cold)
+    _set_stress(character, HeatStress, heat)
+'''
+expect = "test_the_buffs_are_the_readings"
+
+[[mutant]]
+id = "THM12"
+file = "commands/character_commands.py"
+old = '''        comfort = thermal.comfort_of(char)
+'''
+new = '''        thermal.apply_thermal_stress(char)
+        comfort = thermal.comfort_of(char)
+'''
+expect = "test_the_word_follows_the_step_and_the_tick_follows_the_word"
+
+[[mutant]]
+id = "THM13"
+file = "commands/character_commands.py"
+old = '''        if comfort.cost:
+'''
+new = '''        if True:
+'''
+expect = "test_comfort_costs_nothing"
+
+[[mutant]]
+id = "THM14"
+file = "world/thermal.py"
+old = '''        return COSTS.get(self.side, "")
+'''
+new = '''        return COSTS.get({"cold": "heat", "heat": "cold"}.get(self.side), "")
+'''
+expect = "test_each_side_says_its_word_and_its_cost"
