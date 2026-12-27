@@ -16,15 +16,17 @@ three effects, and getting up by itself for a Combat Action.
   and spends nothing, a rabbit too; with an item it parries, at -20.
 - **TestTheWalk** -- a character that lies does not walk out, is told
   `STILL_DOWN` once and takes no free blow; a teleport and a death move it;
-  after its time it walks. A creature that lies does not walk out, and a
-  teleport moves it.
+  after its time it walks, and after a death at once, where it comes back
+  (BACKLOG *A body brought down and killed gets up where it comes back*). A
+  creature that lies does not walk out, and a teleport moves it.
 - **TestThePursuit** -- a wolf that lies does not follow, and its room
   looks about (DR-T17's fixture).
 - **TestTheWalkHome** -- a rabbit that lies when its walk falls due stays,
   and takes the slot again with a whole walk (DR-T14's fixture).
 - **TestTheLines** -- the fall to the whole room, once while lying; getting
   up at the stamp's time, not for a later fall's earlier call, a helpless
-  body or a deleted one; a read says nothing.
+  body, one that died lying or a deleted one; a fall after the death has its
+  own; a read says nothing.
 - **TestTheLook** -- one line for a character that lies, and none for one
   that lies senseless; a rabbit's line after its hurt line, none beside
   OUT, and STANDING's giving way.
@@ -247,6 +249,13 @@ class TestTheWalk(_Prone):
         self.char1.at_character_death()
         self.assertIs(self.char1.location, self.room2)
 
+    def test_a_death_lets_it_walk_where_it_comes_back(self):
+        fight.fall(self.char1, extra=2)
+        self.char1.at_character_death()
+        self.assertIs(self.char1.location, self.room2)          # receipt
+        self.assertFalse(fight.lies(self.char1))
+        self.assertTrue(self.char1.move_to(self.room1, move_type="traverse"))
+
     def test_after_its_time_it_walks(self):
         fight.fall(self.char1)
         self.now = START + CHAR_BEAT
@@ -358,6 +367,22 @@ class TestTheLines(_Prone):
         with mock.patch.object(type(self.char2), "is_helpless", return_value=True):
             self.get_up(self.char2)
         self.assertEqual(self.seen, {self.char1: [], self.char2: []})
+
+    def test_a_body_that_died_lying_does_not_get_up_where_it_comes_back(self):
+        fight.fall(self.char1, extra=2)
+        self.char2.location = self.room2
+        self.char1.at_character_death()
+        self.assertIs(self.char1.location, self.room2)          # receipt
+        self.assertEqual(len(self.risings(self.char1)), 1)      # its call still comes
+        self.get_up(self.char1)
+        self.assertEqual(self.seen, {self.char1: [], self.char2: []})
+
+    def test_a_fall_after_the_death_is_its_own(self):
+        fight.fall(self.char1, extra=2)
+        self.char1.at_character_death()
+        self.assertEqual(fight.fall(self.char1), START + CHAR_BEAT)
+        self.get_up(self.char1)
+        self.assertEqual(self.seen[self.char1], ["You scramble up."])
 
     def test_a_deleted_body_says_nothing(self):
         fight.fall(self.target)

@@ -2545,6 +2545,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # S3.4 (SL11): death ends a collapse; the interrupt above already
             # emptied its slot.
             self.attributes.remove("collapsed")
+            # A fall's stamp outlives the move (BACKLOG *A body brought down and
+            # killed gets up where it comes back*). Not before the room is told
+            # of the death: that line asks whether the body lay.
+            from world import fight
+            fight.stand(self)
             # WTD11: it wakes under a roof, and dry.
             wet.clear(self)
 
