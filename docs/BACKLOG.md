@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 220 · 2026-12-27** — **two entries DONE, seven annotated, one added**, docs only, on `main`, in TH-T8a (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 8), with Temperature Design Rev 7, the System Map Rev 30, the Alpha Runbook Rev 46 and README Rev 266, after the merge `b2d40de` (PR #60, tagged `alpha-20261227-2`, not deployed). BACKLOG was searched for *icon* before the new entry was written (lesson 699): one entry names icons, for items, and *Webclient art* holds redraws; none owns this one. **DONE:** *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* and *`world/client_state.py`'s docstring names three of `char`'s fields*. **Annotated:** *Armour's warmth in the comfort bands*, *Sticks as fuel*, *Webclient: mockup elements without server data* (part 4 is no longer blocked), *What a looker reads of a dressed and armed body* and *`disassemble` takes a garment that is worn* (both ordered before wet), *The mutant specs' `old`s that match other than once* and *Survival loop tuning*. **Added:** *Webclient: the warmth row has no icon* (UX & Item Identity). 246 entries, counted by `tools/due.py`.
 > **Rev 219 · 2026-12-27** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 7 and README Rev 265. BACKLOG was searched for *disassemble* and *worn* before it was written (lesson 699); no entry owns it. **Added:** *`disassemble` takes a garment that is worn* (Crafting & Tools), found in TH-T7's protocol. No status changes. 245 entries, counted by `tools/due.py`.
 > **Rev 218 · 2026-12-27** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 1 (new), Temperature Design Rev 6, roadmap Rev 155 and README Rev 259. **Annotated:** *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* (its trigger is here, and TH-T1 takes it). Four entries the slice meets are named in its TH-T8 and annotated there. No status changes. 244 entries, counted by `tools/due.py`.
 > **Rev 217 · 2026-12-27** — **one entry DONE, one added**, docs only, on `main`, with roadmap Rev 154, Testing Reference Rev 55 and README Rev 258. **DONE:** *A blow that kills a player tells the room nothing* (`71b7e29`, merged as `75d1b88`, PR #59). BACKLOG was searched for *scramble*, *prone* and *lies on the ground* before the other was written (lesson 699); no entry owns it. **Added:** *A body brought down and killed gets up where it comes back* (Death & Corpses), found in the first one's protocol. 244 entries, counted by `tools/due.py`.
@@ -821,6 +822,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   own. *Repair, disassemble and hunt have no command tests of their own* asks for
   the command's tests first, in the same task.
 - **Origin:** Cold and Heat Decomposition TH-T7, the protocol.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** ordered (Adam, 2026-12-27): a small task of its own, before wet.
 - **Status:** OPEN
 
 ### Disassemble yields parts and raw materials — decide the salvage economy before code
@@ -2876,6 +2878,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the food's code merged (FO-T12) and a reading of how often a fire is built by a character with no axe; or *Temperature & exposure*, when a fire becomes warmth and not only a cooking place.
 - **Origin:** the food's decomposition, STOPP 6 (Adam, 2026-12-21, as recommended).
 - **Annotation (2026-12-24, Food Decomposition Rev 6, FO-T14b):** half of the trigger is here: the food's code is merged (`39b8b11`). The other half, how often a fire is built by a character with no axe, can be read in the log and not in the report: a fire is a `craft` line with `recipe` `fire`, by who built it, and nothing there says what they carry. The status is unchanged.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the trigger's second way is here: a lit fire takes away cold (TH-T4, `b15fed5`). Not taken in that slice: a second fuel is a second number, and no player has met the warm fire yet. **Read again when wet is decomposed** (Temperature Design KP7), since a fire is then what dries as well. The status is unchanged.
 - **Status:** OPEN
 
 ### Food spoilage
@@ -3097,6 +3100,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-20, Water Vessels Decomposition Rev 1):** Water Design's slice 2 is decomposed, and it sets more numbers by reasoning that this entry watches (VSD5, VSD6; Adam, as recommended). The leather waterskin holds 10 / 8 / 6 / 5 draughts by band and the leather bucket 24 / 20 / 16 / 12, both with the gourd's start conditions and `REFILL_WEAR`, so both last 12 / 10 / 6 / 3 fills: leather buys how much is held, not how long it lasts, and the skin is dear for what it gives until decay's classes exist (Decay Design §11 step 3). `pour` wears the vessel filled as a fill at the source does, and a top-up of two draughts wears as a whole fill — which `refill` already does; if that rule changes, it changes for both here. Nothing is built; the status is unchanged.
 - **Annotation (2026-12-24, Water Vessels Decomposition Rev 4, VS-T3b):** one number more, `WaterVessel.DRINK_SPILL` 3 (Adam, as recommended): the draughts spilled with each one drunk straight from a bucket. It is set so that a bucket lasts as long as a gourd of its make, 6 / 5 / 4 / 3, so it moves with either's capacity; `tests/test_leather_vessels.py` holds the comparison.
 - **Annotation (2026-12-25, Water Vessels Decomposition Rev 6, VS-T6a):** the vessels are merged (`31a838d`, PR #55) and on the box, inside `alpha-20261225`, so the numbers of the two annotations above are the alpha's to try. `REFILL_WEAR` stands on `WaterVessel` since VS-T1, and *What* says so now. A fill and a `pour` write no line in the activity log; a draught does, `consume` with the vessel as its `item`, the bucket's too, and the draughts spilled show only in how far `charges_left` falls.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the cold's and the heat's multipliers do what they say for the first time (TH-T1, `ea3e5f2`); until then a gauge rounded a drain below ×1.5 away. So a figure for hunger or thirst read from the alpha before `alpha-20261227-2` is on the box cannot be set beside one read after it, for a body that was cold or hot. The tag is not deployed; the Alpha Runbook §7 asks for the time of its `reload`. No value is changed here.
 - **Status:** OPEN
 
 ### Armour's warmth in the comfort bands
@@ -3118,6 +3122,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** the Trigger's first half fired and was not taken. ML gives armour a reason only once something strikes a player, which is DR; until then nobody wears a whole kit, and the number would be tuned against no data. **Re-armed:** DR's decomposition, or *Survival loop tuning*, whichever comes first.
 - **Annotation (2026-12-05, Dangerous Rooms Decomposition Rev 1, DRD11):** the re-armed Trigger fired and was not taken, for the reason of 2026-11-29: DR gives armour its reason and no data yet, and the number would be set against none a third time. DR-T26's protocol notes thirst in a whole kit as an observation. **Trigger, narrowed:** *Survival loop tuning*, or a player's first report that thirst runs faster in armour.
 - **Annotation (2026-12-08, Dangerous Rooms Decomposition Rev 31, DR-T27b):** DR-T26 did not measure thirst in a whole kit cleanly: the side panel lags behind the meters, and the bodies' meters were filled by `py` before each step. No figure is recorded. Trigger unchanged.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the buff is no longer silent (`b2d40de`, PR #60): in a whole and sound kit in a temperate room `status` and the panel say *hot* or worse, `status` adds *you thirst and tire faster*, and a line comes when it gets worse. And it costs what it says: until TH-T1 the gauge rounded two stacks' ×1.2 away, so any thirst read in armour before the tag `alpha-20261227-2` is too low. The number is not tuned. Trigger unchanged; a player can now see what they would report.
 - **Status:** OPEN
 
 ### A `rate` multiplier below ×1.5 is lost to the gauges' rounding
@@ -3144,7 +3149,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Survival loop decomposition S3.1 (Rev 9), at Adam's request,
   2026-11-13.
 - **Annotation (2026-12-27, Cold and Heat Decomposition Rev 1):** the trigger is here, and it is **taken** as TH-T1 (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md`, THD3): the remainder is carried per gauge. Measured with Evennia's own `GaugeTrait`: cold changes nothing below seven stacks and reaches four at the most; heat speeds thirst from three stacks, not one step at a time.
-- **Status:** OPEN
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** built as TH-T1. `survival_ticker._whole_points` adds the drain to the fraction carried from the tick before, takes the whole points and keeps the rest in `db.hunger_remainder` or `db.thirst_remainder`, gone at 0. Every stack now costs what it says.
+- **Status:** DONE (`ea3e5f2`, merged in `b2d40de`, PR #60)
 
 ### A collapsed body's instant commands
 - **What:** A collapse (survival loop SL11) refuses a walk through an exit,
@@ -4561,6 +4567,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-11-29, Close Combat Decomposition Rev 1):** not taken by ML. ML-T25 adds a third derived line to `get_display_desc`, *X is attacking Y.*, in the form of the second, so the looker reads the body's name three times in a fight. The four points are one sentence's composition and are still one change; the Trigger stands for CL, and ML-T25 is where the tests named above are next read.
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** seen in play at ML-T26: `look` at a body read *tester is wearing nothing.* (a small *t*: the clothing contrib's line names the body by its key) and *holding club* with no article (`_held_line` names the item through `get_display_name`); ML-T25's *X is attacking Y.* is now a third derived line in `get_display_desc`, in the second's form. ML wrote neither of the first two.
 - **Annotation (2026-12-12, Character Panel Decomposition Rev 1):** not taken by CL. The slice is the browser's panel and the snapshots it reads; no task of it touches `get_display_desc` or a line of `look`. The Trigger's *CL* is spent; *the next change to `get_display_desc`* stands.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the trigger, *the next change to `get_display_desc`*, came with TH-T5 (`2f4b8e7`) and was passed for the third time: its STOPP 0 left the four points alone (OQ-TH4). It made (3) worse. `_warmth_line` is a line more in the form that is there, so one look can read the body's name up to five times: what it wears, that it shivers, what it holds, whom it attacks and that it lies on the ground. **Ordered** (Adam, 2026-12-27): a small task of its own, before wet, which may want a line here too.
 - **Status:** OPEN
 
 ### `recipes` lists floored recipes under "can craft"
@@ -5031,7 +5038,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-11-12, visual pass close-out):** the pass merged (`ea41a0f`,
   PR #28), so parts 1–2 now wait only on the trigger's second half — an alpha
   player or Adam asking for them. Nothing else changes.
-- **Status:** OPEN (parts 1–2), BLOCKED (parts 3–5)
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** part 4's trigger is here: J1 is shipped (`b2d40de`, PR #60). It gives a word for the body and not a temperature for the air, and the panel shows that word in the survival panel. What the server holds of the air is `thermal.thermal_regime(room)`: *cold*, *temperate* or *hot*, with no number, and no text says it. So part 4 is no longer blocked, and still begins with a line of text (WC1).
+- **Status:** OPEN (parts 1–2 and 4), BLOCKED (parts 3 and 5)
 
 ### Webclient: players and NPCs apart, and active conditions (V4.1, V4.2, cut)
 - **What:** the visual pass's Component 4 (Webclient visual decomp §8), two
@@ -5073,6 +5081,22 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   (NM-T17), so a marker for a player would be a third field. The sweeper and
   creatures are objects, not characters, and list under the things.
 - **Annotation (2026-12-12, Character Panel Decomposition Rev 1, CLD3, CLD7):** part (2) is met in two places and not taken. CL-T6 gives the character panel a list *Active states*, as `art/reference/webclient_03.webp` has, whose chips are a body's wound states — a useless or maimed limb, a bleeding location — read from `char`'s new `locations`; and CL-T10 shows the six fatigue levels in the survival panel. Neither is a buff: `conditions` in `char`, its text home and the pushes at the buff writers are still this entry's, and the list CL-T6 builds is where they would be shown. *(2026-12-13, Character Panel CL-T12a: CL-T10 was struck at its STOPP 0 (Character Panel Decomposition Rev 12), so the survival panel shows no fatigue chips — the gauge's word says the level, as before CL. The* Active states *list is built (CL-T6, merged as `bf8c278`).)*
+- **Status:** OPEN
+
+### Webclient: the warmth row has no icon
+- **What:** the survival panel's *Warmth* row (Cold and Heat TH-T6, `45855aa`) has a
+  word and no icon, where hunger, thirst and fatigue each have one
+  (`web/static/polishedworld/css/webclient.css:613–615`, `status_hunger.png`,
+  `status_thirst.png` and `status_fatigue.png` in
+  `web/static/polishedworld/ui/icons/`).
+- **Why deferred:** nothing is drawn. TH-T6's STOPP 0 took the row without one
+  rather than borrow another row's (Adam, 2026-12-27).
+- **Smallest fix:** `status_warmth.png` in the `status_` family, by the art style
+  guide, and one CSS rule beside the three. One icon for the row, since the word
+  has the colour that tells cold from heat.
+- **Trigger:** the next order of art to the `status_` family, or wet's slice, if it
+  gives the panel a row of its own.
+- **Origin:** Cold and Heat Decomposition TH-T6; written at TH-T8a.
 - **Status:** OPEN
 
 ### Webclient art: possible later revisions
@@ -6423,6 +6447,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next task that runs any of the 49 specs mends that spec first; all 49, in a task of their own, before a stage's close-out runs every spec again.
 - **Origin:** Large Surfaces Decomposition LS-T11, the mutants' STOPP (Adam, 2026-12-20, as recommended: LS-T11 mends none and LS-T12 writes this entry); counted again at LS-T12 on `442de82`.
 - **Annotation (2026-12-24, Food Decomposition Rev 7, FO-T14c):** counted again at `39b8b11`: **182 of 751**, in 49 of now 157 specs, the same 182 — 151 for the two renamed files, 30 that match nothing and one that matches twice. The food's twelve specs, the roe deer's two and the clock's three match once each, after `8b79ce4` mended three that the food itself had moved. FO-T12's handoff gave 183. The status is unchanged.
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** two mended by the cold and heat slice: HEM9 in `he_t2.toml` (TH-T1), and MLM114 in `ml_t25.toml`, whose module's name was mended too (TH-T7, `425d19b`). Counted again: at `75d1b88` 182 of 922, in 49 of 182 specs; at `b2d40de` **180 of 980, in 47 of 189 specs**, 151 of them for the two renamed files. The slice broke none. The status is unchanged.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
@@ -6450,7 +6475,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** the `char` line in the module docstring names the seven fields, or points at `char_snapshot`'s docstring.
 - **Trigger:** the next branch that opens `world/client_state.py`.
 - **Origin:** Character Panel Decomposition Rev 15, CL-T12's STOPP 0, choice 4, written at CL-T12b.
-- **Status:** OPEN
+- **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the branch was TH-T6's: the line names the seven fields and points at `char_snapshot`.
+- **Status:** DONE (`45855aa`, merged in `b2d40de`, PR #60)
 
 ### A thing whose class is missing holds everyone in its room
 - **What:** when the running code has no class for an object's stored path, Evennia logs the `ImportError` and gives the object its own `DefaultObject`, without `ObjectParent`. Every loop over a room that asks each thing there a method of `ObjectParent`'s then raises. `fight.attackers_of` asks `may_hold_slot`, and `at_pre_move` calls it for every step, so **no one can leave a room where such a thing stands** — *You cannot go there.* — and the panel's push fails there too; `creature_turn._look_about` asks `has_temper`, and a creature's turn there fails. It comes when a tag is taken back past a class it added: the leather bucket, the drying rack and the fire are such classes today, and so is each class to come whose thing can stand in a room.
