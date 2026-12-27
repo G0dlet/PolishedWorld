@@ -1,0 +1,104 @@
+# The fraction a survival tick cannot take is carried (Cold and Heat TH-T1).
+# Run: python3 tools/mutate.py tools/mutants/th_t1.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   THM1 -- the rate written straight to the gauge, as before the task.
+#   THM2 -- the fraction never stored: every rate is its whole part.
+#   THM3 -- one fraction for both gauges.
+#   THM4 -- an even sum leaves a 0 behind instead of nothing.
+#   THM5 -- the fraction kept unrounded: a float's error costs a point.
+#   THM6 -- a tick in comfort drops what was carried.
+#
+# Run 2026-12-27 (copy of the worktree; baseline 7 tests OK): all six killed.
+# THM5 fell to one test more than predicted (heat's twenty ticks), and is
+# written so now. THM6's first form read the fraction as 0 at a whole rate and
+# survived: a whole rate leaves the fraction as it was, so nothing changed. It
+# removes the Attribute instead.
+
+modules = ["tests.test_drain_remainder"]
+
+[[mutant]]
+id = "THM1"
+file = "world/survival_ticker.py"
+old = '''        trait.current -= _whole_points(char, key, rate)
+'''
+new = '''        trait.current -= rate
+'''
+expect = [
+    "test_cold_speeds_hunger_from_the_first_stack",
+    "test_heat_speeds_thirst_from_the_first_stack",
+    "test_a_fraction_outlives_a_tick_in_comfort",
+    "test_one_gauge_does_not_read_the_others",
+    "test_an_even_sum_leaves_no_attribute",
+]
+
+[[mutant]]
+id = "THM2"
+file = "world/survival_ticker.py"
+old = '''            char.attributes.add(name, remainder)
+'''
+new = '''            pass
+'''
+expect = [
+    "test_cold_speeds_hunger_from_the_first_stack",
+    "test_heat_speeds_thirst_from_the_first_stack",
+    "test_a_fraction_outlives_a_tick_in_comfort",
+    "test_one_gauge_does_not_read_the_others",
+    "test_an_even_sum_leaves_no_attribute",
+    "test_a_hundred_ticks_take_the_exact_total",
+]
+
+[[mutant]]
+id = "THM3"
+file = "world/survival_ticker.py"
+old = '''    name = f"{key}_remainder"
+'''
+new = '''    name = "hunger_remainder"
+'''
+expect = [
+    "test_one_gauge_does_not_read_the_others",
+    "test_an_even_sum_leaves_no_attribute",
+]
+
+[[mutant]]
+id = "THM4"
+file = "world/survival_ticker.py"
+old = '''            char.attributes.remove(name)
+    return whole
+'''
+new = '''            char.attributes.add(name, 0)
+    return whole
+'''
+expect = "test_an_even_sum_leaves_no_attribute"
+
+[[mutant]]
+id = "THM5"
+file = "world/survival_ticker.py"
+old = '''    due = round(carried + rate, 6)
+    whole = int(due)
+    remainder = round(due - whole, 6)
+'''
+new = '''    due = carried + rate
+    whole = int(due)
+    remainder = due - whole
+'''
+expect = [
+    "test_heat_speeds_thirst_from_the_first_stack",
+    "test_one_gauge_does_not_read_the_others",
+    "test_an_even_sum_leaves_no_attribute",
+    "test_a_hundred_ticks_take_the_exact_total",
+]
+
+[[mutant]]
+id = "THM6"
+file = "world/survival_ticker.py"
+old = '''    carried = char.attributes.get(name, default=0)
+'''
+new = '''    if rate == int(rate):
+        char.attributes.remove(name)
+    carried = char.attributes.get(name, default=0)
+'''
+expect = [
+    "test_a_fraction_outlives_a_tick_in_comfort",
+    "test_one_gauge_does_not_read_the_others",
+]
