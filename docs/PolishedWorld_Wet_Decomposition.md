@@ -1,10 +1,11 @@
 # PolishedWorld — Wet Decomposition (Temperature Design's KP7: WT)
 
+> **Rev 2 · 2026-12-27** — docs only, on `main`, with BACKLOG Rev 225 and README Rev 271: the status line, WT-T1's *Shipped* line, and dated notes at WT-T3's *Testing* and WT-T7's protocol. `feature/wet` holds two commits, `1ce79cd` and `bd1a394`; nothing is merged. No choice of §2 changes. WT-T2 is next, and the next free mutant is WTM19.
 > **Rev 1 · 2026-12-27** — first version, docs only, with `docs/system_designs/PolishedWorld_Temperature_Design.md` Rev 8, BACKLOG Rev 224, roadmap Rev 159, `docs/system_designs/HANDOFF.md` Rev 75 and README Rev 270. Decomposes wet (KP7), the slice the roadmap's *Next* puts before the decision on the reserve. Eleven choices (WTD1–WTD11), all taken by Adam on 2026-12-27, each as recommended, and eight tasks (WT-T1–WT-T8). **In short:** rain and snow make a body *damp*, *wet* and *soaked*, and each word takes a quarter of what its clothes warm; a roof, a fire and fair weather dry it; the hood gets the first rain protection; and the open air dries twice as fast as KP7 has it, since at KP7's rates a body that stays outdoors is wet most of the time.
 > **Canonical:** `docs/PolishedWorld_Wet_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Temperature_Design.md` KP7 with its Rev 3 and Rev 7 notes, KP6, KP8, KP10, J5, §2.3, §15, KQ4, KQ7 and KQ9; `docs/roadmap.md`, *Next*; `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` THD1–THD8, whose reading, lines and pushes this slice builds on.
-**Status:** decomposed, nothing built. WTD1–WTD11 are locked. WT-T1 is next.
+**Status:** WT-T1 is built on `feature/wet` (Rev 2), nothing is merged. WTD1–WTD11 are locked. WT-T2 is next.
 **Feature branch:** `feature/wet`, one branch and one merge. Create it with `git switch -c feature/wet --no-track origin/main`, or in a worktree, when WT-T1 writes code. WT-T8 goes on `main`.
 **Rough scope:** eight tasks, of which six write code (WT-T1–WT-T6), one is the suite, the protocol and the merge (WT-T7) and one writes documents (WT-T8). One new module, `world/wet.py`, and one new Attribute, `db.wet`, gone when a body is dry. No new command, trait, typeclass, recipe, item or ticker. Whether hoods already made need a migration is OQ-WT2.
 **Philosophy:** skynda långsamt — the rain is felt before anyone decides whether the cold may kill.
@@ -161,6 +162,8 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files.
 - **Mutations:** a rate's sign; the clamp at each end; the roof's and the fire's rate added; a word's threshold moved by one; the Attribute kept at 0; the call moved first in the tick; the death's line gone.
 - **In-game check:** none of its own; WT-T7's.
 - **Commit:** `feat: rain and snow wet a body, and a roof, a fire and fair weather dry it (WTD1, WTD2)`
+- **Shipped (Rev 2):** `1ce79cd` on `feature/wet`, tree `0b99de2`, parent `35aaf1c`. **STOPP 0** (Adam, 2026-12-27, as recommended): two readings, `step_of` (0–3) for the clothes and the lines and `word_of` for what is shown; `clear`, so that a death goes through the one writer; the rain asked for before the fire, since a fire that is asked under rain goes out in silence; the row's label stays *Wet:*, though its middle word makes it *Wet: wet*. *Rejected:* a named tuple as `Comfort` is, since wet has neither side nor cost; the Attribute removed by `at_character_death` itself; *Skin:* as the label. **What the source showed:** the weather is the global one, as for a fire, so a room whose weather is pinned by hand to snow is cold and wets nobody. **Built:** `world/wet.py`; its call in `_deplete_character`, the death's line, the row in `status` and a sentence in its help. Twenty-four tests, twenty of them red before and four that say what must not happen; 2,168 tests in the modules around it OK. WTM1–WTM18 killed, each by the tests predicted. CLM33 (`cl_t7.toml`), which the call had unhooked, is aimed again and killed.
+- **Beside it (Rev 2):** `bd1a394`, tree `63b9fc2`, parent `1ce79cd`, a commit of its own: BACKLOG *A body brought down and killed gets up where it comes back*, whose trigger is a branch that opens `at_character_death`. `fight.stand` takes the fall's stamp off, after the room has been told of the death, since that line asks whether the body lay. Three tests, red before; 3,377 tests in the modules around it OK; DTM8 and DTM9 (`death_prone.toml`) killed.
 
 ### Task WT-T2 — The hood and the hat
 - **Goal:** a hood halves what falls (WTD4).
@@ -176,7 +179,7 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files.
 - **Goal:** each word takes a quarter of the worn warmth (WTD3).
 - **Dependencies:** WT-T1.
 - **Approach:** `worn_warmth` multiplies its total before the one rounding. `thermal` and `wet` read each other, so one of them imports at the call. The tick reckons the stress again when the word has moved, so the cold's own line comes in the same tick. The parenthesis in `status`, where the clothes have warmth to lose.
-- **Testing:** §4's fourth table, all of it, typed and not computed; condition and wet together, rounded once; armour in the rain; the parenthesis dressed, naked and in a straw hat alone; a word that moves in the tick is charged at the next one.
+- **Testing:** §4's fourth table, all of it, typed and not computed; condition and wet together, rounded once; armour in the rain; the parenthesis dressed, naked and in a straw hat alone; a word that moves in the tick is charged at the next one. *(Rev 2, 2026-12-27: that last is WTD7's own test, and it can only be written here. Until wet clothes warm less no charge shows the order, so WT-T1's test asks how wet the body was when the stress was reckoned.)*
 - **Red before green:** a soaked wardrobe warms as a dry one.
 - **Mutations:** the share before the condition's sum is rounded; a quarter for a half; the second reckoning gone; the parenthesis for a naked body.
 - **Commit:** `feat: wet clothes warm less (WTD3)`
@@ -213,7 +216,7 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files.
 - **Goal:** the branch is tried whole, played and merged.
 - **Dependencies:** WT-T1–WT-T6.
 - **Approach:** the whole suite and the mutants in a worktree; the protocol first on a sandbox server and then by Adam. The staff command `weather <state>` makes the rain. **The tick is ten minutes, so the protocol calls `world.wet.advance` by `py`** where only the wet is asked for, and waits for one real tick for the lines. The weather is global: set it back at the end, and take off any pinned room.
-- **To see in the protocol:** three words in the rain, in `status`, the panel and the lines; the hood beside a bare head; the temple; a fire after the rain; six garments in the snow; the look and the short description, with two characters; dry again.
+- **To see in the protocol:** three words in the rain, in `status`, the panel and the lines; the hood beside a bare head; the temple; a fire after the rain; six garments in the snow; the look and the short description, with two characters; dry again. *(Rev 2, 2026-12-27: and a body that is brought down and dies lying, for `bd1a394`: in the temple it stands and can walk at once, and nobody reads that it scrambles up.)*
 - **Commit:** none of its own unless something is mended. Adam merges and tags. A `reload` is enough, unless OQ-WT2 ends in a migration.
 
 ### Task WT-T8 — The documents
