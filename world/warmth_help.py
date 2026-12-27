@@ -34,8 +34,11 @@ def help_text():
         "|wWhat helps|n: |wwear|n more, or |wremove|n some. Everything you "
         "wear counts, armour too, and so does what is hidden under something "
         "else. A worn garment warms less until you |wrepair|n it. A roof "
-        "keeps out both the winter and the summer.\n\n"
-        "See |whelp wear|n, |whelp remove|n and |whelp repair|n."
+        "keeps out both the winter and the summer. A fire takes the cold off "
+        "everyone near it for as long as it burns, embers too, and never "
+        "makes you too warm.\n\n"
+        "See |whelp wear|n, |whelp remove|n, |whelp repair|n and "
+        "|whelp build fire|n."
     )
 
 

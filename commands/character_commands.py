@@ -70,7 +70,8 @@ class CmdStatus(Command):
     
     Shows your current health, hunger, thirst, and fatigue levels, and
     how warm you are. Cold and heat come from the weather, the season and
-    what you wear, and the line says what they cost you.
+    what you wear, and a fire takes the cold away. The line says what they
+    cost you.
     Under health, a line for each badly wounded part of your body: its
     Hit Points, the wound, and what it does to you.
     Only you can see this information.

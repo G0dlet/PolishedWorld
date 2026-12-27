@@ -1,0 +1,143 @@
+# A fire takes the cold away (Cold and Heat TH-T4).
+# Run: python3 tools/mutate.py tools/mutants/th_t4.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   THM25 -- the fire added to the worn warmth, as KP8 has it.
+#   THM26 -- two fires warm as two.
+#   THM27 -- ash warms.
+#   THM28 -- embers do not.
+#   THM29 -- a fire that is built tells nobody.
+#   THM30 -- it tells the builder alone.
+#   THM31 -- one the weather takes tells nobody.
+#   THM32 -- the cold is told before what brought it.
+#   THM33 -- everything in the room is reckoned, the wolf too.
+#   THM34 -- a fault in one body stops the rest.
+#   THM35 -- no room at all is asked for its fire.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 15 tests OK): all eleven
+# killed. THM33 fell to one test more than predicted (the fire's own field
+# holds more than bodies), and is written so now.
+
+modules = ["tests.test_fire_warmth"]
+
+[[mutant]]
+id = "THM25"
+file = "world/thermal.py"
+old = '''    cold, heat = thermal_stress(thermal_regime(room), worn_warmth(character))
+    if cold:
+        cold = max(0, cold - radiant_warmth(room))
+'''
+new = '''    cold, heat = thermal_stress(
+        thermal_regime(room), worn_warmth(character) + radiant_warmth(room))
+'''
+expect = "test_the_whole_table"
+
+[[mutant]]
+id = "THM26"
+file = "world/thermal.py"
+old = '''            warmth = max(warmth, radiant())
+'''
+new = '''            warmth += radiant()
+'''
+expect = [
+    "test_two_fires_warm_as_one",
+    "test_what_warms_need_not_be_a_fire",
+]
+
+[[mutant]]
+id = "THM27"
+file = "typeclasses/fire.py"
+old = '''        return RADIANT_WARMTH if self.is_lit else 0
+'''
+new = '''        return RADIANT_WARMTH
+'''
+expect = [
+    "test_embers_warm_and_ash_does_not",
+    "test_no_fire_warms_in_the_snow",
+    "test_the_rain_that_takes_it_brings_the_cold_back",
+    "test_the_snow_too",
+]
+
+[[mutant]]
+id = "THM28"
+file = "typeclasses/fire.py"
+old = '''        return RADIANT_WARMTH if self.is_lit else 0
+'''
+new = '''        return RADIANT_WARMTH if self.hours_left >= self.EMBERS_BELOW else 0
+'''
+expect = "test_embers_warm_and_ash_does_not"
+
+[[mutant]]
+id = "THM29"
+file = "commands/fire_commands.py"
+old = '''        thermal.apply_to_room(room)
+'''
+new = ''''''
+expect = [
+    "test_the_builder_reads_that_the_cold_lets_go",
+    "test_one_who_stands_there_is_told_too",
+]
+
+[[mutant]]
+id = "THM30"
+file = "commands/fire_commands.py"
+old = '''        thermal.apply_to_room(room)
+'''
+new = '''        thermal.apply_thermal_stress(caller)
+'''
+expect = "test_one_who_stands_there_is_told_too"
+
+[[mutant]]
+id = "THM31"
+file = "typeclasses/fire.py"
+old = '''                thermal.apply_to_room(fire.location)
+'''
+new = ''''''
+expect = [
+    "test_the_rain_that_takes_it_brings_the_cold_back",
+    "test_the_snow_too",
+]
+
+[[mutant]]
+id = "THM32"
+file = "typeclasses/fire.py"
+old = '''                fire.location.msg_contents(PUTS_OUT[state][0])
+                thermal.apply_to_room(fire.location)
+'''
+new = '''                thermal.apply_to_room(fire.location)
+                fire.location.msg_contents(PUTS_OUT[state][0])
+'''
+expect = [
+    "test_the_rain_that_takes_it_brings_the_cold_back",
+    "test_the_snow_too",
+]
+
+[[mutant]]
+id = "THM33"
+file = "world/thermal.py"
+old = '''        if not character.has_account:
+            continue
+'''
+new = ''''''
+expect = [
+    "test_only_one_with_a_player_is_reckoned_anew",
+    "test_a_fault_in_one_leaves_the_next",
+]
+
+[[mutant]]
+id = "THM34"
+file = "world/thermal.py"
+old = '''        except Exception:
+            logger.log_trace(f"thermal.apply_to_room'''
+new = '''        except ZeroDivisionError:
+            logger.log_trace(f"thermal.apply_to_room'''
+expect = "test_a_fault_in_one_leaves_the_next"
+
+[[mutant]]
+id = "THM35"
+file = "world/thermal.py"
+old = '''    if room is None:
+        return 0
+'''
+new = ''''''
+expect = "test_nowhere_there_is_no_fire"

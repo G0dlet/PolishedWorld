@@ -14,7 +14,7 @@ from evennia.utils import logger
 
 from commands.command import Command
 from typeclasses import fire as fires
-from world import activity_log, fatigue
+from world import activity_log, fatigue, thermal
 
 
 def _carried(caller, tag):
@@ -36,11 +36,12 @@ class CmdBuildFire(Command):
     not. A room holds one fire. One that has gone cold is lit again the same
     way, with two new lengths of wood.
 
-    A fire burns down on its own. Look at it to see how it stands, and use
-    feed fire to keep it going. Under open sky no fire can be lit in rain or
-    snow, and rain or snow puts out one that burns and takes all the wood
-    that is on it, so do not lay on more than you need. Under a roof the
-    weather does not reach it.
+    While it burns, it keeps the cold off everyone in the room. A fire burns
+    down on its own. Look at it to see how it stands, and use feed fire to
+    keep it going. Under open sky no fire can be lit in rain or snow, and
+    rain or snow puts out one that burns and takes all the wood that is on
+    it, so do not lay on more than you need. Under a roof the weather does
+    not reach it.
     """
 
     key = "build fire"
@@ -104,6 +105,7 @@ class CmdBuildFire(Command):
             f"$You() {laid} and $conj(strike) a flint until it catches.",
             from_obj=caller,
         )
+        thermal.apply_to_room(room)
 
 
 class CmdFeedFire(Command):
