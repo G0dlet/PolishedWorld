@@ -1,11 +1,12 @@
 # PolishedWorld — Cold and Heat Decomposition (Temperature Design's words and its fire: TH)
 
+> **Rev 3 · 2026-12-27** — docs only, on `main`, with README Rev 261: the status line, TH-T3's *Shipped* line, and the answers to OQ-TH1 and OQ-TH2 in §7. `feature/cold-and-heat` holds a third commit, `7650d91`; nothing is merged. No choice of §2 changes. TH-T4 is next, and the next free mutant is THM25.
 > **Rev 2 · 2026-12-27** — docs only, on `main`, with README Rev 260: the status line, the *Shipped* lines of TH-T1 and TH-T2, and a dated note at TH-T3's *Approach*. `feature/cold-and-heat` holds two commits, `ea3e5f2` and `3f15a42`; nothing is merged. No choice of §2 changes. TH-T3 is next, and the next free mutant is THM15.
 > **Rev 1 · 2026-12-27** — first version, docs only, with `docs/system_designs/PolishedWorld_Temperature_Design.md` Rev 6, BACKLOG Rev 218, roadmap Rev 155, `docs/system_designs/HANDOFF.md` Rev 73 and README Rev 259. Decomposes the part of Temperature Design the roadmap's *Next* puts first: the cold and the heat get words (KP1, KP2), and the fire warms (KP8). Eight choices (THD1–THD8), all taken by Adam on 2026-12-27, each as recommended, and eight tasks (TH-T1–TH-T8). **In short:** the state is a word read when it is asked for, never a stored one; the drains it speaks of are first made real, since a gauge rounds them away today; the fire takes away cold and never adds heat; the reserve that can run out, and its harm (KP3, KP4), are not here.
 > **Canonical:** `docs/PolishedWorld_Cold_And_Heat_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Temperature_Design.md` KP1, KP2, KP8, KG1–KG8, J1 and §16; `docs/roadmap.md`, *Next*; BACKLOG *A `rate` multiplier below ×1.5 is lost to the gauges' rounding* and *Armour's warmth in the comfort bands*.
-**Status:** **IN PROGRESS** (Rev 2). THD1–THD8 are locked (§2). TH-T1 and TH-T2 are built on `feature/cold-and-heat` as `ea3e5f2` and `3f15a42`, not merged; TH-T3 is next.
+**Status:** **IN PROGRESS** (Rev 3). THD1–THD8 are locked (§2). TH-T1, TH-T2 and TH-T3 are built on `feature/cold-and-heat` as `ea3e5f2`, `3f15a42` and `7650d91`, not merged; TH-T4 is next.
 **Feature branch:** `feature/cold-and-heat`, one branch and one merge. Create it with `git switch -c feature/cold-and-heat --no-track origin/main`, or in a worktree, when TH-T1 writes code. TH-T8 goes on `main`.
 **Rough scope:** eight tasks, of which six write code (TH-T1–TH-T6), one is the suite, the protocol and the merge (TH-T7) and one writes documents (TH-T8). No new command, trait, typeclass, recipe or item, and no migration. Two small Attributes, written only when there is a fraction to carry (TH-T1).
 **Philosophy:** skynda långsamt — players meet the words before anyone decides whether the cold may kill.
@@ -151,6 +152,7 @@ TH-T1 stands alone and comes first, so that no word is said before it is true. T
 - **In-game check:** `remove` and `wear` in a room pinned *cold*.
 - **Commit:** `feat: the cold and the heat are told when they change (KP1, THD7)`
 - **OQ-TH1, OQ-TH2.**
+- **Shipped (Rev 3):** `7650d91` on `feature/cold-and-heat`, tree `c87fa9a`, parent `3f15a42`. **STOPP 0** (Adam, 2026-12-27, as recommended): two of the eight lines changed and a newcomer is told (§7, OQ-TH1 and OQ-TH2); yellow for worse and green for over, as hunger's are; the help in a module of its own, with its words and costs read from `thermal`. **Three things this task's *Approach* had missed,** read in the source, the first two tried in a throwaway copy: a death takes the clothes off one by one, so a body dressed for the cold was to read three lines before *You have died*; `ndb` outlives a logout, so one who came back would hear nothing, or yesterday's cold let go; and the tick reaches a character still in the creation menu. The dying and the unmade are not told, and nothing counts as told; `at_post_puppet` empties the baseline. **Left as it is:** at `drop` and `give` the line comes before the deed's own, since the garment's move is what takes it off; and a garment put on after a step out into the snow is answered by *You are shivering*, since a step says nothing (KP1). **Built:** `thermal._tell_change`, `WORSE`, `RELIEF` and `Comfort.step`; `ndb.comfort_told`; `world/warmth_help.py`. 17 tests, 15 of them red before (the other two ask for silence); 2,578 tests in the 85 modules around it OK. THM15–THM24 killed, each by the tests predicted; THM11 (`th_t2.toml`) mended, since the new call would have killed it for the wrong reason. **For TH-T4:** `help warmth` does not name the fire, and TH-T4 adds it when it warms. **Not tried in the game:** TH-T7's.
 
 ### Task TH-T4 — The fire warms
 - **Goal:** a lit fire takes away cold (THD4).
@@ -212,7 +214,9 @@ Each is its task's STOPP 0.
   | comfortable, from cold | *The cold lets go of you.* |
   | comfortable, from heat | *The heat lets go of you.* |
 
-- **OQ-TH2** (TH-T3) — A new character is *chilly* at the first tick, in the temple, dressed in nothing (§4, 2). *Leaning:* say it. It is the first thing that tells a newcomer that clothes matter, and the weaver's trade begins there. The alternative, a silent first reading, hides the state from everyone who logs in cold.
+  **Answered** (Rev 3, 2026-12-27, TH-T3): as proposed but for two. *Chilly* is *Gooseflesh rises on your arms.*, since a body back from its death is often naked and has just read of *Death's Chill*. *Cold* is *The cold has found its way in, and you hunch against it.*, since stiff fingers promise a cost to the hands that no rule takes.
+
+- **OQ-TH2** (TH-T3) — A new character is *chilly* at the first tick, in the temple, dressed in nothing (§4, 2). *Leaning:* say it. It is the first thing that tells a newcomer that clothes matter, and the weaver's trade begins there. The alternative, a silent first reading, hides the state from everyone who logs in cold. **Answered** (Rev 3, 2026-12-27, TH-T3): said, at the first tick after the creation menu is done and not inside it.
 - **OQ-TH3** (TH-T5) — The two lines others read. Proposed: *… is shivering, blue about the lips.* and *… is flushed and running with sweat.*
 - **OQ-TH4** (TH-T5) — BACKLOG *What a looker reads of a dressed and armed body* names the next change to `get_display_desc` as its trigger. *Leaning:* not taken here. It wants a choice of form for four things, and this task adds one line in the form that is there.
 
