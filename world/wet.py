@@ -1,7 +1,7 @@
 # world/wet.py
 """
-How wet a body is (Temperature Design KP7; Wet Decomposition WTD1-WTD4
-and WTD6).
+How wet a body is (Temperature Design KP7; Wet Decomposition WTD1-WTD4,
+WTD6 and WTD9).
 
 This module is the one writer of `db.wet`, a whole number from 0 to MOST. Four
 points are a word: 1-4 *damp*, 5-8 *wet*, 9-12 *soaked*. A dry body has no
@@ -9,6 +9,7 @@ Attribute, so nothing is stored for one who keeps under a roof.
 
     step_of(char)     -> 0 to 3, 0 for dry
     word_of(char)     -> "damp", "wet", "soaked", or None
+    seen_of(char)     -> what others read after *She is*, or ""
     warmth_left(char) -> the share of their warmth that the clothes keep
     cost_of(char)     -> what the wet does to it, in words; "" for nothing
     advance(char)     -> one survival tick, and its line; True if the word moved
@@ -48,6 +49,15 @@ WORSE = (
 )
 DRY = "You are dry again."
 
+# What others see (WTD9): the words that show, each with what a look says after
+# *She is*. The short description reads which they are (`world/sdesc.py`). A
+# word with no row is not seen: *damp* would stand under nearly everyone after
+# a shower.
+SEEN = {
+    "wet": "wet",
+    "soaked": "soaked to the skin",
+}
+
 # Points a tick (WTD2). Every weather is named; one with no row would neither
 # wet nor dry. BACKLOG *Survival loop tuning* owns the numbers.
 OUTDOORS = {
@@ -77,6 +87,11 @@ def word_of(char):
     return WORDS[step - 1] if step else None
 
 
+def seen_of(char):
+    """What others read of it after *She is*; "" for a body dry or damp."""
+    return SEEN.get(word_of(char), "")
+
+
 def warmth_left(char):
     """The share of their warmth that `char`'s clothes keep as wet as it is."""
     return WARMTH_LEFT[step_of(char)]
@@ -104,6 +119,10 @@ def advance(char):
     tell it (`_tell_change`): here, so that the wet's line comes before that of
     the cold it brings, which the tick reckons next.
 
+    When what others see has moved, the short description is composed anew and
+    the room's panels are sent it, as when a garment goes on (WTD9): on the
+    next reactor turn, so ten who get wet in one room cost it one push.
+
     A character that is nowhere, or still in the creation menu, is left as it
     is (WTD11) and told nothing.
 
@@ -113,7 +132,11 @@ def advance(char):
     room = char.location
     if room is None or char.db.chargen_complete is False:
         return False
+    # Imported at the call: it imports `thermal`, which imports this module.
+    from world import client_state
+
     points, before = char.db.wet or 0, step_of(char)
+    seen = seen_of(char)
     now = min(MOST, max(0, points + _rate(char, room)))
     if now != points:
         if now:
@@ -121,13 +144,17 @@ def advance(char):
         else:
             char.attributes.remove("wet")
     _tell_change(char, drying=now < points)
+    if seen_of(char) != seen:
+        char.sdesc.forget()
+        client_state.push_room_soon(room)
     return step_of(char) != before
 
 
 def clear(char):
     """
     Leave `char` dry, and say nothing of it: what was told is forgotten, or the
-    next tick would tell one who has just died that it is dry again.
+    next tick would tell one who has just died that it is dry again. Others are
+    shown it by the death, which pushes both rooms when all is restored.
     """
     char.attributes.remove("wet")
     char.ndb.wet_told = None

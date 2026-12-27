@@ -26,7 +26,8 @@
 #   MLM115e 1 -- the fight's line before the held line: the order.
 #           (Dangerous Rooms DR-T20: the lying line joined the tuple, last;
 #           the spec widened to it, the swap and the test unchanged. Cold and
-#           Heat TH-T5: the same for the warmth line, first.)
+#           Heat TH-T5: the same for the warmth line, first. Wet WT-T5: and
+#           for the wet's, before it.)
 #   Look as one text (2026-12-27): MLM115 was 5; the recog's test went with
 #           the name, which the title alone says. MLM115e moves the part.
 
@@ -89,11 +90,13 @@ expect = ["test_the_target_reads_you"]
 id = "MLM115e"
 file = "typeclasses/characters.py"
 old = '''            self._dressed_and_armed(looker),
+            wet.seen_of(self),
             thermal.comfort_of(self).seen,
             self._attacking(looker),
 '''
 new = '''            self._attacking(looker),
             self._dressed_and_armed(looker),
+            wet.seen_of(self),
             thermal.comfort_of(self).seen,
 '''
 expect = ["test_it_comes_after_the_clothes_and_the_hands"]

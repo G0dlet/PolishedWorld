@@ -1,0 +1,149 @@
+# Others see who is wet: a look, the short description and the room's panel
+# (Wet WT-T5, WTD9).
+# Run: python3 tools/mutate.py tools/mutants/wt_t5.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   WTM51 -- *damp* is seen: in the look, the short description and the panel.
+#   WTM52 -- the wet after the cold it brings.
+#   WTM53 -- tiredness before the wet.
+#   WTM54 -- the wet before a wound.
+#   WTM55 -- the memo kept: the room is sent the old text.
+#   WTM56 -- a push at every new word, *damp* too.
+#   WTM57 -- a push at every tick while something is seen, and none when it goes.
+#   WTM58 -- no push.
+#   WTM59 -- the push at once: two who get wet together cost two.
+#   WTM60 -- a body wakes from death with the wet and the wound in its name.
+#   WTM61 -- a look says the bare word.
+#   WTM62 -- *damp* in the short description alone.
+#   WTM63 -- a statue's name leaves the wet out.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 77 tests OK): all thirteen
+# killed, each by the tests predicted.
+
+modules = ["tests.test_wet"]
+
+[[mutant]]
+id = "WTM51"
+file = "world/wet.py"
+old = '''    "wet": "wet",
+'''
+new = '''    "damp": "damp",
+    "wet": "wet",
+'''
+expect = [
+    "test_wet_and_soaked_and_not_damp",
+    "test_ones_own_look",
+    "test_a_wound_before_it_and_tiredness_after",
+    "test_once_when_what_is_seen_moves",
+]
+
+[[mutant]]
+id = "WTM52"
+file = "typeclasses/characters.py"
+old = '''            wet.seen_of(self),
+            thermal.comfort_of(self).seen,
+'''
+new = '''            thermal.comfort_of(self).seen,
+            wet.seen_of(self),
+'''
+expect = "test_after_the_clothes_and_before_the_cold"
+
+[[mutant]]
+id = "WTM53"
+file = "world/sdesc.py"
+old = '''(_wounds, _wet, _fatigue, _load)'''
+new = '''(_wounds, _fatigue, _wet, _load)'''
+expect = "test_a_wound_before_it_and_tiredness_after"
+
+[[mutant]]
+id = "WTM54"
+file = "world/sdesc.py"
+old = '''(_wounds, _wet, _fatigue, _load)'''
+new = '''(_wet, _wounds, _fatigue, _load)'''
+expect = "test_a_wound_before_it_and_tiredness_after"
+
+[[mutant]]
+id = "WTM55"
+file = "world/wet.py"
+old = '''        char.sdesc.forget()
+'''
+new = ""
+expect = ["test_once_when_what_is_seen_moves", "test_once_for_two_who_get_wet_together"]
+
+[[mutant]]
+id = "WTM56"
+file = "world/wet.py"
+old = '''    if seen_of(char) != seen:
+'''
+new = '''    if step_of(char) != before:
+'''
+expect = "test_once_when_what_is_seen_moves"
+
+[[mutant]]
+id = "WTM57"
+file = "world/wet.py"
+old = '''    if seen_of(char) != seen:
+'''
+new = '''    if seen_of(char):
+'''
+expect = "test_once_when_what_is_seen_moves"
+
+[[mutant]]
+id = "WTM58"
+file = "world/wet.py"
+old = '''        client_state.push_room_soon(room)
+'''
+new = ""
+expect = ["test_once_when_what_is_seen_moves", "test_once_for_two_who_get_wet_together"]
+
+[[mutant]]
+id = "WTM59"
+file = "world/wet.py"
+old = '''        client_state.push_room_soon(room)
+'''
+new = '''        client_state.push_room(room)
+'''
+expect = "test_once_for_two_who_get_wet_together"
+
+[[mutant]]
+id = "WTM60"
+file = "typeclasses/characters.py"
+old = '''            self.sdesc.forget()
+'''
+new = ""
+expect = "test_one_who_wakes_from_death_has_left_it_behind"
+
+[[mutant]]
+id = "WTM61"
+file = "world/wet.py"
+old = '''    "soaked": "soaked to the skin",
+'''
+new = '''    "soaked": "soaked",
+'''
+expect = [
+    "test_wet_and_soaked_and_not_damp",
+    "test_ones_own_look",
+    "test_after_the_clothes_and_before_the_cold",
+]
+
+[[mutant]]
+id = "WTM62"
+file = "world/sdesc.py"
+old = '''    return word if word in WET_WORDS else None
+'''
+new = '''    return word
+'''
+expect = [
+    "test_wet_and_soaked_and_not_damp",
+    "test_a_wound_before_it_and_tiredness_after",
+    "test_once_when_what_is_seen_moves",
+]
+
+[[mutant]]
+id = "WTM63"
+file = "world/sdesc.py"
+old = '''    return word if word in WET_WORDS else None
+'''
+new = '''    return word if word in WET_WORDS and not char.is_statue else None
+'''
+expect = "test_it_keeps_the_word_and_says_no_more"

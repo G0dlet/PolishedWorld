@@ -1066,8 +1066,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         The body's own description, then one text of what it shows: *She is
         wearing a robe and holding a club in the right hand. She is attacking
         the rabbit.* A sentence each, in this order: the clothes and what the
-        hands hold (Gear GR-T9, GR5); that it shivers or swelters (Cold and
-        Heat TH-T5, KP2); whom it is attacking (Close Combat ML-T25, ML16,
+        hands hold (Gear GR-T9, GR5); that it is wet (Wet WTD9); that it
+        shivers or swelters (Cold and Heat TH-T5, KP2), so the cause stands
+        before what it does; whom it is attacking (Close Combat ML-T25, ML16,
         MLD10); that it lies on the ground (DR10, DRD7 (3); Dangerous Rooms
         DR-T20). A part with nothing to say is left out, but for the clothes:
         that a body wears nothing is what another can answer with a cloak.
@@ -1091,6 +1092,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             subject += " are" if self.gender == "plural" else " is"
         parts = (
             self._dressed_and_armed(looker),
+            wet.seen_of(self),
             thermal.comfort_of(self).seen,
             self._attacking(looker),
             self._lying(),
@@ -2578,6 +2580,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # character gets all four (health, hunger and thirst refilled,
             # fatigue set to Wearied, inventory emptied) -- on the next reactor
             # turn, like every hook site.
+            # The short description goes first: the line that told of the death
+            # made it a moment ago, with the wound and the wet it had then.
+            self.sdesc.forget()
             client_state.push_soon(self, *client_state.DOMAINS)
             client_state.push_room_soon(location)
             client_state.push_room_soon(self.location)

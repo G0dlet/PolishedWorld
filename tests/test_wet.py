@@ -2,7 +2,8 @@
 Rain and snow wet a body, and a roof, a fire and fair weather dry it. Wet,
 Task WT-T1 (docs/PolishedWorld_Wet_Decomposition.md, WTD1, WTD2, WTD7, WTD8,
 WTD11). A hood keeps half of it off: Task WT-T2 (WTD4). Wet clothes warm less:
-Task WT-T3 (WTD3, OQ-WT1). The body is told: Task WT-T4 (WTD6).
+Task WT-T3 (WTD3, OQ-WT1). The body is told: Task WT-T4 (WTD6). Others see it:
+Task WT-T5 (WTD9).
 
 WHY THIS MODULE EXISTS
 ----------------------
@@ -47,6 +48,17 @@ WHAT EACH TEST PUTS PRESSURE ON
 - The row in `status`: under *Warmth*, only when the body is not dry, with no
   digit; the reading writes nothing. What stands in its parenthesis is true: the
   clothes warm less than they would dry, by the rounded sum, or the skin is bare.
+- A look, typed: a sentence at *wet* and at *soaked* and none at *damp*, to
+  another and to oneself, after the clothes and before the cold.
+- The short description's word, after a wound's and before tiredness's; the
+  build is still what the length drops first.
+- The room's panel hears of it once, when what others see moves: not at *damp*,
+  not while the word stands still, and once for two who get wet together. What
+  it reads is the new text, though a line has just been made with the old one.
+- So does the room where one wakes from death: neither the wet nor the wound it
+  died of is still in its name.
+- A statue is still named by the wet its owner left with, and its look has no
+  sentence of it (WTD11).
 
 HOW TO RUN
 ----------
@@ -56,13 +68,16 @@ HOW TO RUN
 from unittest import mock
 
 from evennia import create_object
+from evennia.utils.ansi import strip_ansi
 from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.character_commands import CmdStatus
+from tests.names_fixture import describe
+from tests.test_client_state import ReactorMixin, _awake
 from tests.test_fire import FireMixin
 from typeclasses import fire as fires
 from typeclasses.clothing import ClothingWithBuffs
-from world import prototypes, survival_ticker, thermal, weather, wet
+from world import client_state, prototypes, survival_ticker, thermal, weather, wet, wounds
 
 START = 6       # the middle of the scale, so that no cell meets an end but -8
 
@@ -668,3 +683,173 @@ class TestStatus(_Wet, EvenniaCommandTest):
         self.assertTrue(any("Warmth:" in row for row in rows))  # receipt
         self.assertFalse(any("Wet:" in row for row in rows))
         self.assertFalse(self.has_wet())
+
+
+class _Seen(_Wet):
+    """char1 is a lean, grey-eyed woman with nothing on; char2 stands by."""
+
+    def setUp(self):
+        super().setUp()
+        describe(self.char1, self.char2)
+        self.char1.stats.siz.base = 11
+        self.char1.traits.fatigue.current = 100
+        self.appears(self.char1)
+
+    def appears(self, char, sex="female"):
+        char.db.appearance = {"sex": sex, "age": "adult", "feature": "grey-eyed"}
+        char.sdesc.forget()
+
+    def name(self, points):
+        """char1's short description at `points`, composed now."""
+        self.char1.db.wet = points
+        self.char1.sdesc.forget()
+        return self.char1.sdesc.get()
+
+
+class TestALook(_Seen, EvenniaTest):
+    """WTD9."""
+
+    def look(self, points, looker=None, regime="temperate"):
+        """The last line of a look at char1, which is what the body shows."""
+        self.field.db.thermal_regime = regime
+        self.char1.db.wet = points
+        shown = self.char1.return_appearance(looker or self.char2)
+        return strip_ansi(shown).splitlines()[-1]
+
+    def test_wet_and_soaked_and_not_damp(self):
+        for points, text in (
+            (0, "She is wearing nothing."),
+            (4, "She is wearing nothing."),
+            (5, "She is wearing nothing. She is wet."),
+            (8, "She is wearing nothing. She is wet."),
+            (9, "She is wearing nothing. She is soaked to the skin."),
+        ):
+            with self.subTest(points=points):
+                self.assertEqual(self.look(points), text)
+
+    def test_ones_own_look(self):
+        for points, text in (
+            (4, "You are wearing nothing."),
+            (8, "You are wearing nothing. You are wet."),
+            (12, "You are wearing nothing. You are soaked to the skin."),
+        ):
+            with self.subTest(points=points):
+                self.assertEqual(self.look(points, self.char1), text)
+
+    def test_they_are(self):
+        self.appears(self.char1, sex="unstated")
+        self.assertEqual(self.look(8), "They are wearing nothing. They are wet.")
+
+    def test_after_the_clothes_and_before_the_cold(self):
+        self.assertEqual(self.look(12, regime="cold"),
+                         "She is wearing nothing. She is soaked to the skin. "
+                         "She is shivering, blue about the lips.")
+
+
+class TestTheShortDescription(_Seen, EvenniaTest):
+    """WTD9."""
+
+    def test_wet_and_soaked_and_not_damp(self):
+        for points, text in (
+            (0, "a lean, grey-eyed woman"),
+            (4, "a lean, grey-eyed woman"),
+            (5, "a wet, lean, grey-eyed woman"),
+            (12, "a soaked, lean, grey-eyed woman"),
+        ):
+            with self.subTest(points=points):
+                self.assertEqual(self.name(points), text)
+
+    def test_a_wound_before_it_and_tiredness_after(self):
+        self.char1.traits.fatigue.current = 10
+        self.assertEqual(self.name(4), "a haggard, lean, grey-eyed woman")      # receipt
+        self.assertEqual(self.name(8), "a wet, lean, grey-eyed woman")
+        self.char1.db.wound_states = {"right_arm": wounds.DISABLED}
+        self.assertEqual(self.name(12), "a wounded, lean, grey-eyed woman")
+
+    def test_the_build_is_still_dropped_first(self):
+        cloak = self.garment(0)
+        cloak.db.clothing_type, cloak.db.look_word = "fullbody", "cloaked"
+        self.char1.stats.siz.base = 16
+        self.assertEqual(self.name(0), "a cloaked, heavyset, grey-eyed woman")  # receipt
+        self.assertEqual(self.name(12), "a soaked, cloaked, grey-eyed woman")
+
+
+class TestAStatue(_Seen, EvenniaTest):
+    def test_it_keeps_the_word_and_says_no_more(self):
+        self.appears(self.char2)
+        self.char2.stats.siz.base = 11
+        self.char2.db.wet = 12
+        self.assertTrue(self.char2.is_statue)                   # receipt
+        text = strip_ansi(self.char2.return_appearance(self.char1))
+        self.assertEqual(text.splitlines()[0],
+                         "A weathered stone statue depicting a soaked, lean, grey-eyed woman.")
+        self.assertNotIn("to the skin", text)
+
+
+class TestTheRoom(ReactorMixin, _Seen, EvenniaTest):
+    """What another's panel is sent, built when it is sent."""
+
+    def frames(self, act, viewer):
+        """
+        The names in each `room` frame that `viewer` is sent for `act`, when
+        char1's short description has just been read.
+        """
+        frames = []
+
+        def spy(obj, *domains, **kwargs):
+            if obj == viewer and "room" in domains:
+                entries = client_state.room_snapshot(obj.location, obj)["characters"]
+                frames.append([entry["name"] for entry in entries])
+
+        with _awake(viewer, mock.Mock()):
+            self.char1.sdesc.get()
+            with mock.patch.object(client_state, "push", side_effect=spy):
+                act()
+                self.reactor.run()
+        return frames
+
+    def step(self, state):
+        self.script.set_weather(state)
+        return self.frames(lambda: wet.advance(self.char1), self.char2)
+
+    def test_once_when_what_is_seen_moves(self):
+        dry, wetted = "A lean, grey-eyed woman", "A wet, lean, grey-eyed woman"
+        soaked = "A soaked, lean, grey-eyed woman"
+        for state, points, frames in (
+            ("raining", 4, []),                 # damp is not seen
+            ("raining", 8, [[wetted]]),
+            ("raining", 12, [[soaked]]),
+            ("raining", 12, []),                # it stands still at its end
+            ("clear", 8, [[wetted]]),
+            ("clear", 4, [[dry]]),
+            ("clear", None, []),
+        ):
+            with self.subTest(state=state, points=points):
+                self.assertEqual(self.step(state), frames)
+                self.assertEqual(self.char1.db.wet, points)     # receipt
+
+    def test_once_for_two_who_get_wet_together(self):
+        self.script.set_weather("raining")
+        self.char1.db.wet = self.char2.db.wet = 4
+
+        def both():
+            wet.advance(self.char1)
+            wet.advance(self.char2)
+
+        self.assertEqual(self.frames(both, self.char2), [["A wet, lean, grey-eyed woman"]])
+
+    def test_one_who_wakes_from_death_has_left_it_behind(self):
+        waker = create_object(self.character_typeclass, key="Char3", location=self.cellar)
+        self.reactor.run()
+        self.char1.db.respawn_location = self.cellar
+        for word, state in (("soaked", {"wet": 12}),
+                            ("bleeding", {"wound_clocks": {"left_leg": 9e12}})):
+            self.char1.location = self.field
+            for key, value in state.items():
+                self.char1.attributes.add(key, value)
+            self.char1.sdesc.forget()
+            with self.subTest(word=word):
+                self.assertEqual(self.char1.sdesc.get(),        # receipt
+                                 f"a {word}, lean, grey-eyed woman")
+                self.assertEqual(self.frames(self.char1.at_character_death, waker),
+                                 [["A lean, grey-eyed woman"]])
