@@ -11,6 +11,10 @@
 #          and is not this mutant's. No test in test_treat_command,
 #          test_operate_command or test_surgery puts a mark and a running
 #          clock on one location.
+#          Re-aimed on feature/first-player, where the state is read
+#          between the two: 7, the three there and the four tests of
+#          first_player.toml's FPM1, since the mark now passes the state too.
+#          Run 2026-12-27: killed by exactly those seven.
 #   MLM2 3 -- test_treatment: HL's won Major row, the turned test and the
 #          stabilised location struck again each read the mark after the
 #          won row. Written after `mark_tended`, which would otherwise mark
@@ -35,8 +39,6 @@ id = "MLM1"
 file = "world/treatment.py"
 old = '''    if location in wounds.clocks_of(patient):
         return MAJOR, None
-    if location in wounds.tended_of(patient):
-        return None, TENDED
 '''
 new = '''    if location in wounds.tended_of(patient):
         return None, TENDED
@@ -47,6 +49,10 @@ expect = [
     "test_a_marked_location_with_a_running_clock",
     "test_a_stabilised_location_struck_again_bleeds_and_may_be_stabilised_again",
     "test_a_marked_location_with_a_running_clock_comes_first",
+    "test_a_stabilised_limb_is_refused_as_maimed_not_as_tended",
+    "test_a_marked_severed_limb_is_refused_as_maimed",
+    "test_a_maimed_location_tended_already_still_wants_a_surgeon",
+    "test_a_body_with_only_that_location_is_told_the_same",
 ]
 
 [[mutant]]

@@ -251,6 +251,21 @@ class TestRefusals(_Treat):
         self.refused(self.who, "The left arm is maimed; that is past bandages, "
                                "and wants a surgeon.")
 
+    def test_a_maimed_location_tended_already_still_wants_a_surgeon(self):
+        self.hurt(left_arm=6)
+        self.char2.db.wound_states = {"left_arm": wounds.MAIMED}
+        wounds.mark_tended(self.char2, "left_arm")
+        self.refused(f"{self.who} left arm", "The left arm is maimed; that is past "
+                                             "bandages, and wants a surgeon.")
+
+    def test_a_body_with_only_that_location_is_told_the_same(self):
+        # No location named: `why_not` gives the worst one's reason.
+        self.hurt(left_arm=6)
+        self.char2.db.wound_states = {"left_arm": wounds.MAIMED}
+        wounds.mark_tended(self.char2, "left_arm")
+        self.refused(self.who, "The left arm is maimed; that is past bandages, "
+                               "and wants a surgeon.")
+
     def test_a_starving_body_is_refused_for_its_hit_points(self):
         self.hurt(left_leg=2)
         self.char2.buffs.add(Starving)

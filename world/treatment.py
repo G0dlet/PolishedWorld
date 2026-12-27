@@ -29,7 +29,7 @@ WHAT REFUSES, a reason apiece that the caller turns into a line (HL12):
 before the mark, so a tended location struck to a Major Wound may be
 stabilised, the mark staying and no Hit Points given (ML7; Close Combat
 ML-T1); `MAIMED`, *maimed* or *severed* with no clock, which is surgery's
-(HL9); and `STARVING` (HL7, 5):
+(HL9), read before the mark a stabilised limb has; and `STARVING` (HL7, 5):
 on a Starving or Dehydrated body (`healing.is_blocked`, which reads
 `healing.BLOCKING`) the Injured row, and the Serious row when it has
 nothing but its Hit Point to give -- no *disabled* to take and no
@@ -159,11 +159,13 @@ def row_for(patient, location):
     # which is what p. 50's *until it has fully healed* measures.
     if location in wounds.clocks_of(patient):
         return MAJOR, None
-    if location in wounds.tended_of(patient):
-        return None, TENDED
+    # The state before the mark: a stabilised limb is marked and maimed, and
+    # *it needs time* is wrong of what only a surgeon mends.
     state = wounds.states_of(patient).get(location)
     if state in (wounds.MAIMED, wounds.SEVERED):
         return None, MAIMED
+    if location in wounds.tended_of(patient):
+        return None, TENDED
     if wounds.hit_points(maxima[location], damage) > 0:
         if healing.is_blocked(patient):
             return None, STARVING

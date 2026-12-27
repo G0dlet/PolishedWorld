@@ -1,0 +1,39 @@
+# The mends before the alpha's first account (roadmap Rev 150, *Next*).
+# Run: python3 tools/mutate.py tools/mutants/first_player.toml --parallel 4
+#
+# Predicted fail counts, in tests (Testing Reference §28.1), worked through
+# before the run:
+#   FPM1 4 -- test_treatment: the stabilised limb and the marked severed one;
+#          test_treat_command: the maimed arm tended already, named and not.
+#          An unmarked maimed limb is refused as maimed either way.
+#
+# Run 2026-12-27 (worktree; baseline 107 tests OK, 63 s): FPM1 killed by
+# exactly the predicted four, with --parallel 8.
+
+modules = [
+    "tests.test_treatment",
+    "tests.test_treat_command",
+]
+
+[[mutant]]
+id = "FPM1"
+# The mark read before the state again.
+file = "world/treatment.py"
+old = '''    state = wounds.states_of(patient).get(location)
+    if state in (wounds.MAIMED, wounds.SEVERED):
+        return None, MAIMED
+    if location in wounds.tended_of(patient):
+        return None, TENDED
+'''
+new = '''    if location in wounds.tended_of(patient):
+        return None, TENDED
+    state = wounds.states_of(patient).get(location)
+    if state in (wounds.MAIMED, wounds.SEVERED):
+        return None, MAIMED
+'''
+expect = [
+    "test_a_stabilised_limb_is_refused_as_maimed_not_as_tended",
+    "test_a_marked_severed_limb_is_refused_as_maimed",
+    "test_a_maimed_location_tended_already_still_wants_a_surgeon",
+    "test_a_body_with_only_that_location_is_told_the_same",
+]
