@@ -10,7 +10,8 @@ Design DR3, DR6 (3), DR7 (1)-(4), SR3, HV7, ML6 (3), DRD3, DRD8 (2)):
   a warning, a teleport, a destination outside the range or in a haven, a
   creature whose home has no range, and an item ask for none.
 - **TestTheArrival** -- one beat later the wolf walks through the same exit
-  as a traverse (SR3's free blows), the room left told; it goes for its
+  as a traverse (SR3's free blows), the room left told and the room it
+  comes to; it goes for its
   prey at once with a new Initiative and no warning, the walk home its
   arrival set ended; two wolves arrive and fight.
 - **TestTheSecondRead** -- at the call everything is read again: the prey
@@ -256,6 +257,20 @@ class TestTheArrival(_Pursuit):
         self.assertEqual(self.seen[self.char2], [
             f"The wolf goes out after {self.char1.name_in_sentence(self.char2)}."])
 
+    def test_its_prey_reads_it_come_in_before_it_goes_for_them(self):
+        self.fire_pursuit()
+        lines = [line for line in self.seen[self.char1] if "wolf" in line]
+        self.assertEqual(lines, ["The wolf comes in after you.", BEGUN])
+
+    def test_who_waits_in_the_room_reads_whom_it_follows(self):
+        # Projectiles PJ-T26a, P3: an archer waiting in the room beyond read
+        # nothing of the wolf until it went for someone.
+        self.char2.location = self.room2
+        self.fire_pursuit()
+        prey = self.char1.name_in_sentence(self.char2)
+        self.assertEqual(self.seen[self.char2], [
+            f"The wolf comes in after {prey}.", f"The wolf goes for {prey}."])
+
 
 class TestTheSecondRead(_Pursuit):
 
@@ -265,6 +280,8 @@ class TestTheSecondRead(_Pursuit):
 
     def stays(self):
         self.assertIsNone(self.fire_pursuit())
+        for body in (self.char1, self.char2):
+            self.assertEqual([line for line in self.seen[body] if "comes in" in line], [])
         self.assertIs(self.wolf.location, self.room1)
         self.assertIsNone(fight.intent_of(self.wolf))
 

@@ -214,10 +214,12 @@ WARNING = "{creature}'s head comes up. It has seen you, and it does not look awa
 # every creature's list (`died`; DR14, CO-T6); nothing else is removed.
 _MET = "creature_met"
 
-# The room left behind is told, once the creature is through the exit; the
-# room entered hears nothing, as for the hunt's flight (DR9, DRD7; HR-T2). The
-# creature is named as a sentence names it, *The rabbit* (MLD11).
+# The room left behind is told, once the creature is through the exit (DR9,
+# DRD7), and then the room it comes to, whose line names no direction: an
+# exit need not have one that leads back. The creature is named as a
+# sentence names it, *The rabbit* (MLD11).
 FLED = "$You(creature) $conj(bolt, creature) {exit}."
+BOLTED_IN = "$You(creature) $conj(bolt, creature) in."
 
 # The slot's key and label for a pursuit (DR7 (1); DR-T18).
 PURSUE = "pursue"
@@ -228,10 +230,12 @@ FOLLOWING = "following"
 # none -- the rabbit's -- follows nobody.
 RANGE_CATEGORY = "creature_range"
 
-# The room left behind is told when a creature follows its prey out; the
-# room entered hears `fight.BEGUN` (DRD7). Both named as a sentence names
-# them (MLD11).
+# The room left behind is told when a creature follows its prey out (DRD7),
+# and then the room it comes to, before it goes for anyone (`fight.BEGUN`):
+# whoever waits there, as an archer may (PJD5), reads it arrive. Both named as
+# a sentence names them (MLD11).
 FOLLOWED = "$You(creature) $conj(go, creature) {exit} after $you(prey)."
+CAME_AFTER = "$You(creature) $conj(come, creature) in after $you(prey)."
 
 
 def attacked(creature, attacker):
@@ -297,7 +301,7 @@ def _flee(creature, marker):
     it as a traverse -- `move_to` with its hooks and without its
     announcements -- so `Creature.at_pre_move` gives each attacker one free
     exchange, and refuses the walk when one fells or kills it. The room
-    left is told only once the walk is made.
+    left and the room it comes to are told only once the walk is made.
     """
     try:
         if not timed_actions.claim(creature, marker):
@@ -313,6 +317,8 @@ def _flee(creature, marker):
                             exit_obj=exit_):
             room.msg_contents(FLED, from_obj=creature, mapping={
                 "creature": names.InSentence(creature), "exit": exit_})
+            exit_.destination.msg_contents(BOLTED_IN, from_obj=creature, mapping={
+                "creature": names.InSentence(creature)})
     except Exception:
         logger.log_trace(f"creature_turn: a flight failed for {creature.dbref}")
 
@@ -881,21 +887,20 @@ def _cannot_reach(creature, body, destination):
 def _pursue(creature, prey, exit_, marker):
     """
     The pursuit's delayed call (DR7 (1), (3); ML6 (3)): the slot emptied
-    first, then everything read again. A creature helpless or nowhere
-    stays. One that lies on the ground (DR10 (4); DR-T20), or is lame
-    (DR11 (3); DR-T23), whose exit is
-    gone, no longer in its room or not passable, whose prey no longer
-    stands beyond it, or whose range no longer holds the room there stays
-    too, and its room looks about. Otherwise it walks
+    first, then everything read again. A creature helpless or nowhere stays.
+    One that lies on the ground (DR10 (4); DR-T20), or is lame (DR11 (3);
+    DR-T23), whose exit is gone, no longer in its room or not passable,
+    whose prey no longer stands beyond it, or whose range no longer holds
+    the room there stays too, and its room looks about. Otherwise it walks
     through as a traverse -- `Creature.at_pre_move` gives each attacker its
     free blow (SR3) and refuses the walk when one fells it -- and the room
-    left is told. Arrived, it chooses with the prey kept: nobody leaves the
-    walk home its arrival set; a body met or an attacker is gone for at
-    once, the walk ended first (DR-T14), with a new Initiative and no
-    warning (`_engage`) -- the prey it followed among them, `left` having
-    kept it among those met (PJ-T18b); any other is the arrival's look's
-    to warn. A prey come back with a hook has had the pursuit given up
-    by `came_in`, so this call does nothing.
+    left is told, then the room it came to. Arrived, it chooses with the
+    prey kept: nobody leaves the walk home its arrival set; a body met or an
+    attacker is gone for at once, the walk ended first (DR-T14), with a new
+    Initiative and no warning (`_engage`) -- the prey it followed among
+    them, `left` having kept it among those met (PJ-T18b); any other is the
+    arrival's look's to warn. A prey come back with a hook has had the
+    pursuit given up by `came_in`, so this call does nothing.
 
     Arrived, and before the room is told or it chooses, it stands close to
     the prey it followed (PJ6 (2); PJ-T16's STOPP 0, val 1 and 2): the
@@ -926,6 +931,8 @@ def _pursue(creature, prey, exit_, marker):
         room.msg_contents(FOLLOWED, from_obj=creature, mapping={
             "creature": names.InSentence(creature), "prey": names.InSentence(prey),
             "exit": exit_})
+        destination.msg_contents(CAME_AFTER, from_obj=creature, mapping={
+            "creature": names.InSentence(creature), "prey": names.InSentence(prey)})
         chosen = choose_prey(creature, kept=prey)
         if chosen is None:
             return None
