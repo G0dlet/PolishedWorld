@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 57 · 2026-12-28** — **wet** (merged as `53ea1d4`, PR #63, tagged `alpha-20261228`, not deployed), docs only, in WT-T8b (`docs/PolishedWorld_Wet_Decomposition.md` Rev 10), with Lessons Rev 52, roadmap Rev 160 and README Rev 279. New **§49**: the suite and the mutants, what a protocol of wet must know, and a sandbox server that has to outlive a day.
 > **Rev 56 · 2026-12-27** — **cold and heat** (merged as `b2d40de`, PR #60, tagged `alpha-20261227-2`, not deployed), docs only, in TH-T8b (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 9), with Lessons Rev 51, roadmap Rev 156 and README Rev 267. New **§48**: the suite in two halves, a fixture that mutes the weather's turn, and what to know when it is played. Dated notes in §22 and §44.3.
 > **Rev 55 · 2026-12-27** — **a room reads a player's death** (merged as `75d1b88`, PR #59), docs only, with BACKLOG Rev 217, roadmap Rev 154 and README Rev 258. New **§47.4**, a death by hand with a watcher, and a dated note in §47.2: the watcher reads a line now.
 > **Rev 54 · 2026-12-27** — one dated note in §47, docs only, with the Alpha Runbook Rev 45, roadmap Rev 152 and README Rev 256: the mends are tagged and on the box.
@@ -2373,6 +2374,46 @@ It answers `648 olds, 182 match other than once, in 49 specs; 33 specs refused w
 - **`status` is right at once; a line waits.** `status`, a look and the panel read the room and the clothes as they are. A line comes at the tick, at `wear`, `remove` and `repair`, and when a fire is lit or put out, and never from a step.
 - **The panel is up to ten minutes behind** when clothes wear thin, the season turns, a fire burns out by itself, or the room is pinned by hand (the docstring of `world/client_state.py`). Pin first and walk in after, or read `status`.
 - **A new row in the panel that does not show** may be the browser's old script and not the code (§22's *A tab open across a deploy keeps the old scripts*). Compare with `status`, then reload with the cache bypassed.
+
+## 49. Wet
+
+*(Wet Decomposition WT-T1–WT-T7; seven commits on `feature/wet`, 2026-12-27, one of them the mend of a body that dies lying; merged as `53ea1d4`, PR #63, tagged `alpha-20261228`, not deployed. New test module: `test_wet`, 80 tests.)*
+
+### 49.1 Running it
+
+- **The suite:** 6 089, in one run in a worktree of the merge's tree: `Ran 6089 tests in 756.992s`, `OK (skipped=1)`, the number a count of `tests` gives.
+- **The mutants:** WTM1–WTM71 in `wt_t1.toml` to `wt_t6.toml`, and WTM72–WTM75 in `wt_t6_node.toml`, run by hand in Node (§22.1). With the older specs that aim at what the slice changed, 132 of 132 were killed, each by the tests its spec names.
+- **Node:** 227 of 227.
+
+### 49.2 In play
+
+- **A tick is ten minutes, so the wet is stepped by hand.** The first line below moves the wet alone, says its line and pushes the room. The second then sends one's own panel, which the first does not. The third is a whole tick, cold and gauges too, and pushes by itself:
+
+```
+py __import__("world.wet", fromlist=["x"]).advance(me)
+```
+
+```
+py __import__("world.client_state", fromlist=["x"]).push(me, "survival")
+```
+
+```
+py __import__("world.survival_ticker", fromlist=["x"])._deplete_character(me)
+```
+
+- **`advance` answers whether the word moved.** `False` with no line, earlier than the step foretells, means that the weather has been rolled again, which it is every thirty minutes: read `weather`, set it, and go on.
+- **The weather is global and a room's pin is not.** `weather raining` holds for everyone and does not outlast the next roll. In a summer or a winter the cold's words in rain want `@py here.db.thermal_regime = "temperate"`; snow wants no pin, since a pin hides the cold it brings. At the end: `weather clear`, and the pin to `None`.
+- **Make the body well first,** by its gauges, `world.wounds.heal(me, 99)` and `world.fatigue.reset_clock(me)`. A character with a session ticks whether anyone types or not: two that stood logged in over a day came to thirst 0, and one was dying when the second part was to begin.
+- **`me.search` finds only who is in the room.** For the other character, `me.search("name", global_search=True)`.
+- **A linen shirt comes off only after the robe over it,** so clothes are taken off in the order they cover.
+- **Bleeding is set by its clock alone,** `T.attributes.add("wound_clocks", {"left_arm": 9e12})` and then `T.sdesc.forget()`, where `T` is the character. It writes past `world/wounds.py`, the one writer, so it is for a test character and the death takes it away; a real Major Wound leaves the arm maimed after the death.
+- **One state word:** a body both soaked and bleeding is called *bleeding*, so the two are looked for one at a time.
+- **A statue is looked at by a word of its description.** `look statue` finds nothing.
+
+### 49.3 A sandbox server that has to outlive the day
+
+- **`/tmp` is emptied when the computer restarts,** and the sandbox of WT-T7 went with it between the protocol's first part and its second. Its scripts are kept with the notes, outside `/tmp`, when a protocol runs over two days; the database can be made again, and the tree is a commit.
+- **What stands for what is written down** (lesson 692): parts 1 to 3 were played at home, and part 4 with a real tick's line on the sandbox alone.
 
 ## Domain quick-refs
 
