@@ -211,6 +211,8 @@ SURVIVAL_IDS = (
     "pw-survival-fatigue-bar",
     "pw-survival-warmth",
     "pw-survival-warmth-word",
+    "pw-survival-wet",
+    "pw-survival-wet-word",
 )
 # The ids pw_world.js writes to (W5.3). Literal for the same reason;
 # tests/js/test_pw_world.js holds the same list.
@@ -934,18 +936,22 @@ class TestSurvivalPanel(_PageTest):
 
     def test_rows_in_status_order(self):
         rows = [self._index("pw-survival-" + key)
-                for key in ("hunger", "thirst", "fatigue", "warmth")]
+                for key in ("hunger", "thirst", "fatigue", "warmth", "wet")]
         self.assertEqual(rows, sorted(rows))
 
-    def test_warmth_is_a_word_without_numbers_or_bar(self):
-        # Cold and Heat TH-T6: `status` prints a word there and no number
-        # (KQ6), so the row has neither, and starts hidden as the gauges do.
-        self.assertRegex(
-            self.html,
-            r'<p id="pw-survival-warmth" class="pw-gauge" hidden>\s*'
-            r'<span class="pw-gauge-label">Warmth</span>\s*'
-            r'<span class="pw-gauge-value">'
-            r'<span id="pw-survival-warmth-word" class="pw-gauge-desc"></span></span>\s*</p>')
+    def test_warmth_and_wet_are_words_without_numbers_or_bar(self):
+        # Cold and Heat TH-T6, Wet WT-T6: `status` prints a word there and no
+        # number (KQ6), so the rows have neither, and start hidden as the
+        # gauges do.
+        for key, label in (("warmth", "Warmth"), ("wet", "Wet")):
+            with self.subTest(key=key):
+                self.assertRegex(
+                    self.html,
+                    r'<p id="pw-survival-%s" class="pw-gauge" hidden>\s*'
+                    r'<span class="pw-gauge-label">%s</span>\s*'
+                    r'<span class="pw-gauge-value">'
+                    r'<span id="pw-survival-%s-word" class="pw-gauge-desc"></span></span>\s*</p>'
+                    % (key, label, key))
 
     def test_bars_are_hidden_from_screen_readers(self):
         for key in ("hunger", "thirst", "fatigue"):

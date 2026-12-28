@@ -1,0 +1,63 @@
+# The survival panel's row of wet: the script's mutants (Wet WT-T6). The
+# server's are in tools/mutants/wt_t6.toml.
+#
+# Not a spec for tools/mutate.py: they are killed in Node, which `evennia
+# test` never runs (Testing Reference §22.1). Run by hand, in a copy: the
+# file's `old` must occur exactly once; replace it with `new`; run
+#     node --test tests/js/test_pw_survival.js
+# and read the failing `it` names.
+#
+# Predicted: exactly the `expect` lists.
+#   WTM72 -- the row is never hidden.
+#   WTM73 -- a row hidden once never shows again.
+#   WTM74 -- an older page, without the row, throws.
+#   WTM75 -- a dry body's missing word becomes the word "null".
+#
+# Run 2026-12-27 (a copy of the worktree, Node 22; baseline 22 of 22): all four
+# killed by exactly the predicted tests; so were THM55-THM58 once more.
+
+modules = ["tests/js/test_pw_survival.js"]
+
+[[mutant]]
+id = "WTM72"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''            row.hidden = word === null;
+'''
+new = '''            row.hidden = false;
+'''
+expect = [
+    "shows the wet while there is any, and hides it when dry",
+    "hides the wet when the snapshot has none, and keeps the warmth",
+]
+
+[[mutant]]
+id = "WTM73"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''            row.hidden = word === null;
+'''
+new = '''            row.hidden = row.hidden || word === null;
+'''
+expect = ["shows the wet while there is any, and hides it when dry"]
+
+[[mutant]]
+id = "WTM74"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''        if (row) {   // not on an older page
+'''
+new = '''        if (true) {
+'''
+expect = ["writes the rest on an older page, without the wet's row"]
+
+[[mutant]]
+id = "WTM75"
+file = "web/static/polishedworld/js/pw_survival.js"
+old = '''        view.wet = snapshot.wet ? String(snapshot.wet) : null;
+'''
+new = '''        view.wet = String(snapshot.wet);
+'''
+expect = [
+    "has no row for a dry body",
+    "has no row from a server that does not send the wet",
+    "shows the wet while there is any, and hides it when dry",
+    "hides the wet when the snapshot has none, and keeps the warmth",
+]

@@ -1,0 +1,130 @@
+# The survival panel says how wet you are (Wet WT-T6, WTD10): the snapshot, the
+# two frames that carry it, the page and its colour. The script's mutants are in
+# tools/mutants/wt_t6_node.toml.
+# Run: python3 tools/mutate.py tools/mutants/wt_t6.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   WTM64 -- the word others see for the body's own: *damp* is lost.
+#   WTM65 -- the word told last for the one that is: nothing until a tick.
+#   WTM66 -- a dry body has a word.
+#   WTM67 -- the tick pushes before the wet moves: a word behind. The warnings
+#            go before it too, which WT-T1's order sees.
+#   WTM68 -- a death pushes no `survival`; the site is one still, so the census
+#            of sites is silent, and the one of gauges is not.
+#   WTM69 -- the row stands on the page before any frame.
+#   WTM70 -- the row above the warmth.
+#   WTM71 -- the word in the cold's blue.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 387 tests OK): all eight
+# killed, each by exactly the tests predicted. THM53, in the same function, was
+# killed once more.
+
+modules = [
+    "tests.test_wet",
+    "tests.test_client_state",
+    "tests.test_webclient_template",
+    "tests.test_webclient_theme",
+]
+
+[[mutant]]
+id = "WTM64"
+file = "world/client_state.py"
+old = '''    snap["wet"] = wet.word_of(char)
+'''
+new = '''    snap["wet"] = wet.seen_of(char) or None
+'''
+expect = ["test_it_is_the_word_status_prints", "test_the_tick_tells_the_word_it_came_to"]
+
+[[mutant]]
+id = "WTM65"
+file = "world/client_state.py"
+old = '''    snap["wet"] = wet.word_of(char)
+'''
+new = '''    snap["wet"] = wet.WORDS[char.ndb.wet_told - 1] if char.ndb.wet_told else None
+'''
+expect = "test_it_is_the_word_status_prints"
+
+[[mutant]]
+id = "WTM66"
+file = "world/client_state.py"
+old = '''    snap["wet"] = wet.word_of(char)
+'''
+new = '''    snap["wet"] = wet.word_of(char) or "dry"
+'''
+expect = [
+    "test_it_is_the_word_status_prints",
+    "test_the_tick_tells_the_word_it_came_to",
+    "test_a_death_tells_that_it_is_dry",
+]
+
+[[mutant]]
+id = "WTM67"
+file = "world/survival_ticker.py"
+old = '''    if wet.advance(char):
+        apply_thermal_stress(char)
+    _check_survival_warnings(char)
+    # W4.2: after the warnings, so the text and the panel agree. `world`
+    # rides along: Evennia's clock only runs while the server does (WC9).
+    client_state.push(char, "survival", "world")
+'''
+new = '''    _check_survival_warnings(char)
+    client_state.push(char, "survival", "world")
+    if wet.advance(char):
+        apply_thermal_stress(char)
+'''
+expect = ["test_the_tick_tells_the_word_it_came_to", "test_the_wet_moves_after_the_drains_and_before_the_warnings"]
+
+[[mutant]]
+id = "WTM68"
+file = "typeclasses/characters.py"
+old = '''            client_state.push_soon(self, *client_state.DOMAINS)
+'''
+new = '''            client_state.push_soon(self, "char", "world", "room")
+'''
+expect = [
+    "test_a_death_tells_that_it_is_dry",
+    "test_death_pushes_all_four_and_both_rooms",
+    "test_every_gauge_write_pushes_its_domain",
+]
+
+[[mutant]]
+id = "WTM69"
+file = "web/templates/webclient/webclient.html"
+old = '''    <p id="pw-survival-wet" class="pw-gauge" hidden>
+'''
+new = '''    <p id="pw-survival-wet" class="pw-gauge">
+'''
+expect = "test_warmth_and_wet_are_words_without_numbers_or_bar"
+
+[[mutant]]
+id = "WTM70"
+file = "web/templates/webclient/webclient.html"
+old = '''    <p id="pw-survival-warmth" class="pw-gauge" hidden>
+      <span class="pw-gauge-label">Warmth</span>
+      <span class="pw-gauge-value"><span id="pw-survival-warmth-word" class="pw-gauge-desc"></span></span>
+    </p>
+    <p id="pw-survival-wet" class="pw-gauge" hidden>
+      <span class="pw-gauge-label">Wet</span>
+      <span class="pw-gauge-value"><span id="pw-survival-wet-word" class="pw-gauge-desc"></span></span>
+    </p>
+'''
+new = '''    <p id="pw-survival-wet" class="pw-gauge" hidden>
+      <span class="pw-gauge-label">Wet</span>
+      <span class="pw-gauge-value"><span id="pw-survival-wet-word" class="pw-gauge-desc"></span></span>
+    </p>
+    <p id="pw-survival-warmth" class="pw-gauge" hidden>
+      <span class="pw-gauge-label">Warmth</span>
+      <span class="pw-gauge-value"><span id="pw-survival-warmth-word" class="pw-gauge-desc"></span></span>
+    </p>
+'''
+expect = "test_rows_in_status_order"
+
+[[mutant]]
+id = "WTM71"
+file = "web/static/polishedworld/css/webclient.css"
+old = '''#pw-survival-warmth[data-side="heat"] .pw-gauge-desc { color: var(--pw-warning); }
+'''
+new = '''#pw-survival-warmth[data-side="heat"] .pw-gauge-desc { color: var(--pw-warning); }
+#pw-survival-wet .pw-gauge-desc { color: var(--pw-info); }
+'''
+expect = "test_the_wets_word_has_the_descriptions_colour"

@@ -22,8 +22,9 @@ WHAT EACH TEST PUTS PRESSURE ON
   clothes come off one by one, and a character still in the creation menu.
 - A reload and a login start from *comfortable*, so a cold body is told again
   and yesterday's cold does not let go today.
-- `help warmth` answers by its key and both aliases, names no figure, and
-  takes its words and costs from `thermal`.
+- `help warmth` answers by its key and its aliases, names no figure, and takes
+  its words and costs from `thermal`, and those of the wet from `wet` (Wet
+  Decomposition WTD8).
 
 The lines are typed here by hand and not read from `thermal`.
 
@@ -42,7 +43,7 @@ from evennia.utils.test_resources import EvenniaCommandTest, EvenniaTest
 
 from commands.default_cmdsets import CharacterCmdSet
 from typeclasses.clothing import ClothingWithBuffs
-from world import survival_ticker, thermal
+from world import survival_ticker, thermal, wet
 
 WORN = "world.thermal.worn_warmth"
 
@@ -200,7 +201,7 @@ class TestWhoIsNotTold(_Heard, EvenniaTest):
 
 class TestHelpWarmth(EvenniaCommandTest):
     def test_the_key_and_the_aliases_answer(self):
-        for name in ("warmth", "cold", "heat"):
+        for name in ("warmth", "cold", "heat", "wet", "rain"):
             with self.subTest(topic=name):
                 out = self.call(CmdHelp(), name, cmdset=CharacterCmdSet())
                 self.assertIn("decide how warm you are", out)
@@ -210,7 +211,7 @@ class TestHelpWarmth(EvenniaCommandTest):
 
         entries = [d for d in HELP_ENTRY_DICTS if d["key"] == "warmth"]
         self.assertEqual(len(entries), 1)
-        self.assertEqual(entries[0]["aliases"], ["cold", "heat"])
+        self.assertEqual(entries[0]["aliases"], ["cold", "heat", "wet", "rain"])
         self.assertEqual(entries[0]["category"], "Survival")
 
     def test_the_words_and_the_costs(self):
@@ -221,7 +222,19 @@ class TestHelpWarmth(EvenniaCommandTest):
         self.assertIn("warm, hot, sweltering", text)
         self.assertIn("you hunger and tire faster", text)
         self.assertIn("you thirst and tire faster", text)
+        self.assertIn("damp, wet, soaked", text)
+        self.assertIn("your clothes warm you less", text)
+        self.assertIn("it chills your bare skin", text)
         self.assertIsNone(re.search(r"\d", text), text)
+
+    def test_what_wets_and_what_dries(self):
+        from world import warmth_help
+
+        text = warmth_help.help_text()
+        paragraph, = (part for part in text.split("\n\n") if part.startswith("|wWet|n"))
+        for word in ("rain", "snow", "hood", "roof", "clear weather", "fog", "fire"):
+            with self.subTest(word=word):
+                self.assertIn(word, paragraph)
 
     def test_the_words_follow_thermal(self):
         from world import warmth_help
@@ -232,3 +245,15 @@ class TestHelpWarmth(EvenniaCommandTest):
         self.assertIn("nippy, raw, bitter", text)
         self.assertIn("you wilt", text)
         self.assertNotIn("very cold", text)
+
+    def test_the_words_of_the_wet_follow_wet(self):
+        from world import warmth_help
+
+        with mock.patch.object(wet, "WORDS", ("moist", "wringing", "drowned")), \
+                mock.patch.object(wet, "CLOTHES_COST", "your wool hangs"), \
+                mock.patch.object(wet, "BARE_COST", "you turn blue"):
+            text = warmth_help.help_text()
+        self.assertIn("moist, wringing, drowned", text)
+        self.assertIn("your wool hangs", text)
+        self.assertIn("you turn blue", text)
+        self.assertNotIn("soaked", text)

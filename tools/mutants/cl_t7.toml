@@ -22,6 +22,8 @@
 #          test leaves 1, not 0.
 # Run (2026-12-12): CLM32 3, CLM33 3, CLM34 4, CLM35 1, as predicted;
 # baseline 21 OK.
+# Run again (2026-12-27) for WT-T3, which changed a line inside CLM33's: CLM32
+# 3, CLM33 3, as predicted; baseline 22 OK.
 
 modules = [
     "tests.test_client_state.TestCharSnapshot",
@@ -49,6 +51,8 @@ file = "world/survival_ticker.py"
 old = '''    landed = hero_points.accrue(char, elapsed)
     if landed:
         char.msg(hero_points.EARNED)
+    if wet.advance(char):
+        apply_thermal_stress(char)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).
@@ -62,6 +66,8 @@ new = '''    client_state.push(char, "char")
     landed = hero_points.accrue(char, elapsed)
     if landed:
         char.msg(hero_points.EARNED)
+    if wet.advance(char):
+        apply_thermal_stress(char)
     _check_survival_warnings(char)
     # W4.2: after the warnings, so the text and the panel agree. `world`
     # rides along: Evennia's clock only runs while the server does (WC9).

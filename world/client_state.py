@@ -11,8 +11,8 @@ so a panel cannot say something `status`, `inventory` or `look` does not
     char      name, health, encumbrance, inventory, locations, hero_points
               and combat_actions (`char_snapshot` says how each is read)
     survival  hunger, thirst, fatigue (status's numbers; trait.desc(),
-              and fatigue_desc() for fatigue), and warmth, the word status
-              prints and its side
+              and fatigue_desc() for fatigue), warmth, the word status
+              prints and its side, and wet, status's word or None
     world     absolute game seconds, TIME_FACTOR, server wall-clock ms,
               global weather, and the calendar tables the browser needs
               to advance and name the time itself (WC9)
@@ -58,6 +58,10 @@ inside the turn would take the line `fire.read_all` is about to tell the room.
 Four things that move the warmth push nothing and wait for the survival tick,
 ten minutes at the most: clothes that wear thin, a new season, a fire that
 burns out by itself, and a builder who changes the room.
+
+How wet the body is moves in two places, the survival tick and a death
+(`world/wet.py`), and both push `survival` after it, so it needs no push of
+its own (Wet WTD10).
 """
 
 import time
@@ -69,7 +73,7 @@ from evennia.utils.ansi import strip_ansi, strip_mxp
 from evennia.utils.utils import delay, inherits_from
 
 from world import (
-    encumbrance, gametime_utils, hero_points, room_text, thermal, weather, wounds)
+    encumbrance, gametime_utils, hero_points, room_text, thermal, weather, wet, wounds)
 
 DOMAINS = ("char", "survival", "world", "room")
 
@@ -194,8 +198,8 @@ def combat_actions(char):
 
 def survival_snapshot(char):
     """
-    Hunger, thirst and fatigue, each with the word `status` prints, and the
-    warmth.
+    Hunger, thirst and fatigue, each with the word `status` prints, the
+    warmth, and how wet the body is.
 
     Hunger and thirst carry the gauge's own `desc()`. Fatigue carries
     `char.fatigue_desc()`, Legend's level (S3.1): a character made before
@@ -207,6 +211,9 @@ def survival_snapshot(char):
     with "cold", "heat" or None for the side. It has no number, as `status`
     has none (KQ6), and the cost `status` adds in words is left out, as
     fatigue's penalty is.
+
+    `wet` is `status`'s word, *damp* too, or None for a dry body (Wet WTD10).
+    What it costs is left out as well.
     """
     snap = {}
     for key in SURVIVAL_GAUGES:
@@ -218,6 +225,7 @@ def survival_snapshot(char):
         snap[key] = _gauge(trait, desc)
     comfort = thermal.comfort_of(char)
     snap["warmth"] = {"word": comfort.word, "side": comfort.side}
+    snap["wet"] = wet.word_of(char)
     return snap
 
 

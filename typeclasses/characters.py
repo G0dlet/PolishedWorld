@@ -36,6 +36,7 @@ from world import wounds
 from world import sdesc as sdesc_rules
 from world import skill_base
 from world import thermal
+from world import wet
 from world import combat_styles
 from world.progression import (
     level_for_xp,
@@ -730,6 +731,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # one who comes back cold hears of it at the next tick, and
         # yesterday's cold does not let go today (world/thermal.py).
         self.ndb.comfort_told = None
+        # WT-T4: and what was told of the wet (world/wet.py).
+        self.ndb.wet_told = None
         # S3.4: a body that logged out collapsed is still down; the statue
         # logout cleared its slot, so the recovery starts again here.
         if self.db.collapsed:
@@ -1063,8 +1066,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         The body's own description, then one text of what it shows: *She is
         wearing a robe and holding a club in the right hand. She is attacking
         the rabbit.* A sentence each, in this order: the clothes and what the
-        hands hold (Gear GR-T9, GR5); that it shivers or swelters (Cold and
-        Heat TH-T5, KP2); whom it is attacking (Close Combat ML-T25, ML16,
+        hands hold (Gear GR-T9, GR5); that it is wet (Wet WTD9); that it
+        shivers or swelters (Cold and Heat TH-T5, KP2), so the cause stands
+        before what it does; whom it is attacking (Close Combat ML-T25, ML16,
         MLD10); that it lies on the ground (DR10, DRD7 (3); Dangerous Rooms
         DR-T20). A part with nothing to say is left out, but for the clothes:
         that a body wears nothing is what another can answer with a cloak.
@@ -1088,6 +1092,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             subject += " are" if self.gender == "plural" else " is"
         parts = (
             self._dressed_and_armed(looker),
+            wet.seen_of(self),
             thermal.comfort_of(self).seen,
             self._attacking(looker),
             self._lying(),
@@ -2373,8 +2378,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         inventory (worn items stripped first) into it, then the whole wallet as
         a `CoinPile` that the corpse holds (DL2), relocates the character to
         their respawn point, restores health/hunger/thirst, sets fatigue to
-        Wearied with the awake clock at zero (S3.5), clears survival conditions
-        and a collapse, applies a timed post-death weakness, and tells the
+        Wearied with the awake clock at zero (S3.5), clears survival conditions,
+        a collapse and the wet, applies a timed post-death weakness, and tells the
         player the contract: where the body lies, how long it keeps their
         belongings (owner-first for a grace window), that the weakness passes,
         and that rest mends the weariness. The room is told before the body is
@@ -2544,6 +2549,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # S3.4 (SL11): death ends a collapse; the interrupt above already
             # emptied its slot.
             self.attributes.remove("collapsed")
+            # A fall's stamp outlives the move (BACKLOG *A body brought down and
+            # killed gets up where it comes back*). Not before the room is told
+            # of the death: that line asks whether the body lay.
+            from world import fight
+            fight.stand(self)
+            # WTD11: it wakes under a roof, and dry; no line says so.
+            wet.clear(self)
 
             # The contract line names the room the corpse is in, read from the
             # corpse itself, so it is never claimed when no corpse was made.
@@ -2568,6 +2580,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # character gets all four (health, hunger and thirst refilled,
             # fatigue set to Wearied, inventory emptied) -- on the next reactor
             # turn, like every hook site.
+            # The short description goes first: the line that told of the death
+            # made it a moment ago, with the wound and the wet it had then.
+            self.sdesc.forget()
             client_state.push_soon(self, *client_state.DOMAINS)
             client_state.push_room_soon(location)
             client_state.push_room_soon(self.location)

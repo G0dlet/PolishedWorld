@@ -71,9 +71,9 @@ class ClothingWithBuffs(ObjectParent, DurableObject, ContribClothing):
         Attribute (default 0, visible in `examine`) even before a prototype
         overrides it.
 
-    Reserved (autocreate=False -- no db Attribute, no `examine` entry until a
-    system assigns them):
-        rain_protection -- future wet/exposure axis, same pattern as warmth.
+    rain_protection: 1 keeps half of the rain and snow off, read by world/wet.py
+        via db.rain_protection (Wet WTD4). autocreate=False: only a garment
+        whose prototype sets it has the Attribute.
     """
 
     warmth = AttributeProperty(default=0, autocreate=True)

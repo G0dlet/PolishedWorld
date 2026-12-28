@@ -1,0 +1,161 @@
+# A body is told when it gets wet and when it is dry, and `help warmth` says
+# what wets it (Wet WT-T4, WTD6, WTD8).
+# Run: python3 tools/mutate.py tools/mutants/wt_t4.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   WTM39 -- a line at every change of the word, a milder one too.
+#   WTM40 -- what was told is not noted: the same line at every tick, and never
+#            *dry again*.
+#   WTM41 -- the order turned: the cold that the wet brings is told first.
+#   WTM42 -- *dry again* to one who was dry.
+#   WTM43 -- one who comes back wet and dries is told that the wet gets in.
+#   WTM44 -- the word is not noted while it dries, so *dry again* never comes.
+#   WTM45 -- a death forgets nothing: *dry again* after *You have died*.
+#   WTM46 -- a login forgets nothing.
+#   WTM47 -- nothing told while the number stands still at its end.
+#   WTM48 -- the line of the word that comes next, not of the one it came to.
+#   WTM49 -- the help without *wet* and *rain*.
+#   WTM50 -- the help's cost typed and not read.
+# The dying and the unmade need no guard of their own: only the tick calls
+# `advance`, a death is over within its call, and the menu's guard is WTM11.
+#
+# Run 2026-12-27 (a copy of the worktree; baseline 85 tests OK): all twelve
+# killed, each by the tests predicted. WTM41 takes six more than its two:
+# `advance` says the cold's lines itself then, and those tests read all it says.
+
+modules = ["tests.test_wet", "tests.test_comfort_lines"]
+
+[[mutant]]
+id = "WTM39"
+file = "world/wet.py"
+old = '''    if step > last and not drying:
+'''
+new = '''    if step and step != last:
+'''
+expect = [
+    "test_an_easing_is_silent_and_dry_is_told_once",
+    "test_one_that_dries_hears_only_that_it_is_over",
+]
+
+[[mutant]]
+id = "WTM40"
+file = "world/wet.py"
+old = '''    char.ndb.wet_told = step
+'''
+new = ""
+expect = [
+    "test_each_worse_word_is_told_once",
+    "test_and_not_when_only_the_number_moves",
+    "test_an_easing_is_silent_and_dry_is_told_once",
+    "test_worse_is_yellow_and_over_is_green",
+    "test_in_the_rain_it_is_told_though_the_number_stands_still",
+    "test_one_that_dries_hears_only_that_it_is_over",
+    "test_a_login_tells_anew",
+    "test_the_wet_before_the_cold_it_brings",
+]
+
+[[mutant]]
+id = "WTM41"
+file = "world/wet.py"
+old = '''    _tell_change(char, drying=now < points)
+'''
+new = '''    if step_of(char) != before:
+        from world import thermal
+        thermal.apply_thermal_stress(char)
+    _tell_change(char, drying=now < points)
+'''
+expect = [
+    "test_the_wet_before_the_cold_it_brings",
+    "test_the_cold_of_the_snow_itself_before_the_wet",
+]
+
+[[mutant]]
+id = "WTM42"
+file = "world/wet.py"
+old = '''    elif last and not step:
+'''
+new = '''    elif not step:
+'''
+expect = [
+    "test_a_body_that_was_dry_is_not_dry_again",
+    "test_what_dries_at_once_has_no_line",
+    "test_an_easing_is_silent_and_dry_is_told_once",
+    "test_one_that_dries_hears_only_that_it_is_over",
+    "test_and_says_nothing_of_it",
+    "test_so_does_one_in_the_tick",
+]
+
+[[mutant]]
+id = "WTM43"
+file = "world/wet.py"
+old = '''    if step > last and not drying:
+'''
+new = '''    if step > last:
+'''
+expect = "test_one_that_dries_hears_only_that_it_is_over"
+
+[[mutant]]
+id = "WTM44"
+file = "world/wet.py"
+old = '''    char.ndb.wet_told = step
+'''
+new = '''    if not (drying and step > last):
+        char.ndb.wet_told = step
+'''
+expect = "test_one_that_dries_hears_only_that_it_is_over"
+
+[[mutant]]
+id = "WTM45"
+file = "world/wet.py"
+old = '''    char.ndb.wet_told = None
+'''
+new = ""
+expect = ["test_and_says_nothing_of_it", "test_so_does_one_in_the_tick"]
+
+[[mutant]]
+id = "WTM46"
+file = "typeclasses/characters.py"
+old = '''        self.ndb.wet_told = None
+'''
+new = ""
+expect = "test_a_login_tells_anew"
+
+[[mutant]]
+id = "WTM47"
+file = "world/wet.py"
+old = '''    _tell_change(char, drying=now < points)
+'''
+new = '''    if now != points:
+        _tell_change(char, drying=now < points)
+'''
+expect = [
+    "test_in_the_rain_it_is_told_though_the_number_stands_still",
+    "test_a_login_tells_anew",
+    "test_not_at_a_step_nor_as_a_garment_goes_on",
+]
+
+[[mutant]]
+id = "WTM48"
+file = "world/wet.py"
+old = '''{WORSE[step - 1]}'''
+new = '''{WORSE[last]}'''
+expect = [
+    "test_in_the_rain_it_is_told_though_the_number_stands_still",
+    "test_the_last_word_alone",
+    "test_a_login_tells_anew",
+    "test_not_at_a_step_nor_as_a_garment_goes_on",
+]
+
+[[mutant]]
+id = "WTM49"
+file = "world/warmth_help.py"
+old = '''"heat", "wet", "rain"]'''
+new = '''"heat"]'''
+expect = ["test_the_key_and_the_aliases_answer", "test_listed_once_with_its_category"]
+
+[[mutant]]
+id = "WTM50"
+file = "world/warmth_help.py"
+old = '''{wet.CLOTHES_COST}'''
+new = '''your clothes warm you less'''
+expect = "test_the_words_of_the_wet_follow_wet"

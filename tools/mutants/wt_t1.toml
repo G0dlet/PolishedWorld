@@ -1,0 +1,221 @@
+# Rain and snow wet a body; a roof, a fire and fair weather dry it (Wet WT-T1).
+# Run: python3 tools/mutate.py tools/mutants/wt_t1.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   WTM1 -- the rain's sign turned: it dries.
+#   WTM2 -- no top: twelve is passed.
+#   WTM3 -- no bottom: a body drier than dry.
+#   WTM4 -- the roof's rate added to the fire's.
+#   WTM5 -- each word begins a point late.
+#   WTM6 -- a 0 left behind instead of nothing.
+#   WTM7 -- the call moved first in the tick (WTD7). No charge shows it until
+#           wet clothes warm less (WT-T3): the test asks what was there when
+#           the stress was reckoned.
+#   WTM8 -- the call moved past the warnings.
+#   WTM9 -- a death leaves the body as wet as it was.
+#   WTM10 -- the fire asked before the rain.
+#   WTM11 -- the creation menu's guard gone.
+#   WTM12 -- the guard taken for every character from before the menu.
+#   WTM13 -- the guard for nowhere gone.
+#   WTM14 -- told that the word moved when only the number did.
+#   WTM15 -- a dry body in fair weather written to at every tick.
+#   WTM16 -- the roof forgotten: rain dries nobody under it.
+#   WTM17 -- a row in `status` for the dry.
+#   WTM18 -- `status` moves what it reads.
+#
+# Run 2026-12-27 (three copies of the worktree; baseline 24 tests OK): all
+# eighteen killed, each by the tests predicted. WTM16 takes the death in the
+# tick too: a body that wakes in the temple is wetted there by the same tick.
+#
+# Run again 2026-12-27 for WT-T2 (baseline 35 tests OK): `_rate` takes the body
+# too, so WTM2 and WTM3 are aimed again; all eighteen killed.
+#
+# Run again 2026-12-27 for WT-T3 (baseline 50 tests OK): the tick reckons the
+# stress again when the word has moved, so WTM8 is aimed again, and WTM7 and
+# WTM14 are predicted by the new tests too; all eighteen killed.
+#
+# Run again 2026-12-27 for WT-T4 (baseline 66 tests OK): `advance` tells the
+# body also when the number stands still, so its early return is gone and WTM15
+# is aimed again; all eighteen killed.
+
+modules = ["tests.test_wet"]
+
+[[mutant]]
+id = "WTM1"
+file = "world/wet.py"
+old = '''    "raining": 4,
+'''
+new = '''    "raining": -4,
+'''
+expect = "test_outdoors_by_the_weather"
+
+[[mutant]]
+id = "WTM2"
+file = "world/wet.py"
+old = '''    now = min(MOST, max(0, points + _rate(char, room)))
+'''
+new = '''    now = max(0, points + _rate(char, room))
+'''
+expect = "test_twelve_is_the_most"
+
+[[mutant]]
+id = "WTM3"
+file = "world/wet.py"
+old = '''    now = min(MOST, max(0, points + _rate(char, room)))
+'''
+new = '''    now = min(MOST, points + _rate(char, room))
+'''
+expect = "test_dry_leaves_nothing_behind"
+
+[[mutant]]
+id = "WTM4"
+file = "world/wet.py"
+old = '''        return BY_A_FIRE
+'''
+new = '''        return BY_A_FIRE + (UNDER_A_ROOF if room.db.is_indoor else 0)
+'''
+expect = "test_a_fire_dries_in_place_of_the_roof"
+
+[[mutant]]
+id = "WTM5"
+file = "world/wet.py"
+old = '''    return -(-(char.db.wet or 0) // POINTS_A_WORD)      # rounded up
+'''
+new = '''    return -(-((char.db.wet or 1) - 1) // POINTS_A_WORD)
+'''
+expect = ["test_each_bound", "test_the_steps"]
+
+[[mutant]]
+id = "WTM6"
+file = "world/wet.py"
+old = '''    if now:
+'''
+new = '''    if True:
+'''
+expect = "test_dry_leaves_nothing_behind"
+
+[[mutant]]
+id = "WTM7"
+file = "world/survival_ticker.py"
+old = '''    elapsed = _tick_game_seconds(char)
+    apply_thermal_stress(char)
+'''
+new = '''    from types import SimpleNamespace
+    from world import wet as moved
+    moved.advance(char)
+    wet = SimpleNamespace(advance=lambda char: None)
+    elapsed = _tick_game_seconds(char)
+    apply_thermal_stress(char)
+'''
+expect = [
+    "test_the_wet_moves_after_the_drains_and_before_the_warnings",
+    "test_the_stress_is_reckoned_again_only_when_the_word_moved",
+    "test_a_new_word_is_told_at_once_and_charged_at_the_next_tick",
+]
+
+[[mutant]]
+id = "WTM8"
+file = "world/survival_ticker.py"
+old = '''    if wet.advance(char):
+        apply_thermal_stress(char)
+    _check_survival_warnings(char)
+'''
+new = '''    _check_survival_warnings(char)
+    if wet.advance(char):
+        apply_thermal_stress(char)
+'''
+expect = "test_the_wet_moves_after_the_drains_and_before_the_warnings"
+
+[[mutant]]
+id = "WTM9"
+file = "typeclasses/characters.py"
+old = '''            wet.clear(self)
+'''
+new = '''            pass
+'''
+expect = ["test_a_death_leaves_the_body_dry", "test_so_does_one_in_the_tick"]
+
+[[mutant]]
+id = "WTM10"
+file = "world/wet.py"
+old = '''    if falls:
+'''
+new = '''    if falls and not thermal.radiant_warmth(room):
+'''
+expect = "test_rain_falls_on_one_who_stands_by_what_warms"
+
+[[mutant]]
+id = "WTM11"
+file = "world/wet.py"
+old = '''    if room is None or char.db.chargen_complete is False:
+'''
+new = '''    if room is None:
+'''
+expect = "test_one_in_the_creation_menu"
+
+[[mutant]]
+id = "WTM12"
+file = "world/wet.py"
+old = '''    if room is None or char.db.chargen_complete is False:
+'''
+new = '''    if room is None or not char.db.chargen_complete:
+'''
+expect = "test_one_in_the_creation_menu"
+
+[[mutant]]
+id = "WTM13"
+file = "world/wet.py"
+old = '''    if room is None or char.db.chargen_complete is False:
+'''
+new = '''    if char.db.chargen_complete is False:
+'''
+expect = "test_nowhere"
+
+[[mutant]]
+id = "WTM14"
+file = "world/wet.py"
+old = '''    return step_of(char) != before
+'''
+new = '''    return True
+'''
+expect = [
+    "test_it_tells_when_the_word_moved",
+    "test_the_stress_is_reckoned_again_only_when_the_word_moved",
+]
+
+[[mutant]]
+id = "WTM15"
+file = "world/wet.py"
+old = '''    if now != points:
+'''
+new = '''    if True:
+'''
+expect = "test_a_dry_body_in_fair_weather_is_not_written_to"
+
+[[mutant]]
+id = "WTM16"
+file = "world/wet.py"
+old = '''    if room.db.is_indoor:
+'''
+new = '''    if False:
+'''
+expect = "test_under_a_roof_it_dries_in_any_weather"
+
+[[mutant]]
+id = "WTM17"
+file = "commands/character_commands.py"
+old = '''        if wet_word:
+'''
+new = '''        if True:
+'''
+expect = "test_a_dry_body_has_no_row"
+
+[[mutant]]
+id = "WTM18"
+file = "commands/character_commands.py"
+old = '''        wet_word = wet.word_of(char)
+'''
+new = '''        wet_word = wet.word_of(char)
+        wet.advance(char)
+'''
+expect = "test_each_word_has_its_row_under_warmth"

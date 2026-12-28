@@ -260,8 +260,9 @@ class TestSurvivalSnapshot(EvenniaTest):
     def test_gauges_read_like_status(self):
         self.char1.traits.hunger.current = 37
         snap = client_state.survival_snapshot(self.char1)
-        # `warmth` is no gauge (Cold and Heat TH-T6): tests/test_warmth_panel.py
-        self.assertEqual(set(snap), {"hunger", "thirst", "fatigue", "warmth"})
+        # Two that are no gauges: `warmth` (Cold and Heat TH-T6),
+        # tests/test_warmth_panel.py, and `wet` (Wet WT-T6), tests/test_wet.py.
+        self.assertEqual(set(snap), {"hunger", "thirst", "fatigue", "warmth", "wet"})
         for key in client_state.SURVIVAL_GAUGES:
             trait = self.char1.traits.get(key)
             # status's readers: fatigue's word is fatigue_desc() (S3.1)
@@ -1103,6 +1104,8 @@ class TestPushCensus(EvenniaTest):
         # Cold and Heat TH-T6: what else moves the warmth.
         ("commands/repair_commands.py", "CmdRepair.func", "push_soon"): 1,
         ("world/thermal.py", "apply_to_room", "push_soon"): 1,
+        # Wet WT-T5 (WTD9): the wet that others see has moved to another word.
+        ("world/wet.py", "advance", "push_room_soon"): 1,
         ("world/weather.py", "broadcast_weather_change", "push_online_soon"): 1,
         ("typeclasses/characters.py", "Character.at_object_leave", "push_soon"): 1,
         ("typeclasses/characters.py", "Character.at_object_receive", "push_soon"): 1,

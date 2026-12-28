@@ -733,12 +733,15 @@ Unarmed. A shot's *Lose Weapon* says `SNAPPED` and no `GIVES_WAY`
 
 THE PRONE STATE (DR10, DRD7 (3); Dangerous Rooms DR-T20)
 ---------------------------------------------------------
-    fall(body, extra=0, quiet=False)    the stamp's one writer
+    fall(body, extra=0, quiet=False)    lays the stamp
+    stand(body)            takes it off, for a death; with `fall` its only
+                           writers
     lies(body)             -> bool, read and nothing written
 
 A body lies until a time, `ndb.melee_prone_until`, on `_now()`'s clock:
-a stamp that expires by being read (ML8 (4)), so nothing cleans it and a
-reload stands everybody up (CT7). Both kinds of body lie alike.
+a stamp that expires by being read (ML8 (4)), so nothing cleans it but a
+death (`stand`), and a reload stands everybody up (CT7). Both kinds of
+body lie alike.
 
 `fall` takes the Combat Action the body pays to get up (*Change Stance*,
 core p. 127) and the `extra` a source forfeits (*forfeit 1D3*, DR10 (3)),
@@ -3029,7 +3032,7 @@ def lies(body):
 
 def fall(body, extra=0, quiet=False):
     """
-    Lay `body` down (DR10 (1), (3)): the stamp's one writer. Takes the
+    Lay `body` down (DR10 (1), (3)): the one that lays the stamp. Takes the
     Combat Action that getting up costs and `extra` more (*forfeit 1D3*),
     never below 0, and lays the body down for `1 + extra` beats of its own,
     a round a beat for a body with no pool. The later time wins. The room
@@ -3059,6 +3062,15 @@ def fall(body, extra=0, quiet=False):
         body.location.msg_contents(FELL, from_obj=body,
                                    mapping={"body": names.InSentence(body)})
     return until
+
+
+def stand(body):
+    """
+    Take the stamp off, unheard: a body that died lying is on its feet where
+    it comes back. The fall's own call (`_got_up`) still comes, finds no
+    stamp of its time and says nothing.
+    """
+    body.nattributes.remove(_PRONE)
 
 
 def _got_up(body, until):

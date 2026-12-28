@@ -1,0 +1,170 @@
+# Wet clothes warm less, and a soaked bare body is colder (Wet WT-T3, WTD3,
+# WTD7, WTD8, OQ-WT1).
+# Run: python3 tools/mutate.py tools/mutants/wt_t3.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   WTM28 -- the condition's sum rounded before the wet takes its share.
+#   WTM29 -- soaked keeps a half and not a quarter.
+#   WTM30 -- the second reckoning gone: the cold's line comes a tick late.
+#   WTM31 -- the second reckoning at every tick.
+#   WTM32 -- the parenthesis of the clothes for every wet body, a bare one too.
+#   WTM33 -- no parenthesis at all.
+#   WTM34 -- the bare body's step at *wet* already.
+#   WTM35 -- the bare body's step gone.
+#   WTM36 -- a garment too worn to count as one taken for none.
+#   WTM37 -- the bare body's step for whoever's clothes are soaked to nothing.
+#   WTM38 -- `dry` not heard: nothing is ever lost.
+# WTM7 (`wt_t1.toml`), the wet moved first in the tick, is WTD7's own; a charge
+# shows it from here on.
+#
+# Run 2026-12-27 (copies of the worktree; baseline 50 tests OK): all eleven
+# killed, each by the tests predicted and by no other.
+
+modules = ["tests.test_wet"]
+
+[[mutant]]
+id = "WTM28"
+file = "world/thermal.py"
+old = '''    return round(total * wet.warmth_left(character))
+'''
+new = '''    return round(round(total) * wet.warmth_left(character))
+'''
+expect = "test_condition_and_wet_are_rounded_once"
+
+[[mutant]]
+id = "WTM29"
+file = "world/wet.py"
+old = '''WARMTH_LEFT = (1, 0.75, 0.5, 0.25)
+'''
+new = '''WARMTH_LEFT = (1, 0.75, 0.5, 0.5)
+'''
+expect = [
+    "test_the_whole_table",
+    "test_the_wardrobe",
+    "test_armour_as_cloth",
+]
+
+[[mutant]]
+id = "WTM30"
+file = "world/survival_ticker.py"
+old = '''    if wet.advance(char):
+        apply_thermal_stress(char)
+'''
+new = '''    wet.advance(char)
+'''
+expect = [
+    "test_the_wet_moves_after_the_drains_and_before_the_warnings",
+    "test_the_stress_is_reckoned_again_only_when_the_word_moved",
+    "test_a_new_word_is_told_at_once_and_charged_at_the_next_tick",
+    "test_rain_lets_the_heat_go_in_the_same_tick",
+]
+
+[[mutant]]
+id = "WTM31"
+file = "world/survival_ticker.py"
+old = '''    if wet.advance(char):
+        apply_thermal_stress(char)
+'''
+new = '''    wet.advance(char)
+    apply_thermal_stress(char)
+'''
+expect = "test_the_stress_is_reckoned_again_only_when_the_word_moved"
+
+[[mutant]]
+id = "WTM32"
+file = "world/wet.py"
+old = '''    if now < 0:
+        return BARE_COST
+    return CLOTHES_COST if now < thermal.worn_warmth(char, dry=True) else ""
+'''
+new = '''    return CLOTHES_COST
+'''
+expect = [
+    "test_each_word_has_its_row_under_warmth",
+    "test_and_only_when_they_do",
+    "test_a_garment_too_worn_to_warm_has_nothing_to_lose",
+    "test_a_straw_hat_alone_is_bare_skin",
+]
+
+[[mutant]]
+id = "WTM33"
+file = "commands/character_commands.py"
+old = '''            if wet_cost:
+'''
+new = '''            if False:
+'''
+expect = [
+    "test_each_word_has_its_row_under_warmth",
+    "test_clothes_that_warm_less_say_so",
+    "test_and_only_when_they_do",
+    "test_a_straw_hat_alone_is_bare_skin",
+]
+
+[[mutant]]
+id = "WTM34"
+file = "world/thermal.py"
+old = '''    if not total and wet.step_of(character) == len(wet.WORDS):
+'''
+new = '''    if not total and wet.step_of(character) > 1:
+'''
+expect = [
+    "test_the_whole_table",
+    "test_soaked_is_a_step_colder_and_no_other_word_is",
+    "test_what_does_not_warm_is_no_dress",
+    "test_each_word_has_its_row_under_warmth",
+    "test_a_straw_hat_alone_is_bare_skin",
+]
+
+[[mutant]]
+id = "WTM35"
+file = "world/thermal.py"
+old = '''    if not total and wet.step_of(character) == len(wet.WORDS):
+'''
+new = '''    if False:
+'''
+expect = [
+    "test_the_whole_table",
+    "test_soaked_is_a_step_colder_and_no_other_word_is",
+    "test_what_does_not_warm_is_no_dress",
+    "test_each_word_has_its_row_under_warmth",
+    "test_a_straw_hat_alone_is_bare_skin",
+]
+
+[[mutant]]
+id = "WTM36"
+file = "world/thermal.py"
+old = '''    if not total and wet.step_of(character) == len(wet.WORDS):
+'''
+new = '''    if not round(total) and wet.step_of(character) == len(wet.WORDS):
+'''
+expect = [
+    "test_one_poor_garment_keeps_the_step_off",
+    "test_a_garment_too_worn_to_warm_has_nothing_to_lose",
+]
+
+[[mutant]]
+id = "WTM37"
+file = "world/thermal.py"
+old = '''    if not total and wet.step_of(character) == len(wet.WORDS):
+'''
+new = '''    if not round(total * wet.warmth_left(character)) and wet.step_of(character) == 3:
+'''
+expect = [
+    "test_the_whole_table",
+    "test_armour_as_cloth",
+    "test_one_poor_garment_keeps_the_step_off",
+    "test_and_only_when_they_do",
+    "test_a_garment_too_worn_to_warm_has_nothing_to_lose",
+]
+
+[[mutant]]
+id = "WTM38"
+file = "world/thermal.py"
+old = '''    if dry:
+'''
+new = '''    if False:
+'''
+expect = [
+    "test_clothes_that_warm_less_say_so",
+    "test_and_only_when_they_do",
+]

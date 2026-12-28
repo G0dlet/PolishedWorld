@@ -18,7 +18,7 @@
 # tests.test_wound_unconscious, through `unconscious`, hold it.
 
 modules = [
-    "tests.test_melee_wound_word",
+    "tests.test_fight_wound_word",
 ]
 
 [[mutant]]

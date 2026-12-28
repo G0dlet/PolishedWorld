@@ -15,12 +15,12 @@ the room's regime against the worn warmth, now, and what a fire in the room
 takes off the cold (THD4). `status` prints its word, and
 `apply_thermal_stress` turns it into stacks on two silent buffs (ColdStress /
 HeatStress), so the word and the cost cannot part. The survival ticker applies
-it each tick before it drains, so what a reading says is what the next tick
-will charge. It also tells the player when the word gets worse and when it
-lets go (KP1, THD7), so the line comes from the tick, `wear`, `remove`,
-`repair` and a fire that is lit or put out (`apply_to_room`), and never from a
-step. Clothing pieces only carry a db.warmth value — there are no per-garment
-buffs.
+it each tick before it drains, and once more if the tick changed how wet the
+body is, so what a reading says is what the next tick will charge. It also
+tells the player when the word gets worse and when it lets go (KP1, THD7), so
+the line comes from the tick, `wear`, `remove`, `repair` and a fire that is lit
+or put out (`apply_to_room`), and never from a step. Clothing pieces only carry
+a db.warmth value — there are no per-garment buffs.
 
 Design: the *penalty depends on the gap* between how warmly you are dressed and
 what the climate demands. Warmth helps in cold, hurts when overdressed, and the
@@ -32,6 +32,8 @@ adjust empirically.
 from typing import NamedTuple
 
 from evennia.utils import logger
+
+from world import wet
 
 # Per-regime comfort band (lo, hi) of worn warmth. A character is comfortable
 # (zero stress) while their summed warmth sits within [lo, hi] inclusive; below
@@ -184,7 +186,12 @@ def thermal_stress(regime, worn_warmth):
     return cold_stress, heat_stress
 
 
-def worn_warmth(character):
+# What a body counts as that is soaked and wears nothing that warms: one stack
+# colder than a dry one (Wet Decomposition OQ-WT1).
+SOAKED_AND_BARE = -1
+
+
+def worn_warmth(character, dry=False):
     """
     Sum the effective warmth of everything `character` is currently wearing.
 
@@ -200,6 +207,14 @@ def worn_warmth(character):
     Rounding is done once, on the *total*: each garment's fractional contribution
     is summed first, so several lightly-insulating worn pieces still stack to a
     sensible whole (two warmth-1 garments at 49% give round(0.98) = 1, not 0+0).
+
+    Wet clothes warm less: the total is multiplied by `wet.warmth_left` before
+    it is rounded (WTD3). A share of nothing is nothing, so a soaked body that
+    wears nothing that warms has a count of its own, SOAKED_AND_BARE, the one
+    answer below 0. One garment that still warms at all keeps it off.
+
+    Args:
+        dry (bool): reckon as if the body were dry.
     """
     # Lazy import keeps this module import-light (mirrors weather.py's pattern).
     from evennia.contrib.game_systems.clothing.clothing import get_worn_clothes
@@ -210,7 +225,11 @@ def worn_warmth(character):
         if condition is None:      # 0 is worn out, not whole
             condition = 100
         total += (garment.db.warmth or 0) * condition / 100
-    return round(total)
+    if dry:
+        return round(total)
+    if not total and wet.step_of(character) == len(wet.WORDS):
+        return SOAKED_AND_BARE
+    return round(total * wet.warmth_left(character))
 
 
 def radiant_warmth(room):
@@ -264,11 +283,12 @@ def apply_thermal_stress(character):
     """
     Recompute and apply the character's thermal stress buffs.
 
-    Called by the survival ticker each tick (before gauges deplete), and by the
-    clothing wear/remove hooks, `repair` and `apply_to_room` for immediate
-    feedback. Sets ColdStress and HeatStress to the exact stack counts of
-    `comfort_of`. Either may be zero, in which case that buff is removed. Then
-    the player is told, if there is something to tell (`_tell_change`).
+    Called by the survival ticker each tick (before gauges deplete, and again
+    if the wet moved to another word), and by the clothing wear/remove hooks,
+    `repair` and `apply_to_room` for immediate feedback. Sets ColdStress and
+    HeatStress to the exact stack counts of `comfort_of`. Either may be zero, in
+    which case that buff is removed. Then the player is told, if there is
+    something to tell (`_tell_change`).
     """
     from world.survival_buffs import ColdStress, HeatStress
 

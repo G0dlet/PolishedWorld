@@ -1,0 +1,38 @@
+# A body that died lying is on its feet where it comes back (BACKLOG *A body
+# brought down and killed gets up where it comes back*).
+# Run: python3 tools/mutate.py tools/mutants/death_prone.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   DTM8 -- the stamp left on, as before the mend.
+#   DTM9 -- taken off before the room is told: a body that lay sinks to the
+#           ground.
+#
+# Run 2026-12-27 (copy of the worktree; baseline 61 tests OK): both killed by
+# exactly the predicted tests.
+
+modules = ["tests.test_fight_prone", "tests.test_death_room_line"]
+
+[[mutant]]
+id = "DTM8"
+file = "typeclasses/characters.py"
+old = '''            fight.stand(self)
+'''
+new = '''            pass
+'''
+expect = [
+    "test_a_death_lets_it_walk_where_it_comes_back",
+    "test_a_body_that_died_lying_does_not_get_up_where_it_comes_back",
+    "test_a_fall_after_the_death_is_its_own",
+]
+
+[[mutant]]
+id = "DTM9"
+file = "typeclasses/characters.py"
+old = '''            try:
+                self._tell_room_of_death(killer)
+'''
+new = '''            try:
+                self.ndb.melee_prone_until = None
+                self._tell_room_of_death(killer)
+'''
+expect = "test_a_body_brought_down_does_not_sink"

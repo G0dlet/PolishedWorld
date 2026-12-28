@@ -522,7 +522,10 @@ body {
    an icon until one is drawn; its place stands empty, so the labels keep one
    column. pw_survival.js names the side in data-side. The word carries the
    meaning (WC14), and the colour keeps *warm* from reading as a comfort. In
-   comfort there is no side, and the word is as muted as a gauge's. */
+   comfort there is no side, and the word is as muted as a gauge's.
+   The wet (Wet WT-T6) is such a row too, under it, and has no rule: the row
+   shows only while the body is wet, which marks it enough, and blue is the
+   cold's. */
 #pw-survival-warmth[data-side="cold"] .pw-gauge-desc { color: var(--pw-info); }
 #pw-survival-warmth[data-side="heat"] .pw-gauge-desc { color: var(--pw-warning); }
 

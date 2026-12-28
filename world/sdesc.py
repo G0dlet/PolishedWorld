@@ -67,6 +67,7 @@ from evennia.utils import logger
 from world import encumbrance
 from world import fatigue as fatigue_rules
 from world import gear
+from world import wet
 from world import wounds
 
 # The text of a character without appearance facts: older characters after
@@ -120,7 +121,7 @@ NOUNS = {
 # What a hood shows in the feature's place.
 HOODED = "hooded"
 
-# The state words. Wet has its two words and no reader until Temperature KP7.
+# The state words. Wet's are those that others see (Wet WTD9): *damp* is none.
 # A wound's four, heavier first (Close Combat ML16, MLD10): *senseless* for a
 # body a wound keeps out, *bleeding* while any location's clock runs, *maimed*
 # for a location maimed or severed, *wounded* for a disabled limb.
@@ -131,7 +132,7 @@ WOUNDED_WORD = "wounded"
 WOUND_WORDS = (SENSELESS_WORD, BLEEDING_WORD, MAIMED_WORD, WOUNDED_WORD)
 FATIGUE_WORD = "haggard"
 LOAD_WORD = "burdened"
-WET_WORDS = ("wet", "soaked")
+WET_WORDS = tuple(wet.SEEN)
 STATE_WORDS = WOUND_WORDS + (FATIGUE_WORD, LOAD_WORD) + WET_WORDS
 
 # The clothing types that can show, outermost first (Gear GR7): a cloak hides
@@ -174,8 +175,9 @@ def _wounds(char):
 
 
 def _wet(char):
-    """Temperature KP7 fills this (*wet*, *soaked*); nothing reads wet yet."""
-    return None
+    """*wet* or *soaked* (Wet WTD9); a damp body shows nothing."""
+    word = wet.word_of(char)
+    return word if word in WET_WORDS else None
 
 
 def _fatigue(char):
