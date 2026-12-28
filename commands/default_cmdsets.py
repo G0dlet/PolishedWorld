@@ -24,6 +24,7 @@ from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest
 from commands.fire_commands import CmdBuildFire, CmdFeedFire
+from commands.shelter_commands import CmdBuildLeanTo
 from commands.fishing_commands import CmdFish, CmdReel, CmdSlack, CmdStrike
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
@@ -121,10 +122,11 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
 
         self.add(CmdForage())
         self.add(CmdRefill())
-        # Food FO-T10: two keys of two words each; no other command begins
-        # with *build* or *feed*.
+        # Food FO-T10: two keys of two words each. *build* begins one more,
+        # the lean-to's (Shelter RO-T2), and *feed* no other.
         self.add(CmdBuildFire())
         self.add(CmdFeedFire())
+        self.add(CmdBuildLeanTo())
         self.add(CmdHunt())
         self.add(CmdHarvest())
         # Fishing FI-T14 to FI-T16: always there, and refuse with a reason (FID9).

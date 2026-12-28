@@ -5,8 +5,8 @@ RO-T1 (docs/PolishedWorld_Shelter_Decomposition.md, ROD1, ROD7).
 WHY THIS MODULE EXISTS
 ----------------------
 What falls was asked of a room alone, so nothing that stands in one could keep
-anybody dry. `typeclasses/shelter.py` answers for one body: `over(body)`. No
-shelter can be made in the game yet, so these tests make one by hand.
+anybody dry. `typeclasses/shelter.py` answers for one body: `over(body)`. These
+tests make a bare shelter by hand; the lean-to is `tests/test_lean_to.py`'s.
 
 WHAT EACH TEST PUTS PRESSURE ON
 -------------------------------

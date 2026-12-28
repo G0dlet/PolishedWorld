@@ -1,0 +1,166 @@
+# `build lean-to` (Shelter RO-T2, ROD3, ROD8).
+# Run: python3 tools/mutate.py tools/mutants/ro_t2.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM15 -- the materials spent when the work begins.
+#   ROM16 -- nothing asked again at the end.
+#   ROM17 -- the room's one not held.
+#   ROM18 -- the refusal under a roof gone.
+#   ROM19 -- the materials spent before the making.
+#   ROM20 -- the slot not claimed: a work broken off ends all the same.
+#   ROM21 -- the builder asks for no place.
+#   ROM22 -- the builder takes a place without a look at the one they have.
+#   ROM23 -- it can be picked up.
+#   ROM24 -- everything in the hands is spent.
+#   ROM25 -- any shelter in the room counts as a lean-to.
+#   ROM26 -- places for three.
+#   ROM27 -- the one who came second is told what the one who comes late is.
+#   ROM28 -- a running wound's clock does not forbid it.
+#   ROM29 -- the fibres not counted.
+
+# Run 2026-12-28 (copies of the worktree; baseline 28 tests OK): all fifteen
+# killed, each by the tests predicted.
+
+modules = ["tests.test_lean_to"]
+
+[[mutant]]
+id = "ROM15"
+file = "commands/shelter_commands.py"
+old = '''        caller.location.msg_contents("$You() $conj(begin) to build a lean-to.", from_obj=caller)
+'''
+new = '''        for thing in sum(_materials(caller), []):
+            thing.delete()
+        caller.location.msg_contents("$You() $conj(begin) to build a lean-to.", from_obj=caller)
+'''
+expect = "test_six_sticks_and_four_fibres"
+
+[[mutant]]
+id = "ROM16"
+file = "commands/shelter_commands.py"
+old = '''    line = _hindrance(caller, WENT_UP_FIRST)
+'''
+new = '''    line = None
+'''
+expect = "test_two_build_and_the_second_keeps_what_is_theirs"
+
+[[mutant]]
+id = "ROM17"
+file = "commands/shelter_commands.py"
+old = '''    if shelter.lean_to_in(room):
+'''
+new = '''    if False:
+'''
+expect = "test_where_one_stands"
+
+[[mutant]]
+id = "ROM18"
+file = "commands/shelter_commands.py"
+old = '''    if room.db.is_indoor:
+'''
+new = '''    if False:
+'''
+expect = "test_under_a_roof"
+
+[[mutant]]
+id = "ROM19"
+file = "commands/shelter_commands.py"
+old = '''    sticks, fibres = _materials(caller)
+    try:
+'''
+new = '''    sticks, fibres = _materials(caller)
+    for thing in sticks + fibres:
+        thing.delete()
+    try:
+'''
+expect = "test_a_making_that_fails"
+
+[[mutant]]
+id = "ROM20"
+file = "commands/shelter_commands.py"
+old = '''    if not timed_actions.claim(caller, marker):
+        return
+'''
+new = '''    timed_actions.claim(caller, marker)
+'''
+expect = ["test_stop", "test_a_blow", "test_a_logout"]
+
+[[mutant]]
+id = "ROM21"
+file = "commands/shelter_commands.py"
+old = '''    shelter.over(caller)
+'''
+new = ''''''
+expect = "test_the_builder_has_the_first_place"
+
+[[mutant]]
+id = "ROM22"
+file = "commands/shelter_commands.py"
+old = '''    shelter.over(caller)
+'''
+new = '''    lean_to.take_place(caller)
+'''
+expect = "test_a_builder_who_has_a_place_gets_no_second"
+
+[[mutant]]
+id = "ROM23"
+file = "typeclasses/shelter.py"
+old = '''        self.locks.add("get:false()")
+'''
+new = ''''''
+expect = "test_it_is_not_picked_up"
+
+[[mutant]]
+id = "ROM24"
+file = "commands/shelter_commands.py"
+old = '''    return (_carried(caller, "stick")[:shelter.LEAN_TO_STICKS],
+            _carried(caller, "fiber")[:shelter.LEAN_TO_FIBRES])
+'''
+new = '''    return (_carried(caller, "stick"),
+            _carried(caller, "fiber"))
+'''
+expect = "test_six_sticks_and_four_fibres"
+
+[[mutant]]
+id = "ROM25"
+file = "typeclasses/shelter.py"
+old = '''                 if thing.is_typeclass(LeanTo, exact=False)), None)
+'''
+new = '''                 if thing.is_typeclass(Shelter, exact=False)), None)
+'''
+expect = "test_another_shelter_is_no_hindrance"
+
+[[mutant]]
+id = "ROM26"
+file = "typeclasses/shelter.py"
+old = '''    PLACES = 2
+'''
+new = '''    PLACES = 3
+'''
+expect = "test_two_are_dry_and_the_third_is_not"
+
+[[mutant]]
+id = "ROM27"
+file = "commands/shelter_commands.py"
+old = '''    line = _hindrance(caller, WENT_UP_FIRST)
+'''
+new = '''    line = _hindrance(caller, STANDS_HERE)
+'''
+expect = "test_two_build_and_the_second_keeps_what_is_theirs"
+
+[[mutant]]
+id = "ROM28"
+file = "commands/shelter_commands.py"
+old = '''        if caller.refuse_if_out_of_the_fight():
+            return
+'''
+new = ''''''
+expect = "test_a_body_that_can_do_nothing"
+
+[[mutant]]
+id = "ROM29"
+file = "commands/shelter_commands.py"
+old = '''        (shelter.LEAN_TO_FIBRES - len(fibres), "fibre")) if missing]
+'''
+new = '''        ) if missing]
+'''
+expect = "test_too_few_of_either_says_how_many"

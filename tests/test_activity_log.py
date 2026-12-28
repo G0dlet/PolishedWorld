@@ -189,6 +189,7 @@ SITES = {
     "commands/healing_commands.py": 2,      # treat (_finish; Healing HL-T11), operate (_end_operation; HL-T12b)
     "commands/hunting_commands.py": 1,      # harvest
     "commands/repair_commands.py": 1,       # repair
+    "commands/shelter_commands.py": 1,      # craft (build lean-to); Shelter RO-T2
     "commands/work_commands.py": 1,         # work (paid path)
     "typeclasses/characters.py": 2,         # improve (attempt_skill_improvement), death (_record_death; DR-T4)
     "typeclasses/coin.py": 1,               # sweep (CoinPile.at_object_delete; Coin DL-T2)
