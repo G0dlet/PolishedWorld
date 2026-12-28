@@ -1,0 +1,228 @@
+# The weather takes a lean-to, and new sticks renew it (Shelter RO-T3, ROD4).
+# Run: python3 tools/mutate.py tools/mutants/ro_t3.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM30 -- the *sheltered* counter for the *exposed*.
+#   ROM31 -- one past its life still stands.
+#   ROM32 -- the renewal adds to the old life.
+#   ROM33 -- a sound one is renewed, and the sticks lost.
+#   ROM34 -- whoever asks for shelter does not end it.
+#   ROM35 -- one past its life is in the way when the work begins.
+#   ROM36 -- one that falls in the minute is renewed.
+#   ROM37 -- it ends an hour late.
+#   ROM38 -- it sags an hour late.
+#   ROM39 -- it fails an hour late.
+#   ROM40 -- the renewal is free.
+#   ROM41 -- a second one is built beside the old.
+#   ROM42 -- one without a record is not started at a reading.
+#   ROM43 -- a look ends it and the others there are not told.
+#   ROM44 -- the one who looks is told twice.
+#   ROM45 -- the panel keeps the old name.
+#   ROM46 -- the end is not logged.
+#   ROM47 -- the one who mends is told of a building.
+#   ROM48 -- what is gone ends again.
+#   ROM49 -- one that stands is ended with the rest.
+#   ROM50 -- the renewal's places dealt out anew.
+#   ROM51 -- the materials spent before the renewal.
+#
+# Run 2026-12-28 (copies of the worktree; baseline 30 tests OK): all twenty-two
+# killed, each by the tests predicted.
+
+modules = ["tests.test_lean_to_wear"]
+
+[[mutant]]
+id = "ROM30"
+file = "typeclasses/shelter.py"
+old = '''            logger.log_trace(f"LeanTo.at_object_creation: decay.start failed for {self.dbref}")
+'''
+new = '''            logger.log_trace(f"LeanTo.at_object_creation: decay.start failed for {self.dbref}")
+        else:
+            self.db.decay = dict(self.db.decay, counter=decay.SHELTERED,
+                                 anchor=decay.counter(decay.SHELTERED))
+'''
+expect = ["test_rain_and_season_wear_it", "test_one_that_is_built_starts_its_life"]
+
+[[mutant]]
+id = "ROM31"
+file = "typeclasses/shelter.py"
+old = '''        return not self.is_expired
+'''
+new = '''        return True
+'''
+expect = "test_each_state_at_its_bounds"
+
+[[mutant]]
+id = "ROM32"
+file = "typeclasses/shelter.py"
+old = '''        decay.start(self)
+        client_state.push'''
+new = '''        decay.age_by(self, -LEAN_TO_HOURS)
+        client_state.push'''
+expect = "test_from_the_day_it_sags_to_its_whole_life"
+
+[[mutant]]
+id = "ROM33"
+file = "typeclasses/shelter.py"
+old = '''        return self.word != self.SOUND
+'''
+new = '''        return True
+'''
+expect = "test_refused_while_it_is_sound"
+
+[[mutant]]
+id = "ROM34"
+file = "typeclasses/shelter.py"
+old = '''    end_fallen(room)
+    standing'''
+new = '''    standing'''
+expect = "test_the_rain_ends_it_over_whoever_sits_there"
+
+[[mutant]]
+id = "ROM35"
+file = "commands/shelter_commands.py"
+old = '''        if room is not None:
+            shelter.end_fallen(room)
+'''
+new = ''''''
+expect = "test_a_new_one_is_built_where_it_stood"
+
+[[mutant]]
+id = "ROM36"
+file = "commands/shelter_commands.py"
+old = '''    if caller.location is not None:
+        shelter.end_fallen(caller.location)
+'''
+new = ''''''
+expect = "test_it_falls_while_it_is_mended"
+
+[[mutant]]
+id = "ROM37"
+file = "typeclasses/shelter.py"
+old = '''self.age_hours >= LEAN_TO_HOURS'''
+new = '''self.age_hours > LEAN_TO_HOURS'''
+expect = "test_each_state_at_its_bounds"
+
+[[mutant]]
+id = "ROM38"
+file = "typeclasses/shelter.py"
+old = '''        if thirds < 1:'''
+new = '''        if thirds <= 1:'''
+expect = "test_each_state_at_its_bounds"
+
+[[mutant]]
+id = "ROM39"
+file = "typeclasses/shelter.py"
+old = '''if thirds < 2 else'''
+new = '''if thirds <= 2 else'''
+expect = "test_each_state_at_its_bounds"
+
+[[mutant]]
+id = "ROM40"
+file = "commands/shelter_commands.py"
+old = '''    for thing in sticks + fibres:
+        thing.delete()
+'''
+new = '''    for thing in () if mended else sticks + fibres:
+        thing.delete()
+'''
+expect = "test_from_the_day_it_sags_to_its_whole_life"
+
+[[mutant]]
+id = "ROM41"
+file = "commands/shelter_commands.py"
+old = '''    mended = lean_to is not None
+'''
+new = '''    mended = False
+'''
+expect = "test_from_the_day_it_sags_to_its_whole_life"
+
+[[mutant]]
+id = "ROM42"
+file = "typeclasses/shelter.py"
+old = '''        if not self.attributes.has(decay.RECORD_ATTR):
+            decay.start(self)
+'''
+new = ''''''
+expect = "test_one_whose_clock_never_started_reads_as_new"
+
+[[mutant]]
+id = "ROM43"
+file = "typeclasses/shelter.py"
+old = '''                self.location.msg_contents(self.FALLS, exclude=[looker])
+'''
+new = '''                pass
+'''
+expect = "test_a_look_ends_it_and_the_others_there_are_told"
+
+[[mutant]]
+id = "ROM44"
+file = "typeclasses/shelter.py"
+old = '''msg_contents(self.FALLS, exclude=[looker])'''
+new = '''msg_contents(self.FALLS)'''
+expect = "test_a_look_ends_it_and_the_others_there_are_told"
+
+[[mutant]]
+id = "ROM45"
+file = "typeclasses/shelter.py"
+old = '''        client_state.push_room_soon(self.location)
+'''
+new = ''''''
+expect = "test_the_panel_is_told"
+
+[[mutant]]
+id = "ROM46"
+file = "typeclasses/shelter.py"
+old = '''        activity_log.record("crumble", self)
+'''
+new = ''''''
+expect = "test_the_end"
+
+[[mutant]]
+id = "ROM47"
+file = "commands/shelter_commands.py"
+old = '''        mending = shelter.lean_to_in(room) is not None
+'''
+new = '''        mending = False
+'''
+expect = ["test_broken_off_it_is_as_it_was", "test_what_one_is_busy_with"]
+
+[[mutant]]
+id = "ROM48"
+file = "typeclasses/shelter.py"
+old = '''        if not self.pk:
+            return False
+'''
+new = ''''''
+expect = "test_a_second_ending_is_nothing"
+
+[[mutant]]
+id = "ROM49"
+file = "typeclasses/shelter.py"
+old = '''exact=False) and thing.is_expired:
+'''
+new = '''exact=False):
+'''
+expect = "test_the_rain_ends_it_over_whoever_sits_there"
+
+[[mutant]]
+id = "ROM50"
+file = "typeclasses/shelter.py"
+old = '''        decay.start(self)
+        client_state.push'''
+new = '''        decay.start(self)
+        self.ndb.under = []
+        client_state.push'''
+expect = "test_who_is_under_it_stays_and_the_one_who_mends_may_get_no_place"
+
+[[mutant]]
+id = "ROM51"
+file = "commands/shelter_commands.py"
+old = '''        if mended:
+            lean_to.renew()
+'''
+new = '''        if mended:
+            for thing in sticks + fibres:
+                thing.delete()
+            lean_to.renew()
+'''
+expect = "test_a_fault_costs_nothing"

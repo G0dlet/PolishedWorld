@@ -20,24 +20,26 @@
 
 # Run 2026-12-28 (copies of the worktree; baseline 28 tests OK): all fifteen
 # killed, each by the tests predicted.
+# RO-T3 rewrote the lines of ROM15, ROM16, ROM17, ROM19 and ROM27, and they are
+# aimed again at the same faults. Run again the same day: all fifteen killed.
 
 modules = ["tests.test_lean_to"]
 
 [[mutant]]
 id = "ROM15"
 file = "commands/shelter_commands.py"
-old = '''        caller.location.msg_contents("$You() $conj(begin) to build a lean-to.", from_obj=caller)
+old = '''        room.msg_contents(f"$You() $conj(begin) to {work}.", from_obj=caller)
 '''
 new = '''        for thing in sum(_materials(caller), []):
             thing.delete()
-        caller.location.msg_contents("$You() $conj(begin) to build a lean-to.", from_obj=caller)
+        room.msg_contents(f"$You() $conj(begin) to {work}.", from_obj=caller)
 '''
 expect = "test_six_sticks_and_four_fibres"
 
 [[mutant]]
 id = "ROM16"
 file = "commands/shelter_commands.py"
-old = '''    line = _hindrance(caller, WENT_UP_FIRST)
+old = '''    line = _hindrance(caller, DONE_FIRST)
 '''
 new = '''    line = None
 '''
@@ -46,7 +48,7 @@ expect = "test_two_build_and_the_second_keeps_what_is_theirs"
 [[mutant]]
 id = "ROM17"
 file = "commands/shelter_commands.py"
-old = '''    if shelter.lean_to_in(room):
+old = '''    if lean_to and not lean_to.wants_mending:
 '''
 new = '''    if False:
 '''
@@ -65,12 +67,12 @@ expect = "test_under_a_roof"
 id = "ROM19"
 file = "commands/shelter_commands.py"
 old = '''    sticks, fibres = _materials(caller)
-    try:
+    lean_to = shelter.lean_to_in(room)
 '''
 new = '''    sticks, fibres = _materials(caller)
     for thing in sticks + fibres:
         thing.delete()
-    try:
+    lean_to = shelter.lean_to_in(room)
 '''
 expect = "test_a_making_that_fails"
 
@@ -141,7 +143,7 @@ expect = "test_two_are_dry_and_the_third_is_not"
 [[mutant]]
 id = "ROM27"
 file = "commands/shelter_commands.py"
-old = '''    line = _hindrance(caller, WENT_UP_FIRST)
+old = '''    line = _hindrance(caller, DONE_FIRST)
 '''
 new = '''    line = _hindrance(caller, STANDS_HERE)
 '''

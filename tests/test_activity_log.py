@@ -198,6 +198,7 @@ SITES = {
     "typeclasses/corpse.py": 1,             # crumble
     "typeclasses/drying_rack.py": 1,        # craft (DryingRack._make_dried; Food FO-T9)
     "typeclasses/fire.py": 1,               # crumble (Fire.crumble; Food FO-T10)
+    "typeclasses/shelter.py": 1,            # crumble (LeanTo.crumble; Shelter RO-T3)
     "world/barter.py": 1,                   # trade (_finish_and_clear)
     "world/crafting_base.py": 1,            # craft (post_craft)
     "world/fishing.py": 1,                  # gather (_log; Fishing FI-T16)
