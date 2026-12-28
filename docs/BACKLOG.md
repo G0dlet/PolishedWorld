@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 228 · 2026-12-28** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Shelter_Decomposition.md` Rev 3 and README Rev 282. BACKLOG was searched for *wound's clock*, `refuse_if_out_of_the_fight` and `BLEEDING_TOO_FAST` before it was written (lesson 699): no entry asks which acts the clock forbids. **Added:** *A running wound's clock does not forbid every handwork*. No status changes. 249 entries, counted by `tools/due.py`.
 > **Rev 227 · 2026-12-28** — **one entry annotated, none added**, docs only, with `docs/PolishedWorld_Shelter_Decomposition.md` Rev 1 (new), Housing Design Rev 6, Temperature Design Rev 10, roadmap Rev 162, `docs/system_designs/HANDOFF.md` Rev 77 and README Rev 280. **Annotated:** *Sticks as fuel*, which a fire under shelter makes worth reading again. No status changes. 248 entries, counted by `tools/due.py`.
 > **Rev 226 · 2026-12-28** — **one entry DONE, five annotated, none added**, docs only, on `main`, in WT-T8a (`docs/PolishedWorld_Wet_Decomposition.md` Rev 9), with Temperature Design Rev 9, the Source–Sink Ledger Rev 14, the System Map Rev 31, the Alpha Runbook Rev 47 and README Rev 278, after the merge `53ea1d4` (PR #63, tagged `alpha-20261228`, not deployed). **DONE:** *A body brought down and killed gets up where it comes back*. **Annotated:** *Survival loop tuning*, which owns wet's numbers, *Weather inertia, and Legend's four independent axes*, *Webclient: the warmth row has no icon*, *A body's and a statue's name carry the owner's live state word* and *The mutant specs' `old`s that match other than once*. 248 entries, counted by `tools/due.py`.
 > **Rev 225 · 2026-12-27** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Wet_Decomposition.md` Rev 2 and README Rev 271. **Annotated:** *A body brought down and killed gets up where it comes back*, mended on `feature/wet` and OPEN until the branch is merged. No status changes. 248 entries, counted by `tools/due.py`.
@@ -2891,6 +2892,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the trigger's second way is here: a lit fire takes away cold (TH-T4, `b15fed5`). Not taken in that slice: a second fuel is a second number, and no player has met the warm fire yet. **Read again when wet is decomposed** (Temperature Design KP7), since a fire is then what dries as well. The status is unchanged.
 - **Annotation (2026-12-27, Wet Decomposition Rev 1):** read again, and not taken (`docs/PolishedWorld_Wet_Decomposition.md` §8, 3). Fair weather dries a body as fast as a roof does (WTD2), and that needs no axe; and in the rain no fire burns outdoors, of sticks or of wood. The status is unchanged.
 - **Annotation (2026-12-28, Shelter Decomposition Rev 1):** read, and not taken (`docs/PolishedWorld_Shelter_Decomposition.md` §8, 3). Once shelter is built a fire can be lit in the rain beside a tent or a lean-to (its ROD2). A lean-to takes no axe and the fire still does, so a newcomer sits dry and cold: *how often a fire is built by a character with no axe* is worth reading again then. The status is unchanged.
+- **Status:** OPEN
+
+### A running wound's clock does not forbid every handwork
+- **What:** a body whose Major Wound's clock runs is refused `attack`, `hunt`, `work` and `craft` (Combat ML14), the angler's commands and `build lean-to`, by `refuse_if_out_of_the_fight`. `build fire` and `feed fire` do not ask it, and neither do `forage`, `harvest`, `repair` and `disassemble`. So whoever is bleeding to death may lay and light a fire, and may not put up a lean-to.
+- **Why deferred:** found in Shelter RO-T2, whose task it is not. ML14 names four acts, and everything built since has chosen for itself.
+- **To decide then:** whether the rule is *whatever takes time*, by which the instant fire is rightly free, or *whatever takes two hands*, by which it is not; then every command that asks `refuse_if_collapsed` is read against it once.
+- **Trigger:** the next task that changes `commands/fire_commands.py` in play (Shelter RO-T4), or a player who asks.
+- **Origin:** Shelter Decomposition RO-T2 (2026-12-28), read in the source at `deefa48`.
 - **Status:** OPEN
 
 ### Food spoilage
