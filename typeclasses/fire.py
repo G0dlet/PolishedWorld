@@ -17,6 +17,11 @@ and 67 in 100 if no one looked before then (OQ-FO13; Adam, 2026-12-23). A
 reading still does it, for a fire the turn of the weather missed, and says
 nothing: the look that follows says what put it out.
 
+Beside a shelter that stands (`typeclasses/shelter.py`) it burns through both,
+and can be lit in them (Shelter ROD2; RO-T4). It takes no place there. When
+the shelter ends in the rain the fire is read at once and its room told, as at
+the weather's turn: `LeanTo.crumble` calls `read_in`.
+
 Its state shows in its display name, so the room's list and the webclient's
 panel both follow it with no field of their own (OQ-FO12). The key stays
 `fire`, which is what a player types.
@@ -30,6 +35,7 @@ nobody; the next survival tick does.
 from evennia import AttributeProperty
 from evennia.utils import logger
 
+from typeclasses import shelter
 from typeclasses.objects import Object
 from world import activity_log, client_state, gametime_utils, thermal, weather
 
@@ -41,8 +47,8 @@ HOUR = 3600
 WOOD_HOURS = 2
 BUILD_WOOD = 2
 # What a fire can hold, in hours. A length that would not all fit is refused
-# and not spent. Outdoors the rain seldom lets a fire burn this long; the cap
-# is there for one under a roof.
+# and not spent. Under open sky the rain seldom lets a fire burn this long; the
+# cap is there for one under a roof or beside a shelter.
 CAP_HOURS = 12
 # Hours its ash lies before it is swept.
 COLD_HOURS = 6
@@ -71,6 +77,16 @@ def wet_over(room):
     return now if now in PUTS_OUT else None
 
 
+def wet_over_fire(room):
+    """
+    What of the weather over `room` reaches a fire there: `wet_over(room)`, or
+    None beside a shelter that stands (Shelter ROD2). It is asked of every kind
+    of shelter, and takes no place in one.
+    """
+    state = wet_over(room)
+    return None if state and shelter.stands_in(room) else state
+
+
 def fire_in(room):
     """The fire in `room`, lit or cold, or None. A lit one before a cold."""
     fires = [obj for obj in room.contents if obj.is_typeclass(Fire, exact=False)]
@@ -86,20 +102,34 @@ def burn_by(fire, hours):
     fire.burns_until -= int(hours * HOUR)
 
 
+def read_in(room):
+    """
+    Read the fires in `room` aloud. Called when a shelter there is gone, with
+    whatever that says said first. A fault is logged and never raised: the
+    shelter is gone all the same.
+    """
+    for thing in list(room.contents):
+        if thing.is_typeclass(Fire, exact=False):
+            try:
+                thing.read_aloud()
+            except Exception:
+                logger.log_trace(f"fire.read_in: {thing.dbref} was not read")
+
+
 def read_all():
     """
     Put out every fire the weather now falls on, and tell its room. Called
-    when the weather has turned. A fault in one fire is logged and does not
-    keep the others from being read.
+    when the weather has turned. A lean-to past its life beside one is ended
+    first, and takes its fire with it. A fault in one fire is logged and does
+    not keep the others from being read.
     """
     if weather.get_current_weather() not in PUTS_OUT:
         return
     for fire in Fire.objects.all():
         try:
-            state = fire.read()
-            if state:
-                fire.location.msg_contents(PUTS_OUT[state][0])
-                thermal.apply_to_room(fire.location)
+            if fire.location:
+                shelter.end_fallen(fire.location)
+            fire.read_aloud()
         except Exception:
             logger.log_trace(f"fire.read_all: {fire.dbref} was not read")
 
@@ -142,8 +172,14 @@ class Fire(Object):
 
     def read(self):
         """
-        Put this fire out if it burns under rain or snow (CP3). One way: the
+        Put this fire out if rain or snow falls on it (CP3). One way: the
         moment is written, so fair weather after does not light it again.
+
+        One beside a lean-to past its life is left to burn until that has
+        ended, which is asked for here and comes on the reactor's next turn:
+        so the room reads what happened, in the order it did. The lean-to is
+        not ended here, since a reading comes in the middle of a list of what
+        the room holds, and the lean-to may be further down it.
 
         Returns:
             str or None: the weather that put it out at this reading.
@@ -151,14 +187,24 @@ class Fire(Object):
         now = gametime_utils.get_absolute_gametime()
         if self.burns_until <= now:
             return None
-        state = wet_over(self.location)
-        if state is None:
+        state = wet_over_fire(self.location)
+        if state is None or shelter.end_fallen_soon(self.location):
             return None
         self.hours_lost = (self.burns_until - now) / HOUR
         self.put_out_by = state
         self.burns_until = now
         client_state.push_room_soon(self.location)
         return state
+
+    def read_aloud(self):
+        """
+        Read this fire, and tell its room if that put it out: the fire's line,
+        then what the cold does to those who sat there.
+        """
+        state = self.read()
+        if state:
+            self.location.msg_contents(PUTS_OUT[state][0])
+            thermal.apply_to_room(self.location)
 
     @property
     def hours_left(self):

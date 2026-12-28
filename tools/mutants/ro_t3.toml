@@ -15,7 +15,7 @@
 #   ROM40 -- the renewal is free.
 #   ROM41 -- a second one is built beside the old.
 #   ROM42 -- one without a record is not started at a reading.
-#   ROM43 -- a look ends it and the others there are not told.
+#   ROM43 -- it ends and nobody there is told.
 #   ROM44 -- the one who looks is told twice.
 #   ROM45 -- the panel keeps the old name.
 #   ROM46 -- the end is not logged.
@@ -26,7 +26,8 @@
 #   ROM51 -- the materials spent before the renewal.
 #
 # Run 2026-12-28 (copies of the worktree; baseline 30 tests OK): all twenty-two
-# killed, each by the tests predicted.
+# killed, each by the tests predicted. ROM43, ROM44 and ROM49 aimed again in
+# RO-T4, which rewrote their lines: a look shows it, and then it falls for all.
 
 modules = ["tests.test_lean_to_wear"]
 
@@ -148,18 +149,21 @@ expect = "test_one_whose_clock_never_started_reads_as_new"
 [[mutant]]
 id = "ROM43"
 file = "typeclasses/shelter.py"
-old = '''                self.location.msg_contents(self.FALLS, exclude=[looker])
+old = '''            room.msg_contents(self.FALLS)
 '''
-new = '''                pass
+new = '''            pass
 '''
-expect = "test_a_look_ends_it_and_the_others_there_are_told"
+expect = "test_a_look_shows_it_and_then_it_falls_for_all_who_are_there"
 
 [[mutant]]
 id = "ROM44"
 file = "typeclasses/shelter.py"
-old = '''msg_contents(self.FALLS, exclude=[looker])'''
-new = '''msg_contents(self.FALLS)'''
-expect = "test_a_look_ends_it_and_the_others_there_are_told"
+old = '''            end_fallen_soon(self.location)
+        return'''
+new = '''            if end_fallen_soon(self.location):
+                looker.msg(self.FALLS)
+        return'''
+expect = "test_a_look_shows_it_and_then_it_falls_for_all_who_are_there"
 
 [[mutant]]
 id = "ROM45"
@@ -198,9 +202,9 @@ expect = "test_a_second_ending_is_nothing"
 [[mutant]]
 id = "ROM49"
 file = "typeclasses/shelter.py"
-old = '''exact=False) and thing.is_expired:
+old = '''exact=False) and thing.is_expired]
 '''
-new = '''exact=False):
+new = '''exact=False)]
 '''
 expect = "test_the_rain_ends_it_over_whoever_sits_there"
 

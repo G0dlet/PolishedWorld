@@ -16,7 +16,8 @@
 #
 # Run 2026-12-27 (copies of the worktree; baseline 15 tests OK): all eleven
 # killed. THM33 fell to one test more than predicted (the fire's own field
-# holds more than bodies), and is written so now.
+# holds more than bodies), and is written so now. THM31 and THM32 aimed again in
+# Shelter RO-T4, which moved their lines to `Fire.read_aloud`.
 
 modules = ["tests.test_fire_warmth"]
 
@@ -90,7 +91,7 @@ expect = "test_one_who_stands_there_is_told_too"
 [[mutant]]
 id = "THM31"
 file = "typeclasses/fire.py"
-old = '''                thermal.apply_to_room(fire.location)
+old = '''            thermal.apply_to_room(self.location)
 '''
 new = ''''''
 expect = [
@@ -101,11 +102,11 @@ expect = [
 [[mutant]]
 id = "THM32"
 file = "typeclasses/fire.py"
-old = '''                fire.location.msg_contents(PUTS_OUT[state][0])
-                thermal.apply_to_room(fire.location)
+old = '''            self.location.msg_contents(PUTS_OUT[state][0])
+            thermal.apply_to_room(self.location)
 '''
-new = '''                thermal.apply_to_room(fire.location)
-                fire.location.msg_contents(PUTS_OUT[state][0])
+new = '''            thermal.apply_to_room(self.location)
+            self.location.msg_contents(PUTS_OUT[state][0])
 '''
 expect = [
     "test_the_rain_that_takes_it_brings_the_cold_back",

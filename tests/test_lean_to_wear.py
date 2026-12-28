@@ -41,7 +41,7 @@ from django.test import override_settings
 from evennia import create_object
 from evennia.utils.test_resources import EvenniaCommandTest
 
-from tests.test_client_state import _awake
+from tests.test_client_state import _awake, _FakeReactor
 from tests.test_lean_to import BEATEN, BUILT, SHORT, STANDS, WHOLE, _Build
 from tests.test_shelter import UNDER_COVER
 from typeclasses import shelter
@@ -162,17 +162,30 @@ class TestItsEnd(_Worn, EvenniaCommandTest):
         self.assertEqual(self.field.sweep_expired(), 0)
         self.assertEqual(len(self.standing()), 1)
 
-    def test_a_look_ends_it_and_the_others_there_are_told(self):
+    def test_a_look_shows_it_and_then_it_falls_for_all_who_are_there(self):
         thing = self.lean_to(240)
         heard = self.heard_by(self.other())
-        self.assertEqual(self.type("look lean-to"), [FALLS])
-        self.assertEqual(heard, [FALLS])
+        reactor = _FakeReactor()
+        with mock.patch("typeclasses.shelter.delay", side_effect=reactor.delay):
+            seen = self.type("look lean-to")
+        self.assertIn(thing.DESCS[thing.FAILING], seen)
+        self.assertEqual((seen.count(FALLS), heard), (0, []))
+        self.lines.clear()
+        reactor.run()
+        self.assertEqual((self.lines, heard), ([FALLS], [FALLS]))
         self.assertIsNone(thing.pk)
+
+    def test_a_look_at_one_that_stands_ends_nothing(self):
+        thing = self.lean_to(239)
+        with mock.patch("typeclasses.shelter.delay") as delay:
+            self.type("look lean-to")
+        delay.assert_not_called()
+        self.assertTrue(thing.pk)
 
     def test_a_look_at_one_that_is_nowhere(self):
         thing = self.lean_to(240)
         thing.location = None
-        self.assertIn(FALLS, thing.return_appearance(self.char1))
+        self.assertIn(thing.DESCS[thing.FAILING], thing.return_appearance(self.char1))
 
     def test_the_rain_ends_it_over_whoever_sits_there(self):
         thing = self.lean_to(239)

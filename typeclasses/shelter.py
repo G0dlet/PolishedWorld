@@ -9,7 +9,9 @@ command is typed for it (ROD1).
     over(body)  -> the shelter that keeps rain and snow off `body`, or None
 
 It is asked by `world/wet.py` when something falls. What falls on the room is
-still `typeclasses/fire.py`'s question, `wet_over(room)`.
+still `typeclasses/fire.py`'s question, `wet_over(room)`, and so is what of it
+reaches a fire, `wet_over_fire(room)`, which asks `stands_in(room)` here (ROD2;
+RO-T4). That module imports this one; the one call back is in `crumble`.
 
 The lean-to is the first of them, built by `build lean-to`
 (`commands/shelter_commands.py`; RO-T2). The weather wears it, and the same
@@ -23,7 +25,7 @@ regime, the weather's lines, the garments' wear and what lies on the ground
 read the open sky as before.
 """
 
-from evennia.utils import logger
+from evennia.utils import delay, logger
 
 from typeclasses.objects import Object
 from world import activity_log, client_state, decay
@@ -38,6 +40,12 @@ LEAN_TO_SECONDS = 60
 LEAN_TO_HOURS = 240
 
 
+def stands_in(room):
+    """The shelters in `room` that stand, of every kind. A reading: it ends nothing."""
+    return [thing for thing in room.contents
+            if thing.is_typeclass(Shelter, exact=False) and thing.stands]
+
+
 def over(body):
     """
     The shelter that keeps rain and snow off `body`, or None.
@@ -50,8 +58,7 @@ def over(body):
     if room is None:
         return None
     end_fallen(room)
-    standing = [thing for thing in room.contents
-                if thing.is_typeclass(Shelter, exact=False) and thing.stands]
+    standing = stands_in(room)
     for shelter in standing:
         if body in shelter.under():
             return shelter
@@ -70,9 +77,28 @@ def end_fallen(room):
     way. `Room.sweep_expired` ends more than this and is for an arrival; this
     is for whoever is there already.
     """
-    for thing in list(room.contents):
-        if thing.is_typeclass(LeanTo, exact=False) and thing.is_expired:
-            thing.crumble()
+    for thing in _fallen_in(room):
+        thing.crumble()
+
+
+def end_fallen_soon(room):
+    """
+    `end_fallen(room)` on the reactor's next turn, for whoever only reads and
+    may be in the middle of a list that holds the lean-to.
+
+    Returns:
+        bool: True if there is one to end.
+    """
+    if not _fallen_in(room):
+        return False
+    delay(0, end_fallen, room)
+    return True
+
+
+def _fallen_in(room):
+    """The lean-tos in `room` that are past their life and not yet ended."""
+    return [thing for thing in room.contents
+            if thing.is_typeclass(LeanTo, exact=False) and thing.is_expired]
 
 
 class Shelter(Object):
@@ -203,21 +229,28 @@ class LeanTo(Shelter):
         decay.start(self)
         client_state.push_room_soon(self.location)
 
-    def crumble(self, tell=True):
+    def crumble(self):
         """
         End this lean-to: the single writer of its end (P-2), as a fire's
-        `crumble()` is. The room gets one line, unless the caller says it
-        (`tell=False`), and the activity log one `crumble`.
+        `crumble()` is. The room gets one line and the activity log one
+        `crumble`. Then a fire that it kept the rain off is read, so whoever
+        sits there reads why it went out (ROD2).
 
         Returns:
             bool: True if it ended, False if it was already gone.
         """
         if not self.pk:
             return False
-        if tell and self.location:
-            self.location.msg_contents(self.FALLS)
+        # Imported at the call: it imports this module.
+        from typeclasses import fire
+
+        room = self.location
+        if room:
+            room.msg_contents(self.FALLS)
         activity_log.record("crumble", self)
         self.delete()
+        if room:
+            fire.read_in(room)
         return True
 
     # --- how it reads ---
@@ -231,10 +264,7 @@ class LeanTo(Shelter):
         return self.DESCS[self.word]
 
     def return_appearance(self, looker, **kwargs):
-        """A look at one past its life ends it, and the room reads that."""
-        if self.is_expired:
-            if self.location:
-                self.location.msg_contents(self.FALLS, exclude=[looker])
-            self.crumble(tell=False)
-            return self.FALLS
+        """A look at one past its life shows it, and then it falls (RO-T4)."""
+        if self.location:
+            end_fallen_soon(self.location)
         return super().return_appearance(looker, **kwargs)
