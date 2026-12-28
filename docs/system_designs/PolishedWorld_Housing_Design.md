@@ -1,5 +1,6 @@
 # PolishedWorld — Housing & Building Design Notes
 
+> **Rev 6 · 2026-12-28** — two dated notes, docs only, with `docs/PolishedWorld_Shelter_Decomposition.md` Rev 1 (new), Temperature Design Rev 10, BACKLOG Rev 227, roadmap Rev 162, `docs/system_designs/HANDOFF.md` Rev 77 and README Rev 280: the ladder's rungs 0 and 1 are decomposed. At BP8, the three departures; at BQ3, its answer for those two rungs. No proposal is rewritten.
 > **Rev 5 · 2026-12-17** — a dated note, docs only, with `docs/PolishedWorld_World_Grid_Foundation_Decomposition.md` Rev 11 (XG-T10a), after the World Grid Foundation's merge `3f3fb7c` (PR #47, tagged `alpha-20261217`): BQ3's wilderness line says that a grid room is not recycled (World Grid Design XG9), so its reason for keeping fixtures out of the wilderness does not reach a grid map. No proposal changes.
 > **Rev 4 · 2026-12-13** — Stage 5 noted, docs only, with `docs/PolishedWorld_Combat_Closeout_Decomposition.md` Rev 6 (CO-T4b): 6 lines that name Stage 5 gain a dated note — what the stage decided or built and where, or whose the question is now; the locks named are `docs/PolishedWorld_Combat_Design.md`'s. Lines this note's earlier Revs dated are left. Found here: slice 4 and the prerequisites still had the till wait for Stage 5, where it waits for BACKLOG *Coin laid down by hand, coin in a container, and what coin weighs*.
 > **Rev 3 · 2026-12-04** — one dated note at the till, docs only, in the first half of Stage 5 slice DL's close-out (`docs/PolishedWorld_Coin_Decomposition.md` Rev 8, DL-T7a; merged as `8a00fdd`, PR #41, tagged `alpha-20261204-2`): `CoinPile` exists, and the till still waits. Nothing else changes.
@@ -153,6 +154,8 @@ Why: `xyzgrid spawn` deletes every room whose coordinate is no longer on the map
 | 4 | a **stone house** | stone, clay mortar, timber roof | sheltered; slower wear; the stoutest door |
 | — | a **shop front** | a cottage or house plus a counter | the shop half (§10) |
 
+*(Rev 6, 2026-12-28: rungs 0 and 1 are decomposed, `docs/PolishedWorld_Shelter_Decomposition.md` ROD1–ROD8, nothing built, without the plots, the skill or the house. Three departures. **The lean-to** is sticks and plant fibre alone, since wood needs an axe (ROD3). **The tent** is worn by the weather while it stands, and not by pitching and striking (ROD5); the command is `take down tent`, since `strike` is the angler's. **Neither gives a rest bonus** in that slice: Rest's NP10 says otherwise than this table, and the sleep slice settles it. Both keep rain and snow off a body, by places, and off a fire.)*
+
 Rungs 1–3 need no material the alpha lacks: `stick`, `wood`, `stone`, `clay`, `plant_fiber`, `twine` and the `stone_axe` are all prototypes on `main`. Nails, hinges and locks wait on metallurgy, which opens with tools (roadmap Rev 45); until then doors hang on leather or twine and close with a wooden bar.
 
 **BP9 — A roof is shelter in the systems that already exist.** While the roof part is above a threshold, the plot reads as indoors: `thermal_regime()` returns temperate for `is_indoor` (`world/thermal.py:68`), and weather transitions are not heard indoors (`world/weather.py:84`). Rather than a second flag, the proposal is that a plot's `is_indoor` is *derived* from its roof (BQ5: a property on the plot room over the stored attribute, or the stored attribute written on stage completion and on decay). A leaking roof turns it off again (§8).
@@ -286,7 +289,7 @@ Re-read every row against live source before the decomposition locks anything (l
 
 - **BQ1** — `engineering` only, or may `craft` stand in for small structures at AoL's −10 to −60? And does chargen's craftsman-like profession grant Engineering?
 - **BQ2** — Plot ownership: one per character or per account; claimed by laying out a site or granted by staff; does an unworked site lapse, and when?
-- **BQ3** — Building outside authored areas: none until Stage 6, or a per-coordinate structure record once Stage 6 decides resources-as-data?
+- **BQ3** — Building outside authored areas: none until Stage 6, or a per-coordinate structure record once Stage 6 decides resources-as-data? *(Rev 6, 2026-12-28: for a tent and a lean-to, answered: any outdoor room, since no room is recycled (`docs/PolishedWorld_Shelter_Decomposition.md` ROD8). For a house it stands.)*
 - **BQ4** — Who may deliver to and work on a site: anyone, or only people the owner names? (Open sites invite griefing by bad passes; closed ones need a permission list.)
 - **BQ5** — `is_indoor` derived on read from the roof, or written on stage completion and on decay? The first is single-source; the second keeps today's readers untouched.
 - **BQ6** — What a fumble costs: progress only (AoL's −25 %), the pass's materials, or the stage (Legend's *collapses*)?

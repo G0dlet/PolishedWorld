@@ -1,0 +1,231 @@
+# PolishedWorld — Shelter Decomposition (Housing Design's rungs 0 and 1, the dry half: RO)
+
+> **Rev 1 · 2026-12-28** — first version, docs only, with `docs/system_designs/PolishedWorld_Housing_Design.md` Rev 6, `docs/system_designs/PolishedWorld_Temperature_Design.md` Rev 10, BACKLOG Rev 227, roadmap Rev 162, `docs/system_designs/HANDOFF.md` Rev 77 and README Rev 280. Decomposes shelter from the rain, the first of the three the roadmap's *Next* builds while the first player is waited for. Eight choices (ROD1–ROD8), all taken by Adam on 2026-12-28, each as recommended, and nine tasks (RO-T1–RO-T9). **In short:** a lean-to of sticks and fibre, and the tent pitched, keep rain and snow off as many bodies as they have places for and off a fire beside them; the weather wears both; neither warms anyone, and neither is a house.
+> **Canonical:** `docs/PolishedWorld_Shelter_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
+
+**Design source:** `docs/system_designs/PolishedWorld_Housing_Design.md` BP8 (rungs 0 and 1), BP9, BP10 and BQ3; `docs/system_designs/PolishedWorld_Temperature_Design.md` KP6, KP7 and KQ9; `docs/system_designs/PolishedWorld_Rest_Design.md` NP10, NP16 and NP17; `docs/system_designs/PolishedWorld_Decay_Design.md` DKP7 and DKP13; `docs/PolishedWorld_Wet_Decomposition.md` §4 and §8, 2; `docs/roadmap.md`, *Next*.
+**Status:** decomposed, nothing built. ROD1–ROD8 are locked (§2). **RO-T1 is next.**
+**Feature branch:** `feature/shelter`, one branch and one merge. Create it with `git switch -c feature/shelter --no-track origin/main`, or in a worktree, when RO-T1 writes code. RO-T9 goes on `main`.
+**Labels:** RO (the slice, for *roof*), ROD (choices, §2), RO-T (tasks), ROM (mutations), OQ-RO (open questions). None of them had a hit before a digit in the repository's tracked files at `466a5ed`.
+
+---
+
+## 1. What the slice is
+
+The Old Temple is the only room in the game with a roof. Outdoors no fire can be lit in rain or snow, and one that burns is put out. The tent has a recipe and a scroll, and does nothing. It needs Craft 60, so a newcomer could not make one if it did.
+
+After the slice, anyone can gather six sticks and four plant fibres and build a lean-to that keeps two dry. A tent can be pitched, and keeps four dry. A fire beside either burns through the rain. Both stand in the weather and are worn by it.
+
+**What it leaves alone, by decision (ROD8):**
+
+- **Warmth.** A shelter is dry and not warm (KP6). The fire under it is what warms.
+- **`is_indoor`.** It stays false, so the regime, the weather's lines, the garments' wear, food on the ground and the drying rack all read the open sky as before.
+- **Rest.** No rest term. Housing's BP10 gives a tent one and Rest's NP10 says that a tent is not bedding; the sleep slice settles it (roadmap *Next*, (b)).
+- **Plots, the `engineering` skill, the hut and the house:** Housing Design's, whole.
+- **Things.** What is kept dry is a body and a fire, never what lies on the ground.
+- **The eight-person tent, awnings and oilcloth:** `docs/system_designs/HANDOFF.md`'s queue, *rainwear & waterproofing*.
+- **Caves and overhangs:** the same queue, *caves, overhangs & natural shelter*.
+
+---
+
+## 2. The choices
+
+All eight were put to Adam at STOPP 0 on 2026-12-28 and taken as recommended.
+
+- **ROD1 — A shelter has places, and a body that stands in the room takes a free one by itself.** The tent has 4 (*Arms of Legend*, `docs/reference/arms_of_legend.md:480`), the lean-to 2 (no book has it; a starting value). First come, first served; a statue holds none. This answers KQ9 with neither of its two: the rain is asked of a body, and nobody types anything. *Rejected:* everyone in the room, by which one tent serves twenty; and `enter tent`, a state that the walk, the fight and the logout would each have to close.
+- **ROD2 — Both keep the rain off a fire in their room,** which takes no place, and a fire can be lit there in rain and snow. *Rejected:* the lean-to alone, by which the harder thing to make gives the worse camp.
+- **ROD3 — The lean-to is built by a verb, `build lean-to`:** 6 `stick` and 4 `fiber`, one real minute in the timed slot, no tool and no roll, as a fire has none (CQ7). **Departs from BP8,** which has wood too: wood needs an axe, and whoever needs a lean-to most has none. *Rejected:* a recipe, which puts what it makes in the hand.
+- **ROD4 — The lean-to ends by the weather's clock,** after 240 hours on `world/decay.py`'s *exposed* counter: about two real days in spring, one in summer and six in winter (§4, 1). One to a room, as the fire is. Anyone may shelter under it, and anyone may renew it with new material. *Rejected:* one that stands for ever, since no room is recycled (World Grid Design XG9, XG10) and the world would fill.
+- **ROD5 — The tent is pitched with `pitch tent` and struck with `take down tent`,** half a real minute to pitch. Several may stand in one room, which is a crowd's answer. **The weather wears it while it stands,** a point for every 12 exposed hours, and the acts themselves wear nothing: about eleven real days in spring from whole to nothing. At nothing it leaks and shelters nobody, and is not gone: it is taken down and mended with `repair`. **Departs from BP8,** by which pitching and striking wear it. *Rejected:* that wear, which charges the one who takes a tent down to spare it. **Not `strike`:** that key is the angler's (`commands/fishing_commands.py:81`).
+- **ROD6 — Only the one who pitched a tent takes it down, until it is worn to nothing; then anyone may.** So a tent left for good is freed by the weather and by no rule of its own. *Rejected:* anyone at any time, which is theft before *stealth, locks & theft* has been designed, and from over a statue's head.
+- **ROD7 — Under a shelter in rain or snow a body dries at the fog's rate, −2 a tick.** What falls is taken away, and the air is as damp as it is. A lit fire dries at its own −8. **Departs from KP7,** which dries as fast under a dry shelter as under a roof. *Rejected:* that, −4: the temple's roof and the fire would lose what sets them apart (§4, 2).
+- **ROD8 — Outdoors anywhere, and nothing but dry.** Refused under a roof (`is_indoor`), with a line that says why. Havens are as other rooms. A fight needs no rule of its own: an attack holds the slot, and a blow breaks the building off (§3). What the shelter does not do is §1's list.
+
+---
+
+## 3. Verified source anchors (read 2026-12-28, `main` at `466a5ed`)
+
+| Need | Where |
+|---|---|
+| What falls on a room | `wet_over(room)` `typeclasses/fire.py:63`; asked by `Fire.read` `:143`, `CmdBuildFire` `commands/fire_commands.py:66` and `wet._rate` `world/wet.py:196` |
+| What a body is given a tick | `_rate(char, room)` `world/wet.py:182`; the rates `OUTDOORS`, `UNDER_A_ROOF`, `BY_A_FIRE` above it |
+| The tick | `_deplete_character` `world/survival_ticker.py:72`, its `wet.advance` `:136` |
+| The weather's turn, and the fires after it | `WeatherScript.at_repeat` `typeclasses/scripts.py:163`; the admin's `weather` `commands/admin_commands.py:43`; `fire.read_all` `typeclasses/fire.py:89` |
+| The clock | `world/decay.py`: `EXPOSED` `:121`, `counter` `:199`, `place` `:260`, `start` `:287`, `age` `:292`, `age_by` `:304` |
+| A thing with a record | `Food.at_object_creation`, `at_post_move` and `_adopted`, `typeclasses/consumables.py`; a stamp of its own, `HUNG_ATTR` in `typeclasses/drying_rack.py` |
+| The sweep | `Room.sweep_expired` `typeclasses/rooms.py:597`: whatever has `is_expired` and `crumble()` |
+| The timed slot | `start`, `claim` and `interrupt` in `world/timed_actions.py`; its use, `CmdCraftGated.func` and `_complete_craft` in `commands/crafting_commands.py` |
+| A walk and a blow break it off | `Character.at_pre_move` `typeclasses/characters.py:2759`; `_surprise` `world/fight.py:2171`, its `interrupt` `:2194` |
+| Whether a body has a player | `is_statue` `typeclasses/characters.py:1200` |
+| The tent | `TENT` `world/prototypes.py:1236`, a plain `Object`; `TentRecipe` `world/recipes.py:741` (4 cloth, 2 wood, 2 twine, a needle, `min_skill` 60, knowledge); `alpha.scroll.tent` `world/seed_data.py:461`; `tests/test_wood_stone_goods.py` types its class as `Object` |
+| Wear and mending | `DurableObject` `typeclasses/durable.py`; `CmdRepair` `commands/repair_commands.py`: it finds what is carried, and its defaults are cloth, twine and a needle |
+| Refusing `get` | `CmdGet` asks `at_pre_get` and says `get_err_msg`, `commands/inventory_commands.py:267`; `DryingRack.at_pre_get` is the form |
+| The sticks and the fibre | `STICK` `world/prototypes.py:238` (ENC 0), `STICK_DEADFALL` `:267` and `FIBER_PLANT` `:190`: six each, one back every 1800 game seconds |
+| The help | `world/warmth_help.py`; `CmdBuildFire`'s own, `commands/fire_commands.py:28` |
+
+**No contrib does this.** Evennia 6.1.0's `contrib` has room states (`extended_room`, in use), and nothing that a body stands under.
+
+**The Legend books.** *Arms of Legend* has the tent (`:480`): it is set up in a few minutes, holds four and is dry and not comfortable. Half a real minute is two game minutes at `TIME_FACTOR` 4. ENC 2 stands (`:604`). No rule for a lean-to was found there. The core book is not in the repository and was not read.
+
+---
+
+## 4. What was run
+
+At home, 2026-12-28, in small scripts outside the repository; the home database was opened read-only.
+
+1. **How long they stand,** in real time, at the mean of the season's weathers drawn evenly (`SEASON_ALLOWED_WEATHER`) and `decay.rates`:
+
+   | | Exposed hours a game hour | Lean-to, 240 | Tent, 1200 |
+   |---|---|---|---|
+   | Spring | 1.17 | 51 hours | 10.7 days |
+   | Summer | 2.33 | 26 hours | 5.4 days |
+   | Autumn | 1.00 | 60 hours | 12.5 days |
+   | Winter | 0.42 | 144 hours | 30 days |
+
+   An evening of two real hours is about nine exposed hours in spring, so a tent that is taken down after it loses less than a point, and lasts some 130 such evenings unmended. Whoever leaves it standing pays.
+2. **How much of the time a body outdoors is *wet* or *soaked*,** over 300,000 ticks a row, bareheaded, at WTD2's rates:
+
+   | | No shelter | Under one after 1 tick of rain | After 2 ticks, −2 | After 2 ticks, −4 |
+   |---|---|---|---|---|
+   | Spring | 42 % | 0 % | 15 % | 7 % |
+   | Autumn | 53 % | 0 % | 8 % | 4 % |
+   | Winter | 25 % | 0 % | 0 % | 0 % |
+
+   The first column gives the wet slice's own figures again (its §4, 3), which is the check on the script. **So the shelter does its work at either rate,** and ROD7's choice is about what the fire and the temple are worth.
+3. **What there is to build of.** 163 deadfalls and 111 fibre plants in the home world, a deadfall in the Temple Clearing and a fibre plant in the Meadow among them. A lean-to empties one deadfall, which is full again in 45 real minutes.
+4. **Tents already made:** none at home. `pw-alpha` was not counted (OQ-RO2).
+
+**Not run:** anything in the game; two who build at once; a tent through a reload.
+
+---
+
+## 5. Dependency graph
+
+```
+RO-T1  the rain asked of a body, and places
+  └── RO-T2  build lean-to
+        ├── RO-T3  the lean-to's wear, end and renewal
+        ├── RO-T4  a fire under shelter
+        └── RO-T5  the tent, pitched and taken down
+              └── RO-T6  the tent's wear and mending
+                    └── RO-T7  the words and the help
+                          └── RO-T8  suite, mutants, protocol, merge
+                                └── RO-T9  the documents
+```
+
+RO-T3, RO-T4 and RO-T5 may change places. RO-T7 needs all of them. Everything lands in one merge, so no player meets a lean-to that never falls down.
+
+---
+
+## 6. The tasks
+
+Each begins with its own STOPP 0 and `python3 tools/due.py` over its files.
+
+### Task RO-T1 — The rain is asked of a body
+- **Goal:** the wet asks whether rain falls on *this* body, and a thing in the room can say no (ROD1, ROD7).
+- **Dependencies:** none.
+- **Approach:** a new module, `typeclasses/shelter.py`, with a base `Shelter(Object)`: `PLACES`; `stands`, a reading that RO-T3 and RO-T6 fill; and who is under it. One question, `over(body)`: the shelter that keeps this body dry, or None. It gives a free place to a body that has none, and drops whoever has left the room, is a statue or is gone. The places are kept in `ndb`: a reload forgets them, and the next tick deals them out again. `wet._rate` asks it only when something falls, after `wet_over` and before the fire; what is sheltered gets the fire's rate by a lit fire, else a rate of its own, −2, named in `world/wet.py`'s table of rates. `wet_over(room)` keeps its meaning.
+- **Testing:** a `Shelter` made in the test: one body, two, and the third that is not covered; a place freed by a walk, by a logout, by a death; the same body keeps its place over ticks; two shelters in a room; a creature takes none (OQ-RO3); −2 in rain and in snow, −8 by a fire, and clear weather and fog as before; a hood changes nothing under it; indoors nothing is asked.
+- **Red before green:** a body beside a shelter is as wet as one without.
+- **Mutations:** the places not counted; a statue keeps its place; a body that has left keeps it; the rain's rate with the shelter's on top; the shelter asked after the fire.
+- **In-game check:** none of its own; RO-T8's.
+- **Commit:** `feat: rain is asked of a body, and a shelter has places (ROD1, ROD7)`
+
+### Task RO-T2 — `build lean-to`
+- **Goal:** six sticks and four fibres become a lean-to where one stands (ROD3, ROD8).
+- **Dependencies:** RO-T1.
+- **Approach:** `LeanTo(Shelter)` with 2 places, locked against `get`. The command in a module of its own beside the fire's, in `build fire`'s order of refusals: collapsed, a wound's clock, arguments, nowhere, under a roof, one stands here already, too few of either, with how many are missing. Then the timed slot, one real minute, with a line to the room. **At the end everything is asked again,** the materials and that no other lean-to has come up meanwhile; the lean-to is made first and the materials spent after, in one step on the reactor, so a fault or a second builder costs nothing. Materials by tag, loose in the hands and not in a sack, as the fire's. The builder gets the first place. One `craft` line in the log, `recipe` `lean-to`.
+- **Testing:** built, and what was spent; five sticks; three fibres; indoors; a second in the room; two who build at once, where the second keeps its materials and is told why; a walk, a blow and `stop` in the middle, nothing spent; materials dropped in the middle; a fault in the making; the log's line; a superuser's `get` is no proof (Food FO-T10), so it is asked of a player.
+- **Red before green:** `build lean-to` is no command.
+- **Mutations:** the materials spent at the start; the second question at the end left out; the room's one not held; the indoor refusal gone; the materials spent before the making.
+- **Commit:** `feat: a lean-to of sticks and fibre keeps two dry (ROD3)`
+
+### Task RO-T3 — The lean-to's wear, its end and its renewal
+- **Goal:** the weather takes it, and anyone can keep it up (ROD4).
+- **Dependencies:** RO-T2.
+- **Approach:** a record in `world/decay.py`, started when it is made, and `LIFE_HOURS` 240. `is_expired` and `crumble()`, the one writer of its end, with a line to the room and a `crumble` line in the log, so that `Room.sweep_expired` takes it with no change there. **One past its life shelters nobody even before it is swept:** `stands` reads the clock. Three states in words, by thirds of its life, in its display name, as the fire's. `build lean-to` on one that has begun to sag renews it to its whole life at the whole price (OQ-RO1).
+- **Testing:** each state at its bounds, moved by `decay.age_by`; summer against winter; swept on arrival, and ended at a look; an expired one keeps no rain off; renewed; refused while sound, nothing spent; two who renew at once; made before a reload and read after.
+- **Red before green:** it stands after a thousand hours.
+- **Mutations:** the sheltered counter for the exposed; an expired one still shelters; the renewal adds to the old life; a sound one is renewed and the sticks lost.
+- **Commit:** `feat: the weather takes a lean-to, and new sticks renew it (ROD4)`
+
+### Task RO-T4 — A fire under shelter
+- **Goal:** a fire beside a shelter burns in the rain and can be lit in it (ROD2).
+- **Dependencies:** RO-T2.
+- **Approach:** one question of the fire's own, whether what falls on the room reaches a fire there: `wet_over(room)`, and no shelter that stands. `Fire.read` and `CmdBuildFire` ask it; `wet._rate` goes on asking `wet_over`. The body without a place still gets wet by a fire that burns, since the rain is asked before the fire. When a shelter ends or is taken down in the rain, the fire is read at once and its room is told, as at the weather's turn. The comment at `CAP_HOURS`, and `build fire`'s help, say what is now true.
+- **Testing:** lit in rain and in snow under each kind; one that burns when the rain comes, through `read_all`; the shelter's end in the rain puts it out, with one line and one reckoning of the warmth; in fair weather nothing changes; an expired lean-to does not save it; the third body, uncovered by the same fire, is wetted.
+- **Red before green:** *The wood will not catch in this rain.*
+- **Mutations:** the shelter not asked in `read`; not asked in the command; one that does not stand saves the fire; the room not told.
+- **Commit:** `feat: a fire burns under a shelter (ROD2)`
+
+### Task RO-T5 — The tent, pitched and taken down
+- **Goal:** the tent does what it says (ROD5, ROD6).
+- **Dependencies:** RO-T1; RO-T2 for the command's form.
+- **Approach:** `Tent(DurableObject, Shelter)`, 4 places, and `TENT`'s typeclass. Pitched is a stamp on the tent: who pitched it, and the exposed counter as it stood, the drying rack's form; not a `decay` record, since `settle_carried` would age a tent in a pack. `pitch tent` takes one that is carried, half a real minute; at the end it is asked again whether it is carried, then moved to the room and stamped in one step. `take down tent` acts at once and gives it back to the hands. `at_pre_get` refuses a pitched one with a line, for everyone, superusers too. Who may take it down is ROD6; one whose pitcher no longer exists is anyone's. Two tents of one name in a room are told apart by whose they are.
+- **Testing:** pitched, and what the room reads; indoors; given away in the middle; a walk in the middle; `get` refused; another's `take down`; the pitcher's after a logout and a reload; the pitcher deleted; four and a fifth; two tents and eight; a tent in a sack; taken down in the rain with a fire beside (RO-T4); too much to carry, by the weight's own rules. `tests/test_wood_stone_goods.py`'s row changes on purpose.
+- **Red before green:** `pitch tent` is no command.
+- **Mutations:** the stamp not taken off; anyone takes it down; `get` lifts a pitched one; not asked again at the end.
+- **Commit:** `feat: a tent is pitched and taken down (ROD5, ROD6)`
+- **OQ-RO2.**
+
+### Task RO-T6 — The tent's wear and its mending
+- **Goal:** a tent that stands is worn by the weather, and `repair` answers it (ROD5).
+- **Dependencies:** RO-T5.
+- **Approach:** whole points of `condition` through `apply_wear`, one for each 12 exposed hours since the stamp, the stamp moved forward by what was charged, so the fraction is kept (DKP7). **Hours under a point stay on the tent when it is taken down,** and count at the next pitching: an evening is nine hours in spring (§4, 1), and a tent that forgot them would never wear. Read when it is looked at, when it is asked for shelter and when it is taken down; no ticker. At 0 `stands` is false, and anyone may take it down. `repair` needs no change: it finds what is carried, and cloth, twine and a needle are its defaults.
+- **Testing:** 11 hours and 12; two evenings of nine, taken down between them, make one point; read a hundred times, and once, to the same number; a long absence in one reading; 1 to 0 in the rain with four under it and a fire; carried, it does not wear; mended from 0 and pitched again; another takes down a worn-out one.
+- **Red before green:** a tent is whole after a month outdoors.
+- **Mutations:** the fraction lost at each reading; lost at the taking down; charged twice; a carried one worn; one at 0 shelters.
+- **Commit:** `feat: the weather wears a pitched tent (ROD5)`
+
+### Task RO-T7 — The words and the help
+- **Goal:** a player sees who is dry and why they are not.
+- **Dependencies:** RO-T3, RO-T4, RO-T6.
+- **Approach:** a look at a shelter says how it stands and who is under it, with the looker's own names for them, and what room is left. A body that is rained on beside a full one is told once that there is no room under it, from the tick, and again only after it has had a place or left. `help shelter`, built from the tables as `help warmth` is, with *tent*, *lean-to* and *camp* as aliases, searched for collisions first; `help warmth` names the shelter among its answers. No line promises warmth, and none gives a number but the places. By the Tone Guide.
+- **Testing:** nobody, one, two and a full one; oneself; a statue is not named as dry; the full line once and not at every tick; the help names no other figure; the room's list and the webclient's panel follow the display name with no field of their own.
+- **Red before green:** the look says nothing of who is under it.
+- **Mutations:** the line at every tick; the statue counted; the look gives the looker another's name.
+- **Commit:** `feat: a shelter says who is under it (ROD1)`
+- **OQ-RO4.**
+
+### Task RO-T8 — The suite, the mutants, the protocol and the merge
+- **Goal:** the branch is tried whole, played and merged.
+- **Dependencies:** RO-T1–RO-T7.
+- **Approach:** the whole suite and the mutants in a worktree, the older specs that aim at `typeclasses/fire.py` and `world/wet.py` among them (`fo_t10.toml` names `wet_over`); the protocol first on a sandbox server and then by Adam. The staff command `weather <state>` makes the rain, `world.wet.advance` by `py` is a tick, and `decay.age_by` ages a lean-to. The weather is global: set it back at the end.
+- **To see in the protocol:** gathered and built by a new character with nothing in hand; dry in the rain, in `status`; a third body that is wetted; a fire lit in the rain; the fire lost when the shelter goes; a lean-to that sags, is renewed and falls; the tent pitched, refused to another, worn, mended; the temple's refusal; a reload with both standing.
+- **Commit:** none of its own unless something is mended. Adam merges and tags. A `reload` is enough, unless OQ-RO2 finds tents on `pw-alpha`.
+
+### Task RO-T9 — The documents
+- **Goal:** the documents say what is built.
+- **Approach:** this document's *Shipped* lines and status; Housing Design (BP8, BP10, §14, §15); Temperature Design (KP6, KQ9, §15); Rest Design (NP10, NP17); BACKLOG (*Sticks as fuel*, *Survival loop tuning*, which owns the numbers from then on); the Source–Sink Ledger: the tent's sink, and sticks and fibre in the lean-to; the System Map; the Alpha Runbook's stanza; Testing Reference; Lessons; roadmap, HANDOFF, the board and README. In two commits if it is too large to read, as WT-T8 was.
+- **Commit:** `docs: what the documents say of shelter now (RO-T9)`
+
+---
+
+## 7. Open questions
+
+Each is its task's STOPP 0.
+
+- **OQ-RO1** (RO-T3) — **When may a lean-to be renewed?** *Leaning:* once it has begun to sag, a third of its life gone, at the whole price and to its whole life; refused before that with nothing spent. *Against:* half the price for half the life is kinder and is a second number.
+- **OQ-RO2** (RO-T5) — **Tents made before the slice** are plain `Object`s and cannot be pitched. None at home. *Leaning:* count them on `pw-alpha` before the deploy; if there is one, `swap_typeclass` by the prototype's tag, idempotent, as `world/gear_migrations.py` does. If there is none, nothing is built.
+- **OQ-RO3** (RO-T1) — **Who takes a place?** *Leaning:* a character with a player, awake or knocked out. A creature takes none, since no creature is wetted; a statue takes none (ROD1).
+- **OQ-RO4** (RO-T7) — **Does `status` say that one is under cover?** *Leaning:* no. The look at the shelter says who is under it, the tick tells whoever is not, and a row that is there only in the rain is one more thing to read.
+- **OQ-RO5** (RO-T5) — **Is a pitching written in the activity log?** `KINDS` (`world/activity_log.py:60`) has no word for it. *Leaning:* no new kind; the lean-to is a `craft` and a `crumble`, the tent's mending a `repair`, and that is what a sink is measured by.
+
+Closed by this document: **KQ9**, by ROD1. Of Housing's, **BQ3** is answered for these two rungs alone: they stand in any outdoor room, since no room is recycled.
+
+---
+
+## 8. Handed on
+
+1. **To sleep and the bedroll** (roadmap *Next*, (b)): whether a tent or a lean-to gives rest anything is left whole. `over(body)` is what a sleeper asks.
+2. **To Decay's step 3** (BACKLOG, the entry on what lies on floors): a tent worn to nothing that nobody takes down lies where it stood.
+3. **To *Sticks as fuel*** (BACKLOG): a fire can now be lit in the rain, and only by someone with an axe.
+4. **To Housing:** the hut, rung 2, is where dry and warm meet, through `is_indoor`.
+5. **To *stealth, locks & theft*** (HANDOFF's queue): ROD6 is a rule about one thing, and not a law.
+6. **To *Weather inertia*, part (1)** (BACKLOG): longer rains leave the mean of §4's first table alone, and make the shelter worth more.
+
+---
+
+## 9. Lesson candidates
+
+For the Lessons register at RO-T9, read against the register first. None yet.
