@@ -290,7 +290,8 @@ class TestItStands(_Pitch, EvenniaCommandTest):
 
     def test_a_look_says_whose_it_is(self):
         thing = self.tent(by=self.char1)
-        self.assertIn("You pitched it, and say who may shelter in it.", self.type("look tent"))
+        self.assertIn("You pitched it, and say who may shelter in it.",
+                      " ".join(self.type("look tent")))
         thing.take_down(self.char1)
         self.assertFalse([line for line in self.type("look tent") if "pitched it" in line])
         self.assertIn("Condition: 100%", self.lines)
@@ -299,14 +300,14 @@ class TestItStands(_Pitch, EvenniaCommandTest):
         self.other()
         theirs = self.tent(by=self.char2)
         name = self.char2.living_name(self.char1)
-        line = f"{name[0].upper()}{name[1:]} pitched it, and says who may shelter in it."
-        self.assertIn(line, self.type("look tent"))
+        line = f"{name[0].upper()}{name[1:]} pitched it, and you are not invited."
+        self.assertIn(line, " ".join(self.type("look tent")))
         with mock.patch.object(self.char2.sessions, "count", return_value=0):
             self.assertTrue(self.char2.is_statue)               # receipt
-            self.assertIn(line, self.type("look tent"))
+            self.assertIn(line, " ".join(self.type("look tent")))
         self.char2.delete()
         self.assertIn("Whoever pitched it is gone. Anyone may shelter in it, or take it down.",
-                      self.type("look tent"))
+                      " ".join(self.type("look tent")))
         self.assertTrue(theirs.stands)
 
     def test_the_stamp_is_stored(self):

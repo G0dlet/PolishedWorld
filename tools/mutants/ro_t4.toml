@@ -24,6 +24,7 @@
 #
 # Run 2026-12-28 (copies of the worktree; baseline 28 tests OK): all nineteen
 # killed, each by the tests predicted.
+# RO-T7 changed the line that ROM70 quotes; aimed again 2026-12-29.
 
 modules = ["tests.test_fire_under_shelter"]
 
@@ -213,8 +214,8 @@ expect = "test_who_has_a_place_is_dried_by_it_and_who_has_none_is_wetted"
 [[mutant]]
 id = "ROM70"
 file = "typeclasses/shelter.py"
-old = '''        if len(self.under()) >= self.PLACES or'''
-new = '''        if len(self.under()) + any(
+old = '''        if len(under) >= self.PLACES or'''
+new = '''        if len(under) + any(
                 hasattr(thing, "burns_until") for thing in self.location.contents
         ) >= self.PLACES or'''
 expect = "test_who_has_a_place_is_dried_by_it_and_who_has_none_is_wetted"

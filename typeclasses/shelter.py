@@ -7,8 +7,10 @@ gets a free one, first come, first served, and keeps it until it has left: no
 command is typed for it (ROD1).
 
     over(body)  -> the shelter that keeps rain and snow off `body`, or None
+    seek(body)  -> the same, and tells a body that finds no place why (RO-T7)
 
-It is asked by `world/wet.py` when something falls. What falls on the room is
+`seek` is asked by `world/wet.py` when something falls. A look at a shelter says
+who has a place and what is left, and gives none. What falls on the room is
 still `typeclasses/fire.py`'s question, `wet_over(room)`, and so is what of it
 reaches a fire, `wet_over_fire(room)`, which asks `stands_in(room)` here (ROD2;
 RO-T4). That module imports this one; it is called back by `LeanTo.crumble`,
@@ -35,6 +37,7 @@ read the open sky as before.
 """
 
 from evennia.utils import delay, logger
+from evennia.utils.utils import int2str, iter_to_str
 
 from typeclasses.durable import DurableObject
 from typeclasses.objects import Object
@@ -95,6 +98,36 @@ def over(body):
     return next((shelter for shelter in standing if shelter.take_place(body)), None)
 
 
+def seek(body):
+    """
+    `over(body)` for the survival tick, which tells a body that finds no place
+    beside a shelter why, once.
+
+    What was told is `ndb.left_out_told`, the line itself, so another answer is
+    told too. A place empties it, and so do a walk and a login
+    (`Character.at_post_move`, `at_post_puppet`). Clear weather does not: it
+    turns too often.
+    """
+    found = over(body)
+    line = None if found else _why_left_out(body)
+    if line and line != body.ndb.left_out_told:
+        body.msg(f"|y{line}|n")
+    body.ndb.left_out_told = line
+    return found
+
+
+def _why_left_out(body):
+    """
+    Why no shelter in the room has a place for `body`; None if none stands
+    there. A full one that would have had it comes before one that is closed.
+    """
+    standing = stands_in(body.location) if body.location else []
+    if not standing:
+        return None
+    return next((shelter.NO_ROOM for shelter in standing if shelter.open_to(body)),
+                Tent.NOT_INVITED)
+
+
 def tents_in(room):
     """The tents that are pitched in `room`, worn through or not; one that lies there is none."""
     return [thing for thing in room.contents
@@ -149,6 +182,10 @@ class Shelter(Object):
 
     # How many bodies it keeps dry.
     PLACES = 0
+    # Where one is who has a place, as a look says it.
+    WHERE = "under it"
+    # Told by the tick to one it would have had.
+    NO_ROOM = "There is no room left under the shelter."
 
     # Whether it keeps anything off now.
     stands = True
@@ -160,11 +197,11 @@ class Shelter(Object):
         """
         Those who have a place, first come first; a copy.
 
-        Whoever is gone is dropped here, at the reading, and not at the step
-        out: no walk in the game has to ask about shelters.
+        Whoever is gone is passed over here, at the reading, and not at the
+        step out: no walk in the game has to ask about shelters. It writes
+        nothing, since a look asks too: `take_place` drops them.
         """
-        self.ndb.under = [body for body in self.ndb.under or () if self._may_stay(body)]
-        return list(self.ndb.under)
+        return [body for body in self.ndb.under or () if self._may_stay(body)]
 
     def take_place(self, body):
         """
@@ -174,14 +211,43 @@ class Shelter(Object):
         Returns:
             bool: True if it got one.
         """
-        if len(self.under()) >= self.PLACES or not self._may_stay(body):
+        under = self.under()
+        if len(under) >= self.PLACES or not self._may_stay(body):
             return False
-        self.ndb.under.append(body)
+        self.ndb.under = [*under, body]
         return True
 
     def keeps_for(self, body):
         """Whether a place here is meant for `body` and not for just anyone."""
         return False
+
+    def open_to(self, body):
+        """Whether `body` would have a place here if one were free."""
+        return True
+
+    def places_line(self, looker):
+        """
+        Who has a place, by the names `looker` knows them by and `looker`
+        first, and what room is left. A reading: it gives nobody a place.
+        """
+        # Imported at the call: characters.py reaches this module by world/wet.py.
+        from typeclasses.characters import capital
+
+        under = self.under()
+        names = ["you"] if looker in under else []
+        names += [body.living_name(looker) for body in under if body != looker]
+        left = self._room_left(looker, "more" if names else self.WHERE)
+        if not names:
+            return left
+        verb = "is" if len(names) == 1 and looker not in under else "are"
+        return f"{capital(iter_to_str(names, endsep=' and'))} {verb} {self.WHERE}. {left}"
+
+    def _room_left(self, looker, more):
+        """The free places in words; `more` ends *There is room for two ...*."""
+        free = self.PLACES - len(self.under())
+        if not free:
+            return "There is no room for more."
+        return f"There is room for {int2str(free)} {more}."
 
     def _may_stay(self, body):
         """
@@ -204,6 +270,7 @@ class LeanTo(Shelter):
     """
 
     PLACES = 2
+    NO_ROOM = "There is no room left under the lean-to."
 
     SOUND, SAGGING, FAILING = "lean-to", "sagging lean-to", "failing lean-to"
     DESCS = {
@@ -313,8 +380,9 @@ class LeanTo(Shelter):
         return self.word
 
     def get_display_desc(self, looker, **kwargs):
-        """The state's description."""
-        return self.DESCS[self.word]
+        """The state's description, and who is under it while it stands."""
+        desc = self.DESCS[self.word]
+        return f"{desc}\n\n{self.places_line(looker)}" if self.stands else desc
 
     def return_appearance(self, looker, **kwargs):
         """A look at one past its life shows it, and then it falls (RO-T4)."""
@@ -348,6 +416,10 @@ class Tent(DurableObject, Shelter):
     """
 
     PLACES = 4
+    WHERE = "in it"
+    NO_ROOM = "There is no room left in the tent."
+    # Told by the tick to one who is not let in.
+    NOT_INVITED = "The tent keeps the weather off those who are invited, and you are not."
 
     PITCHED = "pitched tent"
     TAKEN_DOWN = "$You() $conj(take) down the tent."
@@ -408,6 +480,10 @@ class Tent(DurableObject, Shelter):
     def keeps_for(self, body):
         """The pitcher and the guests; nobody in particular if it is anyone's."""
         return self.pitcher is not None and (body == self.pitcher or body in self.guests)
+
+    def open_to(self, body):
+        """Those it keeps places for, and everyone if it is anyone's."""
+        return self.pitcher is None or self.keeps_for(body)
 
     def take_place(self, body):
         """
@@ -516,13 +592,15 @@ class Tent(DurableObject, Shelter):
 
     def get_display_desc(self, looker, **kwargs):
         """
-        The description, whose it is while it is pitched, and the condition last.
+        The description, whose it is and who is in it while it is pitched, and
+        the condition last.
         Put together here, as a book's is: the line comes between two that
         `DurableObject` would join.
         """
         parts = [super(DurableObject, self).get_display_desc(looker, **kwargs)]
         if self.pitched:
-            parts.append(self._whose(looker) if self.stands else self.WORN_THROUGH)
+            parts.append(f"{self._whose(looker)} {self.places_line(looker)}" if self.stands
+                         else self.WORN_THROUGH)
         parts.append(self.condition_line(self.condition_now))
         return "\n\n".join(parts)
 
@@ -547,4 +625,16 @@ class Tent(DurableObject, Shelter):
             return "Whoever pitched it is gone. Anyone may shelter in it, or take it down."
         if pitcher == looker:
             return "You pitched it, and say who may shelter in it."
-        return f"{capital(pitcher.living_name(looker))} pitched it, and says who may shelter in it."
+        let_in = "has invited you" if self.keeps_for(looker) else "you are not invited"
+        return f"{capital(pitcher.living_name(looker))} pitched it, and {let_in}."
+
+    def _room_left(self, looker, more):
+        """The free places, and the one that is kept for whoever pitched it."""
+        pitcher = self.pitcher
+        if pitcher is None or pitcher in self.under():
+            return super()._room_left(looker, more)
+        name = "you" if pitcher == looker else pitcher.living_name(looker)
+        free = self.PLACES - 1 - len(self.under())
+        if not free:
+            return f"The one place left is kept for {name}."
+        return f"There is room for {int2str(free)} {more}, and one place is kept for {name}."

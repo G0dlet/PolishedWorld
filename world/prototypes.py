@@ -1239,8 +1239,8 @@ TENT = {
     "key": "tent",
     "aliases": ["four-person tent"],
     "desc": (
-        "Four panels of heavy cloth make a low, broad shelter, held taut over "
-        "wooden poles by doubled twine guys."
+        "Four panels of heavy cloth, with wooden poles and doubled twine guys to "
+        "hold them taut."
     ),
     # SOURCE: TentRecipe (cloth x4 + wood x2 + twine x2). SINK: the weather's
     # wear while it is pitched (Shelter RO-T6), and the cloth and twine that

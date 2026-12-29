@@ -39,6 +39,7 @@
 # killed, each by the test predicted. ROM103 and ROM131 did not run at first,
 # written so that the source did not parse, and ROM113 as first written never
 # ended, for ROM116's reason.
+# RO-T7 put the places in the line that ROM120 quotes; aimed again 2026-12-29.
 
 modules = ["tests.test_tent_wear"]
 
@@ -202,8 +203,9 @@ expect = "test_at_a_look_at_the_tent"
 [[mutant]]
 id = "ROM120"
 file = "typeclasses/shelter.py"
-old = '''self._whose(looker) if self.stands else self.WORN_THROUGH'''
-new = '''self._whose(looker)'''
+old = '''{self.places_line(looker)}" if self.stands
+                         else self.WORN_THROUGH)'''
+new = '''{self.places_line(looker)}")'''
 expect = "test_the_look_says_what_can_be_done"
 
 [[mutant]]

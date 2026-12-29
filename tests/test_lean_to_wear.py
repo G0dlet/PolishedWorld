@@ -96,7 +96,10 @@ class TestItsLife(_Worn, EvenniaCommandTest):
         thing = self.lean_to()
         seen = []
         for _ in range(3):
-            seen.append(self.type("look lean-to")[-1])
+            # The description; the line after it is who is under it (RO-T7).
+            *_, desc, places = [line for line in self.type("look lean-to") if line.strip()]
+            self.assertIn("There is room for two", places)
+            seen.append(desc)
             decay.age_by(thing, 80)
         self.assertEqual(len(set(seen)), 3)
         for text in seen:

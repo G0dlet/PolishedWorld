@@ -28,7 +28,8 @@ Each dict is on the form
 # death` and the line a dying character receives (world/death_contract.py),
 # `help chargen` and the creation menu (world/chargen.py), `help alpha` and the
 # connection screen's line (world/alpha_contract.py), `help shooting`
-# (world/shooting_help.py), and `help warmth` (world/warmth_help.py). If an import ever fails with ImportError, Evennia
+# (world/shooting_help.py), `help warmth` (world/warmth_help.py), and `help
+# shelter` (world/shelter_help.py). If an import ever fails with ImportError, Evennia
 # logs "Could not find file-help module" and skips EVERY entry in this module
 # -- `help death` answering in-game is the receipt that it loaded. Any other
 # error stops the server from starting: this module is imported while Evennia
@@ -39,6 +40,7 @@ from world.death_contract import help_entry as _death_help_entry
 from world.chargen import help_entry as _chargen_help_entry
 from world.alpha_contract import help_entry as _alpha_help_entry
 from world.shooting_help import help_entry as _shooting_help_entry
+from world.shelter_help import help_entry as _shelter_help_entry
 from world.warmth_help import help_entry as _warmth_help_entry
 
 HELP_ENTRY_DICTS = [
@@ -77,4 +79,5 @@ HELP_ENTRY_DICTS = [
     _alpha_help_entry(),
     _shooting_help_entry(),
     _warmth_help_entry(),
+    _shelter_help_entry(),
 ]

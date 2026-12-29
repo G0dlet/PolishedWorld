@@ -23,13 +23,15 @@
 # not needed. It is gone, and ROM4 is another.
 # RO-T5 wrote a line between the two that ROM5 quotes; aimed again 2026-12-29,
 # and all fourteen killed.
+# RO-T7 made `under()` a reading and gave the tick `seek`: ROM1, ROM8, ROM9,
+# ROM13 and ROM14 are aimed again at the same faults, 2026-12-29.
 
 modules = ["tests.test_shelter"]
 
 [[mutant]]
 id = "ROM1"
 file = "typeclasses/shelter.py"
-old = '''        if len(self.under()) >= self.PLACES or not self._may_stay(body):
+old = '''        if len(under) >= self.PLACES or not self._may_stay(body):
 '''
 new = '''        if not self.PLACES or not self._may_stay(body):
 '''
@@ -96,18 +98,19 @@ expect = "test_a_creature"
 [[mutant]]
 id = "ROM8"
 file = "typeclasses/shelter.py"
-old = '''        return list(self.ndb.under)
+old = '''        return [body for body in self.ndb.under or () if self._may_stay(body)]
 '''
-new = '''        return self.ndb.under
+new = '''        self.ndb.under = [body for body in self.ndb.under or () if self._may_stay(body)]
+        return self.ndb.under
 '''
 expect = "test_the_answer_is_a_copy"
 
 [[mutant]]
 id = "ROM9"
 file = "world/wet.py"
-old = '''    if falls and not shelter.over(char):
+old = '''    if falls and not shelter.seek(char):
 '''
-new = '''    if falls and not shelter.over(char) and not thermal.radiant_warmth(room):
+new = '''    if falls and not shelter.seek(char) and not thermal.radiant_warmth(room):
 '''
 expect = "test_one_with_no_place_is_wetted_beside_what_warms"
 
@@ -145,17 +148,17 @@ expect = "test_what_falls_does_not_reach_a_body_under_it"
 [[mutant]]
 id = "ROM13"
 file = "world/wet.py"
-old = '''    if falls and not shelter.over(char):
+old = '''    if falls and not shelter.seek(char):
 '''
-new = '''    if not shelter.over(char) and falls:
+new = '''    if not shelter.seek(char) and falls:
 '''
 expect = "test_in_other_weather_no_place_is_asked_for"
 
 [[mutant]]
 id = "ROM14"
 file = "typeclasses/shelter.py"
-old = '''        self.ndb.under.append(body)
+old = '''        self.ndb.under = [*under, body]
 '''
-new = '''        self.ndb.under.insert(0, body)
+new = '''        self.ndb.under = [body, *under]
 '''
 expect = "test_who_is_under_it_first_come_first"

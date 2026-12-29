@@ -186,7 +186,8 @@ def _rate(char, room):
     """
     The points a tick in `room` gives `char` or takes (WTD2). What `char` wears
     takes from what falls and never from what dries (WTD4). Under a shelter
-    nothing falls on it; one is asked for only when something does (ROD1).
+    nothing falls on it; one is asked for only when something does (ROD1), and
+    one who finds no place there is told why, before the wet's own line.
 
     The rain is asked for before the fire: what falls, falls on one who stands
     by a hearth in the open too, and a fire that is asked under rain goes out
@@ -199,7 +200,7 @@ def _rate(char, room):
     from world import thermal
 
     falls = fire.wet_over(room)
-    if falls and not shelter.over(char):
+    if falls and not shelter.seek(char):
         through = max(0, FULL_PROTECTION - _protection(char))
         return OUTDOORS[falls] * through // FULL_PROTECTION
     if thermal.radiant_warmth(room):

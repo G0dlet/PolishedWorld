@@ -731,6 +731,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         # one who comes back cold hears of it at the next tick, and
         # yesterday's cold does not let go today (world/thermal.py).
         self.ndb.comfort_told = None
+        # RO-T7: and why there was no place under a shelter.
+        self.ndb.left_out_told = None
         # WT-T4: and what was told of the wet (world/wet.py).
         self.ndb.wet_told = None
         # S3.4: a body that logged out collapsed is still down; the statue
@@ -2886,6 +2888,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         the move has happened (`objects.py:1331`), and the exit would tell a
         character who did move "You cannot go there."
         """
+        # RO-T7: why there was no place under a shelter is told anew after a
+        # walk (`typeclasses/shelter.py`, `seek`).
+        self.ndb.left_out_told = None
         # Names UP19, NM14 (NM-T7): a pose is left at the door, before the
         # look so the room lists read the arrival as *is here.*
         self.reset_pose()
