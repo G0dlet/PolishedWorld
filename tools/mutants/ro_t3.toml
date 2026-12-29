@@ -74,8 +74,8 @@ expect = "test_refused_while_it_is_sound"
 id = "ROM34"
 file = "typeclasses/shelter.py"
 old = '''    end_fallen(room)
-    standing'''
-new = '''    standing'''
+    for tent'''
+new = '''    for tent'''
 expect = "test_the_rain_ends_it_over_whoever_sits_there"
 
 [[mutant]]
@@ -202,7 +202,7 @@ expect = "test_a_second_ending_is_nothing"
 [[mutant]]
 id = "ROM49"
 file = "typeclasses/shelter.py"
-old = '''exact=False) and thing.is_expired]
+old = '''exact=False) and thing.has_fallen]
 '''
 new = '''exact=False)]
 '''

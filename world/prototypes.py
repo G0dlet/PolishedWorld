@@ -1242,8 +1242,9 @@ TENT = {
         "Four panels of heavy cloth make a low, broad shelter, held taut over "
         "wooden poles by doubled twine guys."
     ),
-    # SOURCE: TentRecipe (cloth x4 + wood x2 + twine x2). SINK: none yet; the
-    # weather's wear while it is pitched (Shelter RO-T6).
+    # SOURCE: TentRecipe (cloth x4 + wood x2 + twine x2). SINK: the weather's
+    # wear while it is pitched (Shelter RO-T6), and the cloth and twine that
+    # mend it; at nothing it is worn through and not gone.
     "enc": 2,   # AoL p. 29: Tent, 4 person, ENC 2
 }
 

@@ -85,7 +85,7 @@ class DurableObject:
     _COND_GOOD = 66
     _COND_WORN = 33
 
-    def condition_line(self):
+    def condition_line(self, condition=None):
         """
         One-line condition read for display, e.g. 'Condition: |g72%|n'.
 
@@ -98,8 +98,11 @@ class DurableObject:
         deliberately kept out of the foundation until now (durable.py owns the
         axis, not display policy); this is where the line is first shown, so the
         bands land here.
+
+        `condition` is for a host whose wear is worked out at a reading and may
+        not be charged yet (a pitched tent, Shelter RO-T6); else its own is read.
         """
-        cond = self.condition
+        cond = self.condition if condition is None else condition
         if cond > self._COND_GOOD:
             color = "|g"
         elif cond >= self._COND_WORN:

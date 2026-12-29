@@ -50,14 +50,16 @@ expect = "test_whatever_moves_it_unpitches_it"
 [[mutant]]
 id = "ROM72"
 file = "commands/shelter_commands.py"
-old = '''for tent in tents if tent.pitcher == owner), None)'''
-new = '''for tent in tents), None)'''
+old = '''[tent for tent in tents if tent.pitcher == caller]
+        anyones'''
+new = '''[tent for tent in tents]
+        anyones'''
 expect = "test_nobody_elses"
 
 [[mutant]]
 id = "ROM73"
 file = "typeclasses/shelter.py"
-old = '''return not self.stands and super().at_pre_get'''
+old = '''return not self.pitched and super().at_pre_get'''
 new = '''return super().at_pre_get'''
 expect = "test_get_does_not_lift_it"
 
@@ -154,7 +156,7 @@ expect = "test_a_loose_one_shelters_nobody"
 [[mutant]]
 id = "ROM85"
 file = "typeclasses/shelter.py"
-old = '''        exposed = decay.counter(decay.EXPOSED)
+old = '''        exposed = decay.counter(decay.EXPOSED) - self.attributes.get(HOURS_LEFT_ATTR, 0)
         if not self.move_to(char.location, quiet=True, move_type="drop"):
             return False
 '''
@@ -195,15 +197,15 @@ expect = "test_it_is_found_by_either_name_while_it_stands"
 [[mutant]]
 id = "ROM89"
 file = "commands/shelter_commands.py"
-old = '''for owner in (caller, None)'''
-new = '''for owner in (None, caller)'''
+old = '''iter(mine + anyones)'''
+new = '''iter(anyones + mine)'''
 expect = "test_ones_own_before_any_other"
 
 [[mutant]]
 id = "ROM90"
 file = "typeclasses/shelter.py"
-old = '''for thing in stands_in(room) if thing.is_typeclass(Tent'''
-new = '''for thing in room.contents if thing.is_typeclass(Tent'''
+old = '''exact=False) and thing.pitched]'''
+new = '''exact=False)]'''
 expect = "test_where_none_is_pitched"
 
 [[mutant]]

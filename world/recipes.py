@@ -128,10 +128,11 @@ def _apply_quality_condition(obj):
     *defined* in this module) never picks it up as a phantom recipe. Called from
     each garment recipe (every ClothingWithBuffs output), each pure weapon's
     (every Weapon output, GR21), the healer's kit's (Healing HL-T6: its
-    condition is how many operations it lasts) and the hand line's (Fishing
-    FI-T11: how many fish), so they share one quality->condition mapping
-    instead of duplicating branches. Named for both since GR-T2; it was
-    _apply_garment_quality, and the table GARMENT_CONDITION_BY_BAND.
+    condition is how many operations it lasts), the hand line's (Fishing
+    FI-T11: how many fish) and the tent's (Shelter RO-T6), so they share one
+    quality->condition mapping instead of duplicating branches. Named for both
+    since GR-T2; it was _apply_garment_quality, and the table
+    GARMENT_CONDITION_BY_BAND.
 
     Writing obj.db.condition overrides the DurableObject autocreate default
     (100); the write lands on the very Attribute apply_wear / is_broken /
@@ -752,6 +753,11 @@ class TentRecipe(MongooseCraftRecipe):
     tool_tag = "needle"
     craft_duration = 45
     min_skill = 60                               # E.1 rung 60 (AC5.1)
+
+    def _finalize_item(self, obj, outcome):
+        # Quality scales how long the tent stands in the weather (Shelter
+        # RO-T6): the garments' mapping. See _apply_quality_condition.
+        _apply_quality_condition(obj)
 
 
 class DryingRackRecipe(MongooseCraftRecipe):

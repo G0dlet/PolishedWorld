@@ -187,6 +187,7 @@ def _finish_lean_to(caller, marker):
 
 
 NO_TENT = "You have no tent at hand to pitch. One that is packed away must be taken out first."
+WORN_THROUGH = "Your tent is worn through and would keep nothing off. It must be mended first."
 
 
 def _no_ground(caller):
@@ -216,6 +217,10 @@ class CmdPitchTent(Command):
 
     A pitched tent cannot be picked up. Only you can take it down again, with
     |wtake down tent|n.
+
+    The weather wears a tent for as long as it is pitched, and spares one that
+    is taken down. One that is worn through keeps nothing off, and anyone can
+    take it down. Mend it with |wrepair tent|n, once you have it in your hands.
     """
 
     key = "pitch tent"
@@ -235,10 +240,11 @@ class CmdPitchTent(Command):
         if line:
             caller.msg(line)
             return
-        tent = next((thing for thing in caller.contents
-                     if thing.is_typeclass(shelter.Tent, exact=False)), None)
+        tents = [thing for thing in caller.contents
+                 if thing.is_typeclass(shelter.Tent, exact=False)]
+        tent = next((thing for thing in tents if not thing.is_broken), None)
         if tent is None:
-            caller.msg(NO_TENT)
+            caller.msg(WORN_THROUGH if tents else NO_TENT)
             return
         if timed_actions.start(
             caller,
@@ -256,7 +262,8 @@ class CmdPitchTent(Command):
 def _finish_tent(caller, tent, marker):
     """
     The end of the half minute. The ground is asked again, and whether this
-    very tent is still in hand: it may have been given away, or be no more.
+    very tent is still in hand: it may have been given away, or be no more. So
+    is its condition: a mending can be botched in the meantime.
 
     Args:
         caller (Object): the pitcher; `timed_actions.start` injects it.
@@ -268,6 +275,8 @@ def _finish_tent(caller, tent, marker):
     line = _no_ground(caller)
     if line is None and not (tent.pk and tent.location == caller):
         line = "You no longer have the tent."
+    if line is None and tent.is_broken:
+        line = WORN_THROUGH
     if line:
         caller.msg(line)
         return
@@ -291,9 +300,9 @@ class CmdTakeDownTent(Command):
       take down tent
 
     Only the one who pitched a tent can take it down. If they are gone for
-    good, anyone can. You must be able to carry it. Whoever sheltered in it
-    stands in the open again, and those you had let in must be invited anew
-    the next time you pitch it.
+    good, or the tent is worn through, anyone can. You must be able to carry
+    it. Whoever sheltered in it stands in the open again, and those you had let
+    in must be invited anew the next time you pitch it.
     """
 
     key = "take down tent"
@@ -310,13 +319,17 @@ class CmdTakeDownTent(Command):
         if self.args.strip():
             caller.msg("Type |wtake down tent|n on its own.")
             return
+        if caller.location:
+            shelter.end_fallen(caller.location)
         tents = shelter.tents_in(caller.location) if caller.location else []
         if not tents:
             caller.msg("No tent is pitched here.")
             return
-        # One's own first, and then one that is nobody's (ROD6).
-        tent = next((tent for owner in (caller, None)
-                     for tent in tents if tent.pitcher == owner), None)
+        # One's own first, and then one that is anyone's: its pitcher is no
+        # more, or the weather has worn it through (ROD6).
+        mine = [tent for tent in tents if tent.pitcher == caller]
+        anyones = [tent for tent in tents if tent.pitcher is None or not tent.stands]
+        tent = next(iter(mine + anyones), None)
         if tent is None:
             caller.msg("Only the one who pitched a tent can take it down.")
             return
@@ -349,6 +362,11 @@ class CmdInvite(Command):
         tents = [tent for tent in shelter.tents_in(room) if tent.pitcher == caller] if room else []
         if not tents:
             caller.msg("You have no tent pitched here.")
+            return
+        tents = [tent for tent in tents if tent.stands]
+        if not tents:
+            caller.msg("Your tent is worn through and keeps nothing off. "
+                       "There is no use in inviting anyone.")
             return
         name = self.args.strip()
         if not name:

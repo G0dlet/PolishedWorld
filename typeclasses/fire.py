@@ -119,8 +119,8 @@ def read_in(room):
 def read_all():
     """
     Put out every fire the weather now falls on, and tell its room. Called
-    when the weather has turned. A lean-to past its life beside one is ended
-    first, and takes its fire with it. A fault in one fire is logged and does
+    when the weather has turned. A lean-to past its life beside one, or a tent
+    worn through, is ended first, and takes its fire with it. A fault in one fire is logged and does
     not keep the others from being read.
     """
     if weather.get_current_weather() not in PUTS_OUT:
@@ -175,9 +175,10 @@ class Fire(Object):
         Put this fire out if rain or snow falls on it (CP3). One way: the
         moment is written, so fair weather after does not light it again.
 
-        One beside a lean-to past its life is left to burn until that has
-        ended, which is asked for here and comes on the reactor's next turn:
-        so the room reads what happened, in the order it did. The lean-to is
+        One beside a lean-to past its life, or a tent the weather has just worn
+        through, is left to burn until that has ended, which is asked for here
+        and comes on the reactor's next turn: so the room reads what happened,
+        in the order it did. The lean-to is
         not ended here, since a reading comes in the middle of a list of what
         the room holds, and the lean-to may be further down it.
 
