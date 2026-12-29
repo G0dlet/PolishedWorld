@@ -11,14 +11,20 @@ command is typed for it (ROD1).
 It is asked by `world/wet.py` when something falls. What falls on the room is
 still `typeclasses/fire.py`'s question, `wet_over(room)`, and so is what of it
 reaches a fire, `wet_over_fire(room)`, which asks `stands_in(room)` here (ROD2;
-RO-T4). That module imports this one; the one call back is in `crumble`.
+RO-T4). That module imports this one; it is called back by `LeanTo.crumble` and
+`Tent.take_down`.
 
-The lean-to is the first of them, built by `build lean-to`
+The lean-to is one of them, built by `build lean-to`
 (`commands/shelter_commands.py`; RO-T2). The weather wears it, and the same
 command renews it (ROD4; RO-T3). It holds one record on `world/decay.py`'s
 clock, and its state, its name and its end are worked out at a reading: there
 is no script and no ticker. Whoever asks for shelter is a reader too, so one
 who sits under it as the rain takes it is told.
+
+The tent is the other: a thing one carries, pitched by `pitch tent` and taken
+down by `take down tent` (ROD5, ROD6; RO-T5). It is somebody's. One of its
+places is always the pitcher's, and the others are for those let in by `invite`
+(OQ-RO6). All that makes it stand is one stamp, and any move takes that off.
 
 A shelter is dry and not warm (ROD8). `is_indoor` stays as it is, so the
 regime, the weather's lines, the garments' wear and what lies on the ground
@@ -27,6 +33,7 @@ read the open sky as before.
 
 from evennia.utils import delay, logger
 
+from typeclasses.durable import DurableObject
 from typeclasses.objects import Object
 from world import activity_log, client_state, decay
 
@@ -38,6 +45,14 @@ LEAN_TO_SECONDS = 60
 # Exposed hours it stands (ROD4): about two real days in spring, one in summer
 # and six in winter (Shelter Decomposition section 4, 1).
 LEAN_TO_HOURS = 240
+
+# The real seconds a tent takes to pitch (ROD5): two game minutes, and *Arms of
+# Legend* has "a few".
+TENT_SECONDS = 30
+# The stamp on a tent that is pitched: {"by": who pitched it, "guests": those
+# they have invited, "exposed": the weather's counter as it was pitched, which
+# RO-T6 reads its wear from}. A character that is deleted reads as None there.
+PITCHED_ATTR = "pitched"
 
 
 def stands_in(room):
@@ -51,8 +66,10 @@ def over(body):
     The shelter that keeps rain and snow off `body`, or None.
 
     A body that has a place keeps that one. The free places are looked at
-    after, so that nobody has a place in two shelters. Asking is what takes a
-    place, and what ends a lean-to that is past its life.
+    after, so that nobody has a place in two shelters; and first where one is
+    kept for this body, so that whoever has a tent leaves the lean-to to
+    others. Asking is what takes a place, and what ends a lean-to that is past
+    its life.
     """
     room = body.location
     if room is None:
@@ -62,7 +79,13 @@ def over(body):
     for shelter in standing:
         if body in shelter.under():
             return shelter
+    standing.sort(key=lambda shelter: not shelter.keeps_for(body))
     return next((shelter for shelter in standing if shelter.take_place(body)), None)
+
+
+def tents_in(room):
+    """The tents that are pitched in `room`; one that lies there is none."""
+    return [thing for thing in stands_in(room) if thing.is_typeclass(Tent, exact=False)]
 
 
 def lean_to_in(room):
@@ -138,6 +161,10 @@ class Shelter(Object):
             return False
         self.ndb.under.append(body)
         return True
+
+    def keeps_for(self, body):
+        """Whether a place here is meant for `body` and not for just anyone."""
+        return False
 
     def _may_stay(self, body):
         """
@@ -268,3 +295,148 @@ class LeanTo(Shelter):
         if self.location:
             end_fallen_soon(self.location)
         return super().return_appearance(looker, **kwargs)
+
+
+class Tent(DurableObject, Shelter):
+    """
+    Cloth over poles, carried until it is pitched, with places for four
+    (ROD1, ROD5; *Arms of Legend*).
+
+    Pitched, it is a shelter and cannot be lifted; `take_down` is what gives
+    it back. It stands by the stamp `PITCHED_ATTR` alone, which `at_post_move`
+    takes off however it is moved, so a tent that is carried or lies about is
+    never one that stands. A tent whose pitcher has been deleted is anyone's:
+    to shelter in, and to take down (ROD6).
+
+    The key stays `tent`. While it stands it is seen as *pitched tent*, and has
+    that as an alias, so it can be asked for by what the room lists.
+    """
+
+    PLACES = 4
+
+    PITCHED = "pitched tent"
+    TAKEN_DOWN = "$You() $conj(take) down the tent."
+
+    def at_object_creation(self):
+        super().at_object_creation()
+        # What `get` says when `at_pre_get` refuses, which is only when pitched.
+        self.db.get_err_msg = "The tent is pitched. It must be taken down first."
+
+    def at_pre_get(self, getter, **kwargs):
+        """Refuse to be picked up while it stands; a superuser passes a lock."""
+        return not self.stands and super().at_pre_get(getter, **kwargs)
+
+    # --- the reading ---
+
+    @property
+    def stands(self):
+        """Whether it is pitched."""
+        return bool(self.attributes.has(PITCHED_ATTR))
+
+    @property
+    def pitcher(self):
+        """Who pitched it; None if it is not pitched, or if they are no more."""
+        return self.attributes.get(PITCHED_ATTR)["by"] if self.stands else None
+
+    @property
+    def guests(self):
+        """Those who have been invited since it was pitched; a copy."""
+        if not self.stands:
+            return []
+        return [guest for guest in self.attributes.get(PITCHED_ATTR)["guests"] if guest]
+
+    def keeps_for(self, body):
+        """The pitcher and the guests; nobody in particular if it is anyone's."""
+        return self.pitcher is not None and (body == self.pitcher or body in self.guests)
+
+    def take_place(self, body):
+        """
+        One place is the pitcher's, there or not, and the others are the
+        guests', first come first (OQ-RO6). Anyone's tent is open to all.
+        """
+        pitcher = self.pitcher
+        if pitcher is not None and body != pitcher:
+            others = [one for one in self.under() if one != pitcher]
+            if body not in self.guests or len(others) >= self.PLACES - 1:
+                return False
+        return super().take_place(body)
+
+    # --- what is done to it ---
+
+    def pitch(self, char):
+        """
+        Pitch it where `char` stands. The caller has seen that `char` carries
+        it. The counter is read before the move: a fault there leaves the tent
+        in hand.
+
+        Returns:
+            bool: False, with nothing changed, if the room would not have it.
+        """
+        exposed = decay.counter(decay.EXPOSED)
+        if not self.move_to(char.location, quiet=True, move_type="drop"):
+            return False
+        self.attributes.add(PITCHED_ATTR, {"by": char, "guests": [], "exposed": exposed})
+        self.aliases.add(self.PITCHED)
+        return True
+
+    def invite(self, char):
+        """Let `char` in until the tent is taken down."""
+        stamp = dict(self.attributes.get(PITCHED_ATTR))
+        stamp["guests"] = [*self.guests, char]
+        self.attributes.add(PITCHED_ATTR, stamp)
+
+    def take_down(self, char):
+        """
+        Give it back to the hands of `char`, who may have it: the caller has
+        asked. The room gets one line, and then a fire that it kept the rain
+        off is read, as when a lean-to ends (ROD2).
+
+        Returns:
+            bool: False if `char` cannot carry it, and it stands as it stood.
+        """
+        # Imported at the call: it imports this module.
+        from typeclasses import fire
+
+        room = self.location
+        if not self.move_to(char, quiet=True, move_type="get"):
+            return False
+        room.msg_contents(self.TAKEN_DOWN, from_obj=char)
+        fire.read_in(room)
+        return True
+
+    def at_post_move(self, source_location, move_type="move", **kwargs):
+        """However it was moved, it is not pitched any more, and nobody is under it."""
+        super().at_post_move(source_location, move_type=move_type, **kwargs)
+        self.attributes.remove(PITCHED_ATTR)
+        self.aliases.remove(self.PITCHED)
+        self.ndb.under = None
+
+    # --- how it reads ---
+
+    def get_display_name(self, looker=None, **kwargs):
+        """*pitched tent* while it stands."""
+        return self.PITCHED if self.stands else super().get_display_name(looker, **kwargs)
+
+    def get_display_desc(self, looker, **kwargs):
+        """
+        The description, whose it is while it stands, and the condition last.
+        Put together here, as a book's is: the line comes between two that
+        `DurableObject` would join.
+        """
+        parts = [super(DurableObject, self).get_display_desc(looker, **kwargs)]
+        if self.stands:
+            parts.append(self._whose(looker))
+        parts.append(self.condition_line())
+        return "\n\n".join(parts)
+
+    def _whose(self, looker):
+        """Who pitched it, by the name `looker` knows them by, a statue too."""
+        # Imported at the call: characters.py reaches this module by world/wet.py.
+        from typeclasses.characters import capital
+
+        pitcher = self.pitcher
+        if pitcher is None:
+            return "Whoever pitched it is gone. Anyone may shelter in it, or take it down."
+        if pitcher == looker:
+            return "You pitched it, and say who may shelter in it."
+        return f"{capital(pitcher.living_name(looker))} pitched it, and says who may shelter in it."

@@ -1,7 +1,8 @@
 """
-The shelter's commands (Shelter Decomposition RO-T2, RO-T3; ROD3, ROD4, ROD8):
-`build lean-to`, which also renews one that has begun to sag, at the same price
-and in the same time. What a shelter is, its places, its price and its life are
+The shelter's commands (Shelter Decomposition RO-T2, RO-T3, RO-T5; ROD3-ROD6,
+ROD8): `build lean-to`, which also renews one that has begun to sag, at the same
+price and in the same time; and the tent's, `pitch tent`, `take down tent` and
+`invite`. What a shelter is, its places, its price and its life are
 `typeclasses/shelter.py`.
 
 A lean-to takes a real minute in the timed slot (`world/timed_actions.py`), so
@@ -10,6 +11,9 @@ whoever is done first has it, and the other keeps every stick. What hinders is
 therefore asked twice, by the one function `_hindrance`, and what the lean-to
 costs is spent at the end alone. Whether it is a new one or a renewal is settled
 at the end too: the old one can fall while it is being mended.
+
+A tent takes half a minute in the same slot, and stays in the hands until it
+stands. It is taken down at once, as a thing is picked up.
 """
 
 from evennia import create_object
@@ -19,6 +23,7 @@ from evennia.utils.utils import int2str
 from commands.command import Command
 from commands.fire_commands import _carried
 from typeclasses import shelter
+from typeclasses.characters import Character, capital
 from world import activity_log, fatigue, timed_actions
 
 STANDS_HERE = "A lean-to already stands here, and it needs no new sticks yet."
@@ -179,3 +184,191 @@ def _finish_lean_to(caller, marker):
     done = ("the last new stick in place, and the lean-to is sound again" if mended
             else "the last stick in place, and the lean-to stands")
     room.msg_contents(f"$You() $conj(lash) {done}.", from_obj=caller)
+
+
+NO_TENT = "You have no tent at hand to pitch. One that is packed away must be taken out first."
+
+
+def _no_ground(caller):
+    """Why no tent can be pitched where `caller` stands, or None."""
+    room = caller.location
+    if room is None:
+        return "There is nowhere here to pitch a tent."
+    if room.db.is_indoor:
+        return "You are under a roof already."
+    return None
+
+
+class CmdPitchTent(Command):
+    """
+    Pitch a tent where you stand.
+
+    Usage:
+      pitch tent
+
+    You need a tent in your hands and half a minute. Moving away stops the
+    work, and so does a blow. It is pitched under open sky, and there may be
+    several in one place.
+
+    A tent keeps rain and snow off four. One place is always yours, whether
+    you are there or not. The others are for those you let in: see |whelp
+    invite|n. It does not warm you.
+
+    A pitched tent cannot be picked up. Only you can take it down again, with
+    |wtake down tent|n.
+    """
+
+    key = "pitch tent"
+    locks = "cmd:all()"
+    help_category = "Survival"
+
+    def func(self):
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
+        if self.args.strip():
+            caller.msg("Type |wpitch tent|n on its own.")
+            return
+        line = _no_ground(caller)
+        if line:
+            caller.msg(line)
+            return
+        tent = next((thing for thing in caller.contents
+                     if thing.is_typeclass(shelter.Tent, exact=False)), None)
+        if tent is None:
+            caller.msg(NO_TENT)
+            return
+        if timed_actions.start(
+            caller,
+            "pitch",
+            shelter.TENT_SECONDS,
+            _finish_tent,
+            tent,
+            label="pitching a tent",
+            interrupt_msg="You leave the tent unpitched.",
+        ) is None:
+            return
+        caller.location.msg_contents("$You() $conj(begin) to pitch a tent.", from_obj=caller)
+
+
+def _finish_tent(caller, tent, marker):
+    """
+    The end of the half minute. The ground is asked again, and whether this
+    very tent is still in hand: it may have been given away, or be no more.
+
+    Args:
+        caller (Object): the pitcher; `timed_actions.start` injects it.
+        tent (Tent): the one that was in hand when the work began.
+        marker (object): the token `start` minted.
+    """
+    if not timed_actions.claim(caller, marker):
+        return
+    line = _no_ground(caller)
+    if line is None and not (tent.pk and tent.location == caller):
+        line = "You no longer have the tent."
+    if line:
+        caller.msg(line)
+        return
+    try:
+        stands = tent.pitch(caller)
+    except Exception:
+        logger.log_trace("pitch tent: the tent was not pitched")
+        stands = False
+    if not stands:
+        caller.msg("The tent will not stand. You still have it.")
+        return
+    caller.location.msg_contents(
+        "$You() $conj(draw) the last line taut, and the tent stands.", from_obj=caller)
+
+
+class CmdTakeDownTent(Command):
+    """
+    Take down a tent and pick it up.
+
+    Usage:
+      take down tent
+
+    Only the one who pitched a tent can take it down. If they are gone for
+    good, anyone can. You must be able to carry it. Whoever sheltered in it
+    stands in the open again, and those you had let in must be invited anew
+    the next time you pitch it.
+    """
+
+    key = "take down tent"
+    aliases = ["take tent down"]
+    locks = "cmd:all()"
+    help_category = "Survival"
+
+    def func(self):
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if caller.refuse_if_out_of_the_fight():
+            return
+        if self.args.strip():
+            caller.msg("Type |wtake down tent|n on its own.")
+            return
+        tents = shelter.tents_in(caller.location) if caller.location else []
+        if not tents:
+            caller.msg("No tent is pitched here.")
+            return
+        # One's own first, and then one that is nobody's (ROD6).
+        tent = next((tent for owner in (caller, None)
+                     for tent in tents if tent.pitcher == owner), None)
+        if tent is None:
+            caller.msg("Only the one who pitched a tent can take it down.")
+            return
+        if not tent.take_down(caller):
+            # The ceiling has said why (`Character.at_pre_object_receive`).
+            caller.msg("The tent stays up.")
+
+
+class CmdInvite(Command):
+    """
+    Let someone into your tent.
+
+    Usage:
+      invite <name>
+
+    You must stand where your tent is pitched, and so must they. A tent has
+    four places. One is always yours, and those you have invited share the
+    other three: whoever comes first has one. They need not type anything.
+
+    The invitation lasts until the tent is taken down.
+    """
+
+    key = "invite"
+    locks = "cmd:all()"
+    help_category = "Survival"
+
+    def func(self):
+        caller = self.caller
+        room = caller.location
+        tents = [tent for tent in shelter.tents_in(room) if tent.pitcher == caller] if room else []
+        if not tents:
+            caller.msg("You have no tent pitched here.")
+            return
+        name = self.args.strip()
+        if not name:
+            caller.msg("Invite whom? Type |winvite <name>|n.")
+            return
+        guest = caller.search(name, location=room)
+        if not guest:
+            return
+        if guest == caller:
+            caller.msg("You have a place in it already.")
+            return
+        if not guest.is_typeclass(Character, exact=False):
+            caller.msg("You can only invite people.")
+            return
+        closed = [tent for tent in tents if not tent.keeps_for(guest)]
+        if not closed:
+            caller.msg(f"{capital(guest.living_name(caller))} is already invited.")
+            return
+        for tent in closed:
+            tent.invite(guest)
+        room.msg_contents(
+            "$You() $conj(invite) $you(guest) into the tent.",
+            from_obj=caller, mapping={"guest": guest})

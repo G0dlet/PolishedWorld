@@ -26,6 +26,7 @@ from evennia.prototypes.spawner import spawn
 from evennia.utils.test_resources import EvenniaTest
 
 from typeclasses.objects import Object
+from typeclasses.shelter import Tent
 from typeclasses.weapons import Weapon
 from world.knowledge import render_recipe_detail_by_name
 
@@ -62,7 +63,7 @@ WOOD_STONE_GOODS = (
     },
     {
         "prototype": "tent", "recipe": "tent", "key": "tent",
-        "typeclass": Object,
+        "typeclass": Tent,
         "materials": (("cloth", 4), ("wood", 2), ("twine", 2)),
         "tool": "needle", "tool_prototype": "bone_needle", "enc": 2,
         "duration": 45, "learnable": True, "min_skill": 60,

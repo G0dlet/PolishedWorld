@@ -44,8 +44,9 @@ class CmdBuildFire(Command):
     it, so do not lay on more than you need. Under a roof the weather does
     not reach it.
 
-    Beside a lean-to a fire can be lit in rain and snow and burns through
-    them, for as long as the lean-to stands. It takes nobody's place there.
+    Beside a lean-to or a pitched tent a fire can be lit in rain and snow and
+    burns through them, for as long as the shelter stands. It takes nobody's
+    place there.
     """
 
     key = "build fire"

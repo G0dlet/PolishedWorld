@@ -21,6 +21,8 @@
 # killed, each by the tests predicted. In a first run ROM4 took away a check of
 # the body's pk and survived: a deleted body has no location, so the check was
 # not needed. It is gone, and ROM4 is another.
+# RO-T5 wrote a line between the two that ROM5 quotes; aimed again 2026-12-29,
+# and all fourteen killed.
 
 modules = ["tests.test_shelter"]
 
@@ -66,11 +68,11 @@ file = "typeclasses/shelter.py"
 old = '''    for shelter in standing:
         if body in shelter.under():
             return shelter
-    return next('''
+    standing.sort('''
 new = '''    for shelter in standing:
         if body in shelter.under():
             break
-    return next('''
+    standing.sort('''
 expect = "test_one_body_has_one_place"
 
 [[mutant]]

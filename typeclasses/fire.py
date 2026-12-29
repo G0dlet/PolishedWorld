@@ -20,7 +20,7 @@ nothing: the look that follows says what put it out.
 Beside a shelter that stands (`typeclasses/shelter.py`) it burns through both,
 and can be lit in them (Shelter ROD2; RO-T4). It takes no place there. When
 the shelter ends in the rain the fire is read at once and its room told, as at
-the weather's turn: `LeanTo.crumble` calls `read_in`.
+the weather's turn: `LeanTo.crumble` and `Tent.take_down` call `read_in`.
 
 Its state shows in its display name, so the room's list and the webclient's
 panel both follow it with no field of their own (OQ-FO12). The key stays

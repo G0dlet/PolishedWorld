@@ -1235,15 +1235,15 @@ MILLING_STONES = {
 
 TENT = {
     "prototype_key": "tent",
-    "typeclass": "typeclasses.objects.Object",
+    "typeclass": "typeclasses.shelter.Tent",
     "key": "tent",
     "aliases": ["four-person tent"],
     "desc": (
         "Four panels of heavy cloth make a low, broad shelter, held taut over "
         "wooden poles by doubled twine guys."
     ),
-    # SOURCE: TentRecipe (cloth x4 + wood x2 + twine x2). SINK: none in the
-    # alpha (shelter, unscheduled).
+    # SOURCE: TentRecipe (cloth x4 + wood x2 + twine x2). SINK: none yet; the
+    # weather's wear while it is pitched (Shelter RO-T6).
     "enc": 2,   # AoL p. 29: Tent, 4 person, ENC 2
 }
 

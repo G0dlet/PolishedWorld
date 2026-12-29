@@ -24,7 +24,7 @@ from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
 from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest
 from commands.fire_commands import CmdBuildFire, CmdFeedFire
-from commands.shelter_commands import CmdBuildLeanTo
+from commands.shelter_commands import CmdBuildLeanTo, CmdInvite, CmdPitchTent, CmdTakeDownTent
 from commands.fishing_commands import CmdFish, CmdReel, CmdSlack, CmdStrike
 from commands.foraging_commands import CmdForage, CmdRefill
 from commands.hunting_commands import CmdHunt, CmdHarvest
@@ -127,6 +127,10 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdBuildFire())
         self.add(CmdFeedFire())
         self.add(CmdBuildLeanTo())
+        # The tent's (Shelter RO-T5).
+        self.add(CmdPitchTent())
+        self.add(CmdTakeDownTent())
+        self.add(CmdInvite())
         self.add(CmdHunt())
         self.add(CmdHarvest())
         # Fishing FI-T14 to FI-T16: always there, and refuse with a reason (FID9).

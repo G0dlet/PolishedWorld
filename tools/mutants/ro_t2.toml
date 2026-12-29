@@ -22,6 +22,8 @@
 # killed, each by the tests predicted.
 # RO-T3 rewrote the lines of ROM15, ROM16, ROM17, ROM19 and ROM27, and they are
 # aimed again at the same faults. Run again the same day: all fifteen killed.
+# RO-T5 wrote the lines of ROM18, ROM20 and ROM28 a second time, for the tent;
+# aimed again 2026-12-29, and all fifteen killed.
 
 modules = ["tests.test_lean_to"]
 
@@ -58,9 +60,11 @@ expect = "test_where_one_stands"
 id = "ROM18"
 file = "commands/shelter_commands.py"
 old = '''    if room.db.is_indoor:
-'''
+        return "You are under a roof already."
+    lean_to ='''
 new = '''    if False:
-'''
+        return "You are under a roof already."
+    lean_to ='''
 expect = "test_under_a_roof"
 
 [[mutant]]
@@ -81,9 +85,9 @@ id = "ROM20"
 file = "commands/shelter_commands.py"
 old = '''    if not timed_actions.claim(caller, marker):
         return
-'''
+    if caller.location'''
 new = '''    timed_actions.claim(caller, marker)
-'''
+    if caller.location'''
 expect = ["test_stop", "test_a_blow", "test_a_logout"]
 
 [[mutant]]
@@ -154,8 +158,10 @@ id = "ROM28"
 file = "commands/shelter_commands.py"
 old = '''        if caller.refuse_if_out_of_the_fight():
             return
-'''
-new = ''''''
+        if self.args.strip():
+            caller.msg("Type |wbuild lean-to'''
+new = '''        if self.args.strip():
+            caller.msg("Type |wbuild lean-to'''
 expect = "test_a_body_that_can_do_nothing"
 
 [[mutant]]
