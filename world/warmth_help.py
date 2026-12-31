@@ -35,7 +35,8 @@ def help_text():
         f"|wWet|n: {', '.join(wet.WORDS)}. It comes with rain and with snow "
         f"when you are out in the open, and {wet.CLOTHES_COST}. If you are "
         f"{wet.WORDS[-1]} and wear nothing that warms, {wet.BARE_COST}. A hood "
-        "keeps some of it off. A roof and clear weather dry you, fog slowly, "
+        "keeps some of it off. A lean-to or a tent keeps rain and snow off "
+        "those who have a place in it. A roof and clear weather dry you, fog slowly, "
         "and a fire fastest of all.\n\n"
         "|wWhat helps|n: |wwear|n more, or |wremove|n some. Everything you "
         "wear counts, armour too, and so does what is hidden under something "
@@ -43,8 +44,8 @@ def help_text():
         "keeps out both the winter and the summer. A fire takes the cold off "
         "everyone near it for as long as it burns, embers too, and never "
         "makes you too warm.\n\n"
-        "See |whelp wear|n, |whelp remove|n, |whelp repair|n and "
-        "|whelp build fire|n."
+        "See |whelp wear|n, |whelp remove|n, |whelp repair|n, "
+        "|whelp shelter|n and |whelp build fire|n."
     )
 
 

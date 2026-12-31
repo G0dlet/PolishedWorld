@@ -1156,6 +1156,8 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/fire.py", "Fire.read", "push_room_soon"): 1,
         ("typeclasses/fire.py", "Fire.kindle", "push_room_soon"): 1,
         ("typeclasses/fire.py", "Fire.feed", "push_room_soon"): 1,
+        # Shelter RO-T3: a lean-to that is renewed is named as a sound one
+        ("typeclasses/shelter.py", "LeanTo.renew", "push_room_soon"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the

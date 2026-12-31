@@ -1,0 +1,164 @@
+# Rain is asked of a body, and a shelter has places (Shelter RO-T1, ROD1, ROD7).
+# Run: python3 tools/mutate.py tools/mutants/ro_t1.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM1  -- the places not counted: the third of two is covered.
+#   ROM2  -- a statue keeps its place.
+#   ROM3  -- a body that has left the room keeps its place.
+#   ROM4  -- a place given to whoever asks, a statue and a creature too.
+#   ROM5  -- a body with a place takes a free one in another shelter.
+#   ROM6  -- one that no longer stands is asked all the same.
+#   ROM7  -- a creature gets a place.
+#   ROM8  -- the list itself handed out and not a copy.
+#   ROM9  -- the fire asked before the rain: one with no place dries by it.
+#   ROM10 -- the shelter's rate in place of the fire's.
+#   ROM11 -- under a shelter it dries as under a roof.
+#   ROM12 -- under a shelter nothing dries.
+#   ROM13 -- a place asked for in any weather and under any roof.
+#   ROM14 -- the last to come gets the place.
+
+# Run 2026-12-28 (copies of the worktree; baseline 25 tests OK): all fourteen
+# killed, each by the tests predicted. In a first run ROM4 took away a check of
+# the body's pk and survived: a deleted body has no location, so the check was
+# not needed. It is gone, and ROM4 is another.
+# RO-T5 wrote a line between the two that ROM5 quotes; aimed again 2026-12-29,
+# and all fourteen killed.
+# RO-T7 made `under()` a reading and gave the tick `seek`: ROM1, ROM8, ROM9,
+# ROM13 and ROM14 are aimed again at the same faults, 2026-12-29.
+
+modules = ["tests.test_shelter"]
+
+[[mutant]]
+id = "ROM1"
+file = "typeclasses/shelter.py"
+old = '''        if len(under) >= self.PLACES or not self._may_stay(body):
+'''
+new = '''        if not self.PLACES or not self._may_stay(body):
+'''
+expect = "test_the_third_of_two_is_not_covered"
+
+[[mutant]]
+id = "ROM2"
+file = "typeclasses/shelter.py"
+old = ''' and not getattr(body, "is_statue", True)
+'''
+new = ''' and hasattr(body, "is_statue")
+'''
+expect = "test_a_logout_frees_the_place"
+
+[[mutant]]
+id = "ROM3"
+file = "typeclasses/shelter.py"
+old = '''        return body.location == self.location and not getattr(body, "is_statue", True)
+'''
+new = '''        return not getattr(body, "is_statue", True)
+'''
+expect = "test_a_walk_frees_the_place"
+
+[[mutant]]
+id = "ROM4"
+file = "typeclasses/shelter.py"
+old = ''' or not self._may_stay(body):
+'''
+new = ''':
+'''
+expect = "test_a_statue"
+
+[[mutant]]
+id = "ROM5"
+file = "typeclasses/shelter.py"
+old = '''    for shelter in standing:
+        if body in shelter.under():
+            return shelter
+    standing.sort('''
+new = '''    for shelter in standing:
+        if body in shelter.under():
+            break
+    standing.sort('''
+expect = "test_one_body_has_one_place"
+
+[[mutant]]
+id = "ROM6"
+file = "typeclasses/shelter.py"
+old = '''exact=False) and thing.stands]
+'''
+new = '''exact=False)]
+'''
+expect = "test_one_that_no_longer_stands"
+
+[[mutant]]
+id = "ROM7"
+file = "typeclasses/shelter.py"
+old = '''getattr(body, "is_statue", True)
+'''
+new = '''getattr(body, "is_statue", False)
+'''
+expect = "test_a_creature"
+
+[[mutant]]
+id = "ROM8"
+file = "typeclasses/shelter.py"
+old = '''        return [body for body in self.ndb.under or () if self._may_stay(body)]
+'''
+new = '''        self.ndb.under = [body for body in self.ndb.under or () if self._may_stay(body)]
+        return self.ndb.under
+'''
+expect = "test_the_answer_is_a_copy"
+
+[[mutant]]
+id = "ROM9"
+file = "world/wet.py"
+old = '''    if falls and not shelter.seek(char):
+'''
+new = '''    if falls and not shelter.seek(char) and not thermal.radiant_warmth(room):
+'''
+expect = "test_one_with_no_place_is_wetted_beside_what_warms"
+
+[[mutant]]
+id = "ROM10"
+file = "world/wet.py"
+old = '''    if thermal.radiant_warmth(room):
+        return BY_A_FIRE
+'''
+new = '''    if thermal.radiant_warmth(room):
+        return UNDER_COVER if falls else BY_A_FIRE
+'''
+expect = "test_what_warms_the_room_dries_at_its_own_rate"
+
+[[mutant]]
+id = "ROM11"
+file = "world/wet.py"
+old = '''    if falls:
+        return UNDER_COVER
+'''
+new = '''    if falls:
+        return UNDER_A_ROOF
+'''
+expect = "test_what_falls_does_not_reach_a_body_under_it"
+
+[[mutant]]
+id = "ROM12"
+file = "world/wet.py"
+old = '''UNDER_COVER = -2
+'''
+new = '''UNDER_COVER = 0
+'''
+expect = "test_what_falls_does_not_reach_a_body_under_it"
+
+[[mutant]]
+id = "ROM13"
+file = "world/wet.py"
+old = '''    if falls and not shelter.seek(char):
+'''
+new = '''    if not shelter.seek(char) and falls:
+'''
+expect = "test_in_other_weather_no_place_is_asked_for"
+
+[[mutant]]
+id = "ROM14"
+file = "typeclasses/shelter.py"
+old = '''        self.ndb.under = [*under, body]
+'''
+new = '''        self.ndb.under = [body, *under]
+'''
+expect = "test_who_is_under_it_first_come_first"

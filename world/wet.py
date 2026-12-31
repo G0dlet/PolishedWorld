@@ -67,6 +67,9 @@ OUTDOORS = {
     "foggy": -2,
 }
 UNDER_A_ROOF = -4
+# In rain and snow, for one who has a place under a shelter that is no roof:
+# what falls is taken away, and the air is as damp as it is (Shelter ROD7).
+UNDER_COVER = -2
 # By a fire that burns, in place of the roof's rate and not on top of it.
 BY_A_FIRE = -8
 
@@ -182,25 +185,30 @@ def _tell_change(char, drying):
 def _rate(char, room):
     """
     The points a tick in `room` gives `char` or takes (WTD2). What `char` wears
-    takes from what falls and never from what dries (WTD4).
+    takes from what falls and never from what dries (WTD4). Under a shelter
+    nothing falls on it; one is asked for only when something does (ROD1), and
+    one who finds no place there is told why, before the wet's own line.
 
     The rain is asked for before the fire: what falls, falls on one who stands
     by a hearth in the open too, and a fire that is asked under rain goes out
     in silence (`Fire.read`).
     """
-    # Imported at the call: `typeclasses.fire` reaches most of `world` as it
-    # loads, and what shows the word is to import this module at its top.
-    from typeclasses import fire
+    # Imported at the call: `typeclasses.fire` and `typeclasses.shelter` reach
+    # most of `world` as they load, and what shows the word is to import this
+    # module at its top.
+    from typeclasses import fire, shelter
     from world import thermal
 
     falls = fire.wet_over(room)
-    if falls:
+    if falls and not shelter.seek(char):
         through = max(0, FULL_PROTECTION - _protection(char))
         return OUTDOORS[falls] * through // FULL_PROTECTION
     if thermal.radiant_warmth(room):
         return BY_A_FIRE
     if room.db.is_indoor:
         return UNDER_A_ROOF
+    if falls:
+        return UNDER_COVER
     return OUTDOORS.get(weather.get_current_weather(), 0)
 
 

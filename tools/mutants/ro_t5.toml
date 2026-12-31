@@ -1,0 +1,295 @@
+# The tent, pitched and taken down (Shelter RO-T5; ROD5, ROD6, OQ-RO6).
+# Run: python3 tools/mutate.py tools/mutants/ro_t5.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM71 -- the stamp is not taken off by a move.
+#   ROM72 -- anyone takes it down.
+#   ROM73 -- `get` lifts a pitched one.
+#   ROM74 -- not asked again at the end whether it is in hand.
+#   ROM75 -- not asked again whether there is a roof.
+#   ROM76 -- who was under it still is when it is pitched again.
+#   ROM77 -- the pitcher's place is given away.
+#   ROM78 -- a stranger is let in.
+#   ROM79 -- the pitcher's place is counted twice.
+#   ROM80 -- nobody's tent is closed to all.
+#   ROM81 -- a place that is kept does not come first.
+#   ROM82 -- the fire is not read when it is taken down.
+#   ROM83 -- the fire is read before the tent's own line.
+#   ROM84 -- a loose tent shelters.
+#   ROM85 -- the counter is read after the move, and a fault leaves the tent on the ground.
+#   ROM86 -- a room that refuses it is not heard.
+#   ROM87 -- hands that cannot carry it are not heard.
+#   ROM88 -- a loose one goes on being called pitched.
+#   ROM89 -- nobody's is taken down before one's own.
+#   ROM90 -- one that lies there counts as pitched.
+#   ROM91 -- a new guest puts out the others.
+#   ROM92 -- a guest is let into the first of one's tents alone.
+#   ROM93 -- anyone invites into anyone's tent.
+#   ROM94 -- a thing is invited.
+#   ROM95 -- a second invitation is told as the first was.
+#   ROM96 -- the look calls a pitcher who has logged out a statue.
+#   ROM97 -- the weather's counter is not noted.
+#   ROM98 -- an attempt that was broken off pitches the tent.
+#   ROM99 -- a running wound's clock does not keep one from pitching.
+#   ROM100 -- nor from taking it down.
+#
+# Run 2026-12-29 (copies of the worktree; baseline 56 tests OK): all thirty
+# killed, each by the tests predicted. ROM97 survived at first: the counter
+# stands at 0 in a test, so the test now gives it a number of its own.
+
+modules = ["tests.test_tent"]
+
+[[mutant]]
+id = "ROM71"
+file = "typeclasses/shelter.py"
+old = '''        self.attributes.remove(PITCHED_ATTR)
+'''
+new = ''''''
+expect = "test_whatever_moves_it_unpitches_it"
+
+[[mutant]]
+id = "ROM72"
+file = "commands/shelter_commands.py"
+old = '''[tent for tent in tents if tent.pitcher == caller]
+        anyones'''
+new = '''[tent for tent in tents]
+        anyones'''
+expect = "test_nobody_elses"
+
+[[mutant]]
+id = "ROM73"
+file = "typeclasses/shelter.py"
+old = '''return not self.pitched and super().at_pre_get'''
+new = '''return super().at_pre_get'''
+expect = "test_get_does_not_lift_it"
+
+[[mutant]]
+id = "ROM74"
+file = "commands/shelter_commands.py"
+old = '''    if line is None and not (tent.pk and tent.location == caller):
+        line = "You no longer have the tent."
+'''
+new = ''''''
+expect = "test_it_was_given_away"
+
+[[mutant]]
+id = "ROM75"
+file = "commands/shelter_commands.py"
+old = '''    line = _no_ground(caller)
+    if line is None and'''
+new = '''    line = None
+    if line is None and'''
+expect = "test_the_room_has_got_a_roof"
+
+[[mutant]]
+id = "ROM76"
+file = "typeclasses/shelter.py"
+old = '''        self.ndb.under = None
+'''
+new = ''''''
+expect = "test_pitched_again_nobody_is_invited_or_under_it"
+
+[[mutant]]
+id = "ROM77"
+file = "typeclasses/shelter.py"
+old = '''len(others) >= self.PLACES - 1'''
+new = '''len(others) >= self.PLACES'''
+expect = "test_three_guests_and_the_place_that_is_kept"
+
+[[mutant]]
+id = "ROM78"
+file = "typeclasses/shelter.py"
+old = '''if body not in self.guests or len(others)'''
+new = '''if len(others)'''
+expect = "test_the_pitcher_is_dry_and_a_stranger_is_not"
+
+[[mutant]]
+id = "ROM79"
+file = "typeclasses/shelter.py"
+old = '''others = [one for one in self.under() if one != pitcher]'''
+new = '''others = self.under()'''
+expect = "test_three_guests_beside_the_pitcher"
+
+[[mutant]]
+id = "ROM80"
+file = "typeclasses/shelter.py"
+old = '''if pitcher is not None and body != pitcher:'''
+new = '''if body != pitcher:'''
+expect = "test_nobodys_tent_is_open_to_all"
+
+[[mutant]]
+id = "ROM81"
+file = "typeclasses/shelter.py"
+old = '''    standing.sort(key=lambda shelter: not shelter.keeps_for(body))
+'''
+new = ''''''
+expect = "test_a_place_that_is_kept_comes_before_an_open_one"
+
+[[mutant]]
+id = "ROM82"
+file = "typeclasses/shelter.py"
+old = '''        room.msg_contents(self.TAKEN_DOWN, from_obj=char)
+        fire.read_in(room)
+'''
+new = '''        room.msg_contents(self.TAKEN_DOWN, from_obj=char)
+'''
+expect = "test_taken_down_in_the_rain_the_fire_goes_out_after"
+
+[[mutant]]
+id = "ROM83"
+file = "typeclasses/shelter.py"
+old = '''        room.msg_contents(self.TAKEN_DOWN, from_obj=char)
+        fire.read_in(room)
+'''
+new = '''        fire.read_in(room)
+        room.msg_contents(self.TAKEN_DOWN, from_obj=char)
+'''
+expect = "test_taken_down_in_the_rain_the_fire_goes_out_after"
+
+[[mutant]]
+id = "ROM84"
+file = "typeclasses/shelter.py"
+old = '''return bool(self.attributes.has(PITCHED_ATTR))'''
+new = '''return True'''
+expect = "test_a_loose_one_shelters_nobody"
+
+[[mutant]]
+id = "ROM85"
+file = "typeclasses/shelter.py"
+old = '''        exposed = decay.counter(decay.EXPOSED) - self.attributes.get(HOURS_LEFT_ATTR, 0)
+        if not self.move_to(char.location, quiet=True, move_type="drop"):
+            return False
+'''
+new = '''        if not self.move_to(char.location, quiet=True, move_type="drop"):
+            return False
+        exposed = decay.counter(decay.EXPOSED)
+'''
+expect = "test_a_fault_leaves_it_in_hand"
+
+[[mutant]]
+id = "ROM86"
+file = "typeclasses/shelter.py"
+old = '''        if not self.move_to(char.location, quiet=True, move_type="drop"):
+            return False
+'''
+new = '''        self.move_to(char.location, quiet=True, move_type="drop")
+'''
+expect = "test_a_room_that_will_not_have_it"
+
+[[mutant]]
+id = "ROM87"
+file = "typeclasses/shelter.py"
+old = '''        if not self.move_to(char, quiet=True, move_type="get"):
+            return False
+'''
+new = '''        self.move_to(char, quiet=True, move_type="get")
+'''
+expect = "test_too_much_to_carry"
+
+[[mutant]]
+id = "ROM88"
+file = "typeclasses/shelter.py"
+old = '''        self.aliases.remove(self.PITCHED)
+'''
+new = ''''''
+expect = "test_it_is_found_by_either_name_while_it_stands"
+
+[[mutant]]
+id = "ROM89"
+file = "commands/shelter_commands.py"
+old = '''iter(mine + anyones)'''
+new = '''iter(anyones + mine)'''
+expect = "test_ones_own_before_any_other"
+
+[[mutant]]
+id = "ROM90"
+file = "typeclasses/shelter.py"
+old = '''exact=False) and thing.pitched]'''
+new = '''exact=False)]'''
+expect = "test_where_none_is_pitched"
+
+[[mutant]]
+id = "ROM91"
+file = "typeclasses/shelter.py"
+old = '''[*self.guests, char]'''
+new = '''[char]'''
+expect = "test_three_guests_and_the_place_that_is_kept"
+
+[[mutant]]
+id = "ROM92"
+file = "commands/shelter_commands.py"
+old = '''    for tent in closed:
+'''
+new = '''    for tent in closed[:1]:
+'''
+expect = "test_into_every_tent_one_has_there"
+
+[[mutant]]
+id = "ROM93"
+file = "commands/shelter_commands.py"
+old = '''for tent in shelter.tents_in(room) if tent.pitcher == caller]'''
+new = '''for tent in shelter.tents_in(room)]'''
+expect = "test_into_every_tent_one_has_there"
+
+[[mutant]]
+id = "ROM94"
+file = "commands/shelter_commands.py"
+old = '''        if not guest.is_typeclass(Character, exact=False):
+            caller.msg("You can only invite people.")
+            return
+'''
+new = ''''''
+expect = "test_refused"
+
+[[mutant]]
+id = "ROM95"
+file = "commands/shelter_commands.py"
+old = '''[tent for tent in tents if not tent.keeps_for(guest)]'''
+new = '''list(tents)'''
+expect = "test_the_guest_is_told_and_is_dry"
+
+[[mutant]]
+id = "ROM96"
+file = "typeclasses/shelter.py"
+old = '''capital(pitcher.living_name(looker))'''
+new = '''capital(pitcher.get_display_name(looker))'''
+expect = "test_a_look_says_whose_it_is"
+
+[[mutant]]
+id = "ROM97"
+file = "typeclasses/shelter.py"
+old = '''"guests": [], "exposed": exposed}'''
+new = '''"guests": [], "exposed": 0.0}'''
+expect = "test_the_weathers_counter_is_noted"
+
+[[mutant]]
+id = "ROM98"
+file = "commands/shelter_commands.py"
+old = '''    if not timed_actions.claim(caller, marker):
+        return
+    line = _no'''
+new = '''    timed_actions.claim(caller, marker)
+    line = _no'''
+expect = ["test_stop", "test_a_blow", "test_a_logout"]
+
+[[mutant]]
+id = "ROM99"
+file = "commands/shelter_commands.py"
+old = '''        if caller.refuse_if_out_of_the_fight():
+            return
+        if self.args.strip():
+            caller.msg("Type |wpitch'''
+new = '''        if self.args.strip():
+            caller.msg("Type |wpitch'''
+expect = "test_a_body_that_can_do_nothing"
+
+[[mutant]]
+id = "ROM100"
+file = "commands/shelter_commands.py"
+old = '''        if caller.refuse_if_out_of_the_fight():
+            return
+        if self.args.strip():
+            caller.msg("Type |wtake'''
+new = '''        if self.args.strip():
+            caller.msg("Type |wtake'''
+expect = "test_refused"

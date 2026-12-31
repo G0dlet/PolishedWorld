@@ -1,0 +1,221 @@
+# A fire burns under a shelter (Shelter RO-T4, ROD2).
+# Run: python3 tools/mutate.py tools/mutants/ro_t4.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM52 -- a fire that burns does not ask for a shelter.
+#   ROM53 -- `build fire` does not.
+#   ROM54 -- one that does not stand saves the fire.
+#   ROM55 -- a lean-to alone keeps a fire, and no other shelter.
+#   ROM56 -- the fire goes out and the room is not told.
+#   ROM57 -- the shelter's end does not read the fire.
+#   ROM58 -- the fire is read while the shelter still stands.
+#   ROM59 -- the fire found by `fire_in`, which puts it out in silence.
+#   ROM60 -- the warmth is reckoned twice.
+#   ROM61 -- a reading puts it out in silence beside one past its life.
+#   ROM62 -- a reading ends the lean-to in the middle of a list.
+#   ROM63 -- one past its life keeps the fire, and nobody asks for its end.
+#   ROM64 -- a reading in fair weather ends it too.
+#   ROM65 -- a fire is lit beside one past its life.
+#   ROM66 -- wood is laid on a fire that is about to go.
+#   ROM67 -- the weather's turn leaves one past its life standing.
+#   ROM68 -- a fault in the fire stops the lean-to's end.
+#   ROM69 -- the rain asked of the fire for the body: whoever sits by one is dry.
+#   ROM70 -- the fire takes a place.
+#
+# Run 2026-12-28 (copies of the worktree; baseline 28 tests OK): all nineteen
+# killed, each by the tests predicted.
+# RO-T7 changed the line that ROM70 quotes; aimed again 2026-12-29.
+
+modules = ["tests.test_fire_under_shelter"]
+
+[[mutant]]
+id = "ROM52"
+file = "typeclasses/fire.py"
+old = '''        state = wet_over_fire(self.location)
+'''
+new = '''        state = wet_over(self.location)
+'''
+expect = "test_when_the_weather_turns"
+
+[[mutant]]
+id = "ROM53"
+file = "commands/fire_commands.py"
+old = '''wet = fires.wet_over_fire(room)'''
+new = '''wet = fires.wet_over(room)'''
+expect = "test_in_rain_and_in_snow_beside_either_kind"
+
+[[mutant]]
+id = "ROM54"
+file = "typeclasses/shelter.py"
+old = '''exact=False) and thing.stands]
+'''
+new = '''exact=False)]
+'''
+expect = "test_a_shelter_that_does_not_stand_saves_nothing"
+
+[[mutant]]
+id = "ROM55"
+file = "typeclasses/shelter.py"
+old = '''            if thing.is_typeclass(Shelter, exact=False) and thing.stands]
+'''
+new = '''            if thing.is_typeclass(LeanTo, exact=False) and thing.stands]
+'''
+expect = [
+    "test_in_rain_and_in_snow_beside_either_kind",
+    "test_when_the_weather_turns",
+    "test_a_second_shelter_that_stands",
+]
+
+[[mutant]]
+id = "ROM56"
+file = "typeclasses/fire.py"
+old = '''                thing.read_aloud()
+'''
+new = '''                thing.read()
+'''
+expect = "test_the_end_itself"
+
+[[mutant]]
+id = "ROM57"
+file = "typeclasses/shelter.py"
+old = '''            fire.read_in(room)
+'''
+new = '''            pass
+'''
+expect = "test_the_end_itself"
+
+[[mutant]]
+id = "ROM58"
+file = "typeclasses/shelter.py"
+old = '''        self.delete()
+        if room:
+            fire.read_in(room)
+'''
+new = '''        if room:
+            fire.read_in(room)
+        self.delete()
+'''
+expect = "test_the_end_itself"
+
+[[mutant]]
+id = "ROM59"
+file = "typeclasses/fire.py"
+old = '''        if thing.is_typeclass(Fire, exact=False):
+            try:
+'''
+new = '''        if thing is fire_in(room):
+            try:
+'''
+expect = "test_the_end_itself"
+
+[[mutant]]
+id = "ROM60"
+file = "typeclasses/shelter.py"
+old = '''            fire.read_in(room)
+'''
+new = '''            fire.read_in(room)
+            fire.thermal.apply_to_room(room)
+'''
+expect = "test_the_end_itself"
+
+[[mutant]]
+id = "ROM61"
+file = "typeclasses/fire.py"
+old = '''        if state is None or shelter.end_fallen_soon(self.location):
+'''
+new = '''        if state is None:
+'''
+expect = [
+    "test_at_a_tick",
+    "test_at_a_look_at_the_room",
+    "test_at_a_reading_of_the_fire",
+]
+
+[[mutant]]
+id = "ROM62"
+file = "typeclasses/shelter.py"
+old = '''    delay(0, end_fallen, room)
+'''
+new = '''    end_fallen(room)
+'''
+expect = [
+    "test_at_a_look_at_the_room",
+    "test_at_a_reading_of_the_fire",
+]
+
+[[mutant]]
+id = "ROM63"
+file = "typeclasses/shelter.py"
+old = '''    delay(0, end_fallen, room)
+'''
+new = ''''''
+expect = [
+    "test_at_a_look_at_the_room",
+    "test_at_a_reading_of_the_fire",
+    "test_at_a_look_at_the_lean_to",
+]
+
+[[mutant]]
+id = "ROM64"
+file = "typeclasses/fire.py"
+old = '''        if state is None or shelter.end_fallen_soon(self.location):
+'''
+new = '''        if shelter.end_fallen_soon(self.location) or state is None:
+'''
+expect = "test_in_fair_weather_a_reading_ends_no_lean_to"
+
+[[mutant]]
+id = "ROM65"
+file = "commands/fire_commands.py"
+old = '''        shelter.end_fallen(room)    # one past its life keeps no rain off
+'''
+new = ''''''
+expect = "test_one_past_its_life_is_ended_and_the_wood_is_kept"
+
+[[mutant]]
+id = "ROM66"
+file = "commands/fire_commands.py"
+old = '''            shelter.end_fallen(room)    # or the wood would go out with the fire
+'''
+new = '''            pass
+'''
+expect = "test_as_the_fire_is_fed_and_the_wood_is_kept"
+
+[[mutant]]
+id = "ROM67"
+file = "typeclasses/fire.py"
+old = '''                shelter.end_fallen(fire.location)
+'''
+new = '''                pass
+'''
+expect = [
+    "test_as_the_weather_turns",
+    "test_a_lean_to_that_will_not_end_leaves_the_other_fires_read",
+]
+
+[[mutant]]
+id = "ROM68"
+file = "typeclasses/fire.py"
+old = '''                logger.log_trace(f"fire.read_in: {thing.dbref} was not read")
+'''
+new = '''                raise
+'''
+expect = "test_a_fault_in_the_fire_does_not_stop_the_end"
+
+[[mutant]]
+id = "ROM69"
+file = "world/wet.py"
+old = '''    falls = fire.wet_over(room)
+'''
+new = '''    falls = fire.wet_over_fire(room)
+'''
+expect = "test_who_has_a_place_is_dried_by_it_and_who_has_none_is_wetted"
+
+[[mutant]]
+id = "ROM70"
+file = "typeclasses/shelter.py"
+old = '''        if len(under) >= self.PLACES or'''
+new = '''        if len(under) + any(
+                hasattr(thing, "burns_until") for thing in self.location.contents
+        ) >= self.PLACES or'''
+expect = "test_who_has_a_place_is_dried_by_it_and_who_has_none_is_wetted"

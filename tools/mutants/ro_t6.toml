@@ -1,0 +1,300 @@
+# The weather wears a pitched tent, and `repair` answers it (Shelter RO-T6; ROD5, ROD6).
+# Run: python3 tools/mutate.py tools/mutants/ro_t6.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM101 -- the hours under a point are lost at each reading.
+#   ROM102 -- they are lost at the taking down.
+#   ROM103 -- they are forgotten at the next pitching.
+#   ROM104 -- a point is charged twice.
+#   ROM105 -- one that is carried or lies about wears.
+#   ROM106 -- one at nothing shelters.
+#   ROM107 -- `get` lifts one at nothing.
+#   ROM108 -- one at nothing is not called pitched.
+#   ROM109 -- one at nothing counts as none that is pitched there.
+#   ROM110 -- what it stood at nothing is held against it once mended.
+#   ROM111 -- a move charges nothing.
+#   ROM112 -- a fault in the clock leaves it pitched in the hand.
+#   ROM113 -- the fire is read before the last point is charged, and is not put out aloud.
+#   ROM114 -- the fire is not read as it gives way.
+#   ROM115 -- the fire is read before the tent's own line.
+#   ROM116 -- struck: one at nothing falls at every reading. The fire's reading
+#             asks for its fall and its fall reads the fire, so the run never ends.
+#   ROM117 -- a look tells the room before the look is read.
+#   ROM118 -- a look charges nothing.
+#   ROM119 -- a look shows the condition as it was last charged.
+#   ROM120 -- a look at one at nothing says whose it is.
+#   ROM121 -- who seeks shelter charges nothing.
+#   ROM122 -- a charge puts out the guests.
+#   ROM123 -- a part of a point is shown as a whole one.
+#   ROM124 -- a point is ten hours.
+#   ROM125 -- another's at nothing is not anyone's.
+#   ROM126 -- the taking down does not tell of the last point first.
+#   ROM127 -- one at nothing is pitched.
+#   ROM128 -- the condition is not asked again at the end.
+#   ROM129 -- who carries one at nothing is told there is none.
+#   ROM130 -- one invites into a tent at nothing.
+#   ROM131 -- a poor tent begins whole.
+#
+# Run 2026-12-29 (copies of the worktree; baseline 32 tests OK): all thirty
+# killed, each by the test predicted. ROM103 and ROM131 did not run at first,
+# written so that the source did not parse, and ROM113 as first written never
+# ended, for ROM116's reason.
+# RO-T7 put the places in the line that ROM120 quotes; aimed again 2026-12-29.
+
+modules = ["tests.test_tent_wear"]
+
+[[mutant]]
+id = "ROM101"
+file = "typeclasses/shelter.py"
+old = '''            stamp["exposed"] += points * TENT_POINT_HOURS
+'''
+new = '''            stamp["exposed"] = decay.counter(decay.EXPOSED)
+'''
+expect = "test_read_often_and_read_once"
+
+[[mutant]]
+id = "ROM102"
+file = "typeclasses/shelter.py"
+old = '''0 if self.is_broken else self._hours())'''
+new = '''0)'''
+expect = "test_the_hours_under_a_point_are_kept"
+
+[[mutant]]
+id = "ROM103"
+file = "typeclasses/shelter.py"
+old = ''' - self.attributes.get(HOURS_LEFT_ATTR, 0)'''
+new = ''''''
+expect = "test_the_hours_under_a_point_are_kept"
+
+[[mutant]]
+id = "ROM104"
+file = "typeclasses/shelter.py"
+old = '''            stamp["exposed"] += points * TENT_POINT_HOURS
+'''
+new = ''''''
+expect = "test_eleven_hours_and_twelve"
+
+[[mutant]]
+id = "ROM105"
+file = "typeclasses/shelter.py"
+old = '''        if not self.pitched:
+            return 0
+'''
+new = '''        if not self.pitched:
+            return decay.counter(decay.EXPOSED)
+'''
+expect = "test_a_loose_one_does_not_wear"
+
+[[mutant]]
+id = "ROM106"
+file = "typeclasses/shelter.py"
+old = '''return self.pitched and self.condition_now > 0'''
+new = '''return self.pitched'''
+expect = "test_it_shelters_nobody_and_is_still_pitched"
+
+[[mutant]]
+id = "ROM107"
+file = "typeclasses/shelter.py"
+old = '''return not self.pitched and super().at_pre_get'''
+new = '''return not self.stands and super().at_pre_get'''
+expect = "test_it_shelters_nobody_and_is_still_pitched"
+
+[[mutant]]
+id = "ROM108"
+file = "typeclasses/shelter.py"
+old = '''return self.PITCHED if self.pitched else'''
+new = '''return self.PITCHED if self.stands else'''
+expect = "test_it_shelters_nobody_and_is_still_pitched"
+
+[[mutant]]
+id = "ROM109"
+file = "typeclasses/shelter.py"
+old = '''exact=False) and thing.pitched]'''
+new = '''exact=False) and thing.stands]'''
+expect = "test_anyone_takes_it_down"
+
+[[mutant]]
+id = "ROM110"
+file = "typeclasses/shelter.py"
+old = '''0 if self.is_broken else self._hours())'''
+new = '''self._hours())'''
+expect = "test_mended_from_nothing"
+
+[[mutant]]
+id = "ROM111"
+file = "typeclasses/shelter.py"
+old = '''            try:
+                self.charge()
+'''
+new = '''            try:
+'''
+expect = "test_whole_points_are_charged_as_it_is_taken_down"
+
+[[mutant]]
+id = "ROM112"
+file = "typeclasses/shelter.py"
+old = '''            except Exception:
+                logger.log_trace(f"Tent.at_post'''
+new = '''            except ValueError:
+                logger.log_trace(f"Tent.at_post'''
+expect = "test_a_fault_in_the_clock_does_not_leave_it_pitched_in_the_hand"
+
+[[mutant]]
+id = "ROM113"
+file = "typeclasses/shelter.py"
+old = '''        self.charge()
+        self.location.msg_contents(self.GIVES_WAY)
+        fire.read_in(self.location)
+'''
+new = '''        self.location.msg_contents(self.GIVES_WAY)
+        fire.read_in(self.location)
+        self.charge()
+'''
+expect = "test_at_a_tick"
+
+[[mutant]]
+id = "ROM114"
+file = "typeclasses/shelter.py"
+old = '''        self.location.msg_contents(self.GIVES_WAY)
+        fire.read_in(self.location)
+'''
+new = '''        self.location.msg_contents(self.GIVES_WAY)
+'''
+expect = "test_at_a_look_at_the_tent"
+
+[[mutant]]
+id = "ROM115"
+file = "typeclasses/shelter.py"
+old = '''        self.location.msg_contents(self.GIVES_WAY)
+        fire.read_in(self.location)
+'''
+new = '''        fire.read_in(self.location)
+        self.location.msg_contents(self.GIVES_WAY)
+'''
+expect = "test_at_a_tick"
+
+[[mutant]]
+id = "ROM117"
+file = "typeclasses/shelter.py"
+old = '''        if self.has_fallen:
+            end_fallen_soon(self.location)'''
+new = '''        if self.has_fallen:
+            end_fallen(self.location)'''
+expect = "test_at_a_look_at_the_tent"
+
+[[mutant]]
+id = "ROM118"
+file = "typeclasses/shelter.py"
+old = '''            end_fallen_soon(self.location)
+        else:
+            self.charge()
+'''
+new = '''            end_fallen_soon(self.location)
+'''
+expect = "test_eleven_hours_and_twelve"
+
+[[mutant]]
+id = "ROM119"
+file = "typeclasses/shelter.py"
+old = '''self.condition_line(self.condition_now)'''
+new = '''self.condition_line()'''
+expect = "test_at_a_look_at_the_tent"
+
+[[mutant]]
+id = "ROM120"
+file = "typeclasses/shelter.py"
+old = '''{self.places_line(looker)}" if self.stands
+                         else self.WORN_THROUGH)'''
+new = '''{self.places_line(looker)}")'''
+expect = "test_the_look_says_what_can_be_done"
+
+[[mutant]]
+id = "ROM121"
+file = "typeclasses/shelter.py"
+old = '''        tent.charge()
+'''
+new = '''        pass
+'''
+expect = "test_who_seeks_shelter_charges_it"
+
+[[mutant]]
+id = "ROM122"
+file = "typeclasses/shelter.py"
+old = '''            stamp["exposed"] += points * TENT_POINT_HOURS
+'''
+new = '''            stamp["exposed"] += points * TENT_POINT_HOURS
+            stamp["guests"] = []
+'''
+expect = "test_the_guests_are_kept_when_it_is_charged"
+
+[[mutant]]
+id = "ROM123"
+file = "typeclasses/shelter.py"
+old = '''int(self._hours() // TENT_POINT_HOURS))'''
+new = '''round(self._hours() / TENT_POINT_HOURS))'''
+expect = "test_eleven_hours_and_twelve"
+
+[[mutant]]
+id = "ROM124"
+file = "typeclasses/shelter.py"
+old = '''TENT_POINT_HOURS = 12'''
+new = '''TENT_POINT_HOURS = 10'''
+expect = "test_eleven_hours_and_twelve"
+
+[[mutant]]
+id = "ROM125"
+file = "commands/shelter_commands.py"
+old = '''if tent.pitcher is None or not tent.stands]'''
+new = '''if tent.pitcher is None]'''
+expect = "test_anyone_takes_it_down"
+
+[[mutant]]
+id = "ROM126"
+file = "commands/shelter_commands.py"
+old = '''        if caller.location:
+            shelter.end_fallen(caller.location)
+'''
+new = ''''''
+expect = "test_as_it_is_taken_down"
+
+[[mutant]]
+id = "ROM127"
+file = "commands/shelter_commands.py"
+old = '''(thing for thing in tents if not thing.is_broken)'''
+new = '''(thing for thing in tents)'''
+expect = "test_one_that_is_worn_through_is_not_pitched"
+
+[[mutant]]
+id = "ROM128"
+file = "commands/shelter_commands.py"
+old = '''    if line is None and tent.is_broken:
+        line = WORN_THROUGH
+'''
+new = ''''''
+expect = "test_botched_in_the_middle_of_the_work"
+
+[[mutant]]
+id = "ROM129"
+file = "commands/shelter_commands.py"
+old = '''WORN_THROUGH if tents else NO_TENT'''
+new = '''NO_TENT'''
+expect = "test_one_that_is_worn_through_is_not_pitched"
+
+[[mutant]]
+id = "ROM130"
+file = "commands/shelter_commands.py"
+old = '''        tents = [tent for tent in tents if tent.stands]
+'''
+new = ''''''
+expect = "test_nobody_is_invited_into_it"
+
+[[mutant]]
+id = "ROM131"
+file = "world/recipes.py"
+old = '''        # RO-T6): the garments' mapping. See _apply_quality_condition.
+        _apply_quality_condition(obj)
+'''
+new = '''        # RO-T6): the garments' mapping. See _apply_quality_condition.
+        pass
+'''
+expect = "test_a_poor_one_begins_more_worn"

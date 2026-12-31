@@ -1,0 +1,252 @@
+# A shelter says who is under it, and why one is not (Shelter RO-T7; ROD1).
+# Run: python3 tools/mutate.py tools/mutants/ro_t7.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   ROM132 -- the line at every tick.
+#   ROM133 -- a place does not empty what was told.
+#   ROM134 -- clear weather empties what was told.
+#   ROM135 -- a walk does not empty it.
+#   ROM136 -- a login does not empty it.
+#   ROM137 -- one who is not let in is told that it is full.
+#   ROM138 -- the closed one before the full one.
+#   ROM139 -- a worn-through tent is an answer.
+#   ROM140 -- a full tent that is nobody's is called closed.
+#   ROM141 -- a statue is named as dry.
+#   ROM142 -- the reader is given another's name for a body.
+#   ROM143 -- the true name is given.
+#   ROM144 -- the reader is not told of themselves.
+#   ROM145 -- one other is *are*.
+#   ROM146 -- a look writes who is left.
+#   ROM147 -- a look gives a place.
+#   ROM148 -- one past its life tells of places.
+#   ROM149 -- the kept place is not told of.
+#   ROM150 -- the kept place is told of though the pitcher has it.
+#   ROM151 -- the kept place is counted as free.
+#   ROM152 -- a guest reads that they are not invited.
+#   ROM153 -- the help types a number the class owns.
+#   ROM154 -- *tent* does not find the topic.
+#   ROM155 -- `repair` meets the pitched one before the one in hand.
+#   ROM156 -- `repair` calls a loose tent pitched.
+#
+# Run 2026-12-29 (copies of the worktree; baseline 41 tests OK): all twenty-five
+# killed, each by the test predicted.
+
+modules = ["tests.test_shelter_words"]
+
+[[mutant]]
+id = "ROM132"
+file = "typeclasses/shelter.py"
+old = '''    if line and line != body.ndb.left_out_told:
+'''
+new = '''    if line:
+'''
+expect = "test_no_room_and_then_the_wet"
+
+[[mutant]]
+id = "ROM133"
+file = "typeclasses/shelter.py"
+old = '''    body.ndb.left_out_told = line
+'''
+new = '''    body.ndb.left_out_told = line or body.ndb.left_out_told
+'''
+expect = "test_again_after_a_place"
+
+[[mutant]]
+id = "ROM134"
+file = "world/wet.py"
+old = '''    if falls and not shelter.seek(char):
+'''
+new = '''    if not falls:
+        char.ndb.left_out_told = None
+    if falls and not shelter.seek(char):
+'''
+expect = "test_once_though_the_weather_clears_in_between"
+
+[[mutant]]
+id = "ROM135"
+file = "typeclasses/characters.py"
+old = '''        # walk (`typeclasses/shelter.py`, `seek`).
+        self.ndb.left_out_told = None
+'''
+new = '''        # walk (`typeclasses/shelter.py`, `seek`).
+'''
+expect = "test_again_after_a_walk"
+
+[[mutant]]
+id = "ROM136"
+file = "typeclasses/characters.py"
+old = '''        # RO-T7: and why there was no place under a shelter.
+        self.ndb.left_out_told = None
+'''
+new = '''        # RO-T7: and why there was no place under a shelter.
+'''
+expect = "test_again_after_a_login"
+
+[[mutant]]
+id = "ROM137"
+file = "typeclasses/shelter.py"
+old = ''' for shelter in standing if shelter.open_to(body)),'''
+new = ''' for shelter in standing),'''
+expect = "test_a_tent_one_is_not_let_into"
+
+[[mutant]]
+id = "ROM138"
+file = "typeclasses/shelter.py"
+old = '''    return next((shelter.NO_ROOM for shelter in standing if shelter.open_to(body)),
+                Tent.NOT_INVITED)
+'''
+new = '''    return next((Tent.NOT_INVITED for shelter in standing if not shelter.open_to(body)),
+                standing[0].NO_ROOM)
+'''
+expect = "test_the_full_one_before_the_closed_one"
+
+[[mutant]]
+id = "ROM139"
+file = "typeclasses/shelter.py"
+old = '''    standing = stands_in(body.location) if body.location else []
+'''
+new = '''    standing = [thing for thing in body.location.contents
+                if thing.is_typeclass(Shelter, exact=False)]
+'''
+expect = "test_a_worn_through_tent_is_no_answer"
+
+[[mutant]]
+id = "ROM140"
+file = "typeclasses/shelter.py"
+old = '''        return self.pitcher is None or self.keeps_for(body)
+'''
+new = '''        return self.keeps_for(body)
+'''
+expect = "test_a_full_tent_that_is_nobodys"
+
+[[mutant]]
+id = "ROM141"
+file = "typeclasses/shelter.py"
+old = '''        under = self.under()
+        names = ["you"]'''
+new = '''        under = list(self.ndb.under or ())
+        names = ["you"]'''
+expect = "test_a_statue_is_not_named"
+
+[[mutant]]
+id = "ROM142"
+file = "typeclasses/shelter.py"
+old = '''        names += [body.living_name(looker) for body in under'''
+new = '''        names += [body.living_name(under[0]) for body in under'''
+expect = "test_by_the_readers_own_name"
+
+[[mutant]]
+id = "ROM143"
+file = "typeclasses/shelter.py"
+old = '''        names += [body.living_name(looker) for body in under'''
+new = '''        names += [body.key for body in under'''
+expect = "test_by_the_readers_own_name"
+
+[[mutant]]
+id = "ROM144"
+file = "typeclasses/shelter.py"
+old = '''        names = ["you"] if looker in under else []
+'''
+new = '''        names = []
+'''
+expect = "test_oneself"
+
+[[mutant]]
+id = "ROM145"
+file = "typeclasses/shelter.py"
+old = '''"is" if len(names) == 1 and looker not in under else "are"'''
+new = '''"are"'''
+expect = "test_another"
+
+[[mutant]]
+id = "ROM146"
+file = "typeclasses/shelter.py"
+old = '''        return [body for body in self.ndb.under or () if self._may_stay(body)]
+'''
+new = '''        self.ndb.under = [body for body in self.ndb.under or () if self._may_stay(body)]
+        return list(self.ndb.under)
+'''
+expect = "test_a_look_takes_no_place_from_one_who_comes_back"
+
+[[mutant]]
+id = "ROM147"
+file = "typeclasses/shelter.py"
+old = '''        under = self.under()
+        names = ["you"]'''
+new = '''        over(looker)
+        under = self.under()
+        names = ["you"]'''
+expect = "test_a_look_gives_no_place"
+
+[[mutant]]
+id = "ROM148"
+file = "typeclasses/shelter.py"
+old = '''{self.places_line(looker)}" if self.stands else desc
+'''
+new = '''{self.places_line(looker)}"
+'''
+expect = "test_one_past_its_life_has_no_places"
+
+[[mutant]]
+id = "ROM149"
+file = "typeclasses/shelter.py"
+old = '''        if pitcher is None or pitcher in self.under():
+            return super()'''
+new = '''        if True:
+            return super()'''
+expect = "test_the_place_that_is_kept_for_oneself"
+
+[[mutant]]
+id = "ROM150"
+file = "typeclasses/shelter.py"
+old = '''        if pitcher is None or pitcher in self.under():
+            return super()'''
+new = '''        if pitcher is None:
+            return super()'''
+expect = "test_the_place_that_is_kept_for_oneself"
+
+[[mutant]]
+id = "ROM151"
+file = "typeclasses/shelter.py"
+old = '''        free = self.PLACES - 1 - len(self.under())
+'''
+new = '''        free = self.PLACES - len(self.under())
+'''
+expect = "test_the_last_place_is_the_pitchers"
+
+[[mutant]]
+id = "ROM152"
+file = "typeclasses/shelter.py"
+old = '''"has invited you" if self.keeps_for(looker) else "you are not invited"'''
+new = '''"you are not invited"'''
+expect = "test_a_guest"
+
+[[mutant]]
+id = "ROM153"
+file = "world/shelter_help.py"
+old = '''{int2str(Tent.PLACES)}'''
+new = '''four'''
+expect = "test_the_places_follow_the_classes"
+
+[[mutant]]
+id = "ROM154"
+file = "world/shelter_help.py"
+old = '''"aliases": ["tent", '''
+new = '''"aliases": ['''
+expect = "test_each_name_answers"
+
+[[mutant]]
+id = "ROM155"
+file = "commands/repair_commands.py"
+old = '''        if room and not caller.search(target_name, candidates=caller.contents, quiet=True):
+'''
+new = '''        if room:
+'''
+expect = "test_the_one_in_hand_before_the_pitched_one"
+
+[[mutant]]
+id = "ROM156"
+file = "commands/repair_commands.py"
+old = '''candidates=shelter.tents_in(room), quiet=True)'''
+new = '''candidates=room.contents, quiet=True)'''
+expect = "test_what_is_nowhere_and_a_loose_one"

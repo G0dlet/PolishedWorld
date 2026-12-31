@@ -14,6 +14,7 @@ from evennia.utils import logger
 
 from commands.command import Command
 from typeclasses import fire as fires
+from typeclasses import shelter
 from world import activity_log, fatigue, thermal
 
 
@@ -42,6 +43,10 @@ class CmdBuildFire(Command):
     rain or snow puts out one that burns and takes all the wood that is on
     it, so do not lay on more than you need. Under a roof the weather does
     not reach it.
+
+    Beside a lean-to or a pitched tent a fire can be lit in rain and snow and
+    burns through them, for as long as the shelter stands. It takes nobody's
+    place there.
     """
 
     key = "build fire"
@@ -59,11 +64,12 @@ class CmdBuildFire(Command):
         if room is None:
             caller.msg("There is nowhere here to build a fire.")
             return
+        shelter.end_fallen(room)    # one past its life keeps no rain off
         fire = fires.fire_in(room)
         if fire and fire.is_lit:
             caller.msg("A fire already burns here. You can feed it.")
             return
-        wet = fires.wet_over(room)
+        wet = fires.wet_over_fire(room)
         if wet:
             caller.msg(f"The wood will not catch in this {'snow' if wet == 'snowing' else 'rain'}.")
             return
@@ -132,6 +138,8 @@ class CmdFeedFire(Command):
             caller.msg("Type |wfeed fire|n on its own. It adds one length of wood each time.")
             return
         room = caller.location
+        if room:
+            shelter.end_fallen(room)    # or the wood would go out with the fire
         fire = fires.fire_in(room) if room else None
         if fire is None:
             caller.msg("There is no fire here.")

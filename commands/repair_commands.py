@@ -1,7 +1,7 @@
 """
 commands/repair_commands.py
 
-CmdRepair: restore a garment's condition via a Craft (tailoring) skill check.
+CmdRepair: restore a worn thing's condition via a Craft skill check.
 
 Repair mutates an existing garment in place rather than spawning a new item, so
 it is a dedicated command, not a MongooseCraftRecipe (recipes are input -> new
@@ -21,6 +21,7 @@ from commands.command import Command
 from world.skillcheck import skill_check, CRITICAL, FUMBLE
 from world.crafting_quality import quality_band, SUPERIOR
 from world.thermal import apply_thermal_stress
+from typeclasses import shelter
 from typeclasses.durable import DurableObject
 from world import activity_log, client_state
 
@@ -58,17 +59,26 @@ SUCCESS_RESTORE = 30       # added, capped at 100
 FUMBLE_DAMAGE = 10         # subtracted, floored at 0
 
 
+PITCHED = "The tent is pitched. It must be taken down before it can be mended."
+
+
 class CmdRepair(Command):
     """
-    Repair a worn or carried garment, restoring its condition.
+    Mend something you wear or carry, restoring its condition.
 
     Usage:
-      repair <garment>
+      repair <item>
 
-    Stitches a cloth patch onto the garment with twine, testing your Craft
-    skill. A carried needle makes the work easier. Success restores condition;
-    a critical repair makes it as good as new; a botch damages it further.
-    Cloth and twine are used up whether or not the repair goes well.
+    It mends garments, tools, weapons, armour and tents, and tests your Craft
+    skill. A garment or a tent is patched with cloth and twine, and a needle
+    makes the work easier. Other things need other materials, and you are told
+    which if you lack them.
+
+    Success restores condition; a critical repair makes it as good as new; a
+    botch damages it further. The materials are used up whether or not the
+    repair goes well.
+
+    A tent that is pitched must be taken down first.
     """
 
     key = "repair"
@@ -89,6 +99,14 @@ class CmdRepair(Command):
         if not target_name:
             caller.msg("Repair what? (usage: |wrepair <item>|n)")
             return
+
+        # A pitched tent is in the room and not in hand, and *could not find* would
+        # not say why (Shelter RO-T7). What is carried comes first.
+        room = caller.location
+        if room and not caller.search(target_name, candidates=caller.contents, quiet=True):
+            if caller.search(target_name, candidates=shelter.tents_in(room), quiet=True):
+                caller.msg(PITCHED)
+                return
 
         # Resolve the item among what the caller holds or wears (worn garments
         # stay in contents with db.worn set). search() messages on miss/multimatch.
