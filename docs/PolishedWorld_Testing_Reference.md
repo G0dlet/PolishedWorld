@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 58 · 2026-12-31** — **shelter** (merged as `1e463d2`, PR #64, tagged `alpha-20261231`, not deployed), docs only, in RO-T9b (`docs/PolishedWorld_Shelter_Decomposition.md` Rev 11), with Lessons Rev 53, roadmap Rev 163 and README Rev 290. New **§50**: the suite and the mutants, and what a protocol of shelter must know.
 > **Rev 57 · 2026-12-28** — **wet** (merged as `53ea1d4`, PR #63, tagged `alpha-20261228`, not deployed), docs only, in WT-T8b (`docs/PolishedWorld_Wet_Decomposition.md` Rev 10), with Lessons Rev 52, roadmap Rev 160 and README Rev 279. New **§49**: the suite and the mutants, what a protocol of wet must know, and a sandbox server that has to outlive a day.
 > **Rev 56 · 2026-12-27** — **cold and heat** (merged as `b2d40de`, PR #60, tagged `alpha-20261227-2`, not deployed), docs only, in TH-T8b (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 9), with Lessons Rev 51, roadmap Rev 156 and README Rev 267. New **§48**: the suite in two halves, a fixture that mutes the weather's turn, and what to know when it is played. Dated notes in §22 and §44.3.
 > **Rev 55 · 2026-12-27** — **a room reads a player's death** (merged as `75d1b88`, PR #59), docs only, with BACKLOG Rev 217, roadmap Rev 154 and README Rev 258. New **§47.4**, a death by hand with a watcher, and a dated note in §47.2: the watcher reads a line now.
@@ -2414,6 +2415,51 @@ py __import__("world.survival_ticker", fromlist=["x"])._deplete_character(me)
 
 - **`/tmp` is emptied when the computer restarts,** and the sandbox of WT-T7 went with it between the protocol's first part and its second. Its scripts are kept with the notes, outside `/tmp`, when a protocol runs over two days; the database can be made again, and the tree is a commit.
 - **What stands for what is written down** (lesson 692): parts 1 to 3 were played at home, and part 4 with a real tick's line on the sandbox alone.
+
+## 50. Shelter
+
+*(Shelter Decomposition RO-T1–RO-T8; seven commits on `feature/shelter`, 2026-12-28 – 2026-12-29; merged as `1e463d2`, PR #64, tagged `alpha-20261231`, not deployed. New test modules: `test_shelter`, `test_lean_to`, `test_lean_to_wear`, `test_fire_under_shelter`, `test_tent`, `test_tent_wear` and `test_shelter_words`, 241 tests.)*
+
+### 50.1 Running it
+
+- **The suite:** 6,330 in 236 modules, in four shards of a copy of the merge's tree: 1,571, 1,606, 1,601 and 1,552, all `OK`, one skipped.
+- **The mutants:** ROM1–ROM156 without ROM116, which never ends (lesson 888), in `ro_t1.toml` to `ro_t7.toml`. With the older specs that aim at what the slice changed, 351 were killed, each by the test its spec names, and none survived.
+- **Node:** 227 of 227.
+
+### 50.2 In play
+
+What §49.2 says of the weather, of making a body well first and of `global_search=True` holds here.
+
+- **Places are dealt out at the tick,** so a look before it says that there is room though it rains on whoever looks. A `reload` forgets the places, and a log-out gives one up. The builder of a lean-to alone has a place at once. The first line below is a whole tick for everyone who is on, the second for oneself:
+
+```
+py __import__("world.survival_ticker", fromlist=["x"]).deplete_all_survival_traits()
+```
+
+```
+py __import__("world.survival_ticker", fromlist=["x"])._deplete_character(me)
+```
+
+- **The line that says why one has no place comes once,** and again after a place, a walk or a login. A step out and in brings it back.
+- **A lean-to is aged by its clock.** From new, 90 makes it *sagging* and 170 *failing*; past 240 it falls at the next look, and the fire beside it goes out in the rain. A renewal sets it to nothing:
+
+```
+py __import__("world.decay", fromlist=["x"]).age_by(me.search("lean-to"), 90)
+```
+
+- **A tent is worn through its stamp,** twelve hours a point; `age_by` is not for it, since it has no record. 360 is thirty points:
+
+```
+py me.search("tent").attributes.get("pitched").update({"exposed": me.search("tent").attributes.get("pitched")["exposed"] - 360})
+```
+
+- **The tent is searched for in the room and in the hands,** so whoever types these lines stands where it is pitched and carries no other. While it is being pitched nobody else finds it.
+- **An empty-handed start takes time:** `forage` waits a minute between two tries, and a lean-to from nothing took 634 seconds. A protocol shows the first try and spawns the rest: `stick` and `plant_fiber`, whose tag is `fiber`.
+- **A new character's looks are the player's to choose,** so `invite` and `give` in a protocol say *a word from their looks* (lesson 470).
+
+### 50.3 What was not tried
+
+Snow on a running server, which the tests do; the webclient's panel at the moment of a renewal; and wear in real time.
 
 ## Domain quick-refs
 
