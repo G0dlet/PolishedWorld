@@ -2,7 +2,7 @@
 world/sleep.py
 ==============
 The rates of sleep and rest (Sleep and Bedroll NI-T1, NID2; Rest Design NP6,
-NP8, NP9).
+NP8, NP9), and what is bedding (NI-T2, NID3; NP10, NP12).
 
 Three rows, each the game hours to a fatigue level and the gauge's ceiling:
 
@@ -30,9 +30,31 @@ can be moved without the other. A guess until the alpha's data (BACKLOG
 
 Every figure follows from the constants; none is typed anywhere else.
 
-Pure functions: nothing here reads or writes a character. `world/fatigue.py`
-raises the gauge (`recover`) and turns the awake clock back (`take_off_clock`
-after a nap, `reset_clock` after a night).
+BEDDING
+-------
+Two things are bedding, and nothing between (NID3): a room that is bedded
+throughout, as the temple is with its pallets, and a thing that says it is,
+carried by the sleeper. A roof, a tent and a lean-to are not.
+
+    bedding_for(body)  -> the room, the thing, or None for the bare ground
+
+The answer is the bedding itself and not a row, so that whoever wears a bedroll
+wears the one that was slept on.
+
+A room is bedded when it holds a true Attribute `room.db.is_bedded`, the form
+of `world.haven.is_haven`, and the flag is read here and nowhere else. The seed
+writes it on the Old Temple when it makes the room; staff set it with
+`@set here/is_bedded = True` and take it off with `@set here/is_bedded =`.
+`@set` stores whatever it is given, so `= no` is a string that is not empty and
+is bedded.
+
+A thing is asked by its method `is_bedding()`, and one without it is none, as
+`world.thermal.radiant_warmth` asks what burns. Nothing in the game has it
+before the bedroll (NI-T8).
+
+Nothing here writes to a character. `world/fatigue.py` raises the gauge
+(`recover`) and turns the awake clock back (`take_off_clock` after a nap,
+`reset_clock` after a night).
 """
 
 from collections import namedtuple
@@ -68,6 +90,45 @@ REST_DONE = (
     "take."
 )
 REST_DONE_ROOM = "$You() gets up, moving more easily."
+
+
+def is_bedded(room):
+    """
+    Whether `room` is bedded throughout (NID3): room for everyone, no wear.
+
+    Args:
+        room (Object or None): the room asked about.
+
+    Returns:
+        bool: False for no room at all, else the truth of `room.db.is_bedded`.
+    """
+    return room is not None and bool(room.db.is_bedded)
+
+
+def bedding_for(body):
+    """
+    What `body` would sleep on where it is.
+
+    The room comes first, so that a bedroll is not worn where there are
+    pallets. Only what the body carries itself is asked, and not what lies
+    beside it, which is somebody else's to lie on.
+
+    Args:
+        body (Object): a character, a statue too.
+
+    Returns:
+        Object or None: the room, the thing it carries, or None for the bare
+            ground.
+    """
+    if is_bedded(body.location):
+        return body.location
+    return next((thing for thing in body.contents if _is_bedding(thing)), None)
+
+
+def _is_bedding(thing):
+    """What `thing` answers; one that has no answer is not bedding."""
+    asked = getattr(thing, "is_bedding", None)
+    return callable(asked) and bool(asked())
 
 
 def points_for(row, hours):

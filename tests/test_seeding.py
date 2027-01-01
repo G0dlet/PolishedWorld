@@ -27,6 +27,7 @@ WHAT IS WORTH TESTING HERE
 6. **The data is sound before it is built**: unique seed_ids, every node
    prototype resolves, every room carries its desc, is_indoor,
    thermal_regime and is_haven (the flag written on the haven alone, HV-T1),
+   is_bedded (likewise, on the temple alone, NI-T2),
    and spawn_wait (written only where the seed gives one, DR-T3) and
    start_distance (likewise, Projectiles PJ-T7; read in tests/test_distance.py),
    every exit joins the rooms it names, every room can be
@@ -148,6 +149,7 @@ from world import client_state, creature_turn, seed_data, seeding
 from world.haven import is_haven
 from world.maps import alpha_north, knagoz_4115
 from world.room_resources import RESOURCES
+from world.sleep import is_bedded
 from world.thermal import thermal_regime
 from world.seeding import (
     AREA_TAG,
@@ -470,6 +472,9 @@ class TestSeedData(SeedingBase):
                 # as `@set here/is_haven =` leaves one. (`has` answers [] for
                 # a missing key, not False: Evennia Reference.)
                 self.assertIs(bool(room.attributes.has("is_haven")), spec["is_haven"])
+                # The same for the pallets (NID3).
+                self.assertIs(is_bedded(room), spec["is_bedded"])
+                self.assertIs(bool(room.attributes.has("is_bedded")), spec["is_bedded"])
                 # Written where the seed gives a wait alone (DR-T3's STOPP 0):
                 # a room without one is filled as before (DRD8 (3)).
                 self.assertIs(bool(room.attributes.has("spawn_wait")),
@@ -508,6 +513,25 @@ class TestSeedData(SeedingBase):
 
         self.assertIs(is_haven(find_seeded("alpha.room.temple")), False)
         self.assertIs(is_haven(find_seeded("alpha.room.meadow")), True)
+
+    def test_the_temple_alone_is_bedded(self):
+        self.seed()
+        bedded = [s["seed_id"] for s in seed_data.ROOMS
+                  if is_bedded(find_seeded(s["seed_id"]))]
+        self.assertEqual(bedded, ["alpha.room.temple"])
+
+    def test_a_temple_that_stands_gets_neither_the_pallets_nor_their_words(self):
+        # Skip, never sync: a database made before NI-T2 gets both by hand.
+        self.seed()
+        temple = find_seeded("alpha.room.temple")
+        self.assertIs(is_bedded(temple), True)
+        temple.attributes.remove("is_bedded")
+        temple.db.desc = "The temple as it stood."
+
+        self.seed()
+
+        self.assertIs(is_bedded(temple), False)
+        self.assertEqual(temple.db.desc, "The temple as it stood.")
 
     def test_exits_join_the_rooms_they_name(self):
         self.seed()
@@ -567,13 +591,15 @@ NEW_EXITS = (
 )
 # The six rooms that stood before DR, with their texts as they stood
 # (`d9af451`). One sentence is added to Edge of the Woods (DRD8 (5)); a
-# database that exists gets it by the Alpha Runbook's line (DRD12).
+# database that exists gets it by the Alpha Runbook's line (DRD12). The
+# temple's stands here with its pallets, a sentence of NI-T2's.
 OLDER_DESCS = {
     "alpha.room.temple": (
         "Weathered stone pillars hold up a roof of old timber, and the air "
         "inside is still and dry. An altar of grey stone stands at the far "
-        "end, worn smooth by many hands. Daylight falls through the open "
-        "doorway onto the flagstones."
+        "end, worn smooth by many hands. Pallets of straw lie along one wall, "
+        "each with the hollow of some earlier sleeper in it. Daylight falls "
+        "through the open doorway onto the flagstones."
     ),
     "alpha.room.clearing": (
         "A wide clearing opens before the temple steps. Paths of trodden "

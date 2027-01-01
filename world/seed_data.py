@@ -67,6 +67,9 @@ ROOM FIELDS
     is_haven        a haven (world/haven.py, PV3): no attack begins there and a
                     player's body stays its owner's. Written only when True;
                     a room without the Attribute is no haven (HV2, HV3)
+    is_bedded       bedded throughout (world/sleep.py, NID3): whoever sleeps
+                    there has bedding. Written only when True. The desc says
+                    what they lie on
     spawn_creatures None, or {creature prototype_key: target count}; the
                     seeder also adds the tag CreatureSpawnScript queries
     spawn_wait      None, or the real seconds of the server's runtime a
@@ -111,12 +114,14 @@ ROOMS = (
         "desc": (
             "Weathered stone pillars hold up a roof of old timber, and the air "
             "inside is still and dry. An altar of grey stone stands at the far "
-            "end, worn smooth by many hands. Daylight falls through the open "
-            "doorway onto the flagstones."
+            "end, worn smooth by many hands. Pallets of straw lie along one wall, "
+            "each with the hollow of some earlier sleeper in it. Daylight falls "
+            "through the open doorway onto the flagstones."
         ),
         "is_indoor": True,
         "thermal_regime": None,
         "is_haven": True,
+        "is_bedded": True,
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
@@ -134,6 +139,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
@@ -150,6 +156,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": {"rabbit": 3},
         "spawn_wait": None,
         "creature_range": None,
@@ -166,6 +173,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
@@ -184,6 +192,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": {"rabbit": 1},
         "spawn_wait": None,
         # Outside the den's range: the pursuit ends at the edge (DRD8).
@@ -201,6 +210,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": None,
@@ -221,6 +231,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": "alpha.range.den",
@@ -238,6 +249,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": None,
         "spawn_wait": None,
         "creature_range": "alpha.range.den",
@@ -254,6 +266,7 @@ ROOMS = (
         "is_indoor": False,
         "thermal_regime": None,
         "is_haven": False,
+        "is_bedded": False,
         "spawn_creatures": {"wolf": 1},
         # A calibration constant (DRD8 (4)): six real hours, one game day at
         # TIME_FACTOR 4 -- time to fetch the fallen's bodies and coin after a
