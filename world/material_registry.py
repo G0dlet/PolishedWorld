@@ -93,7 +93,7 @@ MATERIALS = {
         "prototype_key": "plant_fiber", "category": RAW, "status": EXISTS,
         "blocked_on": "",
         "source": "fiber_plant (ResourceNode)",
-        "sinks": ["twine recipe", "cloth recipe"],
+        "sinks": ["twine recipe", "cloth recipe", "bedroll recipe", "lean-to"],
     },
     "gourd": {
         "prototype_key": "raw_gourd", "category": RAW, "status": EXISTS,
@@ -131,7 +131,7 @@ MATERIALS = {
         "blocked_on": "",
         "source": "stick_deadfall (ResourceNode)",
         "sinks": ["stone knife recipe", "stone axe recipe", "drying rack recipe",
-                  "leather bucket recipe"],
+                  "leather bucket recipe", "lean-to"],
     },
     "flint": {
         "prototype_key": "flint", "category": RAW, "status": EXISTS,
@@ -223,8 +223,7 @@ MATERIALS = {
     },
     # One tag for all eight species, since a fish roasts as a fish (Fishing
     # FID11); the prototype named is the one there is all year and at any
-    # skill. No command lands a fish before FI-T16, so nothing more may be
-    # built on this row until then.
+    # skill.
     "raw_fish": {
         "prototype_key": "flounder", "category": RAW, "status": EXISTS,
         "blocked_on": "",
@@ -284,7 +283,8 @@ MATERIALS = {
             "waterskin recipe", "stone axe recipe", "spear recipe", "bow recipe",
             "tent recipe", "healer's kit recipe", "drying rack recipe",
             "leather waterskin recipe", "leather bucket recipe",
-            "hand line recipe", "lashing/binding",
+            "hand line recipe", "bedroll recipe", "scribe", "repair",
+            "lashing/binding",
         ],
     },
     "cloth": {
@@ -295,7 +295,9 @@ MATERIALS = {
         "sinks": [
             "linen shirt recipe", "breeches recipe", "robe recipe", "hood recipe",
             "reversible clothes recipe", "linen cuirass recipe", "sack recipe",
-            "tent recipe", "bandage recipe", "garments", "sacks/packs", "sails/tents",
+            "tent recipe", "bandage recipe", "bedroll recipe", "inscribe",
+            "scribe", "repair", "treat (First Aid, HL5)", "garments",
+            "sacks/packs", "sails/tents",
         ],
     },
     "bandage": {
@@ -415,7 +417,7 @@ TOOLS = {
         "used_by": [
             "garment recipes (optional)", "backpack, saddlebag (optional)",
             "tent (optional)", "healer's kit (optional)",
-            "leather waterskin, leather bucket (optional)",
+            "leather waterskin, leather bucket (optional)", "bedroll (optional)",
         ],
     },
     "grindstone": {

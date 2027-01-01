@@ -2,10 +2,10 @@
 world/sleep.py
 ==============
 The rates of sleep and rest (Sleep and Bedroll NI-T1, NID2; Rest Design NP6,
-NP8, NP9), what is bedding (NI-T2, NID3; NP10, NP12), a body's sleep at the
-keyboard (NI-T3, NID2), the collapse, which is one (NI-T4, NID2), what others
-do to a sleeper (NI-T5, NID4), and the night of a body whose player is away
-(NI-T7, NID1).
+NP8, NP9), what is bedding and how it wears (NI-T2, NI-T8, NID3, NID5; NP10,
+NP12), a body's sleep at the keyboard (NI-T3, NID2), the collapse, which is one
+(NI-T4, NID2), what others do to a sleeper (NI-T5, NID4), and the night of a
+body whose player is away (NI-T7, NID1).
 
 Three rows, each the game hours to a fatigue level and the gauge's ceiling:
 
@@ -52,8 +52,19 @@ writes it on the Old Temple when it makes the room; staff set it with
 is bedded.
 
 A thing is asked by its method `is_bedding()`, and one without it is none, as
-`world.thermal.radiant_warmth` asks what burns. Nothing in the game has it
-before the bedroll (NI-T8).
+`world.thermal.radiant_warmth` asks what burns. The bedroll has it
+(`typeclasses/bedroll.py`, NI-T8), in the hands or in a container that is
+carried. Of several the most worn comes first, so that one is used up before
+the next is begun.
+
+A thing that wears has a method `slept_on(seconds)` too, which each sleep calls
+once as it ends (`_wear`), however it ends: with the seconds slept, a night's at
+the most, and of the thing the sleep began on, whoever has it by then. So a week
+away wears a roll as a night does. Two sleeps are two: who logs out asleep wears
+it by each. The thing writes its own wear. One that comes to nothing in a sleep
+is bedding until that sleep ends, and a night that goes on after a log-out goes
+on on it (`leave`, `stamp`), since a dropped line is to cost nothing. Its owner
+is told, after the lines of the waking or of the login.
 
 A SLEEP
 -------
@@ -174,7 +185,8 @@ from evennia.utils import logger
 from evennia.utils.utils import delay
 
 from world import (
-    activity_log, client_state, fatigue, gametime_utils, timed_actions, wounds)
+    activity_log, client_state, encumbrance, fatigue, gametime_utils, timed_actions,
+    wounds)
 from world.fatigue import HOUR, LEVEL_POINTS
 
 # hours: game hours to one fatigue level. ceiling: the gauge's value where the
@@ -238,6 +250,11 @@ NIGHT_GROUND = (
     "would have given you more."
 )
 NAP = "You have slept a little, and some of the weariness is gone."
+# After any of them, and after a waking (NI-T8).
+WORN_THROUGH = (
+    "Your bedroll has worn through under you, and gives no rest until it is "
+    "mended."
+)
 
 # hours: game hours at the book's rate. bedded: on bedding or the bare ground.
 Slept = namedtuple("Slept", "hours bedded")
@@ -261,8 +278,9 @@ def bedding_for(body):
     What `body` would sleep on where it is.
 
     The room comes first, so that a bedroll is not worn where there are
-    pallets. Only what the body carries itself is asked, and not what lies
-    beside it, which is somebody else's to lie on.
+    pallets. Only what the body carries itself is asked, in a container too, and
+    not what lies beside it, which is somebody else's to lie on. The most worn
+    comes first; a thing that does not wear is as a whole one.
 
     Args:
         body (Object): a character, a statue too.
@@ -273,7 +291,8 @@ def bedding_for(body):
     """
     if is_bedded(body.location):
         return body.location
-    return next((thing for thing in body.contents if _is_bedding(thing)), None)
+    return min(filter(_is_bedding, encumbrance.carried_things(body)),
+               key=lambda thing: getattr(thing, "condition", 100), default=None)
 
 
 def _is_bedding(thing):
@@ -495,7 +514,8 @@ def tell_startled(body):
 def lose(body):
     """
     End the sleep of a body that a wound lays out or kills, a collapse too,
-    and say nothing: it never wakes. What was slept is given and logged.
+    and say nothing: it never wakes. What was slept is given and logged, and
+    wears the bedding.
 
     Args:
         body (Object): a character; one that is awake is left alone.
@@ -503,15 +523,15 @@ def lose(body):
     if not is_asleep(body):
         return
     body.attributes.remove("collapsed")
-    _end(body)
+    _end(body, told=False)
 
 
-def _end(body):
-    """Close the sleep and empty its slot, with no hook run and nothing said."""
+def _end(body, told=True):
+    """Close the sleep and empty its slot, with no hook run; `told` is `_close`'s."""
     held = timed_actions.is_busy(body)
     if held is not None and held.key == KEY:
         timed_actions.claim(body, held.marker)
-    _close(body)
+    _close(body, told)
 
 
 def arm(body):
@@ -569,23 +589,31 @@ def leave(body):
 
     Args:
         body (Object): a character.
+
+    Returns:
+        Object or None: the bedding it lay on, for `stamp`.
     """
     if not is_asleep(body):
-        return
+        return None
     timed_actions.interrupt(body)
-    _close(body)
+    record = _close(body)
+    return None if record is None else record.get("bedding")
 
 
-def stamp(body):
+def stamp(body, bedding=None):
     """
     Begin the night of a body whose player has gone, where it is (NID1).
 
     Args:
         body (Object): a character that is a statue from now on; one that is
             not made yet has no gauge, and gets none.
+        bedding (Object, optional): what it slept on as its player went
+            (`leave`), which is its bed still if that sleep wore it through.
+            Without it the body lies on what there is now.
     """
     if body.traits.get("fatigue") is not None:
-        _write(body, bedding_for(body), collapsed=_is_down(body), away=True)
+        _write(body, bedding_for(body) if bedding is None else bedding,
+               collapsed=_is_down(body), away=True)
 
 
 def come_back(body):
@@ -836,13 +864,49 @@ def _interrupted(body):
         body.location.msg_contents(WAKE_ROOM, from_obj=body, exclude=body)
 
 
-def _close(body):
+def _wear(body, record, told):
     """
-    Reckon the sleep to now, take the record off and log one line (OQ-NI1).
+    Wear the bedding by the sleep that has ended (NID5), if it wears, and if it
+    is there still. A fault in it is logged and keeps nobody asleep.
+
+    Args:
+        body (Object): who slept.
+        record (dict): the record as it ended.
+        told (bool): whether to tell the body of a thing that is worn through.
+    """
+    bedding = record.get("bedding")
+    slept_on = getattr(bedding, "slept_on", None)
+    if not callable(slept_on):
+        return
+    try:
+        slept_on(min(record["seconds"], NIGHT_HOURS * HOUR))
+    except Exception:
+        logger.log_trace(f"sleep: {bedding.dbref} was not worn by {body.dbref}")
+        return
+    if told and not _is_bedding(bedding):
+        # At the reactor's next turn: whoever ends a sleep has its own lines.
+        delay(0, _tell_worn_through, body, bedding)
+
+
+def _tell_worn_through(body, bedding):
+    """Tell `body` of it, if it has the thing still, and the thing is not mended."""
+    if (body.pk and bedding.pk and not _is_bedding(bedding)
+            and bedding in encumbrance.carried_things(body)):
+        body.msg(WORN_THROUGH)
+
+
+def _close(body, told=True):
+    """
+    Reckon the sleep to now, take the record off, wear the bedding and log one
+    line (OQ-NI1).
 
     The record goes whatever happens: no fault may leave a body asleep. Time
     away is a line only when it was a night or moved the gauge, or the log would
-    have one for every login.
+    have one for every login; it wears the bedding all the same.
+
+    Args:
+        body (Object): a character.
+        told (bool): False for one that hears nothing, struck senseless or dead.
 
     Returns:
         dict or None: the record as it ended; None for one that was faulty, or
@@ -861,6 +925,7 @@ def _close(body):
     finally:
         body.attributes.remove("sleep")
         _seen_anew(body)
+    _wear(body, record, told)
     hours = record["seconds"] / HOUR
     now_at = None if gauge is None else gauge.current
     away = bool(record.get("away"))

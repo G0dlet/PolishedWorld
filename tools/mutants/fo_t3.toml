@@ -21,7 +21,7 @@
 # predicted. Baseline 5 OK in 9 s. Red before green: with these tests and the
 # characters at 1104911, 3 fail (60 for 20 twice, sheltered for exposed).
 # Sleep and Bedroll NI-T7 moved FOM13's docstring; run again 2027-01-01, all
-# four killed.
+# four killed. NI-T8 moved it once more.
 
 modules = ["tests.test_food_statue"]
 
@@ -55,9 +55,9 @@ id = "FOM13"
 file = "typeclasses/characters.py"
 old = '''        if wounds.holds_body(self):
             return
-        self.turn_to_stone()
+        self.turn_to_stone(bedding=bedding)
 
-    def turn_to_stone(self, announce=True):
+    def turn_to_stone(self, announce=True, bedding=None):
         """
         The statue begins (Wounds WN-T10, choice B): with `announce`, the line
         and the room's push. Called by
@@ -71,7 +71,8 @@ old = '''        if wounds.holds_body(self):
         and as cold. A stamp of time away stored before HL is left where it is,
         unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
         the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
-        gives the gauge and the awake clock what it has slept.
+        gives the gauge and the awake clock what it has slept. `bedding` is what
+        a body that slept as its player went lay on, or None.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing
@@ -91,9 +92,9 @@ old = '''        if wounds.holds_body(self):
 new = '''        decay.settle_carried(self)
         if wounds.holds_body(self):
             return
-        self.turn_to_stone()
+        self.turn_to_stone(bedding=bedding)
 
-    def turn_to_stone(self, announce=True):
+    def turn_to_stone(self, announce=True, bedding=None):
         """
         The statue begins (Wounds WN-T10, choice B): with `announce`, the line
         and the room's push. Called by
@@ -107,7 +108,8 @@ new = '''        decay.settle_carried(self)
         and as cold. A stamp of time away stored before HL is left where it is,
         unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
         the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
-        gives the gauge and the awake clock what it has slept.
+        gives the gauge and the awake clock what it has slept. `bedding` is what
+        a body that slept as its player went lay on, or None.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing

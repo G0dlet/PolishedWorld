@@ -38,6 +38,7 @@
 # was tested only through `wounds.knock_out`, which is not the road a blow
 # takes. Its test was written then. NIM80 was killed by others than the one
 # predicted, since its search found nobody at all; it was written anew.
+# NI-T8 moved NIM99's and NIM100's place; the spec run again, all killed.
 
 modules = ["tests.test_sleeper_and_others", "tests.test_collapse"]
 
@@ -370,9 +371,9 @@ expect = [
 id = "NIM99"
 file = "world/sleep.py"
 old = '''    body.attributes.remove("collapsed")
-    _end(body)
+    _end(body, told=False)
 '''
-new = '''    _end(body)
+new = '''    _end(body, told=False)
 '''
 expect = [
     "test_a_collapsed_body_struck_senseless_lies_there_by_the_wound_alone",
@@ -382,10 +383,10 @@ expect = [
 id = "NIM100"
 file = "world/sleep.py"
 old = '''        timed_actions.claim(body, held.marker)
-    _close(body)
+    _close(body, told)
 '''
 new = '''        pass
-    _close(body)
+    _close(body, told)
 '''
 expect = [
     "test_the_first_is_a_critical_with_no_roll_and_wakes",

@@ -1248,6 +1248,21 @@ TENT = {
     "enc": 2,   # AoL p. 29: Tent, 4 person, ENC 2
 }
 
+BEDROLL = {
+    "prototype_key": "bedroll",
+    "typeclass": "typeclasses.bedroll.Bedroll",
+    "key": "bedroll",
+    "aliases": ["roll", "bed roll"],
+    "desc": (
+        "Two lengths of plain cloth stitched into a pad and stuffed with plant "
+        "fibre, rolled tight and tied with twine."
+    ),
+    # SOURCE: BedrollRecipe (cloth x2 + fiber x2 + twine; Sleep and Bedroll
+    # NI-T8). SINK: the hours slept on it, and the cloth and twine that mend
+    # it; at nothing it is worn through and not gone.
+    "enc": 1,   # AoL p. 29: Bedroll, ENC 1
+}
+
 DRYING_RACK = {
     "prototype_key": "drying_rack",
     "typeclass": "typeclasses.drying_rack.DryingRack",

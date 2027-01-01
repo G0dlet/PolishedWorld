@@ -31,6 +31,7 @@
 #
 # 2027-01-01 (NI-T4): NIM29 and NIM35 were given their new place in the source.
 # NI-T7 moved NIM40's and NIM43's place; the spec run again, all killed.
+# So did NI-T8 with NIM39's.
 
 modules = ["tests.test_sleeping"]
 
@@ -140,10 +141,10 @@ expect = "test_a_second_sleep_ends_nothing"
 [[mutant]]
 id = "NIM39"
 file = "typeclasses/characters.py"
-old = '''            sleep_rules.leave(self)
+old = '''            bedding = sleep_rules.leave(self)
 '''
 new = '''            if not wounds.holds_body(self):
-                sleep_rules.leave(self)
+                bedding = sleep_rules.leave(self)
 '''
 expect = "test_a_body_a_wound_holds_sleeps_no_longer_either"
 

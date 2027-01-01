@@ -28,6 +28,7 @@
 
 # Run 2027-01-01 (copies of the worktree; baseline 50 tests OK): all
 # twenty-three killed, each by a test predicted.
+# NI-T8 moved NIM126's and NIM129's place; the spec run again, all killed.
 
 modules = ["tests.test_night_away"]
 
@@ -89,12 +90,12 @@ id = "NIM126"
 file = "typeclasses/characters.py"
 old = '''        if wounds.holds_body(self):
             return
-        self.turn_to_stone()
+        self.turn_to_stone(bedding=bedding)
 '''
 new = '''        if wounds.holds_body(self):
             sleep_rules.stamp(self)
             return
-        self.turn_to_stone()
+        self.turn_to_stone(bedding=bedding)
 '''
 expect = [
     "test_held_by_a_wound_all_the_time",
@@ -131,7 +132,7 @@ expect = [
 [[mutant]]
 id = "NIM129"
 file = "typeclasses/characters.py"
-old = '''            sleep_rules.stamp(self)
+old = '''            sleep_rules.stamp(self, bedding)
 '''
 new = '''            pass
 '''

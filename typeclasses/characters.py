@@ -628,8 +628,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         A sleep ends with its player's going (Sleep and Bedroll NI-T3), and
         before the hold is asked about: a body that bleeds on would otherwise
         sleep on at the keyboard's rate with nobody there. The night away is
-        another sleep, and begins with the stone (NI-T7). A fault in it is
-        logged and stops no log-out.
+        another sleep, and begins with the stone (NI-T7), on the bedding that
+        was slept on already (NI-T8). A fault in it is logged and stops no
+        log-out.
         """
         # Bail if any sessions are still puppeting (multisession scenarios)
         if self.sessions.count():
@@ -641,15 +642,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         from world import fight
 
         fight.fight_left(self)
+        bedding = None
         try:
-            sleep_rules.leave(self)
+            bedding = sleep_rules.leave(self)
         except Exception:
             logger.log_trace(f"at_post_unpuppet: ending the sleep of {self.dbref} failed")
         if wounds.holds_body(self):
             return
-        self.turn_to_stone()
+        self.turn_to_stone(bedding=bedding)
 
-    def turn_to_stone(self, announce=True):
+    def turn_to_stone(self, announce=True, bedding=None):
         """
         The statue begins (Wounds WN-T10, choice B): with `announce`, the line
         and the room's push. Called by
@@ -663,7 +665,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         and as cold. A stamp of time away stored before HL is left where it is,
         unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
         the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
-        gives the gauge and the awake clock what it has slept.
+        gives the gauge and the awake clock what it has slept. `bedding` is what
+        a body that slept as its player went lay on, or None.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing
@@ -680,7 +683,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         except Exception:
             logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
         try:
-            sleep_rules.stamp(self)
+            sleep_rules.stamp(self, bedding)
         except Exception:
             logger.log_trace(f"turn_to_stone: the night of {self.dbref} did not begin")
         # Note: we deliberately do NOT call super() in at_post_unpuppet.

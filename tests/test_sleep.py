@@ -18,7 +18,7 @@ Each class presses one bug:
                       or one that answers no and is taken all the same
     TestBeddedCensus  a second reader of the room's flag
 
-No thing in the game is bedding before the bedroll (NI-T8). A plain object
+The bedroll has its own module, `tests/test_bedroll.py` (NI-T8). A plain object
 that is given the method stands for it here. What the seed writes is
 `tests/test_seeding.py`'s.
 
@@ -152,7 +152,7 @@ class TestBeddingFor(EvenniaTest):
     character_typeclass = "typeclasses.characters.Character"
 
     def thing(self, location, answer=True):
-        """A thing that says whether it is bedding, as the bedroll will."""
+        """A thing that says whether it is bedding, as the bedroll does."""
         thing = create_object("typeclasses.objects.Object", key="roll", location=location)
         thing.is_bedding = lambda: answer
         return thing

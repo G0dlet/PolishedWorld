@@ -29,6 +29,7 @@
 # killed. In a first run NIM58 was killed by another test than those predicted:
 # the tick's own roll could lay the body down, so they passed by the die. The
 # roll is pinned now, and they kill it.
+# NI-T8 moved NIM55's place; the spec run again, all killed.
 
 modules = ["tests.test_collapse"]
 
@@ -111,10 +112,10 @@ expect = [
 id = "NIM55"
 file = "world/sleep.py"
 old = '''    timed_actions.interrupt(body)
-    _close(body)
+    record = _close(body)
 '''
 new = '''    timed_actions.interrupt(body)
-    _close(body)
+    record = _close(body)
     release(body)
 '''
 expect = [

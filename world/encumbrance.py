@@ -14,6 +14,7 @@ compared against STR+SIZ:
 
     item       : item_enc(obj)              -> int   (the `enc` Attribute)
     holder     : carried_enc(holder)        -> int   (recursive sum, WD4, WD5)
+                 carried_things(holder)     -> the objects of that sum (NI-T8)
                  enc_after_receiving(holder, obj) -> int   (the sum with obj in, W2.1)
                  enc_without(holder, obj, elsewhere) -> int (the sum with obj out, W2.2)
                  enc_after_trade(holder, leaving, arriving) -> int (the sum after a swap, W5.1)
@@ -165,6 +166,26 @@ def carried_enc(holder):
     """
     total, zeros = _walk(holder, 1)
     return total + zeros // SMALL_ITEMS_PER_ENC
+
+
+def carried_things(holder):
+    """
+    Every object carried by `holder`, those in a container too (NI-T8).
+
+    The objects `_walk(holder, 1)` counts: characters, exits and piles of coin
+    are left out with what they hold, and nothing below MAX_DEPTH is reached.
+
+    Args:
+        holder (Object): as `carried_enc`'s.
+
+    Yields:
+        Object: what is nearer the holder before what is deeper.
+    """
+    level = list(holder.contents)
+    for _ in range(MAX_DEPTH):
+        level = [obj for obj in level if not _is_skipped(obj)]
+        yield from level
+        level = [inner for obj in level for inner in obj.contents]
 
 
 def _is_carried_by(obj, holder):
