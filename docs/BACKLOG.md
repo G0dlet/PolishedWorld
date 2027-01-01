@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 233 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 3 and README Rev 293. **Annotated:** *Limbo greets a new player as an Evennia developer*, whose trigger was reached and not taken. No status changes. 250 entries, counted by `tools/due.py`.
 > **Rev 232 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 2 and README Rev 292. **Added:** *A test of `look` in a grid room does not hold the season still* (*Tooling & Process*), found by NI-T1's run and red on `main` too. 250 entries, counted by `tools/due.py`.
 > **Rev 231 · 2027-01-01** — **four entries annotated, none added and none DONE**, docs only, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 1 (new), Rest Design Rev 6, Housing Design Rev 8, roadmap Rev 164, `docs/system_designs/HANDOFF.md` Rev 79 and README Rev 291. **Annotated:** *A collapsed body's instant commands* (OPEN → SCHEDULED), the state word of a body felled by fatigue (its half BLOCKED → SCHEDULED), *First Aid for a body felled by fatigue*, whose trigger came and was not taken, and *Survival loop tuning*. 249 entries, counted by `tools/due.py`.
 > **Rev 230 · 2026-12-31** — **six entries annotated, none added and none DONE**, docs only, on `main`, in RO-T9a (`docs/PolishedWorld_Shelter_Decomposition.md` Rev 10), after the merge `1e463d2` (PR #64), tagged `alpha-20261231`, not deployed. **Annotated:** *Sticks as fuel*, *Survival loop tuning*, which owns shelter's numbers, *The mutant specs' `old`s that match other than once*, *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`*, *Weather inertia, and Legend's four independent axes* and *Decay for an item that lies*. *A running wound's clock does not forbid every handwork* was decided at RO-T4 and is not touched. 249 entries, counted by `tools/due.py`.
@@ -1453,6 +1454,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** the first start's seed gives Limbo these words, and only where the description is still Evennia's, so staff's own text is never written over; a test with both. Until then every fresh database needs the line above, the one after the alpha's wipe included.
 - **Trigger:** the alpha's wipe, whose fresh database has Evennia's text again; or the next change to `world/seeding.py`.
 - **Origin:** the first login walked for the alpha's invitation (roadmap Rev 153), 2026-12-27.
+- **Annotation (2027-01-01, Sleep and Bedroll NI-T2):** the trigger was reached, `world/seeding.py` changed in `560a7f4` on `feature/sleep`, and not taken: it has nothing to do with sleep and is to have a commit of its own. To be taken before NI-T10, where that branch is tried whole.
 - **Status:** OPEN
 
 
