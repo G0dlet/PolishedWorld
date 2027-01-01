@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 239 · 2027-01-01** — **four entries annotated, two of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 9 and README Rev 299. **DONE:** *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* and *Two comments say no command lands a fish*, both built on `feature/sleep`. **Annotated:** *Survival loop tuning* and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
 > **Rev 238 · 2027-01-01** — **two entries annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 8 and README Rev 298. **Annotated:** *Time away heals vs the statue as a snapshot*, which is DONE and has its one exception, and *The mutant specs' `old`s that match other than once*. No status changes. 252 entries, counted by `tools/due.py`.
 > **Rev 237 · 2027-01-01** — **four entries annotated, two of them DONE, and one added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 7 and README Rev 297. **DONE:** *A collapsed body's instant commands* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back*, both built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. **Added:** *A trade or a lesson can be finished with a sleeper*. 252 entries, counted by `tools/due.py`.
 > **Rev 236 · 2027-01-01** — **four entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 6 and README Rev 296. **DONE:** *Others cannot tell a body lies senseless*, whose second half is built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken; *A body's and a statue's name carry the owner's live state word*, whose trigger is now NI-T9; and *The mutant specs' `old`s that match other than once*. 251 entries, counted by `tools/due.py`.
@@ -1380,7 +1381,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next task that touches the registry.
 - **Origin:** Healing HL-T5, STOPP 0, 2026-11-27; filed at HL-T14b.
 - **Annotation (2026-12-31, Shelter Decomposition Rev 10, RO-T9a):** two rows more have the same gap: `stick` and `fiber` do not name the lean-to, which spends six and four (`commands/shelter_commands.py`, `1e463d2`). The Source–Sink Ledger's finished goods say it. One line of data each, in the same change. The status is unchanged.
-- **Status:** OPEN
+- **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** `cloth` names `inscribe`, `scribe`, `repair` and `treat`, which spends one where there is no bandage; `twine` names `scribe` and `repair`; `stick` and `fiber` name the lean-to (`a8cd8b0` on `feature/sleep`, not merged).
+- **Status:** DONE (Sleep NI-T8, `a8cd8b0`, merged with the slice)
 
 ### A knife beside a shield is a style with no second hand
 - **What:** A style counts its second hand only when the other hand holds the style's `second` type (`world/combat_styles.py`; Combat Design ML11, ML12). *Knife* has none, so a stone knife and a target shield held together give no extra Combat Action and no parry with the shield; the knife parries. The stone knife is the first weapon a character makes. From ML the player is told when an attack begins that the shield is no part of how the knife is fought with (Close Combat Decomposition MLD6, ML-T10 and ML-T14), which shows the trap and does not remove it.
@@ -3151,6 +3153,9 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   with NI-T4 (`docs/PolishedWorld_Sleep_Decomposition.md`). From the merge this
   entry owns sleep's numbers: twelve times the book's rate at the keyboard,
   a night of eight game hours, and the bedroll's point for four hours slept.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** the bedroll's point is `Bedroll.POINT_HOURS` in
+  `typeclasses/bedroll.py`, and its cap of eight hours a sleep is `sleep.NIGHT_HOURS`. Two points are less than half a
+  fibre in mending. **What would say that they are wrong:** nobody mends a roll, or everyone goes back to the temple.
 - **Status:** OPEN
 
 ### Armour's warmth in the comfort bands
@@ -6559,6 +6564,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** one more spec whose module had its name from before COD5 is mended: `ml_t9.toml` names `tests.test_fight_body` and was run whole, five of five killed. NI-T5 moved the anchors of thirteen older mutants and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** and one more: `ml_t23.toml` named `world/melee.py` and `tests.test_melee_wounds`, and was run whole once they were mended, ten of ten killed. NI-T6 moved the anchors of three older mutants and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 8, NI-T7):** NI-T7 moved the anchors of three older mutants, NIM40, NIM43 and FOM13, and mended them in the same commit. Not counted again.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** NI-T8 moved the anchors of nine older mutants, FOM13, NIM19, NIM22, NIM39, NIM55, NIM99, NIM100, NIM126 and NIM129, and mended them in the same commit. Not counted again.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
@@ -6578,7 +6584,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** drop the comment's last sentence, and the docstring's with it.
 - **Trigger:** the next code commit that touches `world/material_registry.py` or `tests/test_fish.py`.
 - **Origin:** Fishing Decomposition FI-T19's STOPP 0 (Adam, 2026-12-26).
-- **Status:** OPEN
+- **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** both sentences are gone (`a8cd8b0` on `feature/sleep`, not merged).
+- **Status:** DONE (Sleep NI-T8, `a8cd8b0`, merged with the slice)
 
 ### `world/client_state.py`'s docstring names three of `char`'s fields
 - **What:** The module docstring of `world/client_state.py` lists the `char` snapshot as `name`, `health` and `encumbrance` (lines 11–12 at `bf8c278`). The snapshot has had `inventory` since W7.1 and `locations`, `hero_points` and `combat_actions` since slice CL (CL-T3, CL-T7, CL-T8); `char_snapshot`'s own docstring names all seven and is right.
