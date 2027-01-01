@@ -255,7 +255,10 @@ class TestLook(_GridWalkBase):
         self.stile = self.stand_at_the_stile()
 
     def look(self):
-        with mock.patch.object(self.char1, "msg") as msg:
+        # A test run's game clock follows the real one, a game year in 91 days,
+        # and The Stile has a text of its own for winter and for no other season.
+        with mock.patch("world.gametime_utils.get_season", return_value="autumn"), \
+                mock.patch.object(self.char1, "msg") as msg:
             self.char1.execute_cmd("look")
         return msg
 
