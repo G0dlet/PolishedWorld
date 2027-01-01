@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 237 · 2027-01-01** — **four entries annotated, two of them DONE, and one added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 7 and README Rev 297. **DONE:** *A collapsed body's instant commands* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back*, both built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. **Added:** *A trade or a lesson can be finished with a sleeper*. 252 entries, counted by `tools/due.py`.
 > **Rev 236 · 2027-01-01** — **four entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 6 and README Rev 296. **DONE:** *Others cannot tell a body lies senseless*, whose second half is built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken; *A body's and a statue's name carry the owner's live state word*, whose trigger is now NI-T9; and *The mutant specs' `old`s that match other than once*. 251 entries, counted by `tools/due.py`.
 > **Rev 235 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 5 and README Rev 295. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken. No status changes. 251 entries, counted by `tools/due.py`.
 > **Rev 234 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 4 and README Rev 294. **Added:** *A test of the corpse's clock can miss by a game second*. No status changes. 251 entries, counted by `tools/due.py`.
@@ -3256,7 +3257,16 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   Asleep, collapsed and senseless are refused the same list: whatever takes
   hands or feet. `look`, speech, the character's own sheets and `hero` go
   through. A test over the whole command set holds the two lists.
-- **Status:** SCHEDULED (NI-T6)
+- **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** **DONE.** `04ac884` on `feature/sleep`, not merged: every command this entry names asks `refuse_if_collapsed` first, and so do `craft`, `work`, `treat`, `operate`, `rest` and a trade's `offer` and `accept`. `tests/test_refused_alike.py` holds the lists: a command in neither fails it.
+- **Status:** DONE (Sleep NI-T6, `04ac884`, merged with the slice)
+
+### A trade or a lesson can be finished with a sleeper
+- **What:** since NI-T6 a sleeping, collapsed or senseless body is refused `offer`, `accept`, `teach` and `learn`, but only the one who types is asked. Who has accepted a trade and then falls asleep has its goods and coin exchanged when the other accepts (`world/barter.py`, `CmdPWAccept`), and who has offered a lesson gives it asleep when the student types `learn` (`commands/crafting_commands.py`, `_learn_from_teacher`, which asks whether the teacher is in the room and logged in). Read in the source, not tried.
+- **Why deferred:** both were agreed to awake, and nobody loses what they had not promised (NI-T6's STOPP 0, Adam).
+- **Smallest fix:** `is_helpless()` asked of the other party where each is finished, with a line for the one who types.
+- **Trigger:** a player who reports it, or the next change to `CmdPWAccept` or to `_learn_from_teacher`.
+- **Origin:** Sleep and Bedroll Decomposition NI-T6, 2027-01-01.
+- **Status:** OPEN
 
 ### `drink sea` finds a sea bass in the pack
 - **What:** At the shore, `drink sea` with a sea bass carried or lying there
@@ -3968,6 +3978,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next change to `world/creature_turn.py` or to `commands/hunting_commands.py`.
 - **Origin:** the mends before the first player (roadmap Rev 150, *Next*), mend 5 and the protocol's rehearsal, 2026-12-27.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** the trigger came and was not taken (Adam): `f134580` changes `world/creature_turn.py` by the waking in `warn` alone, and neither line here is part of it. The trigger stands.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** the trigger came again and was not taken (Adam): `04ac884` changes `commands/hunting_commands.py` by a refusal in `harvest` and its docstring. The trigger stands.
 - **Status:** OPEN
 
 ### A creature whose home no longer names its species
@@ -5412,7 +5423,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next commit that changes `commands/hunting_commands.py` — likely the Hunting note's sounding after Stage 6.
 - **Origin:** Hunt Reconciliation Decomposition HR-T3 (Rev 4, *handed to HR-T5*); filed at HR-T5a.
 - **Annotation (2026-12-24, Food Decomposition Rev 6, FO-T14b):** **the trigger came and was missed.** FO-T4 (`87320cd`) changed the file for the meat's age and did not read this entry; the docstring still says it at `1f493ee`. No commit of its own, for the reason above. The trigger stands for the next one, and a task's STOPP 0 searches the triggers for the files it will change.
-- **Status:** OPEN
+- **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** **DONE.** The trigger came and was taken: the docstring says that a creature that fights back is no quarry, and where that fight is.
+- **Status:** DONE (Sleep NI-T6, `04ac884`, merged with the slice)
 
 ### The fight's names in `ndb` still say `melee`
 - **What:** `world/fight.py` keeps six things on a body's `ndb` under names that say `melee`: the intent, `ndb.melee` (`_INTENT`, `world/fight.py:2605` at `f05a45e`), and `melee_pool`, `melee_hold_until`, `melee_surprised_until`, `melee_prone_until` and `melee_loaded`. The module is the fight's since CO-T7 and holds the shot as well; `melee_loaded` is a sling's mark and has nothing of close combat in it. Outside `docs/` and `tools/mutants/` the five are used 75 times and `ndb.melee` three, most of them in the tests and eighteen as strings.
@@ -6543,6 +6555,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-28, Wet Decomposition Rev 9, WT-T8a):** counted again at `53ea1d4`: **180 of 1079, in 47 of 199 specs**, the same 180. Wet moved the anchors of two older mutants, CLM33 and MLM115e, and mended both. Eight of the 180 aim at files that wet's branch changed, and none of the eight was broken by it: CLM22, CLM39, CLM40, DRM15, DRM42, DRM104, DRM105 and DRM130. Beside the lost `old`s, 35 specs name a test module by its name from before COD5; `ml_t6.toml` was the thirty-sixth and is mended (WT-T5). The status is unchanged.
 - **Annotation (2026-12-31, Shelter Decomposition Rev 10, RO-T9a):** counted again at `1e463d2`: **180 of 1234, in 47 of 206 specs**. Shelter moved the anchors of its own older mutants and of THM31, THM32 and WTM10, and mended them in the same commits. Five of the 180 aim at a file its branch changed, `typeclasses/characters.py`: DRM15, DRM42, DRM104, DRM105 and DRM130, dead before it. **Twelve of the specs that name the renamed files were run at RO-T8** in copies with the names corrected: `dr_t1`, `dr_t8`, `dr_t9`, `dr_t10`, `dr_t15`, `dr_t20`, `dr_t24`, `ml_t8`, `ml_t9`, `ml_t13b`, `ml_t14b` and `ml_t23`; the twelve mutants there that aim at what the branch changed and match were all killed, so for them the path is the whole fault. The specs in the repository are as they were. The status is unchanged.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** one more spec whose module had its name from before COD5 is mended: `ml_t9.toml` names `tests.test_fight_body` and was run whole, five of five killed. NI-T5 moved the anchors of thirteen older mutants and mended them in the same commit. Not counted again.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** and one more: `ml_t23.toml` named `world/melee.py` and `tests.test_melee_wounds`, and was run whole once they were mended, ten of ten killed. NI-T6 moved the anchors of three older mutants and mended them in the same commit. Not counted again.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
