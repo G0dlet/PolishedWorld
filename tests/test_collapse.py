@@ -184,7 +184,7 @@ class TestTheFlagGoes(CollapseTestBase):
         self.assertEqual(self.slot().label, "asleep")
         self.world.run(30)
         self.assertEqual(self.gauge.current, 3)
-        self.call(CmdRest(), "", "You are already asleep.", caller=self.char1)
+        self.call(CmdRest(), "", "You are asleep. wake gets you up.", caller=self.char1)
 
     def test_wake_ends_it_then(self):
         self.fall()
@@ -198,6 +198,10 @@ class TestTheFlagGoes(CollapseTestBase):
     def test_the_body_can_walk_then(self):
         self.fall()
         self.world.run(15)
+        # The sleep that is left is an ordinary one: `wake` first (NI-T6).
+        self.exit.at_traverse(self.char1, self.room2)
+        self.assertEqual(self.char1.location, self.room1)
+        self.call(CmdWake(), "", caller=self.char1)
         self.exit.at_traverse(self.char1, self.room2)
         self.assertEqual(self.char1.location, self.room2)
         self.assert_up()

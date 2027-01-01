@@ -138,6 +138,7 @@ from commands.command import Command
 from typeclasses.treasury import get_treasury
 from world import timed_actions
 from world import activity_log
+from world import fatigue
 from world.currency import format_copper
 
 # --------------------------------------------------------------------------
@@ -523,6 +524,8 @@ class CmdWork(Command):
         # not one, and a sentence beats a traceback.
         if not hasattr(caller, "currency"):
             caller.msg("You have no way to be paid for work.")
+            return
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
             return
 
         # The place gate comes BEFORE the listing, deliberately: the list of

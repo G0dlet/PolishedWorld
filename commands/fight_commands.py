@@ -554,10 +554,11 @@ class CmdStop(Command):
     def func(self):
         """
         Refuse a collapsed body, tell an idle one so, and otherwise interrupt
-        the slot with no reason, so the action speaks for itself.
+        the slot with no reason, so the action speaks for itself. A sleep is
+        ended as a rest is.
         """
         caller = self.caller
-        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE):
+        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE, sleeper_may=True):
             return
         if timed_actions.is_busy(caller) is None:
             caller.msg(NOTHING_TO_STOP)

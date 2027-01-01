@@ -61,7 +61,7 @@ expect = [
 [[mutant]]
 id = "NIM51"
 file = "world/sleep.py"
-old = '''    if body.refuse_if_collapsed(fatigue.CANNOT_WAKE):
+old = '''    if body.refuse_if_collapsed(fatigue.CANNOT_WAKE, sleeper_may=True):
         return
 '''
 new = ''''''

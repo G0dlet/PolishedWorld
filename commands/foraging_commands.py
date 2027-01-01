@@ -22,6 +22,7 @@ from evennia.utils import logger
 # Assumes the game template's base command. Adjust if yours lives elsewhere.
 from commands.command import Command
 from world import activity_log
+from world import fatigue
 from world import water
 
 FORAGE_COOLDOWN = 60  # real seconds between forage attempts, per character
@@ -80,6 +81,8 @@ class CmdForage(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         # 1. Per-character real-time rate limit.
         if not caller.cooldowns.ready("forage"):
@@ -203,6 +206,8 @@ class CmdRefill(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         # 1. Need a water source present in the room (world/water.py, the
         #    scan `drink` shares).

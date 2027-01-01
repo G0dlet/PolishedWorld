@@ -1586,8 +1586,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         The line this body is told when it may begin nothing, or None (DR2;
         DR-T1): `wounds.OUT_COLD` while a wound keeps it out (Wounds WN-T9).
         Read through `wounds.unconscious`, the reader that wakes: a body
-        whose time has passed comes to here and begins. A collapse is not
-        asked: its sleep holds the slot, and `start`'s busy line answers.
+        whose time has passed comes to here and begins. A sleep, a collapse's
+        too, is not asked: it takes its own slot through `start`, which asks
+        here first, and would be refused it. Once it holds the slot, `start`'s
+        busy line answers; the commands have asked `refuse_if_collapsed` before.
 
         Returns:
             str or None
@@ -2720,21 +2722,27 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             )
         sleep_rules.fall(self)
 
-    def refuse_if_collapsed(self, line):
+    def refuse_if_collapsed(self, line, sleeper_may=False):
         """
-        Refuse an action a collapsed body cannot take (S3.4, SL11), or a body
-        a wound has knocked out (Wounds WN-T9; WN11: one refusal, two causes).
+        Refuse what takes hands or feet to a body that has collapsed (S3.4,
+        SL11), that a wound has knocked out (Wounds WN-T9; WN11) or that sleeps
+        (Sleep and Bedroll NI-T6, NID4): one refusal, three causes, the gravest
+        first. `tests/test_refused_alike.py` holds the list of who asks.
 
         A wound's unconsciousness is asked first: the body is told
         `wounds.OUT_COLD`, whatever `line` says, and nothing is armed -- its
         waking is its own stored time and no sleep's (§2's third choice), so
         this refusal leaves the timed-action slot as it was. Otherwise a
         collapse: says `line` and arms the sleep if it has lost its slot, or
-        was never begun (lock H1; `sleep_rules.arm`). The commands call it first,
-        before parsing anything.
+        was never begun (lock H1; `sleep_rules.arm`). A sleeper is told
+        `sleep_rules.ASLEEP`, whatever `line` says, and its slot is armed the
+        same way. The commands call it first, before parsing anything.
 
         Args:
             line (str): what a collapsed body is told.
+            sleeper_may (bool): whether an ordinary sleep refuses nothing:
+                for `sleep`, `wake` and `stop`, which answer a sleeper
+                themselves.
 
         Returns:
             bool: True when refused (the caller returns), False otherwise.
@@ -2742,9 +2750,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         if wounds.unconscious(self):
             self.msg(wounds.OUT_COLD)
             return True
-        if not self.db.collapsed:
+        if self.db.collapsed:
+            self.msg(line)
+        elif sleep_rules.is_asleep(self) and not sleeper_may:
+            self.msg(sleep_rules.ASLEEP)
+        else:
             return False
-        self.msg(line)
         sleep_rules.arm(self)
         return True
 
@@ -2766,7 +2777,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def at_pre_move(self, destination, move_type="move", **kwargs):
         """
-        Refuse a collapsed body's walk (S3.4); otherwise interrupt whatever
+        Refuse the walk of a body that has collapsed (S3.4), lies senseless or
+        sleeps (NI-T6); otherwise interrupt whatever
         timed action is in progress, and allow the move.
 
         One line for every timed action there is or will be (Epic A, D1). The
@@ -2801,7 +2813,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         a bare `move` and `move_hooks=False` paths go through. The exit's own
         *You cannot go there.* is silenced for a collapsed body
         (`Exit.at_failed_traverse`, lock B1). A body a wound has knocked out
-        is refused the same walk through the same refusal (Wounds WN-T9).
+        is refused the same walk through the same refusal (Wounds WN-T9), and
+        so is a sleeper, before any attacker is given its free blow (NI-T6).
 
         Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
         refusal and before the interrupt, a traverse gives every attacker

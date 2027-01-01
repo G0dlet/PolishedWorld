@@ -109,6 +109,14 @@ log-out would be a way up. One with the flag and no sleep -- at a login, after
 a crash, or fallen before NI-T4 -- is laid down anew by `arm`: at the login, by
 the next refused command or by the survival tick.
 
+WHAT A SLEEPER MAY
+------------------
+Look and speak (NID4). What takes hands or feet is refused, by the same call and
+in the same commands as for the collapsed and the senseless:
+`Character.refuse_if_collapsed`, which `wake`, `stop` and `sleep` ask with
+`sleeper_may`, since they answer a sleeper themselves. The walk is refused too,
+so a sleeper does not get up by typing a direction.
+
 THE OTHERS
 ----------
 Who sleeps is helpless and is seen to sleep (`lies_asleep`): `is_helpless`, the
@@ -189,6 +197,10 @@ GROUND_NO_MORE = (
     "bedding under it."
 )
 ALREADY = f"You are already {LABEL}."
+# For what takes hands or feet (`Character.refuse_if_collapsed`, NI-T6).
+ASLEEP = "You are asleep. |wwake|n gets you up."
+# A collapsed body that types `sleep` or `rest`.
+FELL = f"You are already {fatigue.COLLAPSE_LABEL}."
 WAKE = "You wake, and get to your feet."
 STARTLED = "You start awake."
 WAKE_ROOM = "$You() wakes and gets up."
@@ -331,7 +343,7 @@ def lie_down(body):
     Args:
         body (Object): a character.
     """
-    if body.refuse_if_collapsed(f"You are already {fatigue.COLLAPSE_LABEL}."):
+    if body.refuse_if_collapsed(FELL, sleeper_may=True):
         return
     if is_asleep(body):
         arm(body)
@@ -387,7 +399,7 @@ def get_up(body):
     Args:
         body (Object): a character; one awake is told so.
     """
-    if body.refuse_if_collapsed(fatigue.CANNOT_WAKE):
+    if body.refuse_if_collapsed(fatigue.CANNOT_WAKE, sleeper_may=True):
         return
     if not is_asleep(body):
         body.msg(AWAKE)

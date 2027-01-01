@@ -233,7 +233,7 @@ class TestRefused(SleepTestBase):
 
     def test_rest_while_asleep_ends_nothing(self):
         self.lie_down(40)
-        self.call(CmdRest(), "", "You are already asleep.", caller=self.char1)
+        self.call(CmdRest(), "", "You are asleep. wake gets you up.", caller=self.char1)
         self.assertTrue(sleep.is_asleep(self.char1))
 
     def test_a_collapsed_body(self):

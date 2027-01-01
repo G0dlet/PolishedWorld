@@ -95,7 +95,8 @@ from evennia.utils import logger
 from evennia.utils.utils import inherits_from
 
 from commands.command import Command
-from world import activity_log, names, skillcheck, timed_actions, treatment, wounds
+from world import (
+    activity_log, fatigue, names, skillcheck, timed_actions, treatment, wounds)
 
 # HL5: 1D3 real minutes, rolled when the treatment begins (calibration).
 TREAT_SECONDS = 60
@@ -411,6 +412,8 @@ class CmdTreat(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         text, location, line = parse_target(self.args)
         if line is None and not text:
             line = WHOM
@@ -615,6 +618,8 @@ class CmdOperate(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         text, location, line = parse_target(self.args)
         if line == WHOM or (line is None and not text):
             line = OPERATE_WHOM

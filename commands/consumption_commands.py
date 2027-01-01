@@ -32,7 +32,6 @@ OFF_LINE = "It stinks. You would be sick."
 # each from their own side, and a reason for each who is not woken, to the one
 # who typed alone.
 SHAKEN = "$You(waker) $conj(shake) $you(sleeper) awake."
-ASLEEP_YOURSELF = "You are asleep yourself. |wwake|n alone gets you up."
 NOT_A_SLEEPER = "You cannot wake {target}."
 STONE = "Stone does not wake."
 SENSELESS = "{Target} lies senseless. Shaking will not help."
@@ -492,8 +491,13 @@ class CmdRest(Command):
 
         The branch reads the record's `key`, not its `label`: the label is
         player-facing wording and free to change; the key is the identity.
+
+        A body that sleeps, has fallen or lies senseless is refused before the
+        slot is asked (NI-T6).
         """
         caller = self.caller
+        if caller.refuse_if_collapsed(sleep.FELL):
+            return
         record = timed_actions.is_busy(caller)
         if record is not None and record.key == "rest":
             caller.stop_resting()
@@ -549,7 +553,7 @@ class CmdWake(Command):
         if not text:
             sleep.get_up(caller)
             return
-        if caller.refuse_if_collapsed(fatigue.CANNOT_WAKE):
+        if caller.refuse_if_collapsed(fatigue.CANNOT_WAKE, sleeper_may=True):
             return
         target = names.find_other(caller, text)
         if not target:
@@ -558,7 +562,7 @@ class CmdWake(Command):
             sleep.get_up(caller)
             return
         if sleep.is_asleep(caller):
-            caller.msg(ASLEEP_YOURSELF)
+            caller.msg(sleep.ASLEEP)
             return
         if not inherits_from(target, settings.BASE_CHARACTER_TYPECLASS):
             named = getattr(target, "name_in_sentence", target.get_display_name)

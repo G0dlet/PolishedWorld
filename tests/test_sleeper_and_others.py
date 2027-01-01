@@ -530,7 +530,7 @@ class TestWakeAnother(CollapseTestBase):
         self.char2.traits.fatigue.current = 40
         sleep.lie_down(self.char2)
         self.assertTrue(sleep.is_asleep(self.char2))            # premise
-        self.refused("You are asleep yourself. wake alone gets you up.")
+        self.refused("You are asleep. wake gets you up.")
         self.assertTrue(sleep.is_asleep(self.char1))
         self.assertTrue(sleep.is_asleep(self.char2))
 

@@ -6,6 +6,8 @@
 # a choice none of the six touches: the hold's guard for a body with no pool,
 # a blow that kills, `hunt`'s collapse (HB2) and the beat's ban.
 # Run: python3 tools/mutate.py tools/mutants/ml_t23.toml --parallel 2
+# (2027-01-01, NI-T6: the files and the module renamed by COD5 are named anew
+# here, and MLM106 has a new place; `treat` asks the collapse first.)
 #
 # Predicted fail counts, in tests, worked through against every test of
 # tests.test_melee_wounds after it was written (candidate 96). Every name is
@@ -31,11 +33,11 @@
 #   MLM108e 2 -- the beat's ban gone: the clock and the blow on oneself both
 #           strike on.
 
-modules = ["tests.test_melee_wounds"]
+modules = ["tests.test_fight_wounds"]
 
 [[mutant]]
 id = "MLM103"
-file = "world/melee.py"
+file = "world/fight.py"
 old = '''    _shaken(defender, room, outcome)
 '''
 new = '''    _shaken(attacker, room, outcome)
@@ -46,7 +48,7 @@ expect = ["test_stunned_forfeits_the_wounds_die", "test_the_attackers_pool_stand
 
 [[mutant]]
 id = "MLM104"
-file = "world/melee.py"
+file = "world/fight.py"
 old = '''            _put_off(body, _wound_die(3))
 '''
 new = '''            forfeit(body, _wound_die(3))
@@ -72,12 +74,10 @@ expect = ["test_a_clock_puts_the_body_out", "test_a_maimed_location_with_no_cloc
 [[mutant]]
 id = "MLM106"
 file = "commands/healing_commands.py"
-old = '''        caller = self.caller
-        text, location, line = parse_target(self.args)
+old = '''        text, location, line = parse_target(self.args)
         if line is None and not text:
 '''
-new = '''        caller = self.caller
-        if caller.refuse_if_out_of_the_fight():
+new = '''        if caller.refuse_if_out_of_the_fight():
             return
         text, location, line = parse_target(self.args)
         if line is None and not text:
@@ -99,7 +99,7 @@ expect = ["test_the_walk_is_taken"]
 
 [[mutant]]
 id = "MLM108"
-file = "world/melee.py"
+file = "world/fight.py"
 old = '''            _put_off(body, _wound_die(3))
 '''
 new = '''            _put_off(body, 1)
@@ -111,7 +111,7 @@ expect = ["test_a_serious_wound_puts_the_next_blow_off",
 
 [[mutant]]
 id = "MLM108b"
-file = "world/melee.py"
+file = "world/fight.py"
 # ML-T24 split `_put_off` around `_hold_until`, the hold's one writer; the
 # old now ends on the call, and the fault is the same: no guard, TypeError.
 old = '''    seconds = beat_seconds(body)
@@ -126,7 +126,7 @@ expect = ["test_a_body_with_no_pool_has_no_hold"]
 
 [[mutant]]
 id = "MLM108c"
-file = "world/melee.py"
+file = "world/fight.py"
 old = '''    if outcome is None or outcome.get("dies") or not body.pk or body.location != room:
 '''
 new = '''    if outcome is None or not body.pk or body.location != room:
@@ -146,7 +146,7 @@ expect = ["test_a_collapsed_body_is_refused_and_its_recovery_runs_on"]
 
 [[mutant]]
 id = "MLM108e"
-file = "world/melee.py"
+file = "world/fight.py"
 old = '''    if wounds.out_of_the_fight(char):
         _end(char, marker, wounds.BLEEDING_TOO_FAST)
         return

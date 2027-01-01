@@ -1,0 +1,311 @@
+# One refusal for three states (Sleep and Bedroll NI-T6, NID4).
+# Run: python3 tools/mutate.py tools/mutants/ni_t6.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM101 -- a sleeper hears the command's line for the collapsed.
+#   NIM102 -- the collapsed hear the sleeper's line.
+#   NIM103 -- a sleeper's line is given before the wound's.
+#   NIM104 -- a sleeper is refused nothing.
+#   NIM105 -- `sleep`, `wake` and `stop` are refused a sleeper too.
+#   NIM106 -- a refused sleeper is not given its slot back.
+#   NIM107 -- the slot refuses a sleeper, its own sleep with it.
+#   NIM108 -- the exit gives a sleeper a second reason.
+#   NIM109 -- a sleeper's walk is paid for with a free blow first.
+#   NIM110 -- `get` is left out.
+#   NIM111 -- `drop` is left out.
+#   NIM112 -- `rest` is left out.
+#   NIM113 -- `wear` is left out.
+#   NIM114 -- the cmdset has the contrib's own `remove`.
+#   NIM115 -- goods are offered in sleep.
+#   NIM116 -- a deal is closed in sleep.
+#   NIM117 -- `pay` asks after it has read its words.
+#   NIM118 -- `learn` is left out, and a scroll is used up in sleep.
+#   NIM119 -- `invite` is refused a sleeper.
+#   NIM120 -- a new command that nobody has chosen for.
+
+# Run 2027-01-01 (copies of the worktree; baseline 38 tests OK): all twenty
+# killed, each by the test predicted.
+
+modules = ["tests.test_refused_alike"]
+
+[[mutant]]
+id = "NIM101"
+file = "typeclasses/characters.py"
+old = '''            self.msg(sleep_rules.ASLEEP)
+'''
+new = '''            self.msg(line)
+'''
+expect = [
+    "test_asleep",
+]
+
+[[mutant]]
+id = "NIM102"
+file = "typeclasses/characters.py"
+old = '''        if self.db.collapsed:
+            self.msg(line)
+'''
+new = '''        if self.db.collapsed and not sleep_rules.is_asleep(self):
+            self.msg(line)
+'''
+expect = [
+    "test_fallen_and_asleep",
+]
+
+[[mutant]]
+id = "NIM103"
+file = "typeclasses/characters.py"
+old = '''        if wounds.unconscious(self):
+            self.msg(wounds.OUT_COLD)
+            return True
+        if self.db.collapsed:
+'''
+new = '''        if sleep_rules.is_asleep(self) and not self.db.collapsed and not sleeper_may:
+            self.msg(sleep_rules.ASLEEP)
+            return True
+        if wounds.unconscious(self):
+            self.msg(wounds.OUT_COLD)
+            return True
+        if self.db.collapsed:
+'''
+expect = [
+    "test_asleep_and_senseless",
+]
+
+[[mutant]]
+id = "NIM104"
+file = "typeclasses/characters.py"
+old = '''        elif sleep_rules.is_asleep(self) and not sleeper_may:
+'''
+new = '''        elif False:
+'''
+expect = [
+    "test_get",
+    "test_it_is_refused_once_and_the_sleep_runs_on",
+]
+
+[[mutant]]
+id = "NIM105"
+file = "typeclasses/characters.py"
+old = '''        elif sleep_rules.is_asleep(self) and not sleeper_may:
+'''
+new = '''        elif sleep_rules.is_asleep(self):
+'''
+expect = [
+    "test_stop_wakes_a_sleeper",
+]
+
+[[mutant]]
+id = "NIM106"
+file = "typeclasses/characters.py"
+old = '''        else:
+            return False
+        sleep_rules.arm(self)
+'''
+new = '''        else:
+            return False
+        if self.db.collapsed:
+            sleep_rules.arm(self)
+'''
+expect = [
+    "test_a_refusal_gives_a_sleeper_its_slot_back",
+]
+
+[[mutant]]
+id = "NIM107"
+file = "typeclasses/characters.py"
+old = '''            return wounds.OUT_COLD
+        return None
+'''
+new = '''            return wounds.OUT_COLD
+        if sleep_rules.is_asleep(self):
+            return sleep_rules.ASLEEP
+        return None
+'''
+expect = [
+    "test_the_sleep_is_not_refused_its_own_slot",
+]
+
+[[mutant]]
+id = "NIM108"
+file = "typeclasses/exits.py"
+old = ''' or sleep.is_asleep(traversing_object):
+'''
+new = ''':
+'''
+expect = [
+    "test_it_is_refused_once_and_the_sleep_runs_on",
+]
+
+[[mutant]]
+id = "NIM109"
+file = "typeclasses/characters.py"
+old = '''        if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+'''
+new = '''        if move_type == "traverse" and not fight.disengage(self):
+            return False
+        if move_type == "traverse" and self.refuse_if_collapsed(fatigue_rules.CANNOT_MOVE):
+            return False
+'''
+expect = [
+    "test_no_free_blow_is_given",
+]
+
+[[mutant]]
+id = "NIM110"
+file = "commands/inventory_commands.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        caller.ndb._enc_refused = False
+'''
+new = '''        caller.ndb._enc_refused = False
+'''
+expect = [
+    "test_get",
+]
+
+[[mutant]]
+id = "NIM111"
+file = "commands/inventory_commands.py"
+old = '''        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        _drop(self)
+'''
+new = '''        _drop(self)
+'''
+expect = [
+    "test_drop",
+]
+
+[[mutant]]
+id = "NIM112"
+file = "commands/consumption_commands.py"
+old = '''        if caller.refuse_if_collapsed(sleep.FELL):
+            return
+'''
+new = ''''''
+expect = [
+    "test_asleep",
+]
+
+[[mutant]]
+id = "NIM113"
+file = "commands/gear_commands.py"
+old = '''        """The contrib's wear, once the body may use its hands."""
+        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+'''
+new = ''''''
+expect = [
+    "test_wear_and_remove",
+]
+
+[[mutant]]
+id = "NIM114"
+file = "commands/default_cmdsets.py"
+old = '''        self.add(CmdRemove())
+'''
+new = '''        from evennia.contrib.game_systems.clothing.clothing import CmdRemove as _Bare
+        self.add(_Bare())
+'''
+expect = [
+    "test_wear_and_remove",
+]
+
+[[mutant]]
+id = "NIM115"
+file = "world/barter.py"
+old = '''        """implement the offer"""
+        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+'''
+new = '''        """implement the offer"""
+        caller = self.caller
+'''
+expect = [
+    "test_offer",
+]
+
+[[mutant]]
+id = "NIM116"
+file = "world/barter.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        if not self.trade_started:
+'''
+new = '''        if not self.trade_started:
+'''
+expect = [
+    "test_accept_closes_no_deal",
+]
+
+[[mutant]]
+id = "NIM117"
+file = "commands/currency_commands.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+
+        raw = self.args.strip()
+        if not raw:
+            caller.msg(self._USAGE)
+            return
+'''
+new = '''
+        raw = self.args.strip()
+        if not raw or " to " not in raw:
+            caller.msg(self._USAGE)
+            return
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+'''
+expect = [
+    "test_asleep",
+]
+
+[[mutant]]
+id = "NIM118"
+file = "commands/crafting_commands.py"
+old = '''        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+
+        raw = self.args.strip()
+        if not raw:
+            caller.msg(
+                "Study what?'''
+new = '''
+        raw = self.args.strip()
+        if not raw:
+            caller.msg(
+                "Study what?'''
+expect = [
+    "test_learn",
+]
+
+[[mutant]]
+id = "NIM119"
+file = "commands/shelter_commands.py"
+old = '''        caller = self.caller
+        room = caller.location
+        tents = ['''
+new = '''        caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        room = caller.location
+        tents = ['''
+expect = [
+    "test_asleep",
+]
+
+[[mutant]]
+id = "NIM120"
+file = "commands/default_cmdsets.py"
+old = '''        self.add(CmdWake())
+'''
+new = '''        self.add(CmdWake())
+        self.add(type("CmdYawn", (CmdWake,), {"key": "yawn", "__doc__": "Yawn."})())
+'''
+expect = [
+    "test_every_command_stands_in_one_list",
+]

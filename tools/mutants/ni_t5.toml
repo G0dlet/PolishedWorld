@@ -164,7 +164,7 @@ expect = [
 id = "NIM81"
 file = "commands/consumption_commands.py"
 old = '''        if sleep.is_asleep(caller):
-            caller.msg(ASLEEP_YOURSELF)
+            caller.msg(sleep.ASLEEP)
             return
 '''
 new = ''''''
