@@ -16,6 +16,7 @@ from world import timed_actions
 from world import activity_log
 from world import client_state
 from world import fatigue
+from world import sleep
 from world import water
 from typeclasses.consumables import Drink, Food, WaterVessel
 
@@ -484,3 +485,47 @@ class CmdRest(Command):
             caller.stop_resting()
             return
         caller.start_resting()
+
+
+class CmdSleep(Command):
+    """
+    Lie down and sleep.
+
+    Usage:
+      sleep
+
+    Sleep takes what weariness a rest cannot, and the length of the day off
+    you. On the bare ground it does less than on bedding. You wake by yourself
+    when there is no more to gain; |wwake|n gets you up before that.
+    """
+
+    key = "sleep"
+    help_category = "survival"
+
+    def func(self):
+        """`world.sleep` does all of it."""
+        sleep.lie_down(self.caller)
+
+
+class CmdWake(Command):
+    """
+    Wake up.
+
+    Usage:
+      wake
+
+    Ends your sleep. What you have slept is yours.
+    """
+
+    key = "wake"
+    help_category = "survival"
+
+    def func(self):
+        """
+        End the caller's own sleep. A name is not taken for the caller's own:
+        waking another is NI-T5's.
+        """
+        if self.args.strip():
+            self.caller.msg("Usage: wake")
+            return
+        sleep.get_up(self.caller)

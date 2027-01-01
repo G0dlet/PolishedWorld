@@ -82,6 +82,7 @@ KINDS = frozenset(
         "sweep",
         "death",
         "slay",
+        "sleep",
     }
 )
 

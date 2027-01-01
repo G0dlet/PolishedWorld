@@ -22,7 +22,8 @@ from commands.admin_commands import CmdAppearance, CmdWeather
 from commands.world_commands import CmdRoomLook, CmdTime
 from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
-from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest
+from commands.consumption_commands import (
+    CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest, CmdSleep, CmdWake)
 from commands.fire_commands import CmdBuildFire, CmdFeedFire
 from commands.shelter_commands import CmdBuildLeanTo, CmdInvite, CmdPitchTent, CmdTakeDownTent
 from commands.fishing_commands import CmdFish, CmdReel, CmdSlack, CmdStrike
@@ -119,6 +120,9 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdEmpty())
         self.add(CmdPour())
         self.add(CmdRest())
+        # Sleep and Bedroll NI-T3
+        self.add(CmdSleep())
+        self.add(CmdWake())
 
         self.add(CmdForage())
         self.add(CmdRefill())

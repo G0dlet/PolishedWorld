@@ -15,7 +15,8 @@ from evennia.utils import logger
 from world.survival_buffs import Starving, Dehydrated
 from world.thermal import apply_thermal_stress
 from world import wounds
-from world import client_state, fatigue, gametime_utils, healing, hero_points, timed_actions, wet
+from world import (
+    client_state, fatigue, gametime_utils, healing, hero_points, sleep, timed_actions, wet)
 
 # Base depletion per tick, before buff modifiers. Tunable.
 # Thirst bites faster than hunger (loosely echoes Legend: thirst in hours,
@@ -86,6 +87,11 @@ def _deplete_character(char):
     at 0 that is not resting (lock E1) rolls the Difficult test and falls on
     a failure.
 
+    In sleep the day stands still (Sleep and Bedroll NI-T3): no clock, no awake
+    test and no collapse's roll. What is asked is whether the body sleeps now,
+    so a sleep begun or ended since the last tick is counted wrong by that
+    span at the most. The slot is armed again if something emptied it.
+
     Healing runs after the conditions (S2.1), so a Starving or Dehydrated
     condition applied this tick already stops it, and a character the
     conditions just killed and respawned at full health only has their
@@ -112,7 +118,9 @@ def _deplete_character(char):
         trait.current -= _whole_points(char, key, rate)
     _apply_survival_conditions(char)
     gauge = char.traits.get("fatigue")
-    if gauge is not None:
+    if sleep.is_asleep(char):
+        sleep.arm(char)
+    elif gauge is not None:
         fatigue.advance_clock(char, elapsed)
         for _ in range(fatigue.tests_due(char)):
             result = fatigue.awake_test(char)

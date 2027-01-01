@@ -1158,6 +1158,8 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/fire.py", "Fire.feed", "push_room_soon"): 1,
         # Shelter RO-T3: a lean-to that is renewed is named as a sound one
         ("typeclasses/shelter.py", "LeanTo.renew", "push_room_soon"): 1,
+        # Sleep and Bedroll NI-T3: each reckoning of a sleep
+        ("world/sleep.py", "reckon", "push"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the
@@ -1242,7 +1244,8 @@ class TestPushCensus(EvenniaTest):
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                         "wound_tended", "wound_source")
     # Sleep and Bedroll NI-T1: fatigue's own door, `fatigue.recover`, writes the
-    # gauge upward and pushes nothing; its one caller, the rest's tick, does.
+    # gauge upward and pushes nothing; its callers do: the rest's tick here, and
+    # the sleep's reckoning (NI-T3) in MORE_CALLERS.
     DOOR_WRITES = {
         ("world/fatigue.py", "recover", "gauge.current"):
             ("typeclasses/characters.py", "_rest_tick", "survival"),
@@ -1316,6 +1319,10 @@ class TestPushCensus(EvenniaTest):
         ("world/wounds.py", "cure_maimed", "char.attributes.remove('wound_states')"):
             ("world/treatment.py", "surgery", "char"),
     }
+
+    # Sleep and Bedroll NI-T3: a door with a second caller, which pushes too.
+    # door -> (file, function, domain), beside the one DOOR_WRITES names.
+    MORE_CALLERS = {"recover": ("world/sleep.py", "reckon", "survival")}
 
     # Character Panel CL-T1 (OQ-CL2): a door's caller that pushes nothing and
     # leaves the push to the callers named here, each of which must push the
@@ -1474,14 +1481,15 @@ class TestPushCensus(EvenniaTest):
         self.assertEqual(self.ndb_notes, self.WOUND_NDB_WRITES)
 
     def test_every_door_has_one_caller_and_it_pushes(self):
+        callers = [(door, caller) for (_rel, door, _t), caller in self.DOOR_WRITES.items()]
+        callers += self.MORE_CALLERS.items()
         self.assertEqual(
             self.door_calls,
             {(door, caller_rel, caller_qual): 1
-             for (_rel, door, _t), (caller_rel, caller_qual, _d)
-             in self.DOOR_WRITES.items()},
+             for door, (caller_rel, caller_qual, _d) in callers},
             "A new caller of a door: it must push, or go through the one that does (WN-T4).",
         )
-        for (_rel, _door, _t), (caller_rel, caller_qual, domain) in self.DOOR_WRITES.items():
+        for _door, (caller_rel, caller_qual, domain) in callers:
             # A relay pushes nothing; its callers push for it (CL-T1).
             pushers = self.RELAYS.get((caller_rel, caller_qual), {(caller_rel, caller_qual)})
             for rel, qual in sorted(pushers):

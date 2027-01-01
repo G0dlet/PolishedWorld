@@ -51,8 +51,7 @@ expect = ["test_the_age_it_left_with_and_ageing_from_the_log_in"]
 [[mutant]]
 id = "FOM13"
 file = "typeclasses/characters.py"
-old = '''        fight.fight_left(self)
-        if wounds.holds_body(self):
+old = '''        if wounds.holds_body(self):
             return
         self.turn_to_stone()
 
@@ -85,8 +84,7 @@ old = '''        fight.fight_left(self)
         except Exception:
             logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
 '''
-new = '''        fight.fight_left(self)
-        decay.settle_carried(self)
+new = '''        decay.settle_carried(self)
         if wounds.holds_body(self):
             return
         self.turn_to_stone()

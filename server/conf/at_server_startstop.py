@@ -109,8 +109,12 @@ def at_server_stop():
 def at_server_reload_start():
     """
     This is called only when server starts back up after a reload.
+
+    Whoever slept through it is armed again (Sleep and Bedroll NI-T3). Imported
+    at the call, as `at_server_start` does.
     """
-    pass
+    from world import sleep
+    sleep.at_reload()
 
 
 def at_server_reload_stop():

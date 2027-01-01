@@ -624,6 +624,11 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         lies where it fell, a body and not a statue, and `turn_to_stone` runs
         when the hold ends -- from the waking, `wounds.stop_clock` or the
         death (Wounds WN-T10, choice B).
+
+        A sleep ends with its player's going (Sleep and Bedroll NI-T3), and
+        before the hold is asked about: a body that bleeds on would otherwise
+        sleep on at the keyboard's rate with nobody there. A fault in it is
+        logged and stops no log-out.
         """
         # Bail if any sessions are still puppeting (multisession scenarios)
         if self.sessions.count():
@@ -635,6 +640,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         from world import fight
 
         fight.fight_left(self)
+        try:
+            sleep_rules.leave(self)
+        except Exception:
+            logger.log_trace(f"at_post_unpuppet: ending the sleep of {self.dbref} failed")
         if wounds.holds_body(self):
             return
         self.turn_to_stone()
@@ -736,6 +745,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.ndb.left_out_told = None
         # WT-T4: and what was told of the wet (world/wet.py).
         self.ndb.wet_told = None
+        # NI-T3: a sleep that a crash left, before anything reads it.
+        sleep_rules.clear_left_over(self)
         # S3.4: a body that logged out collapsed is still down; the statue
         # logout cleared its slot, so the recovery starts again here.
         if self.db.collapsed:
