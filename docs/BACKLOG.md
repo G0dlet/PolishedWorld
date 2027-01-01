@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 235 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 5 and README Rev 295. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken. No status changes. 251 entries, counted by `tools/due.py`.
 > **Rev 234 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 4 and README Rev 294. **Added:** *A test of the corpse's clock can miss by a game second*. No status changes. 251 entries, counted by `tools/due.py`.
 > **Rev 233 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 3 and README Rev 293. **Annotated:** *Limbo greets a new player as an Evennia developer*, whose trigger was reached and not taken. No status changes. 250 entries, counted by `tools/due.py`.
 > **Rev 232 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 2 and README Rev 292. **Added:** *A test of `look` in a grid room does not hold the season still* (*Tooling & Process*), found by NI-T1's run and red on `main` too. 250 entries, counted by `tools/due.py`.
@@ -6585,6 +6586,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** `fight.answers(target, "is_body")`, the helper the entry above gave the three loops, and a test beside `tests/test_missing_class.py`'s.
 - **Trigger:** the next change to `commands/fight_commands.py`.
 - **Origin:** the mends before the first player (roadmap Rev 150, *Next*), mend 7, 2026-12-27.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 5, NI-T4):** the trigger came and was not taken (Adam): `fadb7d8` changes only the module's docstring, on what a collapse is. The trigger stands, for the next change to its code.
 - **Status:** OPEN
 
 ### An upgrade restarts the game with no word to the players
