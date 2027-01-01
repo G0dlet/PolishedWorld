@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 234 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 4 and README Rev 294. **Added:** *A test of the corpse's clock can miss by a game second*. No status changes. 251 entries, counted by `tools/due.py`.
 > **Rev 233 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 3 and README Rev 293. **Annotated:** *Limbo greets a new player as an Evennia developer*, whose trigger was reached and not taken. No status changes. 250 entries, counted by `tools/due.py`.
 > **Rev 232 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 2 and README Rev 292. **Added:** *A test of `look` in a grid room does not hold the season still* (*Tooling & Process*), found by NI-T1's run and red on `main` too. 250 entries, counted by `tools/due.py`.
 > **Rev 231 · 2027-01-01** — **four entries annotated, none added and none DONE**, docs only, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 1 (new), Rest Design Rev 6, Housing Design Rev 8, roadmap Rev 164, `docs/system_designs/HANDOFF.md` Rev 79 and README Rev 291. **Annotated:** *A collapsed body's instant commands* (OPEN → SCHEDULED), the state word of a body felled by fatigue (its half BLOCKED → SCHEDULED), *First Aid for a body felled by fatigue*, whose trigger came and was not taken, and *Survival loop tuning*. 249 entries, counted by `tools/due.py`.
@@ -5449,6 +5450,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Why deferred:** It is no part of NI-T1, whose run found it. The mend is small: the season patched, as `tests/test_room_fragments_hook.py` does.
 - **Trigger:** before the next whole suite, which is NI-T10's: it would end in `FAILED`.
 - **Origin:** Sleep and Bedroll Decomposition NI-T1, 2027-01-01.
+- **Status:** OPEN
+
+### A test of the corpse's clock can miss by a game second
+- **What:** `TestGraceClockIsUnscaled.test_raw_clock_is_the_unscaled_span` (`tests/test_death_contract.py`) failed once in a wide run on 2027-01-01, *19.99986 != 20*, which is half a game second, and passed when its module was run again. `make_corpse` ages the body on the live game clock, and the test reads it with the clock pinned. That the seam between the two is the cause is a guess; it was not looked into.
+- **Why deferred:** It is no part of NI-T3, whose run found it, and nothing in play depends on it.
+- **Trigger:** the next time it fails, or the next change to `make_corpse`. NI-T10 runs the whole suite: a lone failure here is this one.
+- **Origin:** Sleep and Bedroll Decomposition NI-T3, 2027-01-01.
 - **Status:** OPEN
 
 ### `PolishedWorld_System_Backlog.md` lives at the wrong altitude for its location
