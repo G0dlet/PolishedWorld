@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 240 · 2027-01-01** — **three entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 10 and README Rev 300. **DONE:** *A body's and a statue's name carry the owner's live state word*, built on `feature/sleep`. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
 > **Rev 239 · 2027-01-01** — **four entries annotated, two of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 9 and README Rev 299. **DONE:** *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* and *Two comments say no command lands a fish*, both built on `feature/sleep`. **Annotated:** *Survival loop tuning* and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
 > **Rev 238 · 2027-01-01** — **two entries annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 8 and README Rev 298. **Annotated:** *Time away heals vs the statue as a snapshot*, which is DONE and has its one exception, and *The mutant specs' `old`s that match other than once*. No status changes. 252 entries, counted by `tools/due.py`.
 > **Rev 237 · 2027-01-01** — **four entries annotated, two of them DONE, and one added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 7 and README Rev 297. **DONE:** *A collapsed body's instant commands* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back*, both built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. **Added:** *A trade or a lesson can be finished with a sleeper*. 252 entries, counted by `tools/due.py`.
@@ -5467,7 +5468,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T6.
 - **Annotation (2026-12-28, Wet Decomposition Rev 9, WT-T8a):** *Why deferred* no longer holds: it takes no new wound, only rain. Seen at home on 2026-12-28 (Adam): old bodies in the temple read *four bodies of a soaked, lean, broken-nosed woman* and *two bodies of a wet, lean, hooded man* while their owners stood wet elsewhere. And a statue *depicting a soaked* body keeps the word until its owner is back, since a statue does not tick (WTD11). **Left as it is** (WT-T5's STOPP 0, Adam, 2026-12-27): hiding the wet on a statue alone would leave it on the body on the ground. **The trigger that is left:** the next change to `living_name` or to the corpse's names, or a player who is misled by it.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** *sleeping* is a state word now, so a body on the ground can read *the body of a sleeping woman* while its owner sleeps elsewhere, which misleads more than *wet* does. **The trigger is now NI-T9**, before sleep is merged (Adam). Read in the source; not seen in play.
-- **Status:** OPEN
+- **Annotation (2027-01-01, Sleep Decomposition Rev 10, NI-T9):** a body on the ground is named by `Character.absent_name`, the short description with no state word, and so is whoever pitched a tent, which read *A sleeping, lean, freckled woman pitched it*. Both were run before the change and after it, in tests. The garment and the hood stay live. A statue keeps its word: it is its own, from when it turned to stone.
+- **Status:** DONE (Sleep NI-T9, `82c8408`, merged with the slice)
 
 ### A test of `look` in a grid room does not hold the season still
 - **What:** `TestLook.test_the_room_is_shown` (`tests/test_grid_walk.py`) expects *A dry-stone wall runs across the slope* in The Stile, and the room has a text of its own for winter, *Snow lies banked against the wall's north face*. The test patches no season, so it fails when the run reads winter. Red on 2027-01-01 on `main` at `213a8df`, alone and in a wide run. Why the run read winter that day was not looked into.
@@ -6565,6 +6567,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** and one more: `ml_t23.toml` named `world/melee.py` and `tests.test_melee_wounds`, and was run whole once they were mended, ten of ten killed. NI-T6 moved the anchors of three older mutants and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 8, NI-T7):** NI-T7 moved the anchors of three older mutants, NIM40, NIM43 and FOM13, and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** NI-T8 moved the anchors of nine older mutants, FOM13, NIM19, NIM22, NIM39, NIM55, NIM99, NIM100, NIM126 and NIM129, and mended them in the same commit. Not counted again.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 10, NI-T9):** NI-T9 moved the anchors of six older mutants, NIM44, NIM48, NIM86, NIM100, NIM139 and ROM96, and mended them in the same commit. Not counted again.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
@@ -6615,6 +6618,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next change to `commands/fight_commands.py`.
 - **Origin:** the mends before the first player (roadmap Rev 150, *Next*), mend 7, 2026-12-27.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 5, NI-T4):** the trigger came and was not taken (Adam): `fadb7d8` changes only the module's docstring, on what a collapse is. The trigger stands, for the next change to its code.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 10, NI-T9):** the trigger came and was not taken (Adam): `82c8408` changes `CmdStop` and the texts, and nothing that asks `is_body()`. The trigger stands.
 - **Status:** OPEN
 
 ### An upgrade restarts the game with no word to the players
