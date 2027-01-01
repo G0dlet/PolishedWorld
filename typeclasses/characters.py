@@ -1026,10 +1026,28 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         The name `looker` knows this character by, without the statue: the
         recog or the short description (Names K2, K3). For a statue's own
-        lines and look, and for a player's body, whose owner is a statue most
-        of the time anyone finds it.
+        lines and look.
         """
         return super().get_display_name(looker=looker, **kwargs)
+
+    def absent_name(self, looker):
+        """
+        `living_name` without the word for how this character is now, for what
+        names one that may be elsewhere: its body on the ground, and a tent it
+        has pitched (Sleep and Bedroll NI-T9). A body is not *sleeping* because
+        its owner is.
+
+        Args:
+            looker (Object or None): who reads it.
+
+        Returns:
+            str: the recog, or the short description with no state word.
+        """
+        if looker is None:
+            return self.sdesc.get(state=False)
+        if looker == self or not hasattr(looker, "recog") or looker.recog.get(self):
+            return self.living_name(looker)
+        return looker.process_sdesc(self.sdesc.get(state=False), self)
 
     def name_in_sentence(self, looker=None, **kwargs):
         """
@@ -2581,7 +2599,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # S3.5 (SL12): not fresh, though -- death's chill is tiredness. The
             # body comes back Wearied whatever it died at, and its day starts
             # again, so the awake clock cannot roll on the tick after respawn.
-            # Rest mends it; the death message says so.
+            # Sleep mends it; the death message says so.
             fatigue = self.traits.get("fatigue")
             if fatigue:
                 fatigue.current = fatigue_rules.RESPAWN_AT

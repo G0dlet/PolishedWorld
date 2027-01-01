@@ -45,6 +45,11 @@ raises, it returns the stored `_sdesc` -- the contrib's text -- and a raise is
 logged; the fallback is memoised too, so a broken composer logs once a
 second, not once per receiver. `forget()` drops the memo (`@appearance`).
 
+`get(state=False)` is the same text without the state word, for what names a
+character that is elsewhere: its body on the ground, and a tent it has pitched
+(Sleep and Bedroll NI-T9). The hood and the garment stay, or a body would show
+the feature its owner hides. It has a memo of its own.
+
 The search reads `sdesc.get()` like every contrib reader (`rpsystem.py:391`),
 so a shown word finds the character and a dropped or hidden one does not
 (OQ-NM9 (6)).
@@ -322,9 +327,13 @@ def state_word(char):
     return None
 
 
-def compose(char):
+def compose(char, state=True):
     """
     `char`'s short description, composed now. Raises without valid facts.
+
+    Args:
+        char (Character): the character.
+        state (bool): False leaves the state word out.
     """
     facts = facts_of(char)
     if facts is None:
@@ -335,7 +344,7 @@ def compose(char):
         facts["age"],
         facts["feature"],
         char.stats.siz.value,
-        state=state_word(char),
+        state=state_word(char) if state else None,
         garment=garment_word(char, showing),
         hooded=is_hooded(char, showing),
     )
@@ -368,22 +377,23 @@ class LiveSdescHandler(SdescHandler):
 
     def __init__(self, obj):
         super().__init__(obj)
-        self._memo = None   # (text, time.monotonic() when it was made)
+        self._memo = {}   # by `state`: (text, time.monotonic() when it was made)
 
-    def get(self):
+    def get(self, state=True):
         if facts_of(self.obj) is None:
             return super().get()
         now = time.monotonic()
-        if self._memo is not None and now - self._memo[1] < MEMO_SECONDS:
-            return self._memo[0]
+        made = self._memo.get(state)
+        if made is not None and now - made[1] < MEMO_SECONDS:
+            return made[0]
         try:
-            text = compose(self.obj)
+            text = compose(self.obj, state)
         except Exception:
             logger.log_trace(f"Names: could not compose the short description of {self.obj.dbref}")
             text = super().get()
-        self._memo = (text, now)
+        self._memo[state] = (text, now)
         return text
 
     def forget(self):
         """Drop the memo, so the next `get()` composes."""
-        self._memo = None
+        self._memo.clear()

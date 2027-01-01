@@ -46,7 +46,8 @@ from world.knowledge import render_recipe_detail_by_name
 WORN_THROUGH = (
     "Your bedroll has worn through under you, and gives no rest until it is mended.")
 LOOK_WORN = "It is worn through and gives no rest until it is mended."
-WAKE = "You wake, and get to your feet."
+# Four hours from 20 points are not enough.
+WAKE = "You wake, and get to your feet. You have not slept your fill."
 STARTLED = "You start awake."
 WEEK = 7 * 24 * 4            # game hours
 NEEDS = ("cloth", "cloth", "plant_fiber", "plant_fiber", "twine")

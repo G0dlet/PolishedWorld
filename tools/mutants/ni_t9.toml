@@ -1,0 +1,324 @@
+# The words and the help of sleep (Sleep and Bedroll NI-T9, NID1-NID5).
+# Run: python3 tools/mutate.py tools/mutants/ni_t9.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM165 -- a night's minutes typed by hand.
+#   NIM166 -- the hours away typed by hand.
+#   NIM167 -- a rest's step typed by hand.
+#   NIM168 -- the levels' words typed by hand.
+#   NIM169 -- stiff after a night on the pallets.
+#   NIM170 -- rested after one on the ground.
+#   NIM171 -- the login tells of the ground after a night on bedding.
+#   NIM172 -- every night on bedding is slept well.
+#   NIM173 -- the line is chosen before the last of the sleep is given.
+#   NIM174 -- whoever gets up early is rested.
+#   NIM175 -- a body with no gauge is told how it slept.
+#   NIM176 -- `stop` tells a sleeper that it started awake.
+#   NIM177 -- one that lies down with a worn-through roll is not told why.
+#   NIM178 -- nor one that the ground gives no more.
+#   NIM179 -- nor at the login.
+#   NIM180 -- whoever has no roll is told of one.
+#   NIM181 -- a worn-through roll in a pack is not seen.
+#   NIM182 -- a body on the ground is named by its owner's state.
+#   NIM183 -- and whoever pitched a tent.
+#   NIM184 -- one memo for the two texts.
+#   NIM185 -- a body shows the feature that its owner hides.
+#   NIM186 -- a body does not know the name that the looker has given.
+#   NIM187 -- the topic has the command's name and is never found.
+#   NIM188 -- `help sleep` shows how it is typed and no more.
+#   NIM189 -- a word of the help lies down when it is typed.
+#   NIM190 -- the dead are told to rest.
+#   NIM191 -- the room is told what the sleeper lay on.
+
+# Run 2027-01-01 (copies of the worktree; baseline 49 tests OK): all twenty-seven
+# killed, each by a test predicted.
+
+modules = ["tests.test_sleep_words"]
+
+[[mutant]]
+id = "NIM165"
+file = "world/sleep_help.py"
+old = '''takes {night} and starts'''
+new = '''takes about 10 real minutes and starts'''
+expect = [
+    "test_the_night",
+    "test_the_speed",
+    "test_the_games_clock",
+]
+
+[[mutant]]
+id = "NIM166"
+file = "world/sleep_help.py"
+old = '''A night is then {away}.'''
+new = '''A night is then about 2 real hours.'''
+expect = [
+    "test_the_night",
+    "test_the_games_clock",
+]
+
+[[mutant]]
+id = "NIM167"
+file = "world/sleep_help.py"
+old = '''        f"|wRest|n is to sit down for a while. It gives back a step in {step}, "'''
+new = '''        "|wRest|n is to sit down for a while. It gives back a step in about 5 real minutes, "'''
+expect = [
+    "test_the_speed",
+    "test_the_rest",
+    "test_the_games_clock",
+]
+
+[[mutant]]
+id = "NIM168"
+file = "world/sleep_help.py"
+old = '''do it sooner: {steps}.'''
+new = '''do it sooner: fresh, winded, tired, wearied, exhausted, debilitated.'''
+expect = [
+    "test_the_words_are_the_levels",
+]
+
+[[mutant]]
+id = "NIM169"
+file = "world/sleep.py"
+old = '''return WAKE_RESTED if record["bedded"] else WAKE_STIFF'''
+new = '''return WAKE_STIFF'''
+expect = [
+    "test_by_itself_on_bedding",
+    "test_got_up_with_only_the_clock_left",
+    "test_the_line_counts_the_last_of_the_sleep",
+]
+
+[[mutant]]
+id = "NIM170"
+file = "world/sleep.py"
+old = '''return WAKE_RESTED if record["bedded"] else WAKE_STIFF'''
+new = '''return WAKE_RESTED'''
+expect = [
+    "test_by_itself_on_the_ground",
+    "test_one_that_was_fresh_is_stiff_from_the_ground_too",
+    "test_got_up_with_only_the_clock_left",
+]
+
+[[mutant]]
+id = "NIM171"
+file = "world/sleep.py"
+old = '''    if not record["bedded"]:
+        return _of_the_ground'''
+new = '''    if record is not None:
+        return _of_the_ground'''
+expect = [
+    "test_slept_well_is_for_one_that_has_slept_it_all",
+    "test_a_night_that_was_not_enough",
+]
+
+[[mutant]]
+id = "NIM172"
+file = "world/sleep.py"
+old = '''return NIGHT if _has_all(body, True) else NIGHT_MORE'''
+new = '''return NIGHT'''
+expect = [
+    "test_a_night_that_was_not_enough",
+]
+
+[[mutant]]
+id = "NIM173"
+file = "world/sleep.py"
+old = '''    record = _end(body)
+    body.msg(_waking_line(body, record))
+'''
+new = '''    line = _waking_line(body, _read(body))
+    _end(body)
+    body.msg(line)
+'''
+expect = [
+    "test_the_line_counts_the_last_of_the_sleep",
+]
+
+[[mutant]]
+id = "NIM174"
+file = "world/sleep.py"
+old = '''    if not _has_all(body, record["bedded"]):
+        return WAKE_EARLY
+'''
+new = ''''''
+expect = [
+    "test_got_up_early",
+]
+
+[[mutant]]
+id = "NIM175"
+file = "world/sleep.py"
+old = '''    if record is None or body.traits.get("fatigue") is None:
+        return WAKE
+'''
+new = '''    if record is None:
+        return WAKE
+'''
+expect = [
+    "test_a_body_with_no_gauge_is_told_no_more",
+]
+
+[[mutant]]
+id = "NIM176"
+file = "commands/fight_commands.py"
+old = '''        if sleep.is_asleep(caller):
+            sleep.get_up(caller)
+            return
+'''
+new = ''''''
+expect = [
+    "test_got_up_early",
+]
+
+[[mutant]]
+id = "NIM177"
+file = "world/sleep.py"
+old = '''_of_the_ground(body, LIE_DOWN_GROUND)'''
+new = '''LIE_DOWN_GROUND'''
+expect = [
+    "test_lying_down",
+    "test_in_a_pack",
+]
+
+[[mutant]]
+id = "NIM178"
+file = "world/sleep.py"
+old = '''_of_the_ground(body, GROUND_NO_MORE)'''
+new = '''GROUND_NO_MORE'''
+expect = [
+    "test_the_ground_has_no_more_to_give",
+]
+
+[[mutant]]
+id = "NIM179"
+file = "world/sleep.py"
+old = '''return _of_the_ground(body, NIGHT_GROUND)'''
+new = '''return NIGHT_GROUND'''
+expect = [
+    "test_a_night_away",
+]
+
+[[mutant]]
+id = "NIM180"
+file = "world/sleep.py"
+old = '''return f"{line} {ROLL_IS_WORN}" if worn else line'''
+new = '''return f"{line} {ROLL_IS_WORN}"'''
+expect = [
+    "test_no_roll",
+    "test_one_on_the_ground_or_with_somebody_else",
+]
+
+[[mutant]]
+id = "NIM181"
+file = "world/sleep.py"
+old = '''    worn = any(callable(getattr(thing, "is_bedding", None))
+               for thing in encumbrance.carried_things(body))'''
+new = '''    worn = any(callable(getattr(thing, "is_bedding", None))
+               for thing in body.contents)'''
+expect = [
+    "test_in_a_pack",
+]
+
+[[mutant]]
+id = "NIM182"
+file = "typeclasses/corpse.py"
+old = '''name = owner.absent_name(looker)'''
+new = '''name = owner.living_name(looker)'''
+expect = [
+    "test_the_owner_sleeps",
+    "test_every_state_word",
+    "test_several",
+    "test_no_looker",
+]
+
+[[mutant]]
+id = "NIM183"
+file = "typeclasses/shelter.py"
+old = '''capital(pitcher.absent_name(looker))'''
+new = '''capital(pitcher.living_name(looker))'''
+expect = [
+    "test_whoever_pitched_a_tent",
+]
+
+[[mutant]]
+id = "NIM184"
+file = "world/sdesc.py"
+old = '''made = self._memo.get(state)'''
+new = '''made = self._memo.get(True) or self._memo.get(False)'''
+expect = [
+    "test_the_owner_sleeps",
+    "test_every_state_word",
+]
+
+[[mutant]]
+id = "NIM185"
+file = "world/sdesc.py"
+old = '''hooded=is_hooded(char, showing),'''
+new = '''hooded=state and is_hooded(char, showing),'''
+expect = [
+    "test_a_hood_hides_what_it_hid",
+]
+
+[[mutant]]
+id = "NIM186"
+file = "typeclasses/characters.py"
+old = '''if looker == self or not hasattr(looker, "recog") or looker.recog.get(self):'''
+new = '''if looker == self or not hasattr(looker, "recog"):'''
+expect = [
+    "test_a_known_name_and_ones_own",
+]
+
+[[mutant]]
+id = "NIM187"
+file = "world/sleep_help.py"
+old = '''"key": "fatigue"'''
+new = '''"key": "sleep"'''
+expect = [
+    "test_each_name_answers",
+    "test_listed_once_and_no_name_is_a_command",
+]
+
+[[mutant]]
+id = "NIM188"
+file = "commands/consumption_commands.py"
+old = '''return f"{inspect.cleandoc(self.__doc__)}\n\n{sleep_help.help_text()}"'''
+new = '''return inspect.cleandoc(self.__doc__)'''
+expect = [
+    "test_each_name_answers",
+    "test_what_a_sleeper_may",
+]
+
+[[mutant]]
+id = "NIM189"
+file = "commands/consumption_commands.py"
+old = '''    key = "sleep"
+'''
+new = '''    key = "sleep"
+    aliases = ["bedroll"]
+'''
+expect = [
+    "test_listed_once_and_no_name_is_a_command",
+]
+
+[[mutant]]
+id = "NIM190"
+file = "world/death_contract.py"
+old = '''"Sleep mends the weariness'''
+new = '''"Rest mends the weariness'''
+expect = [
+    "test_a_death_sends_one_to_sleep",
+    "test_no_text_says_that_rest_is_enough",
+]
+
+[[mutant]]
+id = "NIM191"
+file = "world/sleep.py"
+old = '''    body.msg(_waking_line(body, record))
+    if body.location:
+        body.location.msg_contents(WAKE_ROOM, from_obj'''
+new = '''    body.msg(_waking_line(body, record))
+    if body.location:
+        body.location.msg_contents(
+            WAKE_ROOM + (" The bedding is rolled up." if record["bedded"] else ""), from_obj'''
+expect = [
+    "test_the_room_is_told_of_no_roll",
+]

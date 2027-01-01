@@ -544,7 +544,7 @@ class TestWakeAnother(CollapseTestBase):
     def test_oneself(self):
         self.char2.traits.fatigue.current = 40
         sleep.lie_down(self.char2)
-        self.assertTrue(self.wake("me")[0].startswith("You wake, and get to your feet."))
+        self.assertIn("You wake, and get to your feet.", self.wake("me")[0])
         self.assertFalse(sleep.is_asleep(self.char2))
 
 

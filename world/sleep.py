@@ -64,7 +64,8 @@ away wears a roll as a night does. Two sleeps are two: who logs out asleep wears
 it by each. The thing writes its own wear. One that comes to nothing in a sleep
 is bedding until that sleep ends, and a night that goes on after a log-out goes
 on on it (`leave`, `stamp`), since a dropped line is to cost nothing. Its owner
-is told, after the lines of the waking or of the login.
+is told, after the lines of the waking or of the login. One who lies down with
+it later reads why the ground is bare (`_of_the_ground`, NI-T9).
 
 A SLEEP
 -------
@@ -90,7 +91,7 @@ one sum. `world/fatigue.py` writes the gauge (`recover`) and the awake clock
 
 The timed-action slot holds the sleep as it holds a rest, for the busy line and
 for the calls that reckon it. Whatever empties the slot ends the sleep:
-`interrupt` runs `_interrupted`, so a teleport and `stop` wake. A blow, a wound
+`interrupt` runs `_interrupted`, so a teleport wakes. A blow, a wound
 and a death have their own ways (THE OTHERS). Two things empty it and run
 nothing. A reload takes `ndb` and not the Attribute, so `at_reload` arms the
 slot again, with the survival tick as the net under it. And a body whose player
@@ -111,6 +112,11 @@ Eight hours away are a night and start the day again; less takes its length
 off. A night away with no bedding wakes the body Winded at best, one that lay
 down Fresh too. Anything shorter can only help, so a dropped line costs
 nothing. At the keyboard sleep lowers nobody.
+
+How one woke is told by the gauge and the bedding (`_has_all`, NI-T9): at the
+ceiling of what it lay on a body is rested or stiff from the ground, and under
+it there is sleep left. `wake`, `stop` and a sleep that ends by itself say so,
+and so does the login of a night.
 
 A stamp is not a sleep at the keyboard, and `is_asleep` says so: nothing that
 asks whether a body sleeps has to know of it, and one left over by a fault
@@ -240,11 +246,16 @@ ASLEEP = "You are asleep. |wwake|n gets you up."
 # A collapsed body that types `sleep` or `rest`.
 FELL = f"You are already {fatigue.COLLAPSE_LABEL}."
 WAKE = "You wake, and get to your feet."
+# And how it was, by what the sleep has given (`_waking_line`, NI-T9).
+WAKE_RESTED = f"{WAKE} You are rested."
+WAKE_STIFF = f"{WAKE} The ground has left you stiff."
+WAKE_EARLY = f"{WAKE} You have not slept your fill."
 STARTLED = "You start awake."
 WAKE_ROOM = "$You() wakes and gets up."
 AWAKE = "You are already awake."
 # At the login, of the time away (NI-T7).
 NIGHT = "You have slept the night through, and slept well."
+NIGHT_MORE = "You have slept the night through, and could sleep longer still."
 NIGHT_GROUND = (
     "You have slept on the bare ground, and you are stiff with it. Bedding "
     "would have given you more."
@@ -255,6 +266,8 @@ WORN_THROUGH = (
     "Your bedroll has worn through under you, and gives no rest until it is "
     "mended."
 )
+# After a line of the bare ground, to one that carries such a roll (NI-T9).
+ROLL_IS_WORN = "Your bedroll is worn through, and gives no rest until it is mended."
 
 # hours: game hours at the book's rate. bedded: on bedding or the bare ground.
 Slept = namedtuple("Slept", "hours bedded")
@@ -299,6 +312,17 @@ def _is_bedding(thing):
     """What `thing` answers; one that has no answer is not bedding."""
     asked = getattr(thing, "is_bedding", None)
     return callable(asked) and bool(asked())
+
+
+def _of_the_ground(body, line):
+    """
+    `line`, which tells `body` of the bare ground, and why it is bare if the
+    body carries a bed that is worn through. For one that `bedding_for` has
+    found no bedding for.
+    """
+    worn = any(callable(getattr(thing, "is_bedding", None))
+               for thing in encumbrance.carried_things(body))
+    return f"{line} {ROLL_IS_WORN}" if worn else line
 
 
 def points_for(row, hours):
@@ -418,11 +442,12 @@ def lie_down(body):
     bedding = bedding_for(body)
     bedded = bedding is not None
     if gauge.current >= _row(bedded).ceiling and _clock(body) < HOUR:
-        body.msg(NOT_TIRED if gauge.current >= BEDDED.ceiling else GROUND_NO_MORE)
+        body.msg(NOT_TIRED if gauge.current >= BEDDED.ceiling
+                 else _of_the_ground(body, GROUND_NO_MORE))
         return
     if _occupy(body, _wait(body, bedded, 0)) is None:
         return
-    body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
+    body.msg(LIE_DOWN if bedded else _of_the_ground(body, LIE_DOWN_GROUND))
     if body.location:
         body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
     # Last: the room reads the name of one who is awake yet.
@@ -457,7 +482,8 @@ def release(body):
 
 def get_up(body):
     """
-    End one's own sleep: `wake`. Refused while the body has collapsed.
+    End one's own sleep: `wake`, and `stop`. Refused while the body has
+    collapsed.
 
     Args:
         body (Object): a character; one awake is told so.
@@ -468,7 +494,7 @@ def get_up(body):
         body.msg(AWAKE)
         return
     arm(body)
-    timed_actions.interrupt(body, WAKE)
+    _wake(body)
 
 
 def rouse(body):
@@ -526,12 +552,26 @@ def lose(body):
     _end(body, told=False)
 
 
+def _wake(body):
+    """
+    End the sleep of a body that wakes of itself or by its own word, and tell it
+    and the room. The sleep is closed first, so that the line is of all of it.
+    """
+    record = _end(body)
+    body.msg(_waking_line(body, record))
+    if body.location:
+        body.location.msg_contents(WAKE_ROOM, from_obj=body, exclude=body)
+
+
 def _end(body, told=True):
-    """Close the sleep and empty its slot, with no hook run; `told` is `_close`'s."""
+    """
+    Close the sleep and empty its slot, with no hook run; `told` and what it
+    returns are `_close`'s.
+    """
     held = timed_actions.is_busy(body)
     if held is not None and held.key == KEY:
         timed_actions.claim(body, held.marker)
-    _close(body, told)
+    return _close(body, told)
 
 
 def arm(body):
@@ -642,7 +682,9 @@ def come_back(body):
         return None
     if not is_night(record["seconds"] / HOUR):
         return NAP
-    return NIGHT if record["bedded"] else NIGHT_GROUND
+    if not record["bedded"]:
+        return _of_the_ground(body, NIGHT_GROUND)
+    return NIGHT if _has_all(body, True) else NIGHT_MORE
 
 
 def reckon(body):
@@ -793,13 +835,32 @@ def _wait(body, bedded, seconds):
     return max(1, min(STEP, left))
 
 
+def _has_all(body, bedded):
+    """Whether the gauge is at the place's ceiling or above it, or is none."""
+    gauge = body.traits.get("fatigue")
+    return gauge is None or gauge.current >= _row(bedded).ceiling
+
+
 def _is_over(body, bedded):
     """
-    Whether the body wakes by itself: its gauge at the place's ceiling or above
-    it, and its clock at nothing, which a night makes it.
+    Whether the body wakes by itself: what the place can give it has, and its
+    clock is at nothing, which a night makes it.
     """
-    gauge = body.traits.get("fatigue")
-    return gauge is None or (gauge.current >= _row(bedded).ceiling and not _clock(body))
+    return body.traits.get("fatigue") is None or (
+        _has_all(body, bedded) and not _clock(body))
+
+
+def _waking_line(body, record):
+    """
+    How `body` woke from the sleep that `record` is of: rested, stiff from the
+    ground, or with sleep left in it. Without a record that could be read, or
+    without a gauge, it is told that it woke and no more.
+    """
+    if record is None or body.traits.get("fatigue") is None:
+        return WAKE
+    if not _has_all(body, record["bedded"]):
+        return WAKE_EARLY
+    return WAKE_RESTED if record["bedded"] else WAKE_STIFF
 
 
 def _occupy(body, seconds):
@@ -838,7 +899,7 @@ def _sleep_tick(body, marker):
         return
     record = _read(body)
     if _is_over(body, record["bedded"]):
-        timed_actions.interrupt(body, WAKE)
+        _wake(body)
         return
     wait = _wait(body, record["bedded"], record["seconds"])
     if was_down and not _is_down(body):

@@ -309,7 +309,7 @@ class TestTheSum(SleepTestBase):
         with captured_messages(self.char1) as seen, captured_messages(self.char2) as room:
             self.minutes_to_waking()
         self.assertEqual([line for line in seen if "You" in line],
-                         ["You wake, and get to your feet."])
+                         ["You wake, and get to your feet. You are rested."])
         self.assertIn(f"{SEEN} wakes and gets up.", "\n".join(room))
         self.assertIsNone(timed_actions.is_busy(self.char1))
 
@@ -377,7 +377,7 @@ class TestWake(SleepTestBase):
         self.world.run(75)
         with captured_messages(self.char2) as room:
             said = self.call(CmdWake(), "", caller=self.char1)
-        self.assertTrue(said.startswith("You wake, and get to your feet."), said)
+        self.assertIn("You wake, and get to your feet.", said)
         self.assertIn(f"{SEEN} wakes and gets up.", "\n".join(room))
         self.assertEqual(self.gauge.current, 50)
         self.assertFalse(self.char1.attributes.has("sleep"))
@@ -429,7 +429,8 @@ class TestInterrupted(SleepTestBase):
         self.woken()
 
     def test_stop(self):
-        self.call(CmdStop(), "", "You start awake.", caller=self.char1)
+        self.assertIn("You wake, and get to your feet.",
+                      self.call(CmdStop(), "", caller=self.char1))
         self.woken()
 
     def test_a_wound_that_knocks_it_out(self):

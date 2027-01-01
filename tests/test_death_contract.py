@@ -40,7 +40,7 @@ bug:
 - TestDeathMessage -- a death line that claims a body that was never made, names
   the wrong room, hard-codes a number, or loses "You have died." (T13 ordering);
   or arrives after Death's Chill announces the comeback (seen in-game); or,
-  since Survival Loop S3.5, the rest line missing from the no-body branch
+  since Survival Loop S3.5, the line of the weariness missing from the no-body branch
   (SL-M53) or reworded away from the sentence SL12 ratified.
 - TestHelpDeath -- `help death` missing (a failed import silently skips the
   whole help module) or saying different numbers from the death line; or the
@@ -84,7 +84,7 @@ CHARACTER = "typeclasses.characters.Character"
 OBJECT = "typeclasses.objects.Object"
 
 # Survival Loop S3.5 (SL12): the sentence the decision log ratified.
-REST_SENTENCE = "Rest mends the weariness that comes with it."
+SLEEP_SENTENCE = "Sleep mends the weariness that comes with it."
 
 NOW = 10_000_000          # absolute game seconds; any value far from 0 works
 HOUR = 3600
@@ -451,25 +451,25 @@ class TestDeathMessage(EvenniaTest):
         lines = self._die(self.char1)
         self.assertEqual(lines[0], death_contract.death_message(self.room1))
 
-    def test_the_death_line_says_rest_mends(self):
+    def test_the_death_line_says_sleep_mends(self):
         # S3.5 (SL12): the sentence as ratified, written out by hand, so a
-        # change to REST_LINE is a decision and not a drift.
+        # change to SLEEP_LINE is a decision and not a drift.
         lines = self._die(self.char1)
-        self.assertIn(REST_SENTENCE, lines[0])
-        self.assertEqual(death_contract.REST_LINE, REST_SENTENCE)
+        self.assertIn(SLEEP_SENTENCE, lines[0])
+        self.assertEqual(death_contract.SLEEP_LINE, SLEEP_SENTENCE)
 
-    def test_no_body_still_says_rest_mends(self):
+    def test_no_body_still_says_sleep_mends(self):
         # The second branch (SL-M53): a body that leaves no corpse is just as
         # Wearied.
         with mock.patch("typeclasses.characters.create_object", side_effect=RuntimeError):
             lines = self._die(self.char1)
         self.assertIn("still with you", lines[0])   # receipt: the no-body branch
-        self.assertIn(REST_SENTENCE, lines[0])
+        self.assertIn(SLEEP_SENTENCE, lines[0])
 
-    def test_the_rest_line_follows_the_chill(self):
+    def test_the_sleep_line_follows_the_chill(self):
         # "it" in the sentence is Death's Chill, so it comes after it.
         line = death_contract.death_message(self.room1)
-        self.assertLess(line.index(DeathWeakness.name), line.index(REST_SENTENCE))
+        self.assertLess(line.index(DeathWeakness.name), line.index(SLEEP_SENTENCE))
 
 
 class TestHelpDeath(EvenniaCommandTest):
@@ -496,14 +496,14 @@ class TestHelpDeath(EvenniaCommandTest):
             self.assertIn(span, line)
         self.assertIn(DeathWeakness.name, text)
 
-    def test_help_says_rest_mends(self):
+    def test_help_says_sleep_mends(self):
         # SL-M38: the help topic carries the sentence too, after the chill's
         # own paragraph heading.
         from world.help_entries import HELP_ENTRY_DICTS
 
         text = [d for d in HELP_ENTRY_DICTS if d["key"] == "death"][0]["text"]
-        self.assertIn(REST_SENTENCE, text)
-        self.assertLess(text.index(f"|w{DeathWeakness.name}|n"), text.index(REST_SENTENCE))
+        self.assertIn(SLEEP_SENTENCE, text)
+        self.assertLess(text.index(f"|w{DeathWeakness.name}|n"), text.index(SLEEP_SENTENCE))
 
 
 class TestDeathMessageInAHaven(EvenniaTest):
@@ -523,14 +523,14 @@ class TestDeathMessageInAHaven(EvenniaTest):
         self.assertIn(f"It keeps your belongings for at least {self.keep}, and {HAVEN_CLAIM}", line)
         self.assertNotIn(format_game_span(GRACE), line)
         self.assertIn(DeathWeakness.name, line)
-        self.assertIn(REST_SENTENCE, line)
+        self.assertIn(SLEEP_SENTENCE, line)
 
     def test_another_room_is_todays_line_word_for_word(self):
         expected = (
             "|RYou have died.|n\n"
             f"Your body lies at {self.room1.key}. It keeps your belongings for at "
             f"least {self.keep}, and for the first {format_game_span(GRACE)} only "
-            f"you may take from it. {DeathWeakness.name} will pass. {REST_SENTENCE} "
+            f"you may take from it. {DeathWeakness.name} will pass. {SLEEP_SENTENCE} "
             "See |whelp death|n."
         )
         self.assertEqual(death_contract.death_message(self.room1), expected)
@@ -539,7 +539,7 @@ class TestDeathMessageInAHaven(EvenniaTest):
         expected = (
             "|RYou have died.|n\n"
             "You leave no body behind; what you carried is still with you. "
-            f"{DeathWeakness.name} will pass. {REST_SENTENCE} See |whelp death|n."
+            f"{DeathWeakness.name} will pass. {SLEEP_SENTENCE} See |whelp death|n."
         )
         self.assertEqual(death_contract.death_message(None), expected)
 

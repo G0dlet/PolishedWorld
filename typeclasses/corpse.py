@@ -369,7 +369,7 @@ class PlayerCorpse(Corpse):
         if owner_id is None:
             return None
         owner = ObjectDB.objects.get_id(owner_id)
-        return owner if hasattr(owner, "living_name") else None
+        return owner if hasattr(owner, "absent_name") else None
 
     def _names(self, looker, count=1):
         """
@@ -383,7 +383,7 @@ class PlayerCorpse(Corpse):
             return "a body", f"{words} bodies"
         if looker is not None and looker == owner:
             return "your body", f"your {words} bodies"
-        name = owner.living_name(looker)
+        name = owner.absent_name(looker)
         return f"the body of {name}", f"{words} bodies of {name}"
 
     def get_display_name(self, looker=None, **kwargs):

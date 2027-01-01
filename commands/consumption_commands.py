@@ -8,6 +8,7 @@ is needed. Condition buffs (starving/dehydrated) are cleared by the survival
 ticker on its next pass once the gauge is back above zero.
 """
 
+import inspect
 import re
 
 from django.conf import settings
@@ -19,6 +20,7 @@ from world import client_state
 from world import fatigue
 from world import names
 from world import sleep
+from world import sleep_help
 from world import water
 from world import wounds
 from typeclasses.consumables import Drink, Food, WaterVessel
@@ -461,12 +463,14 @@ class CmdPour(Command):
 
 class CmdRest(Command):
     """
-    Rest to recover fatigue over time.
+    Sit down and rest.
 
     Usage:
       rest
 
-    Begin resting. Use 'rest' again, |wstop|n, or move, to end it.
+    Rest takes the worst of the weariness off you, slowly and anywhere. The
+    last of it only sleep will take: see |whelp sleep|n. Use 'rest' again,
+    |wstop|n, or move, to end it.
 
     Crafting, working and resting each take time, and you can only be
     doing one of them at once.
@@ -511,14 +515,19 @@ class CmdSleep(Command):
 
     Usage:
       sleep
-
-    Sleep takes what weariness a rest cannot, and the length of the day off
-    you. On the bare ground it does less than on bedding. You wake by yourself
-    when there is no more to gain; |wwake|n gets you up before that.
     """
 
     key = "sleep"
     help_category = "survival"
+
+    def get_help(self, caller, cmdset):
+        """
+        How it is typed, and then the topic's text (`world/sleep_help.py`).
+        Evennia lets a command's help go before a topic of the same name, so
+        the topic is called `fatigue` and its text is read from here as well.
+        An alias of this command would be a word that lies down when typed.
+        """
+        return f"{inspect.cleandoc(self.__doc__)}\n\n{sleep_help.help_text()}"
 
     def func(self):
         """`world.sleep` does all of it."""

@@ -29,6 +29,7 @@
 # Run 2027-01-01 (copies of the worktree; baseline 50 tests OK): all
 # twenty-three killed, each by a test predicted.
 # NI-T8 moved NIM126's and NIM129's place; the spec run again, all killed.
+# NI-T9 moved NIM139's; the same.
 
 modules = ["tests.test_night_away"]
 
@@ -251,7 +252,8 @@ expect = [
 [[mutant]]
 id = "NIM139"
 file = "world/sleep.py"
-old = '''    return NIGHT if record["bedded"] else NIGHT_GROUND
+old = '''    if not record["bedded"]:
+        return _of_the_ground(body, NIGHT_GROUND)
 '''
 new = '''    return NIGHT
 '''

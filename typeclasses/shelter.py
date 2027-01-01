@@ -626,14 +626,14 @@ class Tent(DurableObject, Shelter):
         if pitcher == looker:
             return "You pitched it, and say who may shelter in it."
         let_in = "has invited you" if self.keeps_for(looker) else "you are not invited"
-        return f"{capital(pitcher.living_name(looker))} pitched it, and {let_in}."
+        return f"{capital(pitcher.absent_name(looker))} pitched it, and {let_in}."
 
     def _room_left(self, looker, more):
         """The free places, and the one that is kept for whoever pitched it."""
         pitcher = self.pitcher
         if pitcher is None or pitcher in self.under():
             return super()._room_left(looker, more)
-        name = "you" if pitcher == looker else pitcher.living_name(looker)
+        name = "you" if pitcher == looker else pitcher.absent_name(looker)
         free = self.PLACES - 1 - len(self.under())
         if not free:
             return f"The one place left is kept for {name}."

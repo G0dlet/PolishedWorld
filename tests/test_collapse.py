@@ -190,7 +190,8 @@ class TestTheFlagGoes(CollapseTestBase):
         self.fall()
         self.world.run(15)
         with captured_messages(self.char2) as room:
-            self.call(CmdWake(), "", WAKE, caller=self.char1)
+            said = self.call(CmdWake(), "", caller=self.char1)
+        self.assertIn(WAKE, said)
         self.assertIn(f"{SEEN} wakes and gets up.", "\n".join(room))
         self.assert_up()
         self.assertEqual(self.gauge.current, 1)
@@ -209,7 +210,7 @@ class TestTheFlagGoes(CollapseTestBase):
     def test_what_empties_the_slot_then_is_told_as_of_any_sleep(self):
         self.fall()
         self.world.run(15)
-        self.call(CmdStop(), "", "You start awake.", caller=self.char1)
+        self.assertIn(WAKE, self.call(CmdStop(), "", caller=self.char1))
         self.assert_up()
 
     def test_a_body_that_lost_its_gauge_gets_up(self):

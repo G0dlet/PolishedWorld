@@ -69,16 +69,17 @@ class CmdRepair(Command):
     Usage:
       repair <item>
 
-    It mends garments, tools, weapons, armour and tents, and tests your Craft
-    skill. A garment or a tent is patched with cloth and twine, and a needle
-    makes the work easier. Other things need other materials, and you are told
-    which if you lack them.
+    It mends garments, tools, weapons, armour, tents and bedrolls, and tests
+    your Craft skill. A garment, a tent or a bedroll is patched with cloth and
+    twine, and a needle makes the work easier. Other things need other
+    materials, and you are told which if you lack them.
 
     Success restores condition; a critical repair makes it as good as new; a
     botch damages it further. The materials are used up whether or not the
     repair goes well.
 
-    A tent that is pitched must be taken down first.
+    A tent that is pitched must be taken down first, and what lies in a sack
+    must be taken out of it.
     """
 
     key = "repair"

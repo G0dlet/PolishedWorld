@@ -48,16 +48,17 @@ CORPSE = "typeclasses.corpse.Corpse"
 TRACE = "typeclasses.corpse.logger.log_trace"
 
 # The contract's words before the clock (`eeab16d`, unchanged at `8c9f075`),
-# written out by hand, so that a change is a decision and not a drift.
+# written out by hand, so that a change is a decision and not a drift. Since Sleep
+# and Bedroll NI-T9 it is sleep that mends the weariness, and not rest.
 NO_BODY_LINE = (
     "|RYou have died.|n\nYou leave no body behind; what you carried is still "
-    "with you. Death's Chill will pass. Rest mends the weariness that comes "
+    "with you. Death's Chill will pass. Sleep mends the weariness that comes "
     "with it. See |whelp death|n."
 )
 BODY_LINE = (
     "|RYou have died.|n\nYour body lies at Room. It keeps your belongings for "
     "at least 4 in-game days, and for the first 3 in-game days only you may "
-    "take from it. Death's Chill will pass. Rest mends the weariness that "
+    "take from it. Death's Chill will pass. Sleep mends the weariness that "
     "comes with it. See |whelp death|n."
 )
 HELP_TEXT = "\n\n".join([
@@ -84,7 +85,7 @@ HELP_TEXT = "\n\n".join([
     ),
     (
         "|wDeath's Chill|n: a weakness that passes on its own after about 5"
-        ' real minutes. Rest mends the weariness that comes with it.'
+        ' real minutes. Sleep mends the weariness that comes with it.'
     ),
     (
         "The world's clock stands still while the server is down, so "

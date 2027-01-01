@@ -197,7 +197,7 @@ class TestOwnAnswer(RefusalTestBase):
 
     def test_stop_wakes_a_sleeper(self):
         self.asleep()
-        self.assertIn("You start awake.", self.typed(CmdStop()))
+        self.assertIn("You wake, and get to your feet.", self.typed(CmdStop()))
         self.assertFalse(sleep.is_asleep(self.char1))
 
     def test_sleep_typed_twice(self):

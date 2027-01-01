@@ -36,6 +36,7 @@
 # Run 2026-12-29 (copies of the worktree; baseline 56 tests OK): all thirty
 # killed, each by the tests predicted. ROM97 survived at first: the counter
 # stands at 0 in a test, so the test now gives it a number of its own.
+# Sleep NI-T9 moved ROM96's place; the spec run again, all killed.
 
 modules = ["tests.test_tent"]
 
@@ -251,7 +252,7 @@ expect = "test_the_guest_is_told_and_is_dry"
 [[mutant]]
 id = "ROM96"
 file = "typeclasses/shelter.py"
-old = '''capital(pitcher.living_name(looker))'''
+old = '''capital(pitcher.absent_name(looker))'''
 new = '''capital(pitcher.get_display_name(looker))'''
 expect = "test_a_look_says_whose_it_is"
 

@@ -31,7 +31,7 @@
 #
 # 2027-01-01 (NI-T4): NIM29 and NIM35 were given their new place in the source.
 # NI-T7 moved NIM40's and NIM43's place; the spec run again, all killed.
-# So did NI-T8 with NIM39's.
+# So did NI-T8 with NIM39's, and NI-T9 with NIM44's and NIM48's.
 
 modules = ["tests.test_sleeping"]
 
@@ -184,9 +184,9 @@ expect = "test_a_clock_that_runs_backwards_takes_nothing_and_goes_on"
 [[mutant]]
 id = "NIM44"
 file = "world/sleep.py"
-old = '''_row(bedded).ceiling and not _clock(body))
+old = '''_has_all(body, bedded) and not _clock(body))
 '''
-new = '''_row(bedded).ceiling)
+new = '''_has_all(body, bedded))
 '''
 expect = "test_when_it_wakes_by_itself_on_bedding"
 
@@ -222,6 +222,7 @@ expect = "test_a_sleep_that_runs_is_not_begun_again"
 [[mutant]]
 id = "NIM48"
 file = "world/sleep.py"
-old = '''NOT_TIRED if gauge.current >= BEDDED.ceiling else GROUND_NO_MORE'''
+old = '''NOT_TIRED if gauge.current >= BEDDED.ceiling
+                 else _of_the_ground(body, GROUND_NO_MORE)'''
 new = '''NOT_TIRED'''
 expect = "test_the_ground_has_no_more_to_give"

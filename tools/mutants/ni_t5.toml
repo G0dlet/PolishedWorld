@@ -39,6 +39,7 @@
 # takes. Its test was written then. NIM80 was killed by others than the one
 # predicted, since its search found nobody at all; it was written anew.
 # NI-T8 moved NIM99's and NIM100's place; the spec run again, all killed.
+# NI-T9 moved NIM86's and NIM100's; the same.
 
 modules = ["tests.test_sleeper_and_others", "tests.test_collapse"]
 
@@ -215,14 +216,14 @@ expect = [
 [[mutant]]
 id = "NIM86"
 file = "world/sleep.py"
-old = '''    body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
+old = '''    body.msg(LIE_DOWN if bedded else _of_the_ground(body, LIE_DOWN_GROUND))
     if body.location:
         body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
     # Last: the room reads the name of one who is awake yet.
     _begin(body, bedding, collapsed=False)
 '''
 new = '''    _begin(body, bedding, collapsed=False)
-    body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
+    body.msg(LIE_DOWN if bedded else _of_the_ground(body, LIE_DOWN_GROUND))
     if body.location:
         body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
 '''
@@ -383,10 +384,10 @@ expect = [
 id = "NIM100"
 file = "world/sleep.py"
 old = '''        timed_actions.claim(body, held.marker)
-    _close(body, told)
+    return _close(body, told)
 '''
 new = '''        pass
-    _close(body, told)
+    return _close(body, told)
 '''
 expect = [
     "test_the_first_is_a_critical_with_no_roll_and_wakes",
