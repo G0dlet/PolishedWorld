@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 232 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 2 and README Rev 292. **Added:** *A test of `look` in a grid room does not hold the season still* (*Tooling & Process*), found by NI-T1's run and red on `main` too. 250 entries, counted by `tools/due.py`.
 > **Rev 231 · 2027-01-01** — **four entries annotated, none added and none DONE**, docs only, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 1 (new), Rest Design Rev 6, Housing Design Rev 8, roadmap Rev 164, `docs/system_designs/HANDOFF.md` Rev 79 and README Rev 291. **Annotated:** *A collapsed body's instant commands* (OPEN → SCHEDULED), the state word of a body felled by fatigue (its half BLOCKED → SCHEDULED), *First Aid for a body felled by fatigue*, whose trigger came and was not taken, and *Survival loop tuning*. 249 entries, counted by `tools/due.py`.
 > **Rev 230 · 2026-12-31** — **six entries annotated, none added and none DONE**, docs only, on `main`, in RO-T9a (`docs/PolishedWorld_Shelter_Decomposition.md` Rev 10), after the merge `1e463d2` (PR #64), tagged `alpha-20261231`, not deployed. **Annotated:** *Sticks as fuel*, *Survival loop tuning*, which owns shelter's numbers, *The mutant specs' `old`s that match other than once*, *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`*, *Weather inertia, and Legend's four independent axes* and *Decay for an item that lies*. *A running wound's clock does not forbid every handwork* was decided at RO-T4 and is not touched. 249 entries, counted by `tools/due.py`.
 > **Rev 229 · 2026-12-28** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Shelter_Decomposition.md` Rev 5 and README Rev 284. **Annotated:** *A running wound's clock does not forbid every handwork*, whose trigger was reached and not taken. No status changes. 249 entries, counted by `tools/due.py`.
@@ -5439,6 +5440,13 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next change to `living_name` or to the corpse's names, or the first time a protocol shows it.
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T6.
 - **Annotation (2026-12-28, Wet Decomposition Rev 9, WT-T8a):** *Why deferred* no longer holds: it takes no new wound, only rain. Seen at home on 2026-12-28 (Adam): old bodies in the temple read *four bodies of a soaked, lean, broken-nosed woman* and *two bodies of a wet, lean, hooded man* while their owners stood wet elsewhere. And a statue *depicting a soaked* body keeps the word until its owner is back, since a statue does not tick (WTD11). **Left as it is** (WT-T5's STOPP 0, Adam, 2026-12-27): hiding the wet on a statue alone would leave it on the body on the ground. **The trigger that is left:** the next change to `living_name` or to the corpse's names, or a player who is misled by it.
+- **Status:** OPEN
+
+### A test of `look` in a grid room does not hold the season still
+- **What:** `TestLook.test_the_room_is_shown` (`tests/test_grid_walk.py`) expects *A dry-stone wall runs across the slope* in The Stile, and the room has a text of its own for winter, *Snow lies banked against the wall's north face*. The test patches no season, so it fails when the run reads winter. Red on 2027-01-01 on `main` at `213a8df`, alone and in a wide run. Why the run read winter that day was not looked into.
+- **Why deferred:** It is no part of NI-T1, whose run found it. The mend is small: the season patched, as `tests/test_room_fragments_hook.py` does.
+- **Trigger:** before the next whole suite, which is NI-T10's: it would end in `FAILED`.
+- **Origin:** Sleep and Bedroll Decomposition NI-T1, 2027-01-01.
 - **Status:** OPEN
 
 ### `PolishedWorld_System_Backlog.md` lives at the wrong altitude for its location
