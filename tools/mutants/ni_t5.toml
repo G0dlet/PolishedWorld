@@ -1,0 +1,392 @@
+# The sleeper and the others (Sleep and Bedroll NI-T5, NID4).
+# Run: python3 tools/mutate.py tools/mutants/ni_t5.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM71 -- a sleeper is woken before the blow asks whether it is helpless.
+#   NIM72 -- it is woken before the damage, and the blow fells it too.
+#   NIM73 -- no blow wakes.
+#   NIM74 -- a miss wakes nobody.
+#   NIM75 -- a collapsed body is woken by whatever reaches it.
+#   NIM76 -- the warning is read before the waking.
+#   NIM77 -- the warning wakes nobody.
+#   NIM78 -- a creature that may not warn wakes its prey.
+#   NIM79 -- a record with no player is a sleeper: a statue is *sleeping*.
+#   NIM80 -- `wake` reaches another room.
+#   NIM81 -- one wakes another in one's own sleep.
+#   NIM82 -- wet hides *sleeping*.
+#   NIM83 -- *sleeping* hides a wound.
+#   NIM84 -- the panel is sent the text the memo had kept.
+#   NIM85 -- the room's panels are sent nothing.
+#   NIM86 -- a sleeping woman lies down to sleep.
+#   NIM87 -- a sleeping woman sways and goes down.
+#   NIM88 -- who dies asleep starts awake first.
+#   NIM89 -- who is struck senseless asleep starts awake first.
+#   NIM90 -- who dies asleep sinks to the ground.
+#   NIM91 -- a sleeper defends itself as if awake.
+#   NIM92 -- nobody is told that the blow woke it.
+#   NIM93 -- the waking is told before the blow.
+#   NIM94 -- a sleeper twists aside at the last instant.
+#   NIM95 -- a look says nothing of the sleep.
+#   NIM96 -- a collapsed body is called awake.
+#   NIM97 -- a senseless body is called awake.
+#   NIM98 -- a statue is shaken awake.
+#   NIM99 -- a body lost to its sleep keeps the collapse's flag.
+#   NIM100 -- a sleep ended from outside leaves its slot full.
+
+# Run 2027-01-01 (copies of the worktree; baseline 116 tests OK): all thirty
+# killed. In a first run NIM99 survived: a collapsed body that a blow lays out
+# was tested only through `wounds.knock_out`, which is not the road a blow
+# takes. Its test was written then. NIM80 was killed by others than the one
+# predicted, since its search found nobody at all; it was written anew.
+
+modules = ["tests.test_sleeper_and_others", "tests.test_collapse"]
+
+[[mutant]]
+id = "NIM71"
+file = "world/fight.py"
+old = '''    defence, parry, parry_style = _defence(defender, weapon, shot)
+'''
+new = '''    sleep.rouse(defender)
+    defence, parry, parry_style = _defence(defender, weapon, shot)
+'''
+expect = [
+    "test_the_first_is_a_critical_with_no_roll_and_wakes",
+]
+
+[[mutant]]
+id = "NIM72"
+file = "world/fight.py"
+old = '''    mods = modifiers(attacker, defender, weapon, parry, shot)
+'''
+new = '''    mods = modifiers(attacker, defender, weapon, parry, shot)
+    sleep.rouse(defender)
+'''
+expect = [
+    "test_the_blow_that_wakes_does_not_fell",
+]
+
+[[mutant]]
+id = "NIM73"
+file = "world/fight.py"
+old = '''    woke = sleep.rouse(defender)
+'''
+new = '''    woke = False
+'''
+expect = [
+    "test_the_second_is_rolled_against_a_body_that_defends",
+]
+
+[[mutant]]
+id = "NIM74"
+file = "world/fight.py"
+old = '''    woke = sleep.rouse(defender)
+'''
+new = '''    woke = hit and sleep.rouse(defender)
+'''
+expect = [
+    "test_a_shot_that_misses_wakes",
+]
+
+[[mutant]]
+id = "NIM75"
+file = "world/sleep.py"
+old = '''    if not is_asleep(body) or _is_down(body):
+        return False
+'''
+new = '''    if not is_asleep(body):
+        return False
+'''
+expect = [
+    "test_a_collapsed_body_sleeps_on",
+    "test_a_collapsed_body_reads_it_and_sleeps_on",
+    "test_collapsed",
+]
+
+[[mutant]]
+id = "NIM76"
+file = "world/creature_turn.py"
+old = '''    sleep.startle(prey)
+    prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+'''
+new = '''    prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
+    sleep.startle(prey)
+'''
+expect = [
+    "test_it_wakes_before_it_is_read",
+]
+
+[[mutant]]
+id = "NIM77"
+file = "world/creature_turn.py"
+old = '''    sleep.startle(prey)
+'''
+new = ''''''
+expect = [
+    "test_it_wakes_before_it_is_read",
+    "test_it_has_the_round_that_anyone_awake_has",
+]
+
+[[mutant]]
+id = "NIM78"
+file = "world/creature_turn.py"
+old = '''    marker = timed_actions.start(creature, WARN,'''
+new = '''    sleep.startle(prey)
+    marker = timed_actions.start(creature, WARN,'''
+expect = [
+    "test_a_creature_that_may_not_warn_wakes_nobody",
+]
+
+[[mutant]]
+id = "NIM79"
+file = "world/sleep.py"
+old = '''    return is_asleep(body) and bool(body.has_account)
+'''
+new = '''    return is_asleep(body)
+'''
+expect = [
+    "test_a_statue_has_none",
+    "test_a_record_with_no_player_is_no_sleeper",
+]
+
+[[mutant]]
+id = "NIM80"
+file = "commands/consumption_commands.py"
+old = '''        target = names.find_other(caller, text)
+'''
+new = '''        target = caller.search(
+            text, candidates=[one for one in type(caller).objects.all() if one is not caller])
+'''
+expect = [
+    "test_another_room",
+]
+
+[[mutant]]
+id = "NIM81"
+file = "commands/consumption_commands.py"
+old = '''        if sleep.is_asleep(caller):
+            caller.msg(ASLEEP_YOURSELF)
+            return
+'''
+new = ''''''
+expect = [
+    "test_not_from_ones_own_sleep",
+]
+
+[[mutant]]
+id = "NIM82"
+file = "world/sdesc.py"
+old = '''STATE_READERS = (_wounds, _sleep, _wet, _fatigue, _load)'''
+new = '''STATE_READERS = (_wounds, _wet, _sleep, _fatigue, _load)'''
+expect = [
+    "test_after_the_wounds_and_before_the_rest",
+]
+
+[[mutant]]
+id = "NIM83"
+file = "world/sdesc.py"
+old = '''STATE_READERS = (_wounds, _sleep, _wet, _fatigue, _load)'''
+new = '''STATE_READERS = (_sleep, _wounds, _wet, _fatigue, _load)'''
+expect = [
+    "test_after_the_wounds_and_before_the_rest",
+]
+
+[[mutant]]
+id = "NIM84"
+file = "world/sleep.py"
+old = '''    body.sdesc.forget()
+'''
+new = ''''''
+expect = [
+    "test_when_it_lies_down",
+    "test_when_it_wakes",
+]
+
+[[mutant]]
+id = "NIM85"
+file = "world/sleep.py"
+old = '''    client_state.push_room_soon(body.location)
+'''
+new = ''''''
+expect = [
+    "test_when_it_lies_down",
+]
+
+[[mutant]]
+id = "NIM86"
+file = "world/sleep.py"
+old = '''    body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
+    if body.location:
+        body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
+    # Last: the room reads the name of one who is awake yet.
+    _begin(body, bedding, collapsed=False)
+'''
+new = '''    _begin(body, bedding, collapsed=False)
+    body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
+    if body.location:
+        body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
+'''
+expect = [
+    "test_one_who_lies_down_is_not_asleep_yet",
+]
+
+[[mutant]]
+id = "NIM87"
+file = "typeclasses/characters.py"
+old = '''        self.msg(fatigue_rules.FALL)
+'''
+new = '''        sleep_rules.fall(self)
+        self.msg(fatigue_rules.FALL)
+'''
+expect = [
+    "test_one_who_falls_is_not_asleep_yet",
+]
+
+[[mutant]]
+id = "NIM88"
+file = "typeclasses/characters.py"
+old = '''                sleep_rules.lose(self)
+                timed_actions.interrupt(self)
+'''
+new = '''                timed_actions.interrupt(self)
+'''
+expect = [
+    "test_a_death_in_sleep_is_no_waking",
+    "test_killed_it_has_not_woken",
+]
+
+[[mutant]]
+id = "NIM89"
+file = "typeclasses/characters.py"
+old = '''                    sleep_rules.lose(self)
+                    wounds.knock_out('''
+new = '''                    wounds.knock_out('''
+expect = [
+    "test_knocked_out_in_sleep_is_no_waking",
+    "test_struck_senseless_it_has_not_woken",
+]
+
+[[mutant]]
+id = "NIM90"
+file = "typeclasses/characters.py"
+old = '''            had_lain = sleep_rules.is_asleep(self) or bool(self.db.collapsed)
+'''
+new = '''            had_lain = bool(self.db.collapsed)
+'''
+expect = [
+    "test_a_death_in_sleep_is_no_waking",
+]
+
+[[mutant]]
+id = "NIM91"
+file = "typeclasses/characters.py"
+old = '''        return (bool(self.attributes.get("collapsed")) or sleep_rules.lies_asleep(self)
+'''
+new = '''        return (bool(self.attributes.get("collapsed"))
+'''
+expect = [
+    "test_asleep",
+    "test_one_who_stands_is_chosen_before_a_sleeper",
+]
+
+[[mutant]]
+id = "NIM92"
+file = "world/fight.py"
+old = '''    if record.woke:
+        sleep.tell_startled(defender)
+'''
+new = ''''''
+expect = [
+    "test_the_blow_comes_first_and_then_the_waking",
+]
+
+[[mutant]]
+id = "NIM93"
+file = "world/fight.py"
+old = '''    chosen = _line(record)
+    verb, noun'''
+new = '''    if record.woke:
+        sleep.tell_startled(defender)
+        record = record._replace(woke=False)
+    chosen = _line(record)
+    verb, noun'''
+expect = [
+    "test_the_blow_comes_first_and_then_the_waking",
+]
+
+[[mutant]]
+id = "NIM94"
+file = "world/fight.py"
+old = '''if said and record.defence != HELPLESS else'''
+new = '''if said and not record.senseless else'''
+expect = [
+    "test_a_body_that_slept_did_not_twist_aside",
+]
+
+[[mutant]]
+id = "NIM95"
+file = "typeclasses/characters.py"
+old = '''            sleep_rules.LABEL if sleep_rules.lies_asleep(self) else "",
+'''
+new = ''''''
+expect = [
+    "test_a_look_says_it_to_one_who_has_a_name_for_the_body",
+]
+
+[[mutant]]
+id = "NIM96"
+file = "commands/consumption_commands.py"
+old = '''        elif target.db.collapsed:
+'''
+new = '''        elif False:
+'''
+expect = [
+    "test_collapsed",
+]
+
+[[mutant]]
+id = "NIM97"
+file = "commands/consumption_commands.py"
+old = '''        if wounds.lies_senseless(target):
+'''
+new = '''        if False:
+'''
+expect = [
+    "test_senseless",
+]
+
+[[mutant]]
+id = "NIM98"
+file = "commands/consumption_commands.py"
+old = '''        if target.is_statue:
+            caller.msg(STONE)
+            return
+'''
+new = ''''''
+expect = [
+    "test_a_statue",
+]
+
+[[mutant]]
+id = "NIM99"
+file = "world/sleep.py"
+old = '''    body.attributes.remove("collapsed")
+    _end(body)
+'''
+new = '''    _end(body)
+'''
+expect = [
+    "test_a_collapsed_body_struck_senseless_lies_there_by_the_wound_alone",
+]
+
+[[mutant]]
+id = "NIM100"
+file = "world/sleep.py"
+old = '''        timed_actions.claim(body, held.marker)
+    _close(body)
+'''
+new = '''        pass
+    _close(body)
+'''
+expect = [
+    "test_the_first_is_a_critical_with_no_roll_and_wakes",
+]

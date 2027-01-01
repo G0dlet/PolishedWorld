@@ -1158,6 +1158,8 @@ class TestPushCensus(EvenniaTest):
         ("typeclasses/shelter.py", "LeanTo.renew", "push_room_soon"): 1,
         # Sleep and Bedroll NI-T3: each reckoning of a sleep
         ("world/sleep.py", "reckon", "push"): 1,
+        # Sleep and Bedroll NI-T5: others read *sleeping*, or no longer
+        ("world/sleep.py", "_seen_anew", "push_room_soon"): 1,
     }
 
     # Every `.location =` in production code: it runs no move hook, so the

@@ -51,15 +51,15 @@ expect = "test_after_the_clothes_and_before_the_cold"
 [[mutant]]
 id = "WTM53"
 file = "world/sdesc.py"
-old = '''(_wounds, _wet, _fatigue, _load)'''
-new = '''(_wounds, _fatigue, _wet, _load)'''
+old = '''(_wounds, _sleep, _wet, _fatigue, _load)'''
+new = '''(_wounds, _sleep, _fatigue, _wet, _load)'''
 expect = "test_a_wound_before_it_and_tiredness_after"
 
 [[mutant]]
 id = "WTM54"
 file = "world/sdesc.py"
-old = '''(_wounds, _wet, _fatigue, _load)'''
-new = '''(_wet, _wounds, _fatigue, _load)'''
+old = '''(_wounds, _sleep, _wet, _fatigue, _load)'''
+new = '''(_wet, _wounds, _sleep, _fatigue, _load)'''
 expect = "test_a_wound_before_it_and_tiredness_after"
 
 [[mutant]]

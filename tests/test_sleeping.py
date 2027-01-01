@@ -402,7 +402,9 @@ class TestWake(SleepTestBase):
 
     def test_with_a_name_it_does_not_end_ones_own(self):
         self.lie_down(40)
-        self.call(CmdWake(), "Char2", "Usage: wake", caller=self.char1)
+        # Whom it wakes instead is tests/test_sleeper_and_others.py's (NI-T5).
+        said = self.call(CmdWake(), "nobody", caller=self.char1)
+        self.assertNotIn("You wake", said)
         self.assertTrue(sleep.is_asleep(self.char1))
 
 

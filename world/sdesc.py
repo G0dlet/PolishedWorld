@@ -67,6 +67,7 @@ from evennia.utils import logger
 from world import encumbrance
 from world import fatigue as fatigue_rules
 from world import gear
+from world import sleep
 from world import wet
 from world import wounds
 
@@ -122,6 +123,7 @@ NOUNS = {
 HOODED = "hooded"
 
 # The state words. Wet's are those that others see (Wet WTD9): *damp* is none.
+# *sleeping* is a collapsed body's too (Sleep and Bedroll NI-T5, NID4).
 # A wound's four, heavier first (Close Combat ML16, MLD10): *senseless* for a
 # body a wound keeps out, *bleeding* while any location's clock runs, *maimed*
 # for a location maimed or severed, *wounded* for a disabled limb.
@@ -130,10 +132,11 @@ BLEEDING_WORD = "bleeding"
 MAIMED_WORD = "maimed"
 WOUNDED_WORD = "wounded"
 WOUND_WORDS = (SENSELESS_WORD, BLEEDING_WORD, MAIMED_WORD, WOUNDED_WORD)
+SLEEPING_WORD = "sleeping"
 FATIGUE_WORD = "haggard"
 LOAD_WORD = "burdened"
 WET_WORDS = tuple(wet.SEEN)
-STATE_WORDS = WOUND_WORDS + (FATIGUE_WORD, LOAD_WORD) + WET_WORDS
+STATE_WORDS = WOUND_WORDS + (SLEEPING_WORD, FATIGUE_WORD, LOAD_WORD) + WET_WORDS
 
 # The clothing types that can show, outermost first (Gear GR7): a cloak hides
 # the armour under it, and armour shows over a tunic. The order is written out
@@ -174,6 +177,11 @@ def _wounds(char):
     return None
 
 
+def _sleep(char):
+    """*sleeping* for one whose player is there (`sleep.lies_asleep`), or None."""
+    return SLEEPING_WORD if sleep.lies_asleep(char) else None
+
+
 def _wet(char):
     """*wet* or *soaked* (Wet WTD9); a damp body shows nothing."""
     word = wet.word_of(char)
@@ -196,7 +204,7 @@ def _load(char):
 
 
 # Worst first; the first that gives a word is shown.
-STATE_READERS = (_wounds, _wet, _fatigue, _load)
+STATE_READERS = (_wounds, _sleep, _wet, _fatigue, _load)
 
 
 # -- composition ----------------------------------------------------------------

@@ -202,11 +202,11 @@ expect = "test_a_roll_that_is_deleted_was_bedding_all_the_same"
 [[mutant]]
 id = "NIM46"
 file = "commands/consumption_commands.py"
-old = '''        if self.args.strip():
-            self.caller.msg("Usage: wake")
+old = '''        if not text:
+            sleep.get_up(caller)
 '''
-new = '''        if False:
-            self.caller.msg("Usage: wake")
+new = '''        if True:
+            sleep.get_up(caller)
 '''
 expect = "test_with_a_name_it_does_not_end_ones_own"
 

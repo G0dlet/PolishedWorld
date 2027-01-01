@@ -3,7 +3,8 @@ world/sleep.py
 ==============
 The rates of sleep and rest (Sleep and Bedroll NI-T1, NID2; Rest Design NP6,
 NP8, NP9), what is bedding (NI-T2, NID3; NP10, NP12), a body's sleep at the
-keyboard (NI-T3, NID2), and the collapse, which is one (NI-T4, NID2).
+keyboard (NI-T3, NID2), the collapse, which is one (NI-T4, NID2), and what
+others do to a sleeper (NI-T5, NID4).
 
 Three rows, each the game hours to a fatigue level and the gauge's ceiling:
 
@@ -76,11 +77,12 @@ one sum. `world/fatigue.py` writes the gauge (`recover`) and the awake clock
 
 The timed-action slot holds the sleep as it holds a rest, for the busy line and
 for the calls that reckon it. Whatever empties the slot ends the sleep:
-`interrupt` runs `_interrupted`, so a teleport, a blow, `stop` and a death all
-wake. Two things empty it and run nothing. A reload takes `ndb` and not the
-Attribute, so `at_reload` arms the slot again, with the survival tick as the
-net under it. And a body whose player has gone is not told and runs no hook, so
-`Character.at_post_unpuppet` asks `leave` to end the sleep.
+`interrupt` runs `_interrupted`, so a teleport and `stop` wake. A blow, a wound
+and a death have their own ways (THE OTHERS). Two things empty it and run
+nothing. A reload takes `ndb` and not the Attribute, so `at_reload` arms the
+slot again, with the survival tick as the net under it. And a body whose player
+has gone is not told and runs no hook, so `Character.at_post_unpuppet` asks
+`leave` to end the sleep.
 
 Until the night away (NI-T7) a sleep ends with its player's going. What a crash
 leaves is put away at the next login (`clear_left_over`) and credits nothing:
@@ -106,6 +108,26 @@ A body whose player goes keeps the flag and loses the sleep (`leave`), or a
 log-out would be a way up. One with the flag and no sleep -- at a login, after
 a crash, or fallen before NI-T4 -- is laid down anew by `arm`: at the login, by
 the next refused command or by the survival tick.
+
+THE OTHERS
+----------
+Who sleeps is helpless and is seen to sleep (`lies_asleep`): `is_helpless`, the
+short description's *sleeping* and the text of a look all ask it. A body with
+no player is a statue or held by a wound, and shows neither.
+
+Three things end a sleep from outside, and a collapse by none of the first two:
+
+    rouse    ends it and says nothing, for whoever has a line of its own: a
+             blow, whose line comes first (`fight.exchange`, `fight._say`),
+             and `wake <name>`
+    startle  `rouse` and the two lines, for a creature's warning
+    lose     ends a collapse too, and says nothing: a body struck senseless
+             or killed in its sleep never wakes and gets up
+
+What others read of the body changes as the record is written and as it goes,
+so there, and nowhere else, its short description is composed anew and the
+room's panels are sent it, as when a body gets wet (`_seen_anew`). Whoever
+tells the room that a body lies down or falls does so first, while it is awake.
 """
 
 import math
@@ -263,6 +285,21 @@ def is_asleep(body):
     return body.attributes.has("sleep")
 
 
+def lies_asleep(body):
+    """
+    Whether others find `body` asleep: it sleeps, and its player is there.
+
+    Only reads. A record on a body with no player is a statue's (NI-T7).
+
+    Args:
+        body (Object): a character.
+
+    Returns:
+        bool
+    """
+    return is_asleep(body) and bool(body.has_account)
+
+
 def slept(body):
     """
     How long `body` has slept in the sleep it is in, and on what.
@@ -310,10 +347,11 @@ def lie_down(body):
         return
     if _occupy(body, _wait(body, bedded, 0)) is None:
         return
-    _begin(body, bedding, collapsed=False)
     body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
     if body.location:
         body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
+    # Last: the room reads the name of one who is awake yet.
+    _begin(body, bedding, collapsed=False)
 
 
 def fall(body):
@@ -356,6 +394,68 @@ def get_up(body):
         return
     arm(body)
     timed_actions.interrupt(body, WAKE)
+
+
+def rouse(body):
+    """
+    End the sleep of a body that something wakes, and say nothing.
+
+    Args:
+        body (Object): whoever was struck or shaken; one that is awake, or is
+            no character, is left alone, and so is one that has collapsed.
+
+    Returns:
+        bool: True when it slept and has woken.
+    """
+    if not is_asleep(body) or _is_down(body):
+        return False
+    _end(body)
+    return True
+
+
+def startle(body):
+    """
+    Wake a sleeper that danger has reached, and tell it and the room.
+
+    Args:
+        body (Object): as `rouse`'s.
+
+    Returns:
+        bool: as `rouse`'s.
+    """
+    if not rouse(body):
+        return False
+    tell_startled(body)
+    return True
+
+
+def tell_startled(body):
+    """The two lines of a sleeper that started awake, for whoever roused it."""
+    body.msg(STARTLED)
+    if body.location:
+        body.location.msg_contents(WAKE_ROOM, from_obj=body, exclude=body)
+
+
+def lose(body):
+    """
+    End the sleep of a body that a wound lays out or kills, a collapse too,
+    and say nothing: it never wakes. What was slept is given and logged.
+
+    Args:
+        body (Object): a character; one that is awake is left alone.
+    """
+    if not is_asleep(body):
+        return
+    body.attributes.remove("collapsed")
+    _end(body)
+
+
+def _end(body):
+    """Close the sleep and empty its slot, with no hook run and nothing said."""
+    held = timed_actions.is_busy(body)
+    if held is not None and held.key == KEY:
+        timed_actions.claim(body, held.marker)
+    _close(body)
 
 
 def arm(body):
@@ -480,6 +580,16 @@ def _begin(body, bedding, collapsed):
         "before": None if gauge is None else gauge.current,
         "collapsed": collapsed,
     }
+    _seen_anew(body)
+
+
+def _seen_anew(body):
+    """
+    Others read *sleeping* of `body`, or no longer: its short description is
+    composed anew, past the memo, and the room's panels are sent it.
+    """
+    body.sdesc.forget()
+    client_state.push_room_soon(body.location)
 
 
 def _is_down(body):
@@ -609,7 +719,8 @@ def _interrupted(body):
     `on_interrupt`: the sleep ends with its slot, and the room sees it.
 
     A collapse ends with it, and is not told as a waking: what took the body
-    from it -- a wound, a teleport, a death -- tells its own.
+    from it tells its own. A wound that knocks a sleeper out and a death do not
+    come here (`lose`).
     """
     was_down = _is_down(body)
     body.attributes.remove("collapsed")
@@ -634,6 +745,7 @@ def _close(body):
         record = _read(body)
     finally:
         body.attributes.remove("sleep")
+        _seen_anew(body)
     gauge = body.traits.get("fatigue")
     activity_log.record(
         "sleep", body,

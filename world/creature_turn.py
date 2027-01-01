@@ -134,7 +134,7 @@ from evennia.utils.search import search_tag
 from evennia.utils.utils import delay
 
 from typeclasses.characters import capital
-from world import creature_wounds, distance, haven, fight, names, timed_actions
+from world import creature_wounds, distance, haven, fight, names, sleep, timed_actions
 
 # The slot's key and label for a flight (D3: the busy line, *You are already
 # fleeing.*, is dropped by a creature's `msg`).
@@ -596,7 +596,8 @@ def choose_prey(creature, kept=None):
     prey (`is_prey`, so never a statue nor a creature) that the guard lets
     through, both rooms (HV7). Among them, whoever attacks the creature
     (`fight.attackers_of`) and stands; then one that stands, the last in first; then
-    one that lies senseless or collapsed (`is_helpless`), the last in first.
+    one that lies senseless, collapsed or asleep (`is_helpless`), the last in
+    first.
     Reads only.
 
     Args:
@@ -627,6 +628,9 @@ def warn(creature, prey):
     `creature` has seen `prey` (DR6 (3), DRD7 (2)): it takes the slot with
     a wait of one round, and only then the prey alone is told -- a creature
     whose slot holds anything warns nobody, so it warns one prey at a time.
+    A prey that sleeps wakes to it, and has the round that anyone awake has
+    (`sleep.startle`; Sleep and Bedroll NI-T5, NID4); one that has collapsed
+    is told and lies there.
 
     Returns:
         object or None: the wait's marker, or None when none began.
@@ -636,6 +640,7 @@ def warn(creature, prey):
     if marker is None:
         return None
     setattr(creature.ndb, _WATCHING, marker)
+    sleep.startle(prey)
     prey.msg(WARNING.format(creature=capital(creature.name_in_sentence(prey))))
     return marker
 

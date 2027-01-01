@@ -947,7 +947,7 @@ def knock_out(char, location, minutes):
     `world/sleep.py`): a wound's waking is its own.
 
     Whatever the timed-action slot held is interrupted, as `collapse()`
-    does; a collapse ends there, and the wound has the body (NI-T4). A body already out stays out until the later of the two times,
+    does; the caller has ended a sleep, in silence (`sleep.lose`; NI-T5). A body already out stays out until the later of the two times,
     and is not told it goes dark a second time.
 
     Returns:

@@ -32,10 +32,10 @@ expect = [
 id = "DTM9"
 file = "typeclasses/characters.py"
 old = '''            try:
-                self._tell_room_of_death(killer, had_collapsed)
+                self._tell_room_of_death(killer, had_lain)
 '''
 new = '''            try:
                 self.ndb.melee_prone_until = None
-                self._tell_room_of_death(killer, had_collapsed)
+                self._tell_room_of_death(killer, had_lain)
 '''
 expect = "test_a_body_brought_down_does_not_sink"

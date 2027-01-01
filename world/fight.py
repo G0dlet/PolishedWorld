@@ -19,7 +19,7 @@ CE9 gave them `apply_health_damage`:
     evade_value()         -> Evade %, or None for a body that does not defend
     strike_rank_value()   -> Strike Rank, or None: no opening (DR-T10)
     combat_actions_max()  -> the body's own pool, without a shield's one
-    is_helpless()         -> collapsed or senseless, read without waking
+    is_helpless()         -> asleep, collapsed or senseless, read without waking
     physical_modifier()   -> the roll's physical penalty; 0 for a creature
     athletics_value()     -> Athletics %, or None: no *Knockback* (DR-T21)
     size_value()          -> SIZ, read for *Knockback* (DR-T21)
@@ -189,7 +189,7 @@ prone row of a blow's.
 7. `_target_condition` -- HELPLESS_SHOT_BONUS, +10, for a body
    `is_helpless()` says is, and PRONE_SHOT_PENALTY, -20, while it `lies`;
    the worst of the two when both hold (p. 141's note 1; Projectile
-   RWP-L6). Helpless is collapsed or senseless and lying is `fall`'s
+   RWP-L6). Helpless is asleep, collapsed or senseless and lying is `fall`'s
    stamp, so the two can meet.
 8. `_shooter_lies` -- PRONE_SHOT_PENALTY, -20, while the shooter `lies`.
    The book sums the shooter's group (p. 141's note 2), where RWP-L6 takes
@@ -325,6 +325,11 @@ writes before the door (step 7; PJ-T10). The door is handed `how`. Everything el
    not: it befalls the body. Not for a blow on oneself (*Hit Ally*), a
    fumble's row and no attack. No metres (DR10 (6)). Each `fall` is quiet;
    the record names who went down and `_say` tells the room.
+10. Last, a defender that slept wakes, hit or missed (`sleep.rouse`; Sleep and
+   Bedroll NI-T5, NID4): until then it is as helpless as one that lies
+   senseless, so the blow that wakes is a critical and fells no one. One that
+   has collapsed sleeps on. A leap has no such step: a helpless body is never
+   leapt at (`_may_leap`).
 
 `Exchange` is the record the lines are chosen from (ML-T15): the style,
 the weapon, the defence and the parrying item, the modifiers, the attack
@@ -568,7 +573,9 @@ the body's line is the exchange's (MLD11's reading of ML18); a character's
 death tells the room its own (`Character._tell_room_of_death`). The cost: at
 a fall or a death the attacker does not read how the blow went in. A body
 that lay senseless before the blow (`record.senseless`) and does not die
-says nothing, so the exchange's line is said, and to the room. A
+says nothing, so the exchange's line is said, and to the room. A sleeper the
+exchange woke (`record.woke`) starts awake after the blow's line (Sleep and
+Bedroll NI-T5). A
 character's clock line, to the wounded alone, is said by `_say_clock`
 after the blow's; the door says it itself only at a wound that knocks the
 body out.
@@ -823,7 +830,7 @@ from evennia.utils import gametime, logger
 from evennia.utils.utils import delay
 
 from world import (combat_styles, distance, gear, haven, names, skill_base, skillcheck,
-                   timed_actions, wounds)
+                   sleep, timed_actions, wounds)
 from world.body import LOCATIONS, derived
 from world.creature_wounds import (
     ARM_DISABLED, DAZED, DOOR_HOWS, HOW_BLOW, HOW_SHOT, LEG_DISABLED, PRONE, STUNNED,
@@ -2017,6 +2024,7 @@ class Exchange(NamedTuple):
     aim_broken: bool = False
     shot: bool = False
     senseless: bool = False
+    woke: bool = False
 
 
 # The rows whose answer is a `SelfBlow` (ML-T22, DR-T25, PJ-T22).
@@ -2176,8 +2184,8 @@ def _surprise(defender, defence):
     attacker, and a hold to the same time, so it only defends (MLD7) --
     and its chore is broken off with the chore's own line (D7, ML19). An
     empty slot is a body that sees the blow coming; a body attacking has
-    an intent (`intent_of`, the one reader of an attack in the slot); a
-    collapse's recovery is HELPLESS and runs on. The slot is empty after,
+    an intent (`intent_of`, the one reader of an attack in the slot); a sleep
+    and a collapse are HELPLESS and run on. The slot is empty after,
     so a second blow in the round writes nothing and the round is never
     stretched. A body that cannot be surprised -- a creature, whose slot
     holds a flight and never a chore (DR9 (3); Dangerous Rooms DR-T13) --
@@ -2480,12 +2488,18 @@ def exchange(attacker, defender, how=HOW_BLOW, aimed=0):
             knockback = skillcheck.skill_check(athletics, defender.physical_modifier())
             if not knockback["success"] and _felled(defender, 0):
                 fell.append(defender)
+    # Sleep and Bedroll NI-T5, NID4: last, after every question of whether the
+    # body is helpless -- `_defence`'s, `modifiers`' and `_stands_here`'s -- a
+    # sleeper wakes, hit or missed. So this blow is a critical and fells no
+    # one, and the next meets a body awake, with an empty slot and so not
+    # surprised. One that a door laid out or killed sleeps no more.
+    woke = sleep.rouse(defender)
 
     return Exchange(style, weapon, defence, parry, mods, attack, defended, winner,
                     levels, hit, location, rolled, parried, armour, through, outcome,
                     attacker_improved, defender_improved, taken,
                     attacker_fumbles, defender_fumbles, attacker_blows, defender_blows,
-                    tuple(fell), knockback, aim_broken, shot, senseless)
+                    tuple(fell), knockback, aim_broken, shot, senseless, woke)
 
 
 # -- the leap (DR11 (1), DRD3; Dangerous Rooms DR-T22) -------------------------
@@ -2705,7 +2719,7 @@ WOUNDED = ", and the {noun} goes deep."
 # points.
 GLANCING = "You twist at the last instant, and the {noun} that should have broken you only wounds."
 # The same, when the exchange's own line was not said -- the blow knocked the
-# body out, and it spoke of that itself -- or when it lay senseless already:
+# body out, and it spoke of that itself -- or when it lay helpless already:
 # the line asks nothing of a body that cannot move (DR-T17's in-game check).
 GLANCING_ALONE = "The {noun} that should have broken you only wounds."
 
@@ -2903,7 +2917,8 @@ def disengage(body):
     Action and does not move its pending call; what the exchange writes stands
     (Evade's price, *Falter*, a blow on oneself), and its lines are said.
     The leaver's fall -- no `pk`, no longer in the room (a death moves it),
-    helpless (senseless, collapsed), or laid on the ground by the exchange
+    helpless (senseless, collapsed; a sleeper has woken by then), or laid on
+    the ground by the exchange
     (DR10 (4): a body that lies does not walk out; DR-T26b, found at DR-T26's
     protocol) -- calls the move off in silence, the exchange's own lines
     having said the fall, and those who have not struck keep their Combat
@@ -3584,11 +3599,12 @@ def _words(weapon):
 
 def _say(attacker, defender, record, room):
     """
-    The exchange's line, to the two or to the room (ML5, TR3), then the
+    The exchange's line, to the two or to the room (ML5, TR3), then a
+    sleeper's waking (`sleep.tell_startled`; Sleep and Bedroll NI-T5), then the
     clock's to a struck body that starts to bleed (`_say_clock`), then
     `GLANCING` to the struck body alone for each wound a Hero Point trimmed
     (HE1, DR-T17) -- `GLANCING_ALONE` when the exchange's line was not said,
-    or the body lay senseless -- then `AIM_BROKEN` to it alone for an aim
+    or the body lay helpless -- then `AIM_BROKEN` to it alone for an aim
     the exchange broke and the door left it, not to a body the door killed
     or took out of the fight (PJ-T20b), then `FELL` to the room for each
     body the exchange laid down (DR10 (3), DR-T21), then a line for each
@@ -3610,9 +3626,11 @@ def _say(attacker, defender, record, room):
             text, from_obj=attacker, exclude=others,
             mapping={"attacker": names.InSentence(attacker),
                      "defender": names.InSentence(defender)})
+    if record.woke:
+        sleep.tell_startled(defender)
     _say_clock(defender, record.outcome)
     said = chosen is not None and room is not None
-    glancing = GLANCING if said and not record.senseless else GLANCING_ALONE
+    glancing = GLANCING if said and record.defence != HELPLESS else GLANCING_ALONE
     for wound in (record.outcome or {}).get("wounds", ()):
         if wound.get("glancing"):
             defender.msg(glancing.format(noun=noun))

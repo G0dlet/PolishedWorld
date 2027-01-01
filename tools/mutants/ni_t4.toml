@@ -214,19 +214,19 @@ file = "typeclasses/characters.py"
 old = '''        if wounds.unconscious(self):
             return
         timed_actions.interrupt(self)
-        sleep_rules.fall(self)
+        self.msg(fatigue_rules.FALL)
 '''
 new = '''        timed_actions.interrupt(self)
-        sleep_rules.fall(self)
+        self.msg(fatigue_rules.FALL)
 '''
 expect = "test_a_senseless_body_lies_already"
 
 [[mutant]]
 id = "NIM64"
 file = "typeclasses/characters.py"
-old = '''            had_collapsed = bool(self.db.collapsed)
+old = '''            had_lain = sleep_rules.is_asleep(self) or bool(self.db.collapsed)
 '''
-new = '''            had_collapsed = False
+new = '''            had_lain = False
 '''
 expect = "test_a_death"
 

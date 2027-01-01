@@ -1110,6 +1110,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             thermal.comfort_of(self).seen,
             self._attacking(looker),
             self._lying(),
+            sleep_rules.LABEL if sleep_rules.lies_asleep(self) else "",
         )
         text = " ".join(f"{subject} {part}." for part in parts if part)
         return f"{self.db.desc}\n\n{text}" if self.db.desc else text
@@ -1438,6 +1439,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def is_helpless(self):
         """
         Whether a blow at this body is a critical with no roll (HB1; MLD8):
+        it sleeps (`sleep_rules.lies_asleep`, Sleep and Bedroll NI-T5, NID4),
         it has collapsed (`db.collapsed`, S3.4), or a wound keeps it out
         (`wounds.lies_senseless`, ML-T6). It only reads -- the fight asks it
         at every blow, and it must wake no one: `wounds.unconscious` would.
@@ -1447,7 +1449,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Returns:
             bool
         """
-        return bool(self.attributes.get("collapsed")) or wounds.lies_senseless(self)
+        return (bool(self.attributes.get("collapsed")) or sleep_rules.lies_asleep(self)
+                or wounds.lies_senseless(self))
 
     def is_body(self):
         """
@@ -2254,6 +2257,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                     if minutes is None:
                         minutes = wounds.minutes_until(deadline)
                 if wound["unconscious"] and minutes:
+                    # A sleeper knocked out never woke (NI-T5).
+                    sleep_rules.lose(self)
                     wounds.knock_out(self, wound["location"], minutes)
         # W4.2: after the death check, so a fatal blow sends the refilled
         # value (death also schedules all four).
@@ -2337,27 +2342,27 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             fields["after"] = wounds.source_of(self)
         activity_log.record("death", self, **fields)
 
-    def _tell_room_of_death(self, killer, had_collapsed=False):
+    def _tell_room_of_death(self, killer, had_lain=False):
         """
         Say this death to the room, the dead left out. A fatal blow has no
         line of its own (Close Combat ML5, MLD11), so this one stands for it.
 
-        A body that lies already -- senseless, collapsed or brought down --
+        A body that lies already -- asleep, senseless, collapsed or brought down --
         does not sink to the ground. A wound's clock ("wound") has told the
         room itself (`wounds._clock_due`), and a body that is nowhere has no
         room to tell.
 
         Args:
             killer (Object | str | None): as `at_character_death`'s.
-            had_collapsed (bool): whether the body lay collapsed when it died;
-                the death's interrupt has ended the collapse by now.
+            had_lain (bool): whether the body lay asleep or collapsed when it
+                died; the death has ended both by now.
         """
         if killer == "wound" or not self.location:
             return
         # At the call: see `_attacking`.
         from world import fight
 
-        lying = had_collapsed or self.is_helpless() or fight.lies(self)
+        lying = had_lain or self.is_helpless() or fight.lies(self)
         line = wounds.CLOCK_OUT_ROOM if lying else wounds.DEATH_ROOM
         self.location.msg_contents(line, from_obj=self, exclude=self)
 
@@ -2447,10 +2452,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # abort the death sequence and strand the character at 0 HP.
             # interrupt() empties the slot before it messages anyone, so the
             # slot is clear even when this logs.
-            # A collapse ends with the interrupt (NI-T4), and the room's line
-            # asks whether the body lay: read first.
-            had_collapsed = bool(self.db.collapsed)
+            # A sleep and a collapse end here, and the room's line asks whether
+            # the body lay: read first. They end before the interrupt and in
+            # silence, for who dies asleep has not woken (NI-T4, NI-T5).
+            had_lain = sleep_rules.is_asleep(self) or bool(self.db.collapsed)
             try:
+                sleep_rules.lose(self)
                 timed_actions.interrupt(self)
             except Exception:
                 logger.log_trace(
@@ -2460,7 +2467,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # After the interrupt, so a rester gets up before it falls, and
             # before the body is moved: `$You()` is read while it is here.
             try:
-                self._tell_room_of_death(killer, had_collapsed)
+                self._tell_room_of_death(killer, had_lain)
             except Exception:
                 logger.log_trace(f"at_character_death: the room was not told of {self}")
 
@@ -2699,18 +2706,19 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Whatever the slot held is interrupted (its own line first), the sleep
         of one that has fallen begins (`sleep_rules.fall`, Sleep and Bedroll
         NI-T4; `db.collapsed`, in `db`, so a reload or a relog does not wake
-        anyone), and the body and the room are told. A body a wound keeps out
+        anyone), and the body and the room are told -- first, so that the room
+        reads the name of one who is awake yet (NI-T5). A body a wound keeps out
         lies already and does not fall.
         """
         if wounds.unconscious(self):
             return
         timed_actions.interrupt(self)
-        sleep_rules.fall(self)
         self.msg(fatigue_rules.FALL)
         if self.location:
             self.location.msg_contents(
                 fatigue_rules.FALL_ROOM, from_obj=self, exclude=self
             )
+        sleep_rules.fall(self)
 
     def refuse_if_collapsed(self, line):
         """

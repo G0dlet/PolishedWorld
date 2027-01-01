@@ -23,7 +23,7 @@ modules = ["tests.test_death_room_line"]
 [[mutant]]
 id = "DTM1"
 file = "typeclasses/characters.py"
-old = '''                self._tell_room_of_death(killer, had_collapsed)
+old = '''                self._tell_room_of_death(killer, had_lain)
 '''
 new = '''                pass
 '''
@@ -49,7 +49,7 @@ expect = ["test_a_wounds_clock_is_told_once"]
 [[mutant]]
 id = "DTM3"
 file = "typeclasses/characters.py"
-old = '''        lying = had_collapsed or self.is_helpless() or fight.lies(self)
+old = '''        lying = had_lain or self.is_helpless() or fight.lies(self)
 '''
 new = '''        lying = fight.lies(self)
 '''
@@ -58,9 +58,9 @@ expect = ["test_a_senseless_body_does_not_sink", "test_a_collapsed_body_does_not
 [[mutant]]
 id = "DTM4"
 file = "typeclasses/characters.py"
-old = '''        lying = had_collapsed or self.is_helpless() or fight.lies(self)
+old = '''        lying = had_lain or self.is_helpless() or fight.lies(self)
 '''
-new = '''        lying = had_collapsed or self.is_helpless()
+new = '''        lying = had_lain or self.is_helpless()
 '''
 expect = ["test_a_body_brought_down_does_not_sink"]
 
@@ -77,11 +77,13 @@ expect = ["test_the_room_reads_one_line_and_the_dead_none", "test_hunger_says_th
 id = "DTM6"
 file = "typeclasses/characters.py"
 old = '''            try:
+                sleep_rules.lose(self)
                 timed_actions.interrupt(self)
 '''
 new = '''            self._tell_room_of_death(killer)
             killer = "wound"
             try:
+                sleep_rules.lose(self)
                 timed_actions.interrupt(self)
 '''
 expect = ["test_a_rest_is_broken_first", "test_a_fault_in_the_line_stops_no_death"]
@@ -90,7 +92,7 @@ expect = ["test_a_rest_is_broken_first", "test_a_fault_in_the_line_stops_no_deat
 id = "DTM7"
 file = "typeclasses/characters.py"
 old = '''            try:
-                self._tell_room_of_death(killer, had_collapsed)
+                self._tell_room_of_death(killer, had_lain)
             except Exception:
                 logger.log_trace(f"at_character_death: the room was not told of {self}")
 '''
