@@ -172,8 +172,8 @@ class TestLyingDown(SleepTestBase):
         self.assertEqual((slot.key, slot.label), ("sleep", "asleep"))
         self.assertEqual(
             dict(self.char1.db.sleep),
-            {"at": BEGAN, "seconds": 0, "bedded": True, "bedding": self.room1,
-             "before": 40, "collapsed": False})
+            {"away": False, "at": BEGAN, "seconds": 0, "bedded": True,
+             "bedding": self.room1, "before": 40, "collapsed": False})
 
     def test_the_bare_ground_is_kept_as_no_bedding(self):
         self.lie_down(40, bedded=False)
@@ -542,7 +542,10 @@ class TestSurvivalTick(SleepTestBase):
 
 
 class TestLoggingOut(SleepTestBase):
-    """Until the night away (NI-T7): the sleep ends with the player's going."""
+    """
+    The sleep at the keyboard ends with the player's going. The night that
+    begins there is `tests/test_night_away.py`'s (NI-T7).
+    """
 
     def log_out(self):
         with mock.patch.object(self.char1.sessions, "count", return_value=0), \
@@ -554,7 +557,7 @@ class TestLoggingOut(SleepTestBase):
         self.lie_down(40, 20)
         self.world.run(75)
         self.log_out()
-        self.assertFalse(self.char1.attributes.has("sleep"))
+        self.assertFalse(sleep.is_asleep(self.char1))
         self.assertIsNone(timed_actions.is_busy(self.char1))
         self.assertEqual(self.gauge.current, 50)
         self.world.run(HOUR)
@@ -582,14 +585,14 @@ class TestLoggingOut(SleepTestBase):
         stone.assert_called_once()
         self.assertEqual(log_trace.call_count, 1)
 
-    def test_what_a_crash_left_is_put_away_at_the_login(self):
+    def test_what_a_crash_left_goes_on_at_the_books_rate_until_the_login(self):
         self.lie_down(40, 20)
         self.char1.ndb.timed_action = None
         self.world.queue.clear()
         self.world.real += HOUR
         self.char1.at_post_puppet()
         self.assertFalse(self.char1.attributes.has("sleep"))
-        self.assertEqual(self.gauge.current, 40)
+        self.assertEqual(self.gauge.current, 80)
 
     def test_a_second_session_does_not_end_a_sleep_that_runs(self):
         self.lie_down(40, 20)

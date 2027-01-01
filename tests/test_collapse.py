@@ -94,8 +94,8 @@ class TestTheFall(CollapseTestBase):
         self.assert_down()
         self.assertEqual(
             dict(self.char1.db.sleep),
-            {"at": BEGAN, "seconds": 0, "bedded": False, "bedding": None,
-             "before": 0, "collapsed": True})
+            {"away": False, "at": BEGAN, "seconds": 0, "bedded": False,
+             "bedding": None, "before": 0, "collapsed": True})
 
     def test_it_says_that_it_fell_and_not_that_it_lay_down(self):
         with captured_messages(self.char2) as room:
@@ -354,7 +354,7 @@ class TestLoggingOut(CollapseTestBase):
         self.fall()
         self.world.run(10)
         self.log_out()
-        self.world.run(HOUR)
+        self.world.run(150)         # away, a point takes three minutes (NI-T7)
         self.char1.at_post_puppet()
         self.assert_down()
         self.assertEqual(self.gauge.current, 0)
@@ -379,7 +379,7 @@ class TestLoggingOut(CollapseTestBase):
         self.fall()
         self.char1.ndb.timed_action = None
         self.world.queue.clear()
-        self.world.real += HOUR
+        self.world.real += 150
         self.char1.at_post_puppet()
         self.assert_down()
         self.assertEqual(self.gauge.current, 0)

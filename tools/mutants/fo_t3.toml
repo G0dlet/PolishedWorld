@@ -20,6 +20,8 @@
 # decomposition names); all four killed by the tests named, each count as
 # predicted. Baseline 5 OK in 9 s. Red before green: with these tests and the
 # characters at 1104911, 3 fail (60 for 20 twice, sheltered for exposed).
+# Sleep and Bedroll NI-T7 moved FOM13's docstring; run again 2027-01-01, all
+# four killed.
 
 modules = ["tests.test_food_statue"]
 
@@ -64,17 +66,19 @@ old = '''        if wounds.holds_body(self):
         `at_character_death` for a body that died with no player -- it comes
         to the temple without a word, and the death pushes the rooms.
 
-        A statue is a snapshot (HL10, Healing HL-T3): nothing is stamped here
-        and nothing is credited at the next puppet, so the body comes back
-        with the wounds and the `db.heal_progress` it left with. A stamp of
-        time away stored before HL is left where it is, unread.
+        A statue is a snapshot (HL10, Healing HL-T3): the body comes back with
+        the wounds and the `db.heal_progress` it left with, as hungry, as wet
+        and as cold. A stamp of time away stored before HL is left where it is,
+        unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
+        the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
+        gives the gauge and the awake clock what it has slept.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing
         with a decay record books its age to now and reads the statue's
-        factor 0 from here on (`decay.settle_carried`). A settle is not a
-        stamp of time away: nothing is read back at the puppet but the
-        record, which has not moved. `is_statue` reads True on each road --
+        factor 0 from here on (`decay.settle_carried`). A settle credits no
+        time away: nothing is read back at the puppet but the decay record,
+        which has not moved. `is_statue` reads True on each road --
         the unpuppet has no session and asked the hold, the wound's road asks
         the same two things, and a death has emptied the pack (OQ-FO2). A
         fault in the clock is logged and stops no log-out.
@@ -98,17 +102,19 @@ new = '''        decay.settle_carried(self)
         `at_character_death` for a body that died with no player -- it comes
         to the temple without a word, and the death pushes the rooms.
 
-        A statue is a snapshot (HL10, Healing HL-T3): nothing is stamped here
-        and nothing is credited at the next puppet, so the body comes back
-        with the wounds and the `db.heal_progress` it left with. A stamp of
-        time away stored before HL is left where it is, unread.
+        A statue is a snapshot (HL10, Healing HL-T3): the body comes back with
+        the wounds and the `db.heal_progress` it left with, as hungry, as wet
+        and as cold. A stamp of time away stored before HL is left where it is,
+        unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
+        the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
+        gives the gauge and the awake clock what it has slept.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing
         with a decay record books its age to now and reads the statue's
-        factor 0 from here on (`decay.settle_carried`). A settle is not a
-        stamp of time away: nothing is read back at the puppet but the
-        record, which has not moved. `is_statue` reads True on each road --
+        factor 0 from here on (`decay.settle_carried`). A settle credits no
+        time away: nothing is read back at the puppet but the decay record,
+        which has not moved. `is_statue` reads True on each road --
         the unpuppet has no session and asked the hold, the wound's road asks
         the same two things, and a death has emptied the pack (OQ-FO2). A
         fault in the clock is logged and stops no log-out.

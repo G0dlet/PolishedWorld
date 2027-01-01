@@ -1,0 +1,322 @@
+# A night away is a night's sleep (Sleep and Bedroll NI-T7, NID1).
+# Run: python3 tools/mutate.py tools/mutants/ni_t7.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM121 -- one who is away sleeps twelve times faster.
+#   NIM122 -- a night on the ground lowers nobody.
+#   NIM123 -- a nap on the ground wakes the body Winded.
+#   NIM124 -- hours slept at the keyboard before a crash count for the cap.
+#   NIM125 -- a night at the keyboard lowers as one away.
+#   NIM126 -- the stamp is written while a wound holds the body.
+#   NIM127 -- the record of a night is left where it is.
+#   NIM128 -- the time away is charged to hunger.
+#   NIM129 -- the statue gets no stamp.
+#   NIM130 -- a reload writes a new sleep over the stamp of the fallen.
+#   NIM131 -- a stamp is taken for a sleep at the keyboard.
+#   NIM132 -- the bedding is asked about at the login.
+#   NIM133 -- the stamp forgets that the body fell.
+#   NIM134 -- what a crash leaves is read at the keyboard's rate.
+#   NIM135 -- every login has a line, in the log and to the player.
+#   NIM136 -- the log does not say that the player was away.
+#   NIM137 -- a character that is not made yet is stamped.
+#   NIM138 -- the login empties the slot of whatever it holds.
+#   NIM139 -- a night on the ground is told of as one on bedding.
+#   NIM140 -- `lower_to` raises.
+#   NIM141 -- a fault in the stamp stops the log-out.
+#   NIM142 -- a fault in the reckoning stops the log-in.
+#   NIM143 -- the night is reckoned after the room has been told.
+
+# Run 2027-01-01 (copies of the worktree; baseline 50 tests OK): all
+# twenty-three killed, each by a test predicted.
+
+modules = ["tests.test_night_away"]
+
+[[mutant]]
+id = "NIM121"
+file = "world/sleep.py"
+old = '''(1 if record.get("away") else SLEEP_SPEED)
+'''
+new = '''SLEEP_SPEED
+'''
+expect = [
+    "test_an_hour",
+]
+
+[[mutant]]
+id = "NIM122"
+file = "world/sleep.py"
+old = '''        fatigue.lower_to(body, row.ceiling)
+'''
+new = '''        pass
+'''
+expect = [
+    "test_a_night_on_the_ground_wakes_winded_at_best",
+]
+
+[[mutant]]
+id = "NIM123"
+file = "world/sleep.py"
+old = ''' and not record["bedded"] and is_night(since / HOUR):
+'''
+new = ''' and not record["bedded"]:
+'''
+expect = [
+    "test_just_short_of_a_night_lowers_nobody",
+]
+
+[[mutant]]
+id = "NIM124"
+file = "world/sleep.py"
+old = '''record["bedded"] and is_night(since / HOUR):
+'''
+new = '''record["bedded"] and is_night(after):
+'''
+expect = [
+    "test_what_a_crash_leaves_lowers_by_the_time_away_alone",
+]
+
+[[mutant]]
+id = "NIM125"
+file = "world/sleep.py"
+old = '''    if _is_away(body) and not record["bedded"] and'''
+new = '''    if not record["bedded"] and'''
+expect = [
+    "test_a_night_at_the_keyboard_lowers_nobody",
+]
+
+[[mutant]]
+id = "NIM126"
+file = "typeclasses/characters.py"
+old = '''        if wounds.holds_body(self):
+            return
+        self.turn_to_stone()
+'''
+new = '''        if wounds.holds_body(self):
+            sleep_rules.stamp(self)
+            return
+        self.turn_to_stone()
+'''
+expect = [
+    "test_held_by_a_wound_all_the_time",
+]
+
+[[mutant]]
+id = "NIM127"
+file = "world/sleep.py"
+old = '''    finally:
+        body.attributes.remove("sleep")
+'''
+new = '''    finally:
+        if not _is_away(body):
+            body.attributes.remove("sleep")
+'''
+expect = [
+    "test_read_twice_gives_once",
+]
+
+[[mutant]]
+id = "NIM128"
+file = "world/sleep.py"
+old = '''    record = _close(body)
+    if record is None:
+'''
+new = '''    record = _close(body)
+    body.traits.get("hunger").current -= 10
+    if record is None:
+'''
+expect = [
+    "test_a_week",
+]
+
+[[mutant]]
+id = "NIM129"
+file = "typeclasses/characters.py"
+old = '''            sleep_rules.stamp(self)
+'''
+new = '''            pass
+'''
+expect = [
+    "test_an_hour",
+    "test_a_shutdown_is_a_log_out",
+    "test_evennia_runs_the_log_out_a_crash_left_undone",
+]
+
+[[mutant]]
+id = "NIM130"
+file = "world/sleep.py"
+old = '''            if is_asleep(body):
+                arm(body)
+'''
+new = '''            arm(body)
+'''
+expect = [
+    "test_a_reload_lets_the_fallen_sleep_on",
+]
+
+[[mutant]]
+id = "NIM131"
+file = "world/sleep.py"
+old = '''.has("sleep") and not _is_away(body)
+'''
+new = '''.has("sleep")
+'''
+expect = [
+    "test_a_stamp_left_over_refuses_nothing",
+    "test_the_statue_and_the_login",
+]
+
+[[mutant]]
+id = "NIM132"
+file = "world/sleep.py"
+old = '''        body.db.sleep = {**record, "away": True}
+'''
+new = '''        body.db.sleep = {**record, "away": True, "bedded": bedding_for(body) is not None}
+'''
+expect = [
+    "test_bedding_that_comes_while_away_gives_nothing",
+    "test_bedding_that_goes_while_away_was_slept_on",
+]
+
+[[mutant]]
+id = "NIM133"
+file = "world/sleep.py"
+old = '''collapsed=_is_down(body), away=True)
+'''
+new = '''collapsed=False, away=True)
+'''
+expect = [
+    "test_fallen_and_got_up_meanwhile",
+    "test_the_fallen",
+]
+
+[[mutant]]
+id = "NIM134"
+file = "world/sleep.py"
+old = '''        body.db.sleep = {**record, "away": True}
+'''
+new = '''        pass
+'''
+expect = [
+    "test_what_a_crash_leaves_is_read_as_away",
+]
+
+[[mutant]]
+id = "NIM135"
+file = "world/sleep.py"
+old = '''    if away and now_at == left_at and not is_night(hours):
+        return None
+'''
+new = ''''''
+expect = [
+    "test_a_nap_that_gave_nothing_is_not_told_or_logged",
+    "test_nothing_is_lost_or_said",
+]
+
+[[mutant]]
+id = "NIM136"
+file = "world/sleep.py"
+old = '''        away=away,
+        before'''
+new = '''        away=False,
+        before'''
+expect = [
+    "test_the_log",
+]
+
+[[mutant]]
+id = "NIM137"
+file = "world/sleep.py"
+old = '''    if body.traits.get("fatigue") is not None:
+        _write('''
+new = '''    if True:
+        _write('''
+expect = [
+    "test_not_made_yet",
+]
+
+[[mutant]]
+id = "NIM138"
+file = "world/sleep.py"
+old = '''    held = timed_actions.is_busy(body)
+    if not body.attributes.has("sleep") or'''
+new = '''    held = timed_actions.is_busy(body)
+    if held is not None and held.key != KEY:
+        timed_actions.interrupt(body)
+    if not body.attributes.has("sleep") or'''
+expect = [
+    "test_what_the_hands_had_begun_goes_on",
+]
+
+[[mutant]]
+id = "NIM139"
+file = "world/sleep.py"
+old = '''    return NIGHT if record["bedded"] else NIGHT_GROUND
+'''
+new = '''    return NIGHT
+'''
+expect = [
+    "test_a_night",
+]
+
+[[mutant]]
+id = "NIM140"
+file = "world/fatigue.py"
+old = '''    if gauge is not None and gauge.current > ceiling:
+'''
+new = '''    if gauge is not None:
+'''
+expect = [
+    "test_it_never_raises",
+    "test_a_night_on_the_ground_wakes_winded_at_best",
+]
+
+[[mutant]]
+id = "NIM141"
+file = "typeclasses/characters.py"
+old = '''        except Exception:
+            logger.log_trace(f"turn_to_stone: the night'''
+new = '''        except ZeroDivisionError:
+            logger.log_trace(f"turn_to_stone: the night'''
+expect = [
+    "test_in_the_stamp",
+]
+
+[[mutant]]
+id = "NIM142"
+file = "typeclasses/characters.py"
+old = '''        except Exception:
+            logger.log_trace(f"at_post_puppet: the night'''
+new = '''        except ZeroDivisionError:
+            logger.log_trace(f"at_post_puppet: the night'''
+expect = [
+    "test_in_the_reckoning",
+]
+
+[[mutant]]
+id = "NIM143"
+file = "typeclasses/characters.py"
+old = '''        try:
+            woke = sleep_rules.come_back(self)
+        except Exception:
+            logger.log_trace(f"at_post_puppet: the night of {self.dbref} was not given")
+        self.msg(_("\nYou become |c{name}|n.\n").format(name=self.key))
+        if self.location is not None:
+            room_text.room_look(self, self.location)
+            self.location.msg_contents(
+                "$You() has entered the game.", from_obj=self, exclude=[self]
+            )
+'''
+new = '''        self.msg(_("\nYou become |c{name}|n.\n").format(name=self.key))
+        if self.location is not None:
+            room_text.room_look(self, self.location)
+            self.location.msg_contents(
+                "$You() has entered the game.", from_obj=self, exclude=[self]
+            )
+        try:
+            woke = sleep_rules.come_back(self)
+        except Exception:
+            logger.log_trace(f"at_post_puppet: the night of {self.dbref} was not given")
+'''
+expect = [
+    "test_what_a_crash_left_is_not_seen_to_sleep_as_it_comes",
+]

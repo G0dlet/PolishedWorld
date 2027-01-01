@@ -57,7 +57,8 @@ UPWARD (Sleep and Bedroll NI-T1)
 --------------------------------
 `recover` gives back what rest has earned, to a ceiling, and never lowers. The
 rates and the ceilings are `world/sleep.py`'s, a collapse's too: it is a sleep
-(NI-T4), and only its roll and its lines are here.
+(NI-T4), and only its roll and its lines are here. `lower_to` is the one thing
+that sleep takes: a night away on the bare ground wakes nobody Fresh (NI-T7).
 
 Movement, Strike Rank and Combat Action effects of the levels are Stage 5's
 (NP-L5). No Django or Evennia import: the character is read through its own
@@ -263,6 +264,22 @@ def recover(char, points, ceiling):
     raised = min(gauge.current + points, ceiling)
     if raised > gauge.current:
         gauge.current = raised
+
+
+def lower_to(char, ceiling):
+    """
+    Bring the gauge down to `ceiling`, for a night away with no bedding (NID1).
+
+    Never raises: a gauge at the ceiling or under it stays where it is. Pushes
+    nothing to the client, as `recover`.
+
+    Args:
+        char (Character): the character; one without the gauge is left alone.
+        ceiling (int): a row's ceiling in `world/sleep.py`.
+    """
+    gauge = char.traits.get("fatigue")
+    if gauge is not None and gauge.current > ceiling:
+        gauge.current = ceiling
 
 
 # --- Respawn at Wearied (S3.5) --------------------------------------------------

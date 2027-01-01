@@ -627,7 +627,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         A sleep ends with its player's going (Sleep and Bedroll NI-T3), and
         before the hold is asked about: a body that bleeds on would otherwise
-        sleep on at the keyboard's rate with nobody there. A fault in it is
+        sleep on at the keyboard's rate with nobody there. The night away is
+        another sleep, and begins with the stone (NI-T7). A fault in it is
         logged and stops no log-out.
         """
         # Bail if any sessions are still puppeting (multisession scenarios)
@@ -657,17 +658,19 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         `at_character_death` for a body that died with no player -- it comes
         to the temple without a word, and the death pushes the rooms.
 
-        A statue is a snapshot (HL10, Healing HL-T3): nothing is stamped here
-        and nothing is credited at the next puppet, so the body comes back
-        with the wounds and the `db.heal_progress` it left with. A stamp of
-        time away stored before HL is left where it is, unread.
+        A statue is a snapshot (HL10, Healing HL-T3): the body comes back with
+        the wounds and the `db.heal_progress` it left with, as hungry, as wet
+        and as cold. A stamp of time away stored before HL is left where it is,
+        unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
+        the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
+        gives the gauge and the awake clock what it has slept.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing
         with a decay record books its age to now and reads the statue's
-        factor 0 from here on (`decay.settle_carried`). A settle is not a
-        stamp of time away: nothing is read back at the puppet but the
-        record, which has not moved. `is_statue` reads True on each road --
+        factor 0 from here on (`decay.settle_carried`). A settle credits no
+        time away: nothing is read back at the puppet but the decay record,
+        which has not moved. `is_statue` reads True on each road --
         the unpuppet has no session and asked the hold, the wound's road asks
         the same two things, and a death has emptied the pack (OQ-FO2). A
         fault in the clock is logged and stops no log-out.
@@ -676,6 +679,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             decay.settle_carried(self)
         except Exception:
             logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
+        try:
+            sleep_rules.stamp(self)
+        except Exception:
+            logger.log_trace(f"turn_to_stone: the night of {self.dbref} did not begin")
         # Note: we deliberately do NOT call super() in at_post_unpuppet.
         # Default behavior would set self.location = None, which would
         # break the statue logout system.
@@ -711,19 +718,28 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         DefaultCharacter's version would send the one-message look, and it
         never calls its own parent, so nothing else is skipped
         (tests/test_room_look.py TestHookMro). Without a location the look
-        and the arrival line are left out instead of raising. Nothing is
-        credited for the time away (HL10): a statue heals nothing.
+        and the arrival line are left out instead of raising. A statue heals
+        nothing (HL10); what it has slept is given here (NI-T7, below).
 
         The pack is settled first (Food Decomposition FOD3): what was carried
         through the stone reads the player's factor 1 again from here, with
         the age it left with. First, so that a fault further on does not skip
         it; in its own `try`, so that a fault in the clock stops no log-in
         (OQ-FO2).
+
+        Then the time away is slept (Sleep and Bedroll NI-T7, NID1), before the
+        room is shown or told anything: what a crash left would read *sleeping*
+        in the arrival line. How the body woke is said after the room's lines.
         """
         try:
             decay.settle_carried(self)
         except Exception:
             logger.log_trace(f"at_post_puppet: settling the pack of {self.dbref} failed")
+        woke = None
+        try:
+            woke = sleep_rules.come_back(self)
+        except Exception:
+            logger.log_trace(f"at_post_puppet: the night of {self.dbref} was not given")
         self.msg(_("\nYou become |c{name}|n.\n").format(name=self.key))
         if self.location is not None:
             room_text.room_look(self, self.location)
@@ -745,10 +761,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.ndb.left_out_told = None
         # WT-T4: and what was told of the wet (world/wet.py).
         self.ndb.wet_told = None
-        # NI-T3: a sleep that a crash left, before anything reads it.
-        sleep_rules.clear_left_over(self)
-        # S3.4: a body that logged out collapsed is still down; its sleep
-        # ended with the log-out, and another begins here (NI-T4).
+        # S3.4: a body that logged out collapsed, and whose gauge has not left
+        # 0 while it was away, is still down and sleeps on here (NI-T4).
         if self.db.collapsed:
             sleep_rules.arm(self)
         # W4.1: every webclient panel gets its state (WC5). OOB only, so
@@ -772,6 +786,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 from_obj=self,
                 exclude=[self],
             )
+        if woke:
+            self.msg(woke)
 
         # CC3.2: last, so the menu is the final thing on the screen. Its
         # cmdset replaces the character's until node_done -- that is the gate.

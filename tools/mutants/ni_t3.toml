@@ -30,6 +30,7 @@
 # now, and NIM43 is killed.
 #
 # 2027-01-01 (NI-T4): NIM29 and NIM35 were given their new place in the source.
+# NI-T7 moved NIM40's and NIM43's place; the spec run again, all killed.
 
 modules = ["tests.test_sleeping"]
 
@@ -149,10 +150,10 @@ expect = "test_a_body_a_wound_holds_sleeps_no_longer_either"
 [[mutant]]
 id = "NIM40"
 file = "world/sleep.py"
-old = '''    if held is None or held.key != KEY:
-        body.attributes'''
-new = '''    if True:
-        body.attributes'''
+old = '''.has("sleep") or (held is not None and held.key == KEY):
+'''
+new = '''.has("sleep"):
+'''
 expect = "test_a_second_session_does_not_end_a_sleep_that_runs"
 
 [[mutant]]
@@ -175,10 +176,8 @@ expect = "test_when_it_wakes_by_itself_on_bedding"
 [[mutant]]
 id = "NIM43"
 file = "world/sleep.py"
-old = '''    return max(0, passed) * SLEEP_SPEED
-'''
-new = '''    return passed * SLEEP_SPEED
-'''
+old = '''    return max(0, passed) * (1 if'''
+new = '''    return passed * (1 if'''
 expect = "test_a_clock_that_runs_backwards_takes_nothing_and_goes_on"
 
 [[mutant]]

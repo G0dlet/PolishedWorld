@@ -1248,6 +1248,9 @@ class TestPushCensus(EvenniaTest):
     DOOR_WRITES = {
         ("world/fatigue.py", "recover", "gauge.current"):
             ("typeclasses/characters.py", "_rest_tick", "survival"),
+        # NI-T7: the one thing sleep takes.
+        ("world/fatigue.py", "lower_to", "gauge.current"):
+            ("world/sleep.py", "reckon", "survival"),
         ("world/wounds.py", "damage", "char.db.body_damage"):
             ("typeclasses/characters.py", "Character.apply_health_damage", "char"),
         ("world/wounds.py", "damage", "char.db.wound_states"):
@@ -1412,8 +1415,8 @@ class TestPushCensus(EvenniaTest):
     DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend",
              # Character Panel CL-T1 (CLD9 (1))
              "stop_clock", "restore_use", "mark_tended", "cure_maimed",
-             # Sleep and Bedroll NI-T1
-             "recover")
+             # Sleep and Bedroll NI-T1, NI-T7
+             "recover", "lower_to")
 
     # The names a module with doors goes by where it is imported.
     DOOR_MODULES = ("wounds", "fatigue", "fatigue_rules")

@@ -3,8 +3,9 @@ world/sleep.py
 ==============
 The rates of sleep and rest (Sleep and Bedroll NI-T1, NID2; Rest Design NP6,
 NP8, NP9), what is bedding (NI-T2, NID3; NP10, NP12), a body's sleep at the
-keyboard (NI-T3, NID2), the collapse, which is one (NI-T4, NID2), and what
-others do to a sleeper (NI-T5, NID4).
+keyboard (NI-T3, NID2), the collapse, which is one (NI-T4, NID2), what others
+do to a sleeper (NI-T5, NID4), and the night of a body whose player is away
+(NI-T7, NID1).
 
 Three rows, each the game hours to a fatigue level and the gauge's ceiling:
 
@@ -58,6 +59,7 @@ A SLEEP
 -------
 This module is the one writer of `db.sleep`, and a body sleeps while it has it:
 
+    away       whether its player has gone (THE NIGHT AWAY)
     at         the game's clock when the sleep was last reckoned
     seconds    seconds slept by then, at the book's rate
     bedded     whether there was bedding as the body lay down
@@ -84,9 +86,32 @@ slot again, with the survival tick as the net under it. And a body whose player
 has gone is not told and runs no hook, so `Character.at_post_unpuppet` asks
 `leave` to end the sleep.
 
-Until the night away (NI-T7) a sleep ends with its player's going. What a crash
-leaves is put away at the next login (`clear_left_over`) and credits nothing:
-the half minute since it was last reckoned at the most.
+THE NIGHT AWAY
+--------------
+Who logs out has slept when they come back (NID1). The sleep at the keyboard
+ends with its player's going, whatever it was, and another begins as the body
+turns to stone (`stamp`), with the bedding that is there then. Its record is
+marked `away` and holds no slot, and nothing touches it before the login, which
+reckons it once and takes it off (`come_back`), at the book's rate and not at
+twelve times it. A body a wound holds is no statue and gets no stamp until the
+hold ends; one that dies with no player gets it where it comes back.
+
+Eight hours away are a night and start the day again; less takes its length
+off. A night away with no bedding wakes the body Winded at best, one that lay
+down Fresh too. Anything shorter can only help, so a dropped line costs
+nothing. At the keyboard sleep lowers nobody.
+
+A stamp is not a sleep at the keyboard, and `is_asleep` says so: nothing that
+asks whether a body sleeps has to know of it, and one left over by a fault
+refuses its owner nothing. `slept` reads both.
+
+What the login tells and what the activity log is given follow one rule
+(`_close`): a night, or a gauge that moved. Ten seconds away are neither.
+
+A crash runs no log-out. Evennia runs it a minute after the next start
+(`server_maintenance`), for every body it had marked as played, so one that was
+awake is stamped as well. Only a login within that minute meets a record with
+no mark, and reads it as away.
 
 A COLLAPSE
 ----------
@@ -105,9 +130,10 @@ the flag on and no sleep, and a body put on its feet at 0 is rolled for again
 by the next survival tick.
 
 A body whose player goes keeps the flag and loses the sleep (`leave`), or a
-log-out would be a way up. One with the flag and no sleep -- at a login, after
-a crash, or fallen before NI-T4 -- is laid down anew by `arm`: at the login, by
-the next refused command or by the survival tick.
+log-out would be a way up. The night away takes it if the gauge has left 0 by
+the login, three minutes on the ground. One with the flag and no sleep -- still
+at 0 then, or fallen before NI-T4 -- is laid down anew by `arm`: at the login,
+by the next refused command or by the survival tick.
 
 WHAT A SLEEPER MAY
 ------------------
@@ -205,6 +231,13 @@ WAKE = "You wake, and get to your feet."
 STARTLED = "You start awake."
 WAKE_ROOM = "$You() wakes and gets up."
 AWAKE = "You are already awake."
+# At the login, of the time away (NI-T7).
+NIGHT = "You have slept the night through, and slept well."
+NIGHT_GROUND = (
+    "You have slept on the bare ground, and you are stiff with it. Bedding "
+    "would have given you more."
+)
+NAP = "You have slept a little, and some of the weariness is gone."
 
 # hours: game hours at the book's rate. bedded: on bedding or the bare ground.
 Slept = namedtuple("Slept", "hours bedded")
@@ -293,15 +326,25 @@ def seconds_a_point(row):
 
 
 def is_asleep(body):
-    """Whether `body` sleeps, one that has collapsed too. Only reads."""
-    return body.attributes.has("sleep")
+    """
+    Whether `body` sleeps at the keyboard, one that has collapsed too.
+
+    Only reads. The stamp of a night away is no such sleep.
+
+    Args:
+        body (Object): a character.
+
+    Returns:
+        bool
+    """
+    return body.attributes.has("sleep") and not _is_away(body)
 
 
 def lies_asleep(body):
     """
     Whether others find `body` asleep: it sleeps, and its player is there.
 
-    Only reads. A record on a body with no player is a statue's (NI-T7).
+    Only reads. The one sleep with no player is what a crash leaves.
 
     Args:
         body (Object): a character.
@@ -316,7 +359,8 @@ def slept(body):
     """
     How long `body` has slept in the sleep it is in, and on what.
 
-    Only reads: what no call has reckoned yet is counted in.
+    Only reads: what no call has reckoned yet is counted in. Of a body whose
+    player is away too, in the book's hours.
 
     Args:
         body (Object): a character.
@@ -504,11 +548,14 @@ def at_reload():
 
     Called by `server/conf/at_server_startstop.py`. The sessions take their
     bodies back just after it, well before the first step is due; a body with
-    no player loses the slot at that step (`timed_actions.is_current`).
+    no player loses the slot at that step (`timed_actions.is_current`). One
+    that is away sleeps on by its stamp: `arm` would write a new sleep over
+    that of a body that has collapsed.
     """
     for body in ObjectDB.objects.get_by_attribute(key="sleep"):
         try:
-            arm(body)
+            if is_asleep(body):
+                arm(body)
         except Exception:
             logger.log_trace(f"sleep.at_reload: {body.dbref} was not armed")
 
@@ -529,18 +576,45 @@ def leave(body):
     _close(body)
 
 
-def clear_left_over(body):
+def stamp(body):
     """
-    Put away, at a login, a sleep that only a crash can have left.
+    Begin the night of a body whose player has gone, where it is (NID1).
 
-    A sleep that holds the slot is running, under another session.
+    Args:
+        body (Object): a character that is a statue from now on; one that is
+            not made yet has no gauge, and gets none.
+    """
+    if body.traits.get("fatigue") is not None:
+        _write(body, bedding_for(body), collapsed=_is_down(body), away=True)
+
+
+def come_back(body):
+    """
+    Give `body`, at its player's login, what it has slept while they were away,
+    and end that sleep.
+
+    A record with no mark is what a crash has left, and is read as away from
+    its last reckoning. One that holds the slot is running, under another
+    session. Tells nobody: at the login there is more to say first.
 
     Args:
         body (Object): a character.
+
+    Returns:
+        str or None: the line for the player; None when there is none to say.
     """
     held = timed_actions.is_busy(body)
-    if held is None or held.key != KEY:
-        body.attributes.remove("sleep")
+    if not body.attributes.has("sleep") or (held is not None and held.key == KEY):
+        return None
+    record = _read(body)
+    if record is not None:
+        body.db.sleep = {**record, "away": True}
+    record = _close(body)
+    if record is None:
+        return None
+    if not is_night(record["seconds"] / HOUR):
+        return NAP
+    return NIGHT if record["bedded"] else NIGHT_GROUND
 
 
 def reckon(body):
@@ -551,6 +625,10 @@ def reckon(body):
     never give one twice. A collapse is over once the gauge has left 0; whoever
     asked tells the body. A clock that reads earlier than the stamp gives
     nothing, and the sleep is counted on from there.
+
+    A night away on the bare ground lowers the gauge to the ground's ceiling.
+    It is the hours away that are a night here, and none slept before them at
+    the keyboard, where sleep lowers nobody.
 
     Args:
         body (Object): a character.
@@ -571,6 +649,8 @@ def reckon(body):
     }
     row = _row(record["bedded"])
     fatigue.recover(body, points_for(row, after) - points_for(row, before), row.ceiling)
+    if _is_away(body) and not record["bedded"] and is_night(since / HOUR):
+        fatigue.lower_to(body, row.ceiling)
     if _has_left_zero(body):
         body.attributes.remove("collapsed")
     if is_night(after):
@@ -582,9 +662,16 @@ def reckon(body):
 
 
 def _begin(body, bedding, collapsed):
-    """Write the record of a sleep that begins now, on `bedding` or None."""
+    """Begin a sleep at the keyboard, on `bedding` or None, and let it be seen."""
+    _write(body, bedding, collapsed, away=False)
+    _seen_anew(body)
+
+
+def _write(body, bedding, collapsed, away):
+    """Write the record of a sleep that begins now."""
     gauge = body.traits.get("fatigue")
     body.db.sleep = {
+        "away": away,
         "at": gametime_utils.get_absolute_gametime(),
         "seconds": 0,
         "bedded": bedding is not None,
@@ -592,7 +679,6 @@ def _begin(body, bedding, collapsed):
         "before": None if gauge is None else gauge.current,
         "collapsed": collapsed,
     }
-    _seen_anew(body)
 
 
 def _seen_anew(body):
@@ -602,6 +688,12 @@ def _seen_anew(body):
     """
     body.sdesc.forget()
     client_state.push_room_soon(body.location)
+
+
+def _is_away(body):
+    """Whether the record is the stamp of a night away. One that is faulty is not."""
+    stored = body.attributes.get("sleep")
+    return isinstance(stored, Mapping) and bool(stored.get("away"))
 
 
 def _is_down(body):
@@ -626,9 +718,12 @@ def _read(body):
 
 
 def _since(record):
-    """Seconds slept since the stamp, at the book's rate; never below 0."""
+    """
+    Seconds slept since the stamp, at the book's rate; never below 0. Each of
+    the game's clock is `SLEEP_SPEED` of them at the keyboard and one away.
+    """
     passed = gametime_utils.get_absolute_gametime() - record["at"]
-    return max(0, passed) * SLEEP_SPEED
+    return max(0, passed) * (1 if record.get("away") else SLEEP_SPEED)
 
 
 def _row(bedded):
@@ -745,26 +840,39 @@ def _close(body):
     """
     Reckon the sleep to now, take the record off and log one line (OQ-NI1).
 
-    The record goes whatever happens: no fault may leave a body asleep.
+    The record goes whatever happens: no fault may leave a body asleep. Time
+    away is a line only when it was a night or moved the gauge, or the log would
+    have one for every login.
+
+    Returns:
+        dict or None: the record as it ended; None for one that was faulty, or
+            for time away that is not worth a line.
     """
+    gauge = body.traits.get("fatigue")
+    left_at = None if gauge is None else gauge.current
     try:
         if not reckon(body):
             logger.log_err(
                 f"sleep: {body.dbref} woken, a faulty record: "
                 f"{body.attributes.get('sleep')!r}"
             )
-            return
+            return None
         record = _read(body)
     finally:
         body.attributes.remove("sleep")
         _seen_anew(body)
-    gauge = body.traits.get("fatigue")
+    hours = record["seconds"] / HOUR
+    now_at = None if gauge is None else gauge.current
+    away = bool(record.get("away"))
+    if away and now_at == left_at and not is_night(hours):
+        return None
     activity_log.record(
         "sleep", body,
-        hours=round(record["seconds"] / HOUR, 2),
+        hours=round(hours, 2),
         bedded=record["bedded"],
         collapsed=bool(record.get("collapsed")),
-        away=False,
+        away=away,
         before=record.get("before"),
-        after=None if gauge is None else gauge.current,
+        after=now_at,
     )
+    return record
