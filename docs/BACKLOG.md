@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 236 · 2027-01-01** — **four entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 6 and README Rev 296. **DONE:** *Others cannot tell a body lies senseless*, whose second half is built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken; *A body's and a statue's name carry the owner's live state word*, whose trigger is now NI-T9; and *The mutant specs' `old`s that match other than once*. 251 entries, counted by `tools/due.py`.
 > **Rev 235 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 5 and README Rev 295. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken. No status changes. 251 entries, counted by `tools/due.py`.
 > **Rev 234 · 2027-01-01** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 4 and README Rev 294. **Added:** *A test of the corpse's clock can miss by a game second*. No status changes. 251 entries, counted by `tools/due.py`.
 > **Rev 233 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 3 and README Rev 293. **Annotated:** *Limbo greets a new player as an Evennia developer*, whose trigger was reached and not taken. No status changes. 250 entries, counted by `tools/due.py`.
@@ -2608,7 +2609,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-11-29, status):** BLOCKED → SCHEDULED for the wound's half.
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** the wound's half is **built** at ML-T6 (`61849b6`): `wounds.lies_senseless` is the reader, and the short description's wound word reads *senseless*, *bleeding*, *maimed*, *wounded*, heaviest first (`world/sdesc.py`, `WOUND_WORDS`); no wound word is dropped for length. Seen in play at ML-T6 (*A senseless, lean, freckled old woman is here.*). Fatigue's half is unchanged.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 1):** fatigue's half is taken as NI-T5 (`docs/PolishedWorld_Sleep_Decomposition.md`): a collapse is a sleep there, and the word for both is *sleeping*, after the wound's.
-- **Status:** DONE for a wound (Close Combat ML-T6, `61849b6`; merged as `bdf70be`); fatigue's half SCHEDULED (NI-T5)
+- **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** fatigue's half is **built**, `f134580` on `feature/sleep`, not merged: a collapsed body reads *sleeping* as any sleeper does, after the wound's word and before the wet, and never a statue (`world/sdesc.py`, `SLEEPING_WORD`).
+- **Status:** DONE for a wound (Close Combat ML-T6, `61849b6`; merged as `bdf70be`) and for fatigue (Sleep NI-T5, `f134580`, merged with the slice)
 
 ### First Aid for a body felled by fatigue
 - **What:** *Legend* core p. 89: a successful First Aid or Healing test
@@ -3965,6 +3967,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** (1) words for an exit that is not a direction, in one helper for both lines; (2) a line to the room it comes to, as `BOLTED_IN` is.
 - **Trigger:** the next change to `world/creature_turn.py` or to `commands/hunting_commands.py`.
 - **Origin:** the mends before the first player (roadmap Rev 150, *Next*), mend 5 and the protocol's rehearsal, 2026-12-27.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** the trigger came and was not taken (Adam): `f134580` changes `world/creature_turn.py` by the waking in `warn` alone, and neither line here is part of it. The trigger stands.
 - **Status:** OPEN
 
 ### A creature whose home no longer names its species
@@ -5444,6 +5447,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** the next change to `living_name` or to the corpse's names, or the first time a protocol shows it.
 - **Origin:** Close Combat Decomposition ML-T27b, 2026-12-04, from ML-T6.
 - **Annotation (2026-12-28, Wet Decomposition Rev 9, WT-T8a):** *Why deferred* no longer holds: it takes no new wound, only rain. Seen at home on 2026-12-28 (Adam): old bodies in the temple read *four bodies of a soaked, lean, broken-nosed woman* and *two bodies of a wet, lean, hooded man* while their owners stood wet elsewhere. And a statue *depicting a soaked* body keeps the word until its owner is back, since a statue does not tick (WTD11). **Left as it is** (WT-T5's STOPP 0, Adam, 2026-12-27): hiding the wet on a statue alone would leave it on the body on the ground. **The trigger that is left:** the next change to `living_name` or to the corpse's names, or a player who is misled by it.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** *sleeping* is a state word now, so a body on the ground can read *the body of a sleeping woman* while its owner sleeps elsewhere, which misleads more than *wet* does. **The trigger is now NI-T9**, before sleep is merged (Adam). Read in the source; not seen in play.
 - **Status:** OPEN
 
 ### A test of `look` in a grid room does not hold the season still
@@ -6538,6 +6542,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-27, BACKLOG Rev 223):** counted again at `b3b2675`: **180 of 1002, in 47 of 191 specs**, the same 180. The look's task moved the anchors of six (GRM31, MLM115e, THM39, THM40, THM42 and THM38, which is gone) and mended them in the same commit. The status is unchanged.
 - **Annotation (2026-12-28, Wet Decomposition Rev 9, WT-T8a):** counted again at `53ea1d4`: **180 of 1079, in 47 of 199 specs**, the same 180. Wet moved the anchors of two older mutants, CLM33 and MLM115e, and mended both. Eight of the 180 aim at files that wet's branch changed, and none of the eight was broken by it: CLM22, CLM39, CLM40, DRM15, DRM42, DRM104, DRM105 and DRM130. Beside the lost `old`s, 35 specs name a test module by its name from before COD5; `ml_t6.toml` was the thirty-sixth and is mended (WT-T5). The status is unchanged.
 - **Annotation (2026-12-31, Shelter Decomposition Rev 10, RO-T9a):** counted again at `1e463d2`: **180 of 1234, in 47 of 206 specs**. Shelter moved the anchors of its own older mutants and of THM31, THM32 and WTM10, and mended them in the same commits. Five of the 180 aim at a file its branch changed, `typeclasses/characters.py`: DRM15, DRM42, DRM104, DRM105 and DRM130, dead before it. **Twelve of the specs that name the renamed files were run at RO-T8** in copies with the names corrected: `dr_t1`, `dr_t8`, `dr_t9`, `dr_t10`, `dr_t15`, `dr_t20`, `dr_t24`, `ml_t8`, `ml_t9`, `ml_t13b`, `ml_t14b` and `ml_t23`; the twelve mutants there that aim at what the branch changed and match were all killed, so for them the path is the whole fault. The specs in the repository are as they were. The status is unchanged.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** one more spec whose module had its name from before COD5 is mended: `ml_t9.toml` names `tests.test_fight_body` and was run whole, five of five killed. NI-T5 moved the anchors of thirteen older mutants and mended them in the same commit. Not counted again.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
