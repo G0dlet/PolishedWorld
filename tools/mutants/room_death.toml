@@ -14,13 +14,16 @@
 #
 # Run 2026-12-27 (worktree; baseline 10 tests OK): all seven killed by exactly
 # the predicted tests.
+#
+# 2027-01-01 (Sleep and Bedroll NI-T4): DTM1, DTM3, DTM4 and DTM7 were given
+# their new place in the source, where the collapse is read before the interrupt.
 
 modules = ["tests.test_death_room_line"]
 
 [[mutant]]
 id = "DTM1"
 file = "typeclasses/characters.py"
-old = '''                self._tell_room_of_death(killer)
+old = '''                self._tell_room_of_death(killer, had_collapsed)
 '''
 new = '''                pass
 '''
@@ -46,7 +49,7 @@ expect = ["test_a_wounds_clock_is_told_once"]
 [[mutant]]
 id = "DTM3"
 file = "typeclasses/characters.py"
-old = '''        lying = self.is_helpless() or fight.lies(self)
+old = '''        lying = had_collapsed or self.is_helpless() or fight.lies(self)
 '''
 new = '''        lying = fight.lies(self)
 '''
@@ -55,9 +58,9 @@ expect = ["test_a_senseless_body_does_not_sink", "test_a_collapsed_body_does_not
 [[mutant]]
 id = "DTM4"
 file = "typeclasses/characters.py"
-old = '''        lying = self.is_helpless() or fight.lies(self)
+old = '''        lying = had_collapsed or self.is_helpless() or fight.lies(self)
 '''
-new = '''        lying = self.is_helpless()
+new = '''        lying = had_collapsed or self.is_helpless()
 '''
 expect = ["test_a_body_brought_down_does_not_sink"]
 
@@ -87,7 +90,7 @@ expect = ["test_a_rest_is_broken_first", "test_a_fault_in_the_line_stops_no_deat
 id = "DTM7"
 file = "typeclasses/characters.py"
 old = '''            try:
-                self._tell_room_of_death(killer)
+                self._tell_room_of_death(killer, had_collapsed)
             except Exception:
                 logger.log_trace(f"at_character_death: the room was not told of {self}")
 '''

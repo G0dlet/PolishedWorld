@@ -943,11 +943,11 @@ def knock_out(char, location, minutes):
     `db.wound_unconscious` -- {"location", "until"}, `until` a `_now()`
     -- and that stored time is the truth (§2's second choice): the alarm,
     `delay(..., persistent=True)` to `_wake_due`, only wakes the check. It
-    is not `db.collapsed`, whose refusal arms fatigue's recovery (§2's third
-    choice): a wound's waking is its own.
+    is not `db.collapsed`, whose refusal arms a sleep (§2's third choice;
+    `world/sleep.py`): a wound's waking is its own.
 
     Whatever the timed-action slot held is interrupted, as `collapse()`
-    does. A body already out stays out until the later of the two times,
+    does; a collapse ends there, and the wound has the body (NI-T4). A body already out stays out until the later of the two times,
     and is not told it goes dark a second time.
 
     Returns:

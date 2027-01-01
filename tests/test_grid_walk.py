@@ -278,7 +278,7 @@ class TestCollapsedAtAGridExit(_GridWalkBase):
     def test_one_reason(self):
         stile = self.stand_at_the_stile()
         self.char1.db.collapsed = True
-        with mock.patch.object(self.char1, "arm_collapse"), \
+        with mock.patch("world.sleep.arm"), \
                 mock.patch.object(self.char1, "msg") as msg:
             self.char1.execute_cmd("north")
         self.assertEqual(self.char1.location, stile)

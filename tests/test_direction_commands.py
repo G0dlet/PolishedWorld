@@ -189,7 +189,7 @@ class TestABodyThatCannotWalk(_AtTheStile):
 
     def test_collapsed(self):
         self.char1.db.collapsed = True
-        with mock.patch.object(self.char1, "arm_collapse"):
+        with mock.patch("world.sleep.arm"):
             self.assertEqual(self.step("west"), (self.stile, [fatigue.CANNOT_MOVE]))
 
     def test_out_cold(self):
@@ -202,7 +202,7 @@ class TestABodyThatCannotWalk(_AtTheStile):
 
     def test_no_reason_either(self):
         self.char1.db.collapsed = True
-        with mock.patch.object(self.char1, "arm_collapse"):
+        with mock.patch("world.sleep.arm"):
             self.assertEqual(self.step("east"), (self.stile, [fatigue.CANNOT_MOVE]))
 
 

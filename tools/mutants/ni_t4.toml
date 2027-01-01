@@ -1,0 +1,286 @@
+# The collapse is a sleep one cannot refuse (Sleep and Bedroll NI-T4, NID2).
+# Run: python3 tools/mutate.py tools/mutants/ni_t4.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM49 -- the flag is left on when the gauge has left 0.
+#   NIM50 -- the sleep ends with the flag.
+#   NIM51 -- `wake` is allowed at 0.
+#   NIM52 -- the wait for the first point is a whole step.
+#   NIM53 -- the wait for the first point is the wait for the morning.
+#   NIM54 -- the flag outlives what took the body from its sleep.
+#   NIM55 -- a log-out is a way up.
+#   NIM56 -- a login leaves the body down with no sleep.
+#   NIM57 -- a body with the flag and no record is given none.
+#   NIM58 -- the survival tick asks only whether the body sleeps.
+#   NIM59 -- the room sees one get up that was struck senseless.
+#   NIM60 -- a body struck senseless is told that it starts awake.
+#   NIM61 -- the slot says *asleep* of one that cannot wake.
+#   NIM62 -- the slot keeps the fall's label and its silence.
+#   NIM63 -- a senseless body falls.
+#   NIM64 -- a body that lay collapsed sinks to the ground as it dies.
+#   NIM65 -- a death with no player leaves the flag on.
+#   NIM66 -- the log reads the flag, which has gone, and not the record.
+#   NIM67 -- a sleep is begun under a wound's unconsciousness, aloud.
+#   NIM68 -- whoever is neither asleep nor down is laid down.
+#   NIM69 -- a fall in the temple is a fall on the bare ground.
+#   NIM70 -- a float's error costs a second after a reload.
+
+# Run 2027-01-01 (copies of the worktree; baseline 46 tests OK): all twenty-two
+# killed. In a first run NIM58 was killed by another test than those predicted:
+# the tick's own roll could lay the body down, so they passed by the die. The
+# roll is pinned now, and they kill it.
+
+modules = ["tests.test_collapse"]
+
+[[mutant]]
+id = "NIM49"
+file = "world/sleep.py"
+old = '''    if _has_left_zero(body):
+        body.attributes.remove("collapsed")
+'''
+new = ''''''
+expect = [
+    "test_on_the_ground_after_fifteen_seconds",
+    "test_wake_ends_it_then",
+]
+
+[[mutant]]
+id = "NIM50"
+file = "world/sleep.py"
+old = '''        timed_actions.claim(body, marker)
+        _occupy(body, wait)
+        body.msg(fatigue.LET_GO)
+'''
+new = '''        timed_actions.interrupt(body, fatigue.LET_GO)
+'''
+expect = [
+    "test_the_sleep_goes_on_as_any_other",
+    "test_it_sleeps_itself_out_on_the_ground",
+]
+
+[[mutant]]
+id = "NIM51"
+file = "world/sleep.py"
+old = '''    if body.refuse_if_collapsed(fatigue.CANNOT_WAKE):
+        return
+'''
+new = ''''''
+expect = [
+    "test_wake",
+    "test_wake_at_the_last_moment",
+]
+
+[[mutant]]
+id = "NIM52"
+file = "world/sleep.py"
+old = '''    ceiling = 1 if down else row.ceiling
+'''
+new = '''    ceiling = row.ceiling
+'''
+expect = [
+    "test_on_the_ground_after_fifteen_seconds",
+    "test_on_bedding_after_eight",
+]
+
+[[mutant]]
+id = "NIM53"
+file = "world/sleep.py"
+old = '''    to_morning = 0 if down else min('''
+new = '''    to_morning = min('''
+expect = [
+    "test_on_the_ground_after_fifteen_seconds",
+    "test_on_bedding_after_eight",
+]
+
+[[mutant]]
+id = "NIM54"
+file = "world/sleep.py"
+old = '''    was_down = _is_down(body)
+    body.attributes.remove("collapsed")
+    _close(body)
+'''
+new = '''    was_down = _is_down(body)
+    _close(body)
+'''
+expect = [
+    "test_a_wound_that_knocks_it_out",
+    "test_a_teleport",
+]
+
+[[mutant]]
+id = "NIM55"
+file = "world/sleep.py"
+old = '''    timed_actions.interrupt(body)
+    _close(body)
+'''
+new = '''    timed_actions.interrupt(body)
+    _close(body)
+    release(body)
+'''
+expect = [
+    "test_the_sleep_ends_and_the_body_is_still_down",
+    "test_the_login_lays_it_down_anew",
+]
+
+[[mutant]]
+id = "NIM56"
+file = "typeclasses/characters.py"
+old = '''        if self.db.collapsed:
+            sleep_rules.arm(self)
+'''
+new = ''''''
+expect = [
+    "test_the_login_lays_it_down_anew",
+    "test_after_a_crash_it_lies_down_anew",
+]
+
+[[mutant]]
+id = "NIM57"
+file = "world/sleep.py"
+old = '''    if not is_asleep(body):
+        _begin(body, bedding_for(body), collapsed=True)
+'''
+new = ''''''
+expect = [
+    "test_it_is_a_sleep",
+    "test_a_refused_command_gives_it_its_sleep",
+]
+
+[[mutant]]
+id = "NIM58"
+file = "world/survival_ticker.py"
+old = '''    if sleep.is_asleep(char) or char.db.collapsed:
+'''
+new = '''    if sleep.is_asleep(char):
+'''
+expect = [
+    "test_the_survival_tick_does",
+    "test_what_it_had_begun_is_broken_off",
+]
+
+[[mutant]]
+id = "NIM59"
+file = "world/sleep.py"
+old = '''    if body.location and not was_down:
+'''
+new = '''    if body.location:
+'''
+expect = [
+    "test_a_wound_that_knocks_it_out",
+    "test_a_teleport",
+    "test_a_death",
+]
+
+[[mutant]]
+id = "NIM60"
+file = "world/sleep.py"
+old = '''        interrupt_msg=None if down else STARTLED,'''
+new = '''        interrupt_msg=STARTLED,'''
+expect = [
+    "test_a_wound_that_knocks_it_out",
+    "test_a_death",
+]
+
+[[mutant]]
+id = "NIM61"
+file = "world/sleep.py"
+old = '''        label=fatigue.COLLAPSE_LABEL if down else LABEL,
+'''
+new = '''        label=LABEL,
+'''
+expect = [
+    "test_it_is_a_sleep",
+    "test_sleep_and_rest",
+]
+
+[[mutant]]
+id = "NIM62"
+file = "world/sleep.py"
+old = '''        timed_actions.claim(body, marker)
+        _occupy(body, wait)
+        body.msg(fatigue.LET_GO)
+        return
+'''
+new = '''        body.msg(fatigue.LET_GO)
+'''
+expect = [
+    "test_the_sleep_goes_on_as_any_other",
+    "test_what_empties_the_slot_then_is_told_as_of_any_sleep",
+]
+
+[[mutant]]
+id = "NIM63"
+file = "typeclasses/characters.py"
+old = '''        if wounds.unconscious(self):
+            return
+        timed_actions.interrupt(self)
+        sleep_rules.fall(self)
+'''
+new = '''        timed_actions.interrupt(self)
+        sleep_rules.fall(self)
+'''
+expect = "test_a_senseless_body_lies_already"
+
+[[mutant]]
+id = "NIM64"
+file = "typeclasses/characters.py"
+old = '''            had_collapsed = bool(self.db.collapsed)
+'''
+new = '''            had_collapsed = False
+'''
+expect = "test_a_death"
+
+[[mutant]]
+id = "NIM65"
+file = "typeclasses/characters.py"
+old = '''            sleep_rules.release(self)
+'''
+new = '''            pass
+'''
+expect = "test_a_death_with_nobody_there"
+
+[[mutant]]
+id = "NIM66"
+file = "world/sleep.py"
+old = '''        collapsed=bool(record.get("collapsed")),
+'''
+new = '''        collapsed=_is_down(body),
+'''
+expect = "test_a_collapse_says_so_after_the_flag_has_gone"
+
+[[mutant]]
+id = "NIM67"
+file = "world/sleep.py"
+old = '''    if not (is_asleep(body) or _is_down(body)) or wounds.unconscious(body):
+'''
+new = '''    if not (is_asleep(body) or _is_down(body)):
+'''
+expect = "test_while_a_wound_keeps_it_out_nothing_begins_and_nothing_is_said"
+
+[[mutant]]
+id = "NIM68"
+file = "world/sleep.py"
+old = '''    if not (is_asleep(body) or _is_down(body)) or wounds.unconscious(body):
+'''
+new = '''    if wounds.unconscious(body):
+'''
+expect = "test_a_body_neither_asleep_nor_down_is_left_alone"
+
+[[mutant]]
+id = "NIM69"
+file = "world/sleep.py"
+old = '''        _begin(body, bedding_for(body), collapsed=True)
+'''
+new = '''        _begin(body, None, collapsed=True)
+'''
+expect = [
+    "test_on_bedding_it_lies_on_bedding",
+    "test_on_bedding_after_eight",
+]
+
+[[mutant]]
+id = "NIM70"
+file = "world/sleep.py"
+old = '''math.ceil(round(real_seconds(max(to_ceiling, to_morning)), 6))'''
+new = '''math.ceil(real_seconds(max(to_ceiling, to_morning)))'''
+expect = "test_in_the_middle_it_lies_on_and_is_let_go_when_it_would_have_been"

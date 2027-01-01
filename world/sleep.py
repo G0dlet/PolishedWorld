@@ -2,8 +2,8 @@
 world/sleep.py
 ==============
 The rates of sleep and rest (Sleep and Bedroll NI-T1, NID2; Rest Design NP6,
-NP8, NP9), what is bedding (NI-T2, NID3; NP10, NP12), and a body's sleep at the
-keyboard (NI-T3, NID2).
+NP8, NP9), what is bedding (NI-T2, NID3; NP10, NP12), a body's sleep at the
+keyboard (NI-T3, NID2), and the collapse, which is one (NI-T4, NID2).
 
 Three rows, each the game hours to a fatigue level and the gauge's ceiling:
 
@@ -57,11 +57,12 @@ A SLEEP
 -------
 This module is the one writer of `db.sleep`, and a body sleeps while it has it:
 
-    at       the game's clock when the sleep was last reckoned
-    seconds  seconds slept by then, at the book's rate
-    bedded   whether there was bedding as the body lay down
-    bedding  the bedding itself, the room or the thing, or None
-    before   the gauge as the body lay down, for the activity log
+    at         the game's clock when the sleep was last reckoned
+    seconds    seconds slept by then, at the book's rate
+    bedded     whether there was bedding as the body lay down
+    bedding    the bedding itself, the room or the thing, or None
+    before     the gauge as the body lay down, for the activity log
+    collapsed  whether the body fell and did not lie down, for the log too
 
 `bedded` stands beside `bedding` because a thing that is deleted reads back as
 None, which is the bare ground. The bedding is asked about once.
@@ -84,6 +85,27 @@ net under it. And a body whose player has gone is not told and runs no hook, so
 Until the night away (NI-T7) a sleep ends with its player's going. What a crash
 leaves is put away at the next login (`clear_left_over`) and credits nothing:
 the half minute since it was last reckoned at the most.
+
+A COLLAPSE
+----------
+A body that falls sleeps where it lies (`fall`), with `db.collapsed` on. This
+module is the one writer of that flag as well; many read it. While it is on
+nothing the player types ends the sleep: `wake`, `stop` and the walk ask
+`Character.refuse_if_collapsed`, and the slot is labelled as the fall is.
+
+The flag goes as soon as the gauge has left 0 (`reckon`), 15 real seconds on
+the ground and 8 on bedding, and the sleep runs on as any other. The wait for
+that point is cut as the wait for a sleep's end is (`_wait`).
+
+Whatever ends the sleep of a body with a player takes the flag too, and in
+silence: a teleport, a wound that knocks it out, a death. So no body lies with
+the flag on and no sleep, and a body put on its feet at 0 is rolled for again
+by the next survival tick.
+
+A body whose player goes keeps the flag and loses the sleep (`leave`), or a
+log-out would be a way up. One with the flag and no sleep -- at a login, after
+a crash, or fallen before NI-T4 -- is laid down anew by `arm`: at the login, by
+the next refused command or by the survival tick.
 """
 
 import math
@@ -95,7 +117,8 @@ from evennia.objects.models import ObjectDB
 from evennia.utils import logger
 from evennia.utils.utils import delay
 
-from world import activity_log, client_state, fatigue, gametime_utils, timed_actions
+from world import (
+    activity_log, client_state, fatigue, gametime_utils, timed_actions, wounds)
 from world.fatigue import HOUR, LEVEL_POINTS
 
 # hours: game hours to one fatigue level. ceiling: the gauge's value where the
@@ -236,7 +259,7 @@ def seconds_a_point(row):
 
 
 def is_asleep(body):
-    """Whether `body` sleeps. Only reads."""
+    """Whether `body` sleeps, one that has collapsed too. Only reads."""
     return body.attributes.has("sleep")
 
 
@@ -262,19 +285,20 @@ def lie_down(body):
     """
     Begin a sleep where `body` is, or say why not.
 
-    One who sleeps is told so and sleeps on: a word typed twice costs no
-    sleep, where a second `rest` ends the rest. There is nothing to gain at the
-    place's ceiling and under an hour awake. Then the slot answers for
-    whatever else the body is busy with.
+    One that has collapsed is told that it lies there, which comes first since
+    it sleeps too. One who sleeps is told so and sleeps on: a word typed twice
+    costs no sleep, where a second `rest` ends the rest. There is nothing to
+    gain at the place's ceiling and under an hour awake. Then the slot answers
+    for whatever else the body is busy with.
 
     Args:
         body (Object): a character.
     """
+    if body.refuse_if_collapsed(f"You are already {fatigue.COLLAPSE_LABEL}."):
+        return
     if is_asleep(body):
         arm(body)
         body.msg(ALREADY)
-        return
-    if body.refuse_if_collapsed(f"You are already {fatigue.COLLAPSE_LABEL}."):
         return
     gauge = body.traits.get("fatigue")
     if gauge is None:
@@ -286,25 +310,47 @@ def lie_down(body):
         return
     if _occupy(body, _wait(body, bedded, 0)) is None:
         return
-    body.db.sleep = {
-        "at": gametime_utils.get_absolute_gametime(),
-        "seconds": 0,
-        "bedded": bedded,
-        "bedding": bedding,
-        "before": gauge.current,
-    }
+    _begin(body, bedding, collapsed=False)
     body.msg(LIE_DOWN if bedded else LIE_DOWN_GROUND)
     if body.location:
         body.location.msg_contents(LIE_DOWN_ROOM, from_obj=body, exclude=body)
 
 
+def fall(body):
+    """
+    Begin the sleep of a body that has collapsed, where it is (NI-T4).
+
+    `Character.collapse` is the door: it empties the slot first and tells of
+    the fall. Nothing is asked about what there is to gain.
+
+    Args:
+        body (Object): a character that no wound keeps out.
+    """
+    body.db.collapsed = True
+    arm(body)
+
+
+def release(body):
+    """
+    Take the collapse off a body that a death has restored.
+
+    For one whose sleep ended with no hook run, since its player had gone.
+
+    Args:
+        body (Object): a character.
+    """
+    body.attributes.remove("collapsed")
+
+
 def get_up(body):
     """
-    End one's own sleep: `wake`.
+    End one's own sleep: `wake`. Refused while the body has collapsed.
 
     Args:
         body (Object): a character; one awake is told so.
     """
+    if body.refuse_if_collapsed(fatigue.CANNOT_WAKE):
+        return
     if not is_asleep(body):
         body.msg(AWAKE)
         return
@@ -314,19 +360,26 @@ def get_up(body):
 
 def arm(body):
     """
-    Give a sleeping body its slot back, unless it has it.
+    Give a sleeping body its slot back, unless it has it, and one that has
+    collapsed its sleep too, if it lies without one.
 
     Anything else in the slot was begun while it stood empty, and is
-    interrupted, as `Character.arm_collapse` does.
+    interrupted. While a wound keeps the body out nothing is done and nothing
+    said: the slot would be refused it aloud.
 
     Args:
-        body (Object): a character that sleeps.
+        body (Object): a character; one that neither sleeps nor has collapsed
+            is left alone.
     """
+    if not (is_asleep(body) or _is_down(body)) or wounds.unconscious(body):
+        return
     held = timed_actions.is_busy(body)
     if held is not None and held.key == KEY:
         return
     if held is not None:
         timed_actions.interrupt(body)
+    if not is_asleep(body):
+        _begin(body, bedding_for(body), collapsed=True)
     record = _read(body)
     # A faulty record is for the next step to find, and to log.
     _occupy(body, 1 if record is None else
@@ -352,7 +405,8 @@ def leave(body):
     """
     End the sleep of a body whose player has gone, and tell nobody.
 
-    `interrupt` empties the slot of such a body and runs no hook.
+    `interrupt` empties the slot of such a body and runs no hook. One that has
+    collapsed is still down if its gauge has not left 0.
 
     Args:
         body (Object): a character.
@@ -382,7 +436,8 @@ def reckon(body):
     Give `body` what it has slept since it was last reckoned.
 
     The record is written first, so that a fault further on can cost a step and
-    never give one twice. A clock that reads earlier than the stamp gives
+    never give one twice. A collapse is over once the gauge has left 0; whoever
+    asked tells the body. A clock that reads earlier than the stamp gives
     nothing, and the sleep is counted on from there.
 
     Args:
@@ -404,12 +459,38 @@ def reckon(body):
     }
     row = _row(record["bedded"])
     fatigue.recover(body, points_for(row, after) - points_for(row, before), row.ceiling)
+    if _has_left_zero(body):
+        body.attributes.remove("collapsed")
     if is_night(after):
         fatigue.reset_clock(body)
     else:
         fatigue.take_off_clock(body, since / HOUR)
     client_state.push(body, "survival")
     return True
+
+
+def _begin(body, bedding, collapsed):
+    """Write the record of a sleep that begins now, on `bedding` or None."""
+    gauge = body.traits.get("fatigue")
+    body.db.sleep = {
+        "at": gametime_utils.get_absolute_gametime(),
+        "seconds": 0,
+        "bedded": bedding is not None,
+        "bedding": bedding,
+        "before": None if gauge is None else gauge.current,
+        "collapsed": collapsed,
+    }
+
+
+def _is_down(body):
+    """Whether `body` has collapsed and its gauge has not been seen to leave 0."""
+    return bool(body.attributes.get("collapsed"))
+
+
+def _has_left_zero(body):
+    """Whether a body may get up: out of Debilitated, or with no gauge."""
+    gauge = body.traits.get("fatigue")
+    return gauge is None or gauge.current > gauge.min
 
 
 def _read(body):
@@ -441,7 +522,8 @@ def _clock(body):
 
 def _wait(body, bedded, seconds):
     """
-    Real seconds to the next reckoning: `STEP`, or what is left of the sleep.
+    Real seconds to the next reckoning: `STEP`, or what is left of the sleep, or
+    of the collapse: the wait for the first point above 0.
 
     Args:
         body (Object): a character.
@@ -454,12 +536,15 @@ def _wait(body, bedded, seconds):
     row = _row(bedded)
     hours = seconds / HOUR
     gauge = body.traits.get("fatigue")
-    wanted = 0 if gauge is None else max(0, row.ceiling - gauge.current)
+    down = _is_down(body)
+    ceiling = 1 if down else row.ceiling
+    wanted = 0 if gauge is None else max(0, ceiling - gauge.current)
     to_ceiling = 0
     if wanted:
         to_ceiling = (points_for(row, hours) + wanted) * row.hours / LEVEL_POINTS - hours
-    to_morning = min(_clock(body) / HOUR, max(0, NIGHT_HOURS - hours))
-    left = math.ceil(real_seconds(max(to_ceiling, to_morning)))
+    to_morning = 0 if down else min(_clock(body) / HOUR, max(0, NIGHT_HOURS - hours))
+    # Rounded first: a float's error would else cost a whole second.
+    left = math.ceil(round(real_seconds(max(to_ceiling, to_morning)), 6))
     return max(1, min(STEP, left))
 
 
@@ -473,10 +558,17 @@ def _is_over(body, bedded):
 
 
 def _occupy(body, seconds):
-    """Take the slot for a sleep; the marker, or None when it was refused."""
+    """
+    Take the slot for a sleep; the marker, or None when it was refused.
+
+    That of a body that has collapsed answers with the fall's label, and says
+    nothing when it is cut short: what cuts it has its own line.
+    """
+    down = _is_down(body)
     return timed_actions.start(
         body, KEY, seconds, _sleep_tick,
-        label=LABEL, interrupt_msg=STARTLED, on_interrupt=_interrupted,
+        label=fatigue.COLLAPSE_LABEL if down else LABEL,
+        interrupt_msg=None if down else STARTLED, on_interrupt=_interrupted,
     )
 
 
@@ -486,6 +578,8 @@ def _sleep_tick(body, marker):
 
     In `_rest_tick`'s form: `is_current` refuses a stale marker, and the step
     sets the next one itself. A record that cannot be read ends the sleep.
+    The step that ends a collapse takes the slot anew, for the sleep's own label
+    and line, and tells the body that it may get up.
 
     Args:
         body (Object): the sleeper.
@@ -493,6 +587,7 @@ def _sleep_tick(body, marker):
     """
     if not timed_actions.is_current(body, marker):
         return
+    was_down = _is_down(body)
     if not reckon(body):
         timed_actions.interrupt(body, WAKE)
         return
@@ -500,13 +595,26 @@ def _sleep_tick(body, marker):
     if _is_over(body, record["bedded"]):
         timed_actions.interrupt(body, WAKE)
         return
-    delay(_wait(body, record["bedded"], record["seconds"]), _sleep_tick, body, marker)
+    wait = _wait(body, record["bedded"], record["seconds"])
+    if was_down and not _is_down(body):
+        timed_actions.claim(body, marker)
+        _occupy(body, wait)
+        body.msg(fatigue.LET_GO)
+        return
+    delay(wait, _sleep_tick, body, marker)
 
 
 def _interrupted(body):
-    """`on_interrupt`: the sleep ends with its slot, and the room sees it."""
+    """
+    `on_interrupt`: the sleep ends with its slot, and the room sees it.
+
+    A collapse ends with it, and is not told as a waking: what took the body
+    from it -- a wound, a teleport, a death -- tells its own.
+    """
+    was_down = _is_down(body)
+    body.attributes.remove("collapsed")
     _close(body)
-    if body.location:
+    if body.location and not was_down:
         body.location.msg_contents(WAKE_ROOM, from_obj=body, exclude=body)
 
 
@@ -531,6 +639,7 @@ def _close(body):
         "sleep", body,
         hours=round(record["seconds"] / HOUR, 2),
         bedded=record["bedded"],
+        collapsed=bool(record.get("collapsed")),
         away=False,
         before=record.get("before"),
         after=None if gauge is None else gauge.current,

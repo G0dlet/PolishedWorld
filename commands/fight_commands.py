@@ -154,10 +154,11 @@ is read at the next exchange (ML6).
 
 A COLLAPSED BODY IS REFUSED FIRST
 ---------------------------------
-A collapse's recovery holds the slot and carries no line. Interrupted, it
-would end in silence and leave `db.collapsed` with no clock to clear it. So
-the refusal comes before anything else, as it does in `at_pre_move`, with the
-same line: a collapsed body is told it cannot get up, its recovery runs on,
+A collapse is a sleep that cannot be ended until the gauge has left 0 (Sleep
+and Bedroll NI-T4), and it holds the slot. Interrupted, it would end in silence
+and the body be on its feet. So the refusal comes before anything else, as it
+does in `at_pre_move`, with the same line: a collapsed body is told it cannot
+get up, its sleep runs on,
 and a body a wound has knocked out is told `wounds.OUT_COLD`
 (`Character.refuse_if_collapsed`, S3.4, WN11).
 """

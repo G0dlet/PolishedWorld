@@ -28,6 +28,8 @@
 # twenty-one killed, each by the tests predicted. NIM43 survived: the test read
 # the gauge, which `recover` never lowers, and not the hours slept. It reads both
 # now, and NIM43 is killed.
+#
+# 2027-01-01 (NI-T4): NIM29 and NIM35 were given their new place in the source.
 
 modules = ["tests.test_sleeping"]
 
@@ -43,7 +45,7 @@ expect = "test_when_it_wakes_by_itself_on_the_ground"
 [[mutant]]
 id = "NIM29"
 file = "world/survival_ticker.py"
-old = '''    if sleep.is_asleep(char):
+old = '''    if sleep.is_asleep(char) or char.db.collapsed:
         sleep.arm(char)
     elif gauge is not None:
 '''
@@ -100,8 +102,8 @@ expect = "test_a_night_starts_the_day_again"
 [[mutant]]
 id = "NIM35"
 file = "world/sleep.py"
-old = '''interrupt_msg=STARTLED, on_interrupt=_interrupted,'''
-new = '''interrupt_msg=STARTLED,'''
+old = '''else STARTLED, on_interrupt=_interrupted,'''
+new = '''else STARTLED,'''
 expect = ["test_a_teleport", "test_stop"]
 
 [[mutant]]

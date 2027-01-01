@@ -56,8 +56,8 @@ The tests are involuntary: `awake_test` calls `skill_check` and never
 UPWARD (Sleep and Bedroll NI-T1)
 --------------------------------
 `recover` gives back what rest has earned, to a ceiling, and never lowers. The
-rates and the ceilings are `world/sleep.py`'s. A collapse keeps a rate of its
-own (`COLLAPSE_RECOVERY`) until NI-T4 makes it a sleep.
+rates and the ceilings are `world/sleep.py`'s, a collapse's too: it is a sleep
+(NI-T4), and only its roll and its lines are here.
 
 Movement, Strike Rank and Combat Action effects of the levels are Stage 5's
 (NP-L5). No Django or Evennia import: the character is read through its own
@@ -279,22 +279,9 @@ RESPAWN_AT = 40
 # rolled on each tick that finds the gauge at 0 (lock D1).
 DIFFICULT = -20
 
-# The forced rest ends when the gauge reaches this (Tired). A placeholder:
-# Rest slice 2 replaces it with NP14's "out of Debilitated, at the place's
-# row" (OQ-S3).
-COLLAPSE_WAKE_AT = 41
-
-# What a collapse gives back, and how often: 5 points every 10 real seconds,
-# up in 90. This was `rest`'s rate too until NI-T1, whose point every 15 would
-# hold a player down for ten minutes. NI-T4 makes the collapse a sleep and
-# removes all three.
-COLLAPSE_INTERVAL = 10
-COLLAPSE_RECOVERY = 5
-
-# The timed-action slot's key and label (`timed_actions.start`): the label
-# is what `rest`, `craft` and `work` answer with -- "You are already lying
-# where you fell." (lock I1).
-COLLAPSE_KEY = "collapse"
+# The timed-action slot's label while the body cannot get up (`world/sleep.py`,
+# whose sleep holds the slot): what `rest`, `craft` and `work` answer with --
+# "You are already lying where you fell." (lock I1).
 COLLAPSE_LABEL = "lying where you fell"
 
 # The lines (OQ-S4, lock I1). Room lines name the character through `$You()`,
@@ -303,10 +290,14 @@ COLLAPSE_LABEL = "lying where you fell"
 # `$conj`, which never reads `gender`) follow the character's (NM-T15b).
 FALL = "Your legs fold, and the ground comes up to meet you."
 FALL_ROOM = "$You() sways and goes down where $pron(you) $pconj(stand)."
-WAKE = "You stir, and get slowly to your feet."
-WAKE_ROOM = "$You() stirs and gets slowly up."
 CANNOT_MOVE = "Your legs will not carry you."
 CANNOT_HANDLE = "Your hands will not obey you."
+# `wake`, while the gauge has not left 0, and the line once it has (NI-T4).
+CANNOT_WAKE = "Your eyes will not open yet."
+LET_GO = (
+    "Somewhere under the weight of it you hear your own breath. You can "
+    "|wwake|n now, or sleep on."
+)
 
 
 def collapse_test(char):

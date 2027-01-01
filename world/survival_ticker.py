@@ -82,15 +82,15 @@ def _deplete_character(char):
     a second test in the same tick reads the level the first one left. A
     failure at 0 changes nothing and says nothing (lock E1).
 
-    Then the collapse (S3.4, SL11): a collapsed body has its recovery
-    re-armed if a reload wiped the slot, and is not rolled for again; a body
-    at 0 that is not resting (lock E1) rolls the Difficult test and falls on
-    a failure.
+    Then the collapse (S3.4, SL11): a body at 0 that is not resting (lock E1)
+    rolls the Difficult test and falls on a failure.
 
     In sleep the day stands still (Sleep and Bedroll NI-T3): no clock, no awake
     test and no collapse's roll. What is asked is whether the body sleeps now,
     so a sleep begun or ended since the last tick is counted wrong by that
-    span at the most. The slot is armed again if something emptied it.
+    span at the most. The slot is armed again if something emptied it. A body
+    that has collapsed sleeps (NI-T4), and one that lies without a sleep is
+    given it here.
 
     Healing runs after the conditions (S2.1), so a Starving or Dehydrated
     condition applied this tick already stops it, and a character the
@@ -118,7 +118,7 @@ def _deplete_character(char):
         trait.current -= _whole_points(char, key, rate)
     _apply_survival_conditions(char)
     gauge = char.traits.get("fatigue")
-    if sleep.is_asleep(char):
+    if sleep.is_asleep(char) or char.db.collapsed:
         sleep.arm(char)
     elif gauge is not None:
         fatigue.advance_clock(char, elapsed)
@@ -128,9 +128,7 @@ def _deplete_character(char):
                 continue
             gauge.current -= fatigue.LEVEL_POINTS   # clamps at min
             char.msg(fatigue.AWAKE_FAILED)
-        if char.db.collapsed:
-            char.arm_collapse()
-        elif gauge.current <= gauge.min and not _resting(char):
+        if gauge.current <= gauge.min and not _resting(char):
             result = fatigue.collapse_test(char)
             if result is not None and not result["success"]:
                 char.collapse()

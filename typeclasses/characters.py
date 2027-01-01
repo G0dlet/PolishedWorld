@@ -747,10 +747,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.ndb.wet_told = None
         # NI-T3: a sleep that a crash left, before anything reads it.
         sleep_rules.clear_left_over(self)
-        # S3.4: a body that logged out collapsed is still down; the statue
-        # logout cleared its slot, so the recovery starts again here.
+        # S3.4: a body that logged out collapsed is still down; its sleep
+        # ended with the log-out, and another begins here (NI-T4).
         if self.db.collapsed:
-            self.arm_collapse()
+            sleep_rules.arm(self)
         # W4.1: every webclient panel gets its state (WC5). OOB only, so
         # where it sits among the text below changes nothing on screen;
         # push never raises. Sent in chargen too -- chargen's end pushes
@@ -1584,7 +1584,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         DR-T1): `wounds.OUT_COLD` while a wound keeps it out (Wounds WN-T9).
         Read through `wounds.unconscious`, the reader that wakes: a body
         whose time has passed comes to here and begins. A collapse is not
-        asked: its recovery holds the slot, and `start`'s busy line answers.
+        asked: its sleep holds the slot, and `start`'s busy line answers.
 
         Returns:
             str or None
@@ -2337,7 +2337,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             fields["after"] = wounds.source_of(self)
         activity_log.record("death", self, **fields)
 
-    def _tell_room_of_death(self, killer):
+    def _tell_room_of_death(self, killer, had_collapsed=False):
         """
         Say this death to the room, the dead left out. A fatal blow has no
         line of its own (Close Combat ML5, MLD11), so this one stands for it.
@@ -2346,13 +2346,18 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         does not sink to the ground. A wound's clock ("wound") has told the
         room itself (`wounds._clock_due`), and a body that is nowhere has no
         room to tell.
+
+        Args:
+            killer (Object | str | None): as `at_character_death`'s.
+            had_collapsed (bool): whether the body lay collapsed when it died;
+                the death's interrupt has ended the collapse by now.
         """
         if killer == "wound" or not self.location:
             return
         # At the call: see `_attacking`.
         from world import fight
 
-        lying = self.is_helpless() or fight.lies(self)
+        lying = had_collapsed or self.is_helpless() or fight.lies(self)
         line = wounds.CLOCK_OUT_ROOM if lying else wounds.DEATH_ROOM
         self.location.msg_contents(line, from_obj=self, exclude=self)
 
@@ -2442,6 +2447,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # abort the death sequence and strand the character at 0 HP.
             # interrupt() empties the slot before it messages anyone, so the
             # slot is clear even when this logs.
+            # A collapse ends with the interrupt (NI-T4), and the room's line
+            # asks whether the body lay: read first.
+            had_collapsed = bool(self.db.collapsed)
             try:
                 timed_actions.interrupt(self)
             except Exception:
@@ -2452,7 +2460,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # After the interrupt, so a rester gets up before it falls, and
             # before the body is moved: `$You()` is read while it is here.
             try:
-                self._tell_room_of_death(killer)
+                self._tell_room_of_death(killer, had_collapsed)
             except Exception:
                 logger.log_trace(f"at_character_death: the room was not told of {self}")
 
@@ -2556,9 +2564,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # anyway once the gauge reads above min; this just avoids the lag).
             for condition_key in ("starving", "dehydrated"):
                 self.buffs.remove(condition_key)
-            # S3.4 (SL11): death ends a collapse; the interrupt above already
-            # emptied its slot.
-            self.attributes.remove("collapsed")
+            # S3.4 (SL11): death ends a collapse; the interrupt above has done
+            # it already for a body with a player.
+            sleep_rules.release(self)
             # A fall's stamp outlives the move (BACKLOG *A body brought down and
             # killed gets up where it comes back*). Not before the room is told
             # of the death: that line asks whether the body lay.
@@ -2688,46 +2696,21 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Fall where you stand (S3.4, SL11): the survival tick calls this when a
         Debilitated body fails its Difficult test.
 
-        Whatever the slot held is interrupted (its own line first), the flag
-        `db.collapsed` is set -- in `db`, so a reload or a relog does not wake
-        anyone -- the body and the room are told, and the recovery starts.
+        Whatever the slot held is interrupted (its own line first), the sleep
+        of one that has fallen begins (`sleep_rules.fall`, Sleep and Bedroll
+        NI-T4; `db.collapsed`, in `db`, so a reload or a relog does not wake
+        anyone), and the body and the room are told. A body a wound keeps out
+        lies already and does not fall.
         """
+        if wounds.unconscious(self):
+            return
         timed_actions.interrupt(self)
-        self.db.collapsed = True
+        sleep_rules.fall(self)
         self.msg(fatigue_rules.FALL)
         if self.location:
             self.location.msg_contents(
                 fatigue_rules.FALL_ROOM, from_obj=self, exclude=self
             )
-        self.arm_collapse()
-
-    def arm_collapse(self):
-        """
-        Start a collapse's recovery unless it already runs (S3.4, lock H1).
-
-        Called by `collapse()`, and to re-arm a flagged body whose slot is
-        gone -- a reload empties `ndb`, a statue logout clears the slot -- by
-        the survival tick, `at_post_puppet` and every refusal. Anything else in
-        the slot (a rest or a chore started while the slot stood empty) is
-        interrupted first. Nothing starts while a wound keeps the body out
-        (Wounds WN-T9): `timed_actions.start` would refuse it aloud.
-        """
-        if wounds.unconscious(self):
-            # A wound has the body (Wounds WN-T9, choice A): the recovery
-            # starts when it comes to, from the next refusal or tick.
-            return
-        record = timed_actions.is_busy(self)
-        if record is not None and record.key == fatigue_rules.COLLAPSE_KEY:
-            return
-        if record is not None:
-            timed_actions.interrupt(self)
-        timed_actions.start(
-            self,
-            fatigue_rules.COLLAPSE_KEY,
-            fatigue_rules.COLLAPSE_INTERVAL,
-            _collapse_tick,
-            label=fatigue_rules.COLLAPSE_LABEL,
-        )
 
     def refuse_if_collapsed(self, line):
         """
@@ -2736,10 +2719,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         A wound's unconsciousness is asked first: the body is told
         `wounds.OUT_COLD`, whatever `line` says, and nothing is armed -- its
-        waking is its own stored time, not fatigue's recovery (§2's third
-        choice), so this refusal leaves the timed-action slot as it was.
-        Otherwise a collapse: says `line` and re-arms the recovery if a
-        reload left the slot empty (lock H1). The commands call it first,
+        waking is its own stored time and no sleep's (§2's third choice), so
+        this refusal leaves the timed-action slot as it was. Otherwise a
+        collapse: says `line` and arms the sleep if it has lost its slot, or
+        was never begun (lock H1; `sleep_rules.arm`). The commands call it first,
         before parsing anything.
 
         Args:
@@ -2754,7 +2737,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         if not self.db.collapsed:
             return False
         self.msg(line)
-        self.arm_collapse()
+        sleep_rules.arm(self)
         return True
 
     def refuse_if_out_of_the_fight(self):
@@ -2805,7 +2788,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         A collapsed body cannot walk (S3.4, SL11): an exit's move
         (`move_type="traverse"`) is refused BEFORE the interrupt, so the
-        collapse's own recovery in the slot runs on. Only the walk is refused
+        collapse's sleep in the slot runs on. Only the walk is refused
         (lock A1, OQ-S2): `teleport` (staff `@tel`, `home`, a deleted room),
         a bare `move` and `move_hooks=False` paths go through. The exit's own
         *You cannot go there.* is silenced for a collapsed body
@@ -3159,43 +3142,6 @@ def _rest_tick(char, marker):
             )
         return
     delay(sleep_rules.seconds_a_point(row), _rest_tick, char, marker)   # reschedule
-
-
-def _collapse_tick(char, marker):
-    """
-    One recovery step of a collapse (S3.4, SL11): `COLLAPSE_RECOVERY` points
-    every `COLLAPSE_INTERVAL` seconds, its own rate (Sleep and Bedroll NI-T1),
-    until the gauge reaches `fatigue_rules.COLLAPSE_WAKE_AT`.
-
-    The rest's shape (`_rest_tick`): `is_current()` refuses a stale marker and
-    clears the slot of an unpuppeted body -- the flag stays in `db`, so the
-    next puppet re-arms the recovery (`Character.arm_collapse`). Waking empties
-    the slot with `claim()` and clears the flag before any message, so a
-    `msg()` that raises cannot leave a body down for good.
-
-    Args:
-        char (Character): the collapsed character.
-        marker (object): the token `timed_actions.start()` minted.
-    """
-    if not timed_actions.is_current(char, marker):
-        return
-    fatigue = char.traits.get("fatigue")
-    if fatigue is None:
-        timed_actions.claim(char, marker)
-        char.attributes.remove("collapsed")
-        return
-    fatigue.current += fatigue_rules.COLLAPSE_RECOVERY   # auto-clamps to max
-    client_state.push(char, "survival")
-    if fatigue.current >= fatigue_rules.COLLAPSE_WAKE_AT:
-        timed_actions.claim(char, marker)
-        char.attributes.remove("collapsed")
-        char.msg(fatigue_rules.WAKE)
-        if char.location:
-            char.location.msg_contents(
-                fatigue_rules.WAKE_ROOM, from_obj=char, exclude=char
-            )
-        return
-    delay(fatigue_rules.COLLAPSE_INTERVAL, _collapse_tick, char, marker)   # reschedule
 
 
 def _announce_getting_up(char):

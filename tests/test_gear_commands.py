@@ -22,7 +22,6 @@ from evennia.utils.test_resources import EvenniaCommandTest
 from commands.default_cmdsets import CharacterCmdSet
 from commands.gear_commands import CmdUnwield, CmdWield
 from tests.names_fixture import describe, shown
-from typeclasses.characters import Character
 from world import fatigue, gear, wounds
 
 CHARACTER = "typeclasses.characters.Character"
@@ -197,14 +196,14 @@ class TestTheBodyFirst(_Commands):
 
     def test_a_collapsed_body_cannot_wield(self):
         self.char1.db.collapsed = True
-        with mock.patch.object(Character, "arm_collapse"):
+        with mock.patch("world.sleep.arm"):
             self.wield("stone knife", fatigue.CANNOT_HANDLE)
         self.assertEqual(gear.held(self.char1), {"right": None, "left": None})
 
     def test_a_collapsed_body_cannot_unwield(self):
         self.wield("stone knife")
         self.char1.db.collapsed = True
-        with mock.patch.object(Character, "arm_collapse"):
+        with mock.patch("world.sleep.arm"):
             self.unwield("stone knife", fatigue.CANNOT_HANDLE)
         self.assertEqual(gear.held(self.char1)["right"], self.knife)
 

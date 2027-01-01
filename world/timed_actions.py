@@ -174,7 +174,7 @@ def start(char, key, seconds, callback, *args,
     if not char.pk:
         return None
     # A body a wound has knocked out starts nothing (Wounds WN-T9, choice A);
-    # the body says so (DR2). A collapse needs no line here: its recovery
+    # the body says so (DR2). A collapse needs no line here: its sleep
     # holds the slot, and the busy refusal below answers for it. A wound's
     # unconsciousness leaves the slot empty, so it is asked first. A
     # creature's line is dropped by its `msg`: nobody plays it.

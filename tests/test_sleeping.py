@@ -173,7 +173,7 @@ class TestLyingDown(SleepTestBase):
         self.assertEqual(
             dict(self.char1.db.sleep),
             {"at": BEGAN, "seconds": 0, "bedded": True, "bedding": self.room1,
-             "before": 40})
+             "before": 40, "collapsed": False})
 
     def test_the_bare_ground_is_kept_as_no_bedding(self):
         self.lie_down(40, bedded=False)
@@ -240,8 +240,9 @@ class TestRefused(SleepTestBase):
         # The slot is empty, as a reload leaves it.
         self.body(0)
         self.char1.db.collapsed = True
-        self.refused("You are already lying where you fell.")
-        self.assertEqual(timed_actions.is_busy(self.char1).key, fatigue.COLLAPSE_KEY)
+        self.call(CmdSleep(), "", "You are already lying where you fell.",
+                  caller=self.char1)
+        self.assertTrue(self.char1.db.collapsed)
 
     def test_a_senseless_body(self):
         self.body(40)

@@ -270,7 +270,7 @@ class TestTheTickEarns(EvenniaTest):
     def test_a_collapsed_body_earns(self):
         self.char1.db.collapsed = True
         self.char1.db.hero_progress = DAY - 3000
-        with mock.patch.object(self.char1, "arm_collapse") as arm:
+        with mock.patch("world.sleep.arm") as arm:
             lines = self.tick(3000)
         arm.assert_called_once()   # receipt: the tick took the collapsed branch
         self.assertEqual(self.char1.db.hero_points, 3)
@@ -532,7 +532,7 @@ class TestHeroCommand(EvenniaCommandTest):
 
     def test_a_collapsed_body_is_answered(self):
         self.char1.db.collapsed = True
-        with mock.patch.object(self.char1, "arm_collapse"):
+        with mock.patch("world.sleep.arm"):
             out = self.hero("glancing off")
         self.assertIn(GLANCING_OFF, out)
         self.assertIs(self.char1.db.hero_glancing_off, True)

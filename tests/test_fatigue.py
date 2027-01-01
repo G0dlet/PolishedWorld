@@ -46,11 +46,10 @@ Each class presses one bug:
                              exit's second line (lock B1), a teleport
                              refused, food or water spent, a wiped slot left
                              unarmed by a refusal (lock H1)
-    TestCollapseRecovery     the collapse moved to the rest's new rate, which
-                             would hold a player down for ten minutes; the
-                             wake at 1 (SL-M32), the flag only in ndb
-                             (SL-M33), no re-arm at puppet (SL-M50), death
-                             keeping the flag (SL-M35)
+    TestCollapseKept         the flag only in ndb (SL-M33), no re-arm at puppet
+                             (SL-M50), death keeping the flag (SL-M35). How a
+                             collapse ends is tests/test_collapse.py's (Sleep
+                             and Bedroll NI-T4)
     TestRespawnWearied       death leaving fatigue where it fell (SL-M36) or
                              the clock running (SL-M52), Death's Chill still
                              on hunger (SL-M37) or not on the clock's rate;
@@ -81,8 +80,8 @@ from commands.character_commands import CmdSheet, CmdStatus
 from commands.consumption_commands import CmdDrink, CmdEat, CmdEmpty, CmdRest
 from tests.names_fixture import describe
 from tests.test_encumbrance import LIMIT, _make, _PenaltyFixture
-from typeclasses.characters import _collapse_tick, _rest_tick
-from world import client_state, fatigue, survival_ticker, timed_actions
+from typeclasses.characters import _rest_tick
+from world import client_state, fatigue, sleep, survival_ticker, timed_actions
 from world.encumbrance import carried_enc
 from world.survival_buffs import ColdStress, DeathWeakness, Dehydrated, Starving
 from world.survival_ticker import _check_survival_warnings
@@ -636,7 +635,7 @@ SEEN = "A weathered woman"  # char1 as char2 reads it at the start of a line (NM
 class _CollapseFixture(_AwakeFixture):
     """
     char1 Debilitated (fatigue 0); `timed_actions.delay` patched, so a started
-    action schedules nothing and each `_collapse_tick` is called by hand.
+    action schedules nothing.
     """
 
     def setUp(self):
@@ -665,7 +664,7 @@ class TestCollapseRoll(_TickDriver, _CollapseFixture, EvenniaTest):
         lines, rolls = self.tick(2400, roll=FAIL)
         self.assertEqual(rolls, [-70])   # the level's -50 and Difficult's -20
         self.assertTrue(self.char1.db.collapsed)
-        self.assertEqual(self.slot().key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(self.slot().key, sleep.KEY)
         self.assertEqual(lines.count(fatigue.FALL), 1)
 
     def test_a_success_at_zero_stays_up(self):
@@ -693,7 +692,7 @@ class TestCollapseRoll(_TickDriver, _CollapseFixture, EvenniaTest):
         mine, theirs = self.fall()
         self.assertEqual(mine, ["You break off what you were doing.", fatigue.FALL])
         self.assertIn(f"{SEEN} sways and goes down where they stand.", "\n".join(theirs))
-        self.assertEqual(self.slot().key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(self.slot().key, sleep.KEY)
 
 
 class TestCollapsedRefusals(_CollapseFixture, EvenniaCommandTest):
@@ -718,7 +717,7 @@ class TestCollapsedRefusals(_CollapseFixture, EvenniaCommandTest):
     def test_a_refusal_rearms_a_wiped_slot(self):
         self.char1.ndb.timed_action = None   # what a reload leaves
         self.exit.at_traverse(self.char1, self.room2)
-        self.assertEqual(self.slot().key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(self.slot().key, sleep.KEY)
 
     def test_eating_is_refused_and_the_food_kept(self):
         bread = create_object(FOOD, key="collapsebread", location=self.char1)
@@ -747,66 +746,25 @@ class TestCollapsedRefusals(_CollapseFixture, EvenniaCommandTest):
         self.assertIs(self.slot().marker, self.marker)
 
 
-class TestCollapseRecovery(_TickDriver, _CollapseFixture, EvenniaTest):
-    """The forced rest: up at `COLLAPSE_WAKE_AT`, and kept across a reload, a relog and a death."""
+class TestCollapseKept(_TickDriver, _CollapseFixture, EvenniaTest):
+    """The collapse is kept across a reload and a relog, and not across a death."""
 
     def setUp(self):
         super().setUp()
         self.fall()
-        self.marker = self.slot().marker
-
-    def step(self, start):
-        """One recovery tick from `start`; return (char1's lines, char2's lines)."""
-        self.fatigue.current = start
-        with mock.patch.object(self.char1, "msg") as mine, \
-                mock.patch.object(self.char2, "msg") as theirs:
-            _collapse_tick(self.char1, self.marker)
-        return _said(mine), _said(theirs)
-
-    def test_one_step_from_zero_stays_down(self):
-        self.step(0)
-        self.assertEqual(self.fatigue.current, 5)   # receipt: the gain landed
-        self.assertTrue(self.char1.db.collapsed)
-        self.assertIs(self.slot().marker, self.marker)
-
-    def test_36_stays_down_until_41(self):
-        self.step(31)
-        self.assertTrue(self.char1.db.collapsed)
-        mine, theirs = self.step(36)
-        self.assertEqual(self.fatigue.current, 41)
-        self.assertFalse(self.char1.db.collapsed)
-        self.assertIsNone(self.slot())
-        self.assertIn(fatigue.WAKE, mine)
-        self.assertIn(f"{SEEN} stirs and gets slowly up.", "\n".join(theirs))
-
-    def test_it_is_up_within_ninety_seconds(self):
-        # NI-T1 slowed `rest` to a point every 15 seconds and left the
-        # collapse at its own rate until NI-T4: nine steps of ten seconds.
-        self.fatigue.current = 0
-        with mock.patch("typeclasses.characters.delay") as rescheduled:
-            for _ in range(9):
-                self.assertTrue(self.char1.db.collapsed)
-                _collapse_tick(self.char1, self.marker)
-        self.assertFalse(self.char1.db.collapsed)
-        self.assertEqual({call.args[0] for call in rescheduled.call_args_list}, {10})
-
-    def test_awake_again_the_body_can_walk(self):
-        self.step(36)
-        self.exit.at_traverse(self.char1, self.room2)
-        self.assertEqual(self.char1.location, self.room2)
 
     def test_a_reload_keeps_the_flag_and_the_tick_rearms(self):
         self.char1.nattributes.clear()   # a reload empties ndb, the slot with it
         self.assertIsNone(self.slot())
         _lines, rolls = self.tick(2400, roll=PASS)
         self.assertEqual(rolls, [])   # a collapsed body is not rolled for again
-        self.assertEqual(self.slot().key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(self.slot().key, sleep.KEY)
 
     def test_a_puppet_rearms(self):
         self.char1.ndb.timed_action = None   # the slot a statue logout cleared
         with mock.patch.object(self.char1, "msg"):
             self.char1.at_post_puppet()
-        self.assertEqual(self.slot().key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(self.slot().key, sleep.KEY)
 
     def test_death_clears_the_flag(self):
         with mock.patch.object(self.char1, "msg"):

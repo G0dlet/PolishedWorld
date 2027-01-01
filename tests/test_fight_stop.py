@@ -13,7 +13,7 @@ names what it pressures:
   interrupting your rest.*, not `rest`'s *You stop resting.* (OQ-ML8).
 - **TestStopWithNothing** -- an empty slot is told so and nothing is called.
 - **TestStopACollapsedBody** -- the refusal comes first, as in `at_pre_move`:
-  a collapse's recovery carries no line, and interrupted it would leave
+  a collapse's sleep carries no line, and interrupted it would leave
   `db.collapsed` with no clock to clear it.
 - **TestStopIsEveryones** -- the cmdset answers to `stop`, and to `attack`
   (ML-T14b), and the help that lists how an action ends names it, `attack`'s
@@ -39,7 +39,7 @@ from commands.healing_commands import CmdOperate, CmdTreat
 from commands.fight_commands import NOTHING_TO_STOP, CmdAttack, CmdStop
 from commands.work_commands import CmdWork, _finish_task
 from typeclasses.characters import _rest_tick
-from world import fatigue, timed_actions, wounds
+from world import fatigue, sleep, timed_actions, wounds
 
 from tests.test_craft_command import CraftTestBase
 from tests.test_rest import SEEN, TIRED, RestTestBase
@@ -159,7 +159,7 @@ class TestStopACollapsedBody(EvenniaCommandTest):
     def test_a_collapsed_body_is_refused_and_its_recovery_runs_on(self):
         self.char1.collapse()
         recovery = timed_actions.is_busy(self.char1)
-        self.assertEqual(recovery.key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(recovery.key, sleep.KEY)
         self.call(CmdStop(), "", fatigue.CANNOT_MOVE, caller=self.char1)
         self.assertIs(timed_actions.is_busy(self.char1), recovery)
         self.assertTrue(self.char1.db.collapsed)
@@ -168,7 +168,7 @@ class TestStopACollapsedBody(EvenniaCommandTest):
         self.char1.db.collapsed = True   # the flag in db; ndb gone, as at a reload
         self.assertIsNone(timed_actions.is_busy(self.char1))
         self.call(CmdStop(), "", fatigue.CANNOT_MOVE, caller=self.char1)
-        self.assertEqual(timed_actions.is_busy(self.char1).key, fatigue.COLLAPSE_KEY)
+        self.assertEqual(timed_actions.is_busy(self.char1).key, sleep.KEY)
 
     def test_a_body_knocked_out_is_told_out_cold_and_its_slot_left(self):
         # The wound's own path to unconsciousness is WN's (test_wound_unconscious);

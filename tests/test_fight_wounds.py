@@ -45,7 +45,7 @@ from commands.crafting_commands import CmdCraftGated
 from commands.hunting_commands import CmdHunt
 from commands.fight_commands import CmdAttack
 from commands.work_commands import CmdWork
-from world import creature_wounds, fatigue, gear, fight, timed_actions, wounds
+from world import creature_wounds, fatigue, gear, fight, sleep, timed_actions, wounds
 from tests.test_craft_command import TWINE, CraftTestBase
 from tests.test_hunt_resolution import CREATURE, QUARRY, _HuntFixture
 from tests.test_fight_beat import DIE, EXCHANGE, _Beat, heard
@@ -261,7 +261,7 @@ class TestHuntRefused(_HuntFixture, EvenniaCommandTest):
     def test_a_collapsed_body_is_refused_and_its_recovery_runs_on(self):
         self.char1.collapse()
         recovery = timed_actions.is_busy(self.char1)
-        self.assertEqual(recovery.key, fatigue.COLLAPSE_KEY)                # premise
+        self.assertEqual(recovery.key, sleep.KEY)                   # premise
         with mock.patch("commands.hunting_commands.opposed_check") as roll:
             self.call(CmdHunt(), QUARRY, fatigue.CANNOT_MOVE, caller=self.char1)
         roll.assert_not_called()

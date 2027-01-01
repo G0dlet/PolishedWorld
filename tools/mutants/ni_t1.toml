@@ -11,7 +11,7 @@
 #   NIM6  -- the factor left out: a point every three real minutes.
 #   NIM7  -- a rest at the ceiling is begun.
 #   NIM8  -- refused by the level's word: 61 may not rest and 60 may.
-#   NIM9  -- a collapse at the rest's pace.
+#   NIM9  -- a collapse at the rest's pace (removed by NI-T4).
 #   NIM10 -- a float's error costs a point.
 #   NIM11 -- a night of exactly eight hours is a nap.
 #   NIM12 -- the clock goes under nothing.
@@ -24,6 +24,9 @@
 # killed, each by the tests predicted. In a first run NIM10 survived: the test
 # asked for each number of hours by itself, which a float gets right. It adds
 # the hours up now, where the error is.
+#
+# 2027-01-01 (NI-T4): NIM9 is removed with what it aimed at, the collapse's own
+# rate; tools/mutants/ni_t4.toml has the collapse now.
 
 modules = ["tests.test_sleep", "tests.test_rest", "tests.test_fatigue"]
 
@@ -99,15 +102,6 @@ old = '''        if fatigue.current == sleep_rules.REST.ceiling:
 new = '''        if self.fatigue_desc() == "winded":
 '''
 expect = "test_winded_below_the_ceiling_may_rest"
-
-[[mutant]]
-id = "NIM9"
-file = "typeclasses/characters.py"
-old = '''    delay(fatigue_rules.COLLAPSE_INTERVAL, _collapse_tick, char, marker)   # reschedule
-'''
-new = '''    delay(sleep_rules.seconds_a_point(sleep_rules.REST), _collapse_tick, char, marker)
-'''
-expect = "test_it_is_up_within_ninety_seconds"
 
 [[mutant]]
 id = "NIM10"
