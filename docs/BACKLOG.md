@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 238 · 2027-01-01** — **two entries annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 8 and README Rev 298. **Annotated:** *Time away heals vs the statue as a snapshot*, which is DONE and has its one exception, and *The mutant specs' `old`s that match other than once*. No status changes. 252 entries, counted by `tools/due.py`.
 > **Rev 237 · 2027-01-01** — **four entries annotated, two of them DONE, and one added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 7 and README Rev 297. **DONE:** *A collapsed body's instant commands* and *`commands/hunting_commands.py`'s docstring says creatures do not fight back*, both built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. **Added:** *A trade or a lesson can be finished with a sleeper*. 252 entries, counted by `tools/due.py`.
 > **Rev 236 · 2027-01-01** — **four entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 6 and README Rev 296. **DONE:** *Others cannot tell a body lies senseless*, whose second half is built on `feature/sleep`. **Annotated:** *A creature's walk*, whose trigger was reached and not taken; *A body's and a statue's name carry the owner's live state word*, whose trigger is now NI-T9; and *The mutant specs' `old`s that match other than once*. 251 entries, counted by `tools/due.py`.
 > **Rev 235 · 2027-01-01** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 5 and README Rev 295. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken. No status changes. 251 entries, counted by `tools/due.py`.
@@ -2554,6 +2555,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   `turn_to_stone` wrote are removed; stamps already stored are left unread, and
   `TestAwaySinceCensus` holds `away_since` at no production file. The table is
   read twelve times faster at the keyboard instead (HL10).
+- **Annotation (2027-01-01, Sleep Decomposition Rev 8, NI-T7):** the snapshot has one exception, tiredness: who logs out has slept when they come back (NID1; `fabf60c` on `feature/sleep`, not merged). Wounds, hunger, thirst, wet, cold and the pack are as this entry left them, and a test holds them still through a week away.
 - **Status:** DONE (`ecf552b`, merged in `d70b3b9`; Healing Decomposition Rev 4)
 
 ### Natural healing: the row lost to strenuous activity
@@ -6556,6 +6558,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-31, Shelter Decomposition Rev 10, RO-T9a):** counted again at `1e463d2`: **180 of 1234, in 47 of 206 specs**. Shelter moved the anchors of its own older mutants and of THM31, THM32 and WTM10, and mended them in the same commits. Five of the 180 aim at a file its branch changed, `typeclasses/characters.py`: DRM15, DRM42, DRM104, DRM105 and DRM130, dead before it. **Twelve of the specs that name the renamed files were run at RO-T8** in copies with the names corrected: `dr_t1`, `dr_t8`, `dr_t9`, `dr_t10`, `dr_t15`, `dr_t20`, `dr_t24`, `ml_t8`, `ml_t9`, `ml_t13b`, `ml_t14b` and `ml_t23`; the twelve mutants there that aim at what the branch changed and match were all killed, so for them the path is the whole fault. The specs in the repository are as they were. The status is unchanged.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 6, NI-T5):** one more spec whose module had its name from before COD5 is mended: `ml_t9.toml` names `tests.test_fight_body` and was run whole, five of five killed. NI-T5 moved the anchors of thirteen older mutants and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 7, NI-T6):** and one more: `ml_t23.toml` named `world/melee.py` and `tests.test_melee_wounds`, and was run whole once they were mended, ten of ten killed. NI-T6 moved the anchors of three older mutants and mended them in the same commit. Not counted again.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 8, NI-T7):** NI-T7 moved the anchors of three older mutants, NIM40, NIM43 and FOM13, and mended them in the same commit. Not counted again.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
