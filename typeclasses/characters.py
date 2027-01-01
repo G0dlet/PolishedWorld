@@ -34,6 +34,7 @@ from world import activity_log
 from world import decay
 from world import wounds
 from world import sdesc as sdesc_rules
+from world import sleep as sleep_rules
 from world import skill_base
 from world import thermal
 from world import wet
@@ -2152,10 +2153,6 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return self.tags.get(category=KNOWN_RECIPE_CATEGORY, return_list=True)
 
-    # --- Rest / fatigue recovery ---
-    rest_interval = 10    # seconds between recovery ticks (lower during dev)
-    rest_recovery = 5     # fatigue restored per interval (integer; gauge is int-based)
-    
     def apply_health_damage(self, amount, *, location, source=None, made=None,
                             how=None, quiet_clock=False):
         """
@@ -2601,13 +2598,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Two refusals, in this order. The order follows T8's precedent for
         `work`: the gate about the action the player NAMED runs first.
 
-        1. "You are not tired." -- checked here, before the slot is touched, so
-           a refused rest never occupies the slot and never has to give it back.
+        1. Rested as far as rest goes, at the ceiling of `sleep_rules.REST` or
+           above it -- checked here, before the slot is touched, so a refused
+           rest never occupies the slot and never has to give it back. A Fresh
+           body is not tired; one at the ceiling is still winded, and is told
+           that sleep is what is left (Sleep and Bedroll NID2). The gauge is
+           asked and not the level's word: 61-79 is winded too, and may rest.
         2. "You are already <label>." -- written by `timed_actions.start()`
            itself (T2) when the slot holds anything, a chore included. Nothing
            is said here; `None` is the whole signal.
 
-        Busy AND fully rested therefore answers "You are not tired.". Both are
+        Busy AND Fresh therefore answers "You are not tired.". Both are
         true; the one that wins is about the action the player asked for.
 
         Nobody hears "settles down" until `start()` has succeeded: those lines
@@ -2621,13 +2622,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         fatigue = self.traits.get("fatigue")
         if fatigue is None:
             return
-        if fatigue.current >= fatigue.max:
-            self.msg("You are not tired.")
+        if fatigue.current > sleep_rules.REST.ceiling:
+            self.msg(sleep_rules.NOT_TIRED)
+            return
+        if fatigue.current == sleep_rules.REST.ceiling:
+            self.msg(sleep_rules.REST_NO_MORE)
             return
         marker = timed_actions.start(
             self,
             "rest",
-            self.rest_interval,
+            sleep_rules.seconds_a_point(sleep_rules.REST),
             _rest_tick,
             label="resting",
             interrupt_msg="You get up, interrupting your rest.",
@@ -2709,7 +2713,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         timed_actions.start(
             self,
             fatigue_rules.COLLAPSE_KEY,
-            self.rest_interval,
+            fatigue_rules.COLLAPSE_INTERVAL,
             _collapse_tick,
             label=fatigue_rules.COLLAPSE_LABEL,
         )
@@ -3101,8 +3105,9 @@ def _rest_tick(char, marker):
     """
     One recovery step of a rest. Reschedules itself while the rest continues.
 
-    The tuning knobs stay on the class (`rest_interval`, `rest_recovery`) and
-    are read through `char`, so a subclass can still override them.
+    A step is one point, and its length follows from `sleep_rules.REST`, the
+    book's light activity (Sleep and Bedroll NID2): every 15 real seconds, to
+    the top of Winded. The awake clock is left alone; only sleep turns it back.
 
     Three ways out, and who empties the slot in each:
 
@@ -3111,15 +3116,12 @@ def _rest_tick(char, marker):
       the unpuppeted body (T3); a stale tick must not clear anything, because
       the slot may now hold a newer rest or a chore that is none of its
       business.
-    - **The rest ends here** -- fully rested, or no fatigue gauge at all. This
+    - **The rest ends here** -- at its ceiling, or no fatigue gauge at all. This
       function empties the slot with `claim()` (T11), as the first statement of
       the branch: before any message, so a `msg()` that raises cannot leave the
       character resting forever. `claim()` cannot be refused at that point --
       `is_current()` said yes in this same synchronous call, and the reactor is
-      single-threaded -- so its return value is not consulted. A rest that
-      reaches full then starts the day again (`fatigue_rules.reset_clock`,
-      S3.3, SL10), also before any message; a rest that ends short of full
-      leaves the awake clock as it is.
+      single-threaded -- so its return value is not consulted.
     - **Otherwise** -- reschedule with `delay(..., marker)` directly. Not via
       `start()`: the slot is occupied by this very rest, so `start()` would
       refuse it.
@@ -3134,24 +3136,25 @@ def _rest_tick(char, marker):
     if fatigue is None:
         timed_actions.claim(char, marker)
         return
-    fatigue.current += char.rest_recovery   # auto-clamps to max
+    row = sleep_rules.REST
+    fatigue_rules.recover(char, 1, row.ceiling)
     client_state.push(char, "survival")   # W4.2
-    if fatigue.current >= fatigue.max:
+    if fatigue.current >= row.ceiling:
         timed_actions.claim(char, marker)
-        fatigue_rules.reset_clock(char)   # S3.3: a full rest starts the day again
-        char.msg("You feel fully rested.")
+        char.msg(sleep_rules.REST_DONE)
         if char.location:
             char.location.msg_contents(
-                "$You() gets up, looking refreshed.", from_obj=char, exclude=char
+                sleep_rules.REST_DONE_ROOM, from_obj=char, exclude=char
             )
         return
-    delay(char.rest_interval, _rest_tick, char, marker)   # reschedule
+    delay(sleep_rules.seconds_a_point(row), _rest_tick, char, marker)   # reschedule
 
 
 def _collapse_tick(char, marker):
     """
-    One recovery step of a collapse (S3.4, SL11): the rest gain, until the
-    gauge reaches `fatigue_rules.COLLAPSE_WAKE_AT`.
+    One recovery step of a collapse (S3.4, SL11): `COLLAPSE_RECOVERY` points
+    every `COLLAPSE_INTERVAL` seconds, its own rate (Sleep and Bedroll NI-T1),
+    until the gauge reaches `fatigue_rules.COLLAPSE_WAKE_AT`.
 
     The rest's shape (`_rest_tick`): `is_current()` refuses a stale marker and
     clears the slot of an unpuppeted body -- the flag stays in `db`, so the
@@ -3170,7 +3173,7 @@ def _collapse_tick(char, marker):
         timed_actions.claim(char, marker)
         char.attributes.remove("collapsed")
         return
-    fatigue.current += char.rest_recovery   # auto-clamps to max
+    fatigue.current += fatigue_rules.COLLAPSE_RECOVERY   # auto-clamps to max
     client_state.push(char, "survival")
     if fatigue.current >= fatigue_rules.COLLAPSE_WAKE_AT:
         timed_actions.claim(char, marker)
@@ -3181,7 +3184,7 @@ def _collapse_tick(char, marker):
                 fatigue_rules.WAKE_ROOM, from_obj=char, exclude=char
             )
         return
-    delay(char.rest_interval, _collapse_tick, char, marker)   # reschedule
+    delay(fatigue_rules.COLLAPSE_INTERVAL, _collapse_tick, char, marker)   # reschedule
 
 
 def _announce_getting_up(char):

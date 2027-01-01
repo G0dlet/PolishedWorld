@@ -1183,7 +1183,6 @@ class TestPushCensus(EvenniaTest):
         # Survival Loop S3.5 (lock A1): respawn sets fatigue to Wearied
         ("typeclasses/characters.py", "Character.at_character_death", "fatigue.current"): "survival",
         ("typeclasses/characters.py", "Character.at_post_move", "fatigue.current"): "survival",
-        ("typeclasses/characters.py", "_rest_tick", "fatigue.current"): "survival",
         ("typeclasses/characters.py", "_collapse_tick", "fatigue.current"): "survival",
         ("world/survival_ticker.py", "_deplete_character", "trait.current"): "survival",
         # Survival Loop S3.3 (lock B1): a failed awake test, written by the tick
@@ -1242,7 +1241,11 @@ class TestPushCensus(EvenniaTest):
     # `_come_to` and `note_source` stay NOT_PANEL: the snapshot shows neither.
     WOUND_ATTRIBUTES = ("body_damage", "wound_states", "wound_unconscious", "wound_clocks",
                         "wound_tended", "wound_source")
+    # Sleep and Bedroll NI-T1: fatigue's own door, `fatigue.recover`, writes the
+    # gauge upward and pushes nothing; its one caller, the rest's tick, does.
     DOOR_WRITES = {
+        ("world/fatigue.py", "recover", "gauge.current"):
+            ("typeclasses/characters.py", "_rest_tick", "survival"),
         ("world/wounds.py", "damage", "char.db.body_damage"):
             ("typeclasses/characters.py", "Character.apply_health_damage", "char"),
         ("world/wounds.py", "damage", "char.db.wound_states"):
@@ -1402,14 +1405,22 @@ class TestPushCensus(EvenniaTest):
 
     DOORS = ("damage", "heal", "restore_at_respawn", "knock_out", "start_clock", "mend",
              # Character Panel CL-T1 (CLD9 (1))
-             "stop_clock", "restore_use", "mark_tended", "cure_maimed")
+             "stop_clock", "restore_use", "mark_tended", "cure_maimed",
+             # Sleep and Bedroll NI-T1
+             "recover")
+
+    # The names a module with doors goes by where it is imported.
+    DOOR_MODULES = ("wounds", "fatigue", "fatigue_rules")
 
     @classmethod
     def _door_called(cls, call, imported):
-        """The door a call reaches: `wounds.<door>(...)`, or a bare name imported from it."""
+        """
+        The door a call reaches: `wounds.<door>(...)`, `fatigue.<door>(...)`,
+        or a bare name imported from the wound module.
+        """
         func = call.func
         if (isinstance(func, ast.Attribute) and func.attr in cls.DOORS
-                and isinstance(func.value, ast.Name) and func.value.id == "wounds"):
+                and isinstance(func.value, ast.Name) and func.value.id in cls.DOOR_MODULES):
             return func.attr
         if isinstance(func, ast.Name) and func.id in cls.DOORS and func.id in imported:
             return func.id
@@ -1468,7 +1479,7 @@ class TestPushCensus(EvenniaTest):
             {(door, caller_rel, caller_qual): 1
              for (_rel, door, _t), (caller_rel, caller_qual, _d)
              in self.DOOR_WRITES.items()},
-            "A new caller of a wound door: it must push, or go through the one that does (WN-T4).",
+            "A new caller of a door: it must push, or go through the one that does (WN-T4).",
         )
         for (_rel, _door, _t), (caller_rel, caller_qual, domain) in self.DOOR_WRITES.items():
             # A relay pushes nothing; its callers push for it (CL-T1).

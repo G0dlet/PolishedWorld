@@ -44,13 +44,20 @@ faster), to `db.awake_seconds` (`advance_clock`). Past `threshold()` --
 (10 + CON) game hours -- each further whole hour is one Athletics test
 (`tests_due`, counted in `db.awake_tests`), rolled by `awake_test` with the
 physical modifier and `need_penalty()`. The tick writes the gauge: a failure
-costs `LEVEL_POINTS` (lock B1). A rest that reaches full calls `reset_clock`
-(SL10), and so does a death, which sets the gauge to `RESPAWN_AT` (S3.5,
-SL12). Both attributes are read with a default of 0, so characters made
-before S3.3 need no backfill (lock A1).
+costs `LEVEL_POINTS` (lock B1). A death sets the gauge to `RESPAWN_AT` and
+calls `reset_clock` (S3.5, SL12). `rest` leaves the clock alone (Sleep and
+Bedroll NID2, which replaces SL10): only sleep turns it back, a nap by its own
+length (`take_off_clock`) and a night to nothing. Both attributes are read with
+a default of 0, so characters made before S3.3 need no backfill (lock A1).
 
 The tests are involuntary: `awake_test` calls `skill_check` and never
 `attempt_skill_improvement` -- standing still must not train Athletics.
+
+UPWARD (Sleep and Bedroll NI-T1)
+--------------------------------
+`recover` gives back what rest has earned, to a ceiling, and never lowers. The
+rates and the ceilings are `world/sleep.py`'s. A collapse keeps a rate of its
+own (`COLLAPSE_RECOVERY`) until NI-T4 makes it a sleep.
 
 Movement, Strike Rank and Combat Action effects of the levels are Stage 5's
 (NP-L5). No Django or Evennia import: the character is read through its own
@@ -163,12 +170,12 @@ def advance_clock(char, game_seconds):
     char.db.awake_seconds = (char.db.awake_seconds or 0) + spent
 
 
-def tests_due(char):
+def _hours_past(char):
     """
-    Whole hours past the threshold not yet rolled.
+    Whole hours the clock stands past the threshold, rolled for or not.
 
-    An hour is due once it is complete: one second short of
-    `threshold + HOUR` none is.
+    An hour counts once it is complete: one second short of
+    `threshold + HOUR` none does.
 
     Returns:
         int: 0 or more.
@@ -176,10 +183,17 @@ def tests_due(char):
     limit = threshold(char)
     if limit is None:
         return 0
-    past = (char.db.awake_seconds or 0) - limit
-    if past < HOUR:
-        return 0
-    return max(0, int(past // HOUR) - (char.db.awake_tests or 0))
+    return max(0, int(((char.db.awake_seconds or 0) - limit) // HOUR))
+
+
+def tests_due(char):
+    """
+    Whole hours past the threshold not yet rolled.
+
+    Returns:
+        int: 0 or more.
+    """
+    return max(0, _hours_past(char) - (char.db.awake_tests or 0))
 
 
 def need_penalty(char):
@@ -208,9 +222,47 @@ def awake_test(char):
 
 
 def reset_clock(char):
-    """Start the day again: clock and count to zero (a rest to full, SL10)."""
+    """Start the day again: clock and count to zero (a death, SL12)."""
     char.db.awake_seconds = 0
     char.db.awake_tests = 0
+
+
+def take_off_clock(char, hours):
+    """
+    Turn the awake clock back by the hours slept, to nothing at the least.
+
+    The count of tests follows it: no more hours may stand as rolled than the
+    clock still has past the threshold, or a nap would buy as many hours free
+    of tests after it as it took off.
+
+    Args:
+        char (Character): the character.
+        hours (int or float): game hours slept; 0 or less takes nothing off.
+    """
+    if hours <= 0:
+        return
+    char.db.awake_seconds = max(0, (char.db.awake_seconds or 0) - hours * HOUR)
+    char.db.awake_tests = min(char.db.awake_tests or 0, _hours_past(char))
+
+
+def recover(char, points, ceiling):
+    """
+    Give back tiredness: raise the gauge by `points`, to `ceiling` at most.
+
+    Never lowers: a gauge already above the ceiling stays where it is. Pushes
+    nothing to the client; the caller does, after its last write.
+
+    Args:
+        char (Character): the character; one without the gauge is left alone.
+        points (int): whole points (`sleep.points_for`).
+        ceiling (int): a row's ceiling in `world/sleep.py`.
+    """
+    gauge = char.traits.get("fatigue")
+    if gauge is None:
+        return
+    raised = min(gauge.current + points, ceiling)
+    if raised > gauge.current:
+        gauge.current = raised
 
 
 # --- Respawn at Wearied (S3.5) --------------------------------------------------
@@ -231,6 +283,13 @@ DIFFICULT = -20
 # Rest slice 2 replaces it with NP14's "out of Debilitated, at the place's
 # row" (OQ-S3).
 COLLAPSE_WAKE_AT = 41
+
+# What a collapse gives back, and how often: 5 points every 10 real seconds,
+# up in 90. This was `rest`'s rate too until NI-T1, whose point every 15 would
+# hold a player down for ten minutes. NI-T4 makes the collapse a sleep and
+# removes all three.
+COLLAPSE_INTERVAL = 10
+COLLAPSE_RECOVERY = 5
 
 # The timed-action slot's key and label (`timed_actions.start`): the label
 # is what `rest`, `craft` and `work` answer with -- "You are already lying

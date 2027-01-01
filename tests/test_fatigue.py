@@ -34,7 +34,11 @@ Each class presses one bug:
                              read once for two rolls (SL-M48), training
                              Athletics (SL-M30), the need penalty missing or
                              read a tick late (lock D1), a line at 0
-    TestRestResetsClock      the reset on any rest tick (SL-M28) or none
+    TestRestAndTheClock      a rest that starts the day again, or that stops
+                             the tests while it runs (Sleep and Bedroll NI-T1)
+    TestRecover              the gauge lowered to a ceiling, or raised past it
+    TestTakeOffClock         a nap that leaves the count of tests as it was,
+                             and so buys free hours after it
     TestCollapseRoll         the roll at 0 only, without its -20 (SL-M34),
                              or while resting (SL-M51); the fall interrupts
                              the slot and tells the room -- S3.4
@@ -42,7 +46,9 @@ Each class presses one bug:
                              exit's second line (lock B1), a teleport
                              refused, food or water spent, a wiped slot left
                              unarmed by a refusal (lock H1)
-    TestCollapseRecovery     the wake at 1 (SL-M32), the flag only in ndb
+    TestCollapseRecovery     the collapse moved to the rest's new rate, which
+                             would hold a player down for ten minutes; the
+                             wake at 1 (SL-M32), the flag only in ndb
                              (SL-M33), no re-arm at puppet (SL-M50), death
                              keeping the flag (SL-M35)
     TestRespawnWearied       death leaving fatigue where it fell (SL-M36) or
@@ -514,27 +520,103 @@ class TestAwakeTick(_TickDriver, _AwakeFixture, EvenniaTest):
         self.assertEqual(rolls, [-20])
 
 
-class TestRestResetsClock(_AwakeFixture, EvenniaTest):
-    """A rest tick that reaches full starts the day again; one short of it does not."""
+class TestRestAndTheClock(_TickDriver, _AwakeFixture, EvenniaTest):
+    """
+    `rest` leaves the awake clock alone, where it stops too (Sleep and Bedroll
+    NID2, which replaces SL10): only sleep starts the day again.
+    """
 
-    def rest_tick_from(self, value):
-        self.fatigue.current = value
+    def test_a_rest_from_wearied_to_its_end_leaves_the_clock(self):
+        self.fatigue.current = 40
         self.char1.db.awake_seconds = DAY + 3 * H
         self.char1.db.awake_tests = 3
-        with mock.patch("typeclasses.characters.timed_actions.is_current", return_value=True), \
-                mock.patch("typeclasses.characters.timed_actions.claim"), \
-                mock.patch("typeclasses.characters.delay"):
-            _rest_tick(self.char1, object())
-
-    def test_rest_to_full_zeroes_clock_and_count(self):
-        self.rest_tick_from(95)
-        self.assertEqual(self.fatigue.current, 100)   # receipt
-        self.assertEqual((self.char1.db.awake_seconds, self.char1.db.awake_tests), (0, 0))
-
-    def test_a_rest_stopped_at_95_keeps_the_clock(self):
-        self.rest_tick_from(90)
-        self.assertEqual(self.fatigue.current, 95)   # receipt: a real rest tick
+        with mock.patch("world.timed_actions.delay"), \
+                mock.patch("typeclasses.characters.delay"), \
+                mock.patch.object(self.char1, "msg"):
+            self.char1.start_resting()
+            marker = timed_actions.is_busy(self.char1).marker
+            for _ in range(100):
+                _rest_tick(self.char1, marker)
+        self.assertIsNone(timed_actions.is_busy(self.char1))   # receipt: it ended
+        self.assertEqual(self.fatigue.current, 80)
         self.assertEqual((self.char1.db.awake_seconds, self.char1.db.awake_tests), (DAY + 3 * H, 3))
+
+    def test_the_awake_tests_still_fall_during_a_rest(self):
+        self.fatigue.current = 50
+        with mock.patch("world.timed_actions.delay"):
+            timed_actions.start(self.char1, "rest", 15, _rest_tick, label="resting")
+        lines, rolls = self.tick(DAY + H, roll=FAIL)
+        self.assertEqual(len(rolls), 1)
+        self.assertEqual(self.fatigue.current, 30)
+        self.assertIn(fatigue.AWAKE_FAILED, lines)
+        self.assertEqual(timed_actions.is_busy(self.char1).key, "rest")   # and the rest runs on
+
+
+class TestRecover(_AwakeFixture, EvenniaTest):
+    """`recover`: up by points, to a ceiling, and never down (NI-T1)."""
+
+    def recovered(self, start, points, ceiling):
+        self.fatigue.current = start
+        fatigue.recover(self.char1, points, ceiling)
+        return self.fatigue.current
+
+    def test_it_raises_by_the_points(self):
+        self.assertEqual(self.recovered(40, 7, 80), 47)
+
+    def test_it_stops_at_the_ceiling(self):
+        self.assertEqual(self.recovered(75, 20, 80), 80)
+        self.assertEqual(self.recovered(75, 90, 100), 100)
+
+    def test_above_the_ceiling_nothing_changes(self):
+        self.assertEqual(self.recovered(90, 5, 80), 90)
+
+    def test_a_body_without_the_gauge_is_left_alone(self):
+        self.char1.traits.remove("fatigue")
+        fatigue.recover(self.char1, 5, 80)
+        self.assertIsNone(self.char1.traits.get("fatigue"))
+
+
+class TestTakeOffClock(_AwakeFixture, EvenniaTest):
+    """`take_off_clock`: the hours slept off, and the count with them (NI-T1)."""
+
+    def left(self, awake, tests, hours):
+        """(the clock's seconds, the count) after `hours` are taken off."""
+        self.char1.db.awake_seconds = awake
+        self.char1.db.awake_tests = tests
+        fatigue.take_off_clock(self.char1, hours)
+        return self.char1.db.awake_seconds, self.char1.db.awake_tests
+
+    def test_three_hours_at_five_past_leave_two_tests_counted(self):
+        self.assertEqual(self.left(DAY + 5 * H, 5, 3), (DAY + 2 * H, 2))
+
+    def test_the_hour_after_a_nap_is_rolled_for(self):
+        # The bug itself: the count left at 5 would make the next three hours free.
+        self.left(DAY + 5 * H, 5, 3)
+        fatigue.advance_clock(self.char1, H)
+        self.assertEqual(fatigue.tests_due(self.char1), 1)
+
+    def test_an_hour_not_yet_rolled_stays_due(self):
+        self.assertEqual(self.left(DAY + 5 * H, 1, 3), (DAY + 2 * H, 1))
+        self.assertEqual(fatigue.tests_due(self.char1), 1)
+
+    def test_a_nap_back_under_the_threshold_leaves_none(self):
+        self.assertEqual(self.left(DAY + 2 * H, 2, 3), (DAY - H, 0))
+
+    def test_the_clock_stops_at_nothing(self):
+        self.assertEqual(self.left(2 * H, 0, 3), (0, 0))
+
+    def test_part_of_an_hour(self):
+        self.assertEqual(self.left(DAY + 2 * H, 2, 0.5), (DAY + 1.5 * H, 1))
+
+    def test_no_hours_or_fewer_change_nothing(self):
+        self.assertEqual(self.left(DAY + 2 * H, 2, 0), (DAY + 2 * H, 2))
+        self.assertEqual(self.left(DAY + 2 * H, 2, -3), (DAY + 2 * H, 2))
+
+    def test_a_character_made_before_s33_starts_at_zero(self):
+        self.char1.attributes.remove("awake_seconds")
+        self.char1.attributes.remove("awake_tests")
+        fatigue.take_off_clock(self.char1, 3)
+        self.assertEqual((self.char1.db.awake_seconds, self.char1.db.awake_tests), (0, 0))
 
 
 # --- S3.4: collapse at Debilitated -------------------------------------------
@@ -683,7 +765,7 @@ class TestCollapseRecovery(_TickDriver, _CollapseFixture, EvenniaTest):
 
     def test_one_step_from_zero_stays_down(self):
         self.step(0)
-        self.assertEqual(self.fatigue.current, 5)   # receipt: the rest gain landed
+        self.assertEqual(self.fatigue.current, 5)   # receipt: the gain landed
         self.assertTrue(self.char1.db.collapsed)
         self.assertIs(self.slot().marker, self.marker)
 
@@ -696,6 +778,17 @@ class TestCollapseRecovery(_TickDriver, _CollapseFixture, EvenniaTest):
         self.assertIsNone(self.slot())
         self.assertIn(fatigue.WAKE, mine)
         self.assertIn(f"{SEEN} stirs and gets slowly up.", "\n".join(theirs))
+
+    def test_it_is_up_within_ninety_seconds(self):
+        # NI-T1 slowed `rest` to a point every 15 seconds and left the
+        # collapse at its own rate until NI-T4: nine steps of ten seconds.
+        self.fatigue.current = 0
+        with mock.patch("typeclasses.characters.delay") as rescheduled:
+            for _ in range(9):
+                self.assertTrue(self.char1.db.collapsed)
+                _collapse_tick(self.char1, self.marker)
+        self.assertFalse(self.char1.db.collapsed)
+        self.assertEqual({call.args[0] for call in rescheduled.call_args_list}, {10})
 
     def test_awake_again_the_body_can_walk(self):
         self.step(36)

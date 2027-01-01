@@ -263,12 +263,12 @@ class TestRest(_Timers, _Readers, EvenniaCommandTest):
         self.call(CmdRest(), "", "You settle down to rest.", caller=self.char1)
         self.assert_read("settles down to rest.")
 
-    def test_gets_up_refreshed(self):  # _rest_tick
+    def test_gets_up_rested(self):  # _rest_tick, sleep.REST_DONE_ROOM
         self.call(CmdRest(), "", caller=self.char1)
         fatigue = self.char1.traits.fatigue
         fatigue.current = fatigue.max
         _rest_tick(self.char1, _marker_of(self.char1))
-        self.assert_read("gets up, looking refreshed.")
+        self.assert_read("gets up, moving more easily.")
 
     def test_gets_up(self):  # _announce_getting_up, through the toggle
         self.call(CmdRest(), "", caller=self.char1)
