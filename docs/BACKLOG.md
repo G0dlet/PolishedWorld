@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 231 · 2027-01-01** — **four entries annotated, none added and none DONE**, docs only, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 1 (new), Rest Design Rev 6, Housing Design Rev 8, roadmap Rev 164, `docs/system_designs/HANDOFF.md` Rev 79 and README Rev 291. **Annotated:** *A collapsed body's instant commands* (OPEN → SCHEDULED), the state word of a body felled by fatigue (its half BLOCKED → SCHEDULED), *First Aid for a body felled by fatigue*, whose trigger came and was not taken, and *Survival loop tuning*. 249 entries, counted by `tools/due.py`.
 > **Rev 230 · 2026-12-31** — **six entries annotated, none added and none DONE**, docs only, on `main`, in RO-T9a (`docs/PolishedWorld_Shelter_Decomposition.md` Rev 10), after the merge `1e463d2` (PR #64), tagged `alpha-20261231`, not deployed. **Annotated:** *Sticks as fuel*, *Survival loop tuning*, which owns shelter's numbers, *The mutant specs' `old`s that match other than once*, *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`*, *Weather inertia, and Legend's four independent axes* and *Decay for an item that lies*. *A running wound's clock does not forbid every handwork* was decided at RO-T4 and is not touched. 249 entries, counted by `tools/due.py`.
 > **Rev 229 · 2026-12-28** — **one entry annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Shelter_Decomposition.md` Rev 5 and README Rev 284. **Annotated:** *A running wound's clock does not forbid every handwork*, whose trigger was reached and not taken. No status changes. 249 entries, counted by `tools/due.py`.
 > **Rev 228 · 2026-12-28** — **one entry added**, docs only, on `main`, with `docs/PolishedWorld_Shelter_Decomposition.md` Rev 3 and README Rev 282. BACKLOG was searched for *wound's clock*, `refuse_if_out_of_the_fight` and `BLEEDING_TOO_FAST` before it was written (lesson 699): no entry asks which acts the clock forbids. **Added:** *A running wound's clock does not forbid every handwork*. No status changes. 249 entries, counted by `tools/due.py`.
@@ -2601,7 +2602,8 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-11-29, Close Combat Decomposition Rev 1, MLD10):** the word is *senseless*, first of four (*bleeding*, *maimed*, *wounded*), from a new reader in `world/wounds.py` that does not wake the body. Task ML-T6. **What stays open:** a body felled by fatigue (`db.collapsed`) gets no word — ML16 names the wound's unconsciousness alone — and that half waits for the Rest note's next slice.
 - **Annotation (2026-11-29, status):** BLOCKED → SCHEDULED for the wound's half.
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** the wound's half is **built** at ML-T6 (`61849b6`): `wounds.lies_senseless` is the reader, and the short description's wound word reads *senseless*, *bleeding*, *maimed*, *wounded*, heaviest first (`world/sdesc.py`, `WOUND_WORDS`); no wound word is dropped for length. Seen in play at ML-T6 (*A senseless, lean, freckled old woman is here.*). Fatigue's half is unchanged.
-- **Status:** DONE for a wound (Close Combat ML-T6, `61849b6`; merged as `bdf70be`); fatigue's half BLOCKED (the Rest note's next slice)
+- **Annotation (2027-01-01, Sleep Decomposition Rev 1):** fatigue's half is taken as NI-T5 (`docs/PolishedWorld_Sleep_Decomposition.md`): a collapse is a sleep there, and the word for both is *sleeping*, after the wound's.
+- **Status:** DONE for a wound (Close Combat ML-T6, `61849b6`; merged as `bdf70be`); fatigue's half SCHEDULED (NI-T5)
 
 ### First Aid for a body felled by fatigue
 - **What:** *Legend* core p. 89: a successful First Aid or Healing test
@@ -2616,7 +2618,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   (`docs/system_designs/PolishedWorld_Rest_Design.md`), or the first report
   of a healer who could not help a collapsed friend.
 - **Origin:** HL's design session, 2026-11-27, at HL7.
-- **Status:** BLOCKED (the Rest note's next slice)
+- **Annotation (2027-01-01, Sleep Decomposition Rev 1):** the trigger came and was
+  **not taken** (`docs/PolishedWorld_Sleep_Decomposition.md`, NID6). A collapse
+  ends there in 7.5 to 15 real seconds, so there is almost nobody to
+  rescue, and a level is five minutes' rest. What is left of the trigger is
+  its second half, a healer's report.
+- **Status:** OPEN
 
 ### A new, tired character who wounds itself seldom binds the wound
 - **What:** A fumble's *Hit Ally* on oneself (ML-T22) gives `treat` a patient: a new character has First Aid 20, −10 for treating oneself and −20 or −40 for the fatigue it usually has by then, so it binds its own wound about one time in twenty (Close Combat §12, 9). At ML-T26 `treat me right arm` fumbled and made the arm worse.
@@ -3130,6 +3137,10 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-27, Cold and Heat Decomposition Rev 8, TH-T8a):** the cold's and the heat's multipliers do what they say for the first time (TH-T1, `ea3e5f2`); until then a gauge rounded each tick's drain to a whole point, which took hunger's cost away altogether and made heat's thirst too slow at some stacks and too fast at others (the decomposition's §4). So a figure for hunger or thirst read from the alpha before `alpha-20261227-2` is on the box cannot be set beside one read after it, for a body that was cold or hot. The tag is not deployed; the Alpha Runbook §7 asks for the time of its `reload`. No value is changed here.
 - **Annotation (2026-12-28, Wet Decomposition Rev 9, WT-T8a):** wet is merged (`53ea1d4`, PR #63), and **its numbers are this entry's from now on,** all in `world/wet.py`: the points a tick (`OUTDOORS`, `UNDER_A_ROOF`, `BY_A_FIRE`), the share of the warmth each word leaves (`WARMTH_LEFT`) and what a garment's protection is counted against (`FULL_PROTECTION`). They were set by a simulation and not by play: at them a body that never goes under a roof is *wet* or *soaked* 42 % of the time in spring and 25 % in a hood (the decomposition's §4, 3). **What would say that they are wrong:** players who are wet nearly always, as Valheim's were, or who never notice the rain. The activity log has no line for it, so it is the testers' reports that tell. Seen beside it, and nothing of wet: two characters left logged in at home over the day came to thirst 0, and one had lost 7 points in every vital location, since a character with a session ticks whether anyone types or not.
 - **Annotation (2026-12-31, Shelter Decomposition Rev 10, RO-T9a):** shelter is merged (`1e463d2`, PR #64), and **its numbers are this entry's from now on.** In `typeclasses/shelter.py`: a lean-to's price, 6 sticks and 4 fibres, its minute and its 240 hours (`LEAN_TO_STICKS`, `LEAN_TO_FIBRES`, `LEAN_TO_SECONDS`, `LEAN_TO_HOURS`), a tent's half minute and its 12 hours a point (`TENT_SECONDS`, `TENT_POINT_HOURS`), and the places, 2 and 4 (`PLACES`); in `world/wet.py`, how fast a body dries under one (`UNDER_COVER`, −2). The four places are the book's; the rest were reasoned. **What would say that they are wrong:** nobody builds a lean-to twice, or nobody pitches a tent at all. The log has a `craft` and a `crumble` for each lean-to, and `repair` for a tent; a pitching writes no line (OQ-RO5), so that is the testers' to tell.
+- **Annotation (2027-01-01, Sleep Decomposition Rev 1):** `COLLAPSE_WAKE_AT` goes
+  with NI-T4 (`docs/PolishedWorld_Sleep_Decomposition.md`). From the merge this
+  entry owns sleep's numbers: twelve times the book's rate at the keyboard,
+  a night of eight game hours, and the bedroll's point for four hours slept.
 - **Status:** OPEN
 
 ### Armour's warmth in the comfort bands
@@ -3233,7 +3244,12 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2026-12-04, Close Combat Decomposition Rev 31, ML-T27b):** built as planned: `hunt` asks `refuse_if_collapsed(fatigue.CANNOT_MOVE)` first (`commands/hunting_commands.py:58`, ML-T23), and `attack` refuses a collapsed body before anything that costs (ML-T14).
 - **Annotation (2026-12-09, Projectiles Decomposition Rev 7, PJ-T6):** `drop` and `give` are the game's since PJ-T6 (`commands/inventory_commands.py`, on `feature/projectiles`), each with a `func` of its own, and neither asks `refuse_if_collapsed`, as Evennia's did not: a collapsed body still drops and gives. A refusal, when this entry decides one, is a line in the game's code. The entry's list is otherwise unchanged.
 - **Annotation (2026-12-24, Water Vessels Decomposition Rev 4, VS-T4):** `refill`, `forage` and `drop` tried with a collapsed character: all three go through. `pour` is refused from its first day, as `drink` and `empty` are, so of the three things done to a vessel by hand `refill` alone is still open.
-- **Status:** OPEN
+- **Annotation (2027-01-01, Sleep Decomposition Rev 1):** the trigger came, and the
+  entry is **taken** as NI-T6 (`docs/PolishedWorld_Sleep_Decomposition.md`, NID4).
+  Asleep, collapsed and senseless are refused the same list: whatever takes
+  hands or feet. `look`, speech, the character's own sheets and `hero` go
+  through. A test over the whole command set holds the two lists.
+- **Status:** SCHEDULED (NI-T6)
 
 ### `drink sea` finds a sea bass in the pack
 - **What:** At the shore, `drink sea` with a sea bass carried or lying there
