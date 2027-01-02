@@ -4,8 +4,9 @@ world/sleep.py
 The rates of sleep and rest (Sleep and Bedroll NI-T1, NID2; Rest Design NP6,
 NP8, NP9), what is bedding and how it wears (NI-T2, NI-T8, NID3, NID5; NP10,
 NP12), a body's sleep at the keyboard (NI-T3, NID2), the collapse, which is one
-(NI-T4, NID2), what others do to a sleeper (NI-T5, NID4), and the night of a
-body whose player is away (NI-T7, NID1).
+(NI-T4, NID2), what others do to a sleeper (NI-T5, NID4), the night of a body
+whose player is away (NI-T7, NID1), and the Magic Points that sleep gives back
+(Hearth Magic MH-T2).
 
 Three rows, each the game hours to a fatigue level and the gauge's ceiling:
 
@@ -152,6 +153,26 @@ the login, three minutes on the ground. One with the flag and no sleep -- still
 at 0 then, or fallen before NI-T4 -- is laid down anew by `arm`: at the login,
 by the next refused command or by the survival tick.
 
+MAGIC POINTS
+------------
+Sleep gives them back, and lack of them is a reason to sleep (Hearth Magic
+MHD2; Magic Design MG4, MG5). This module knows that a body has points, and
+nothing of spells. `world/magic_points.py` has the rates and is the one writer:
+
+    _write     settles the hours awake, as any sleep begins
+    reckon     hands over the seconds slept, at the book's rate, and whether
+               there was bedding; so every way out of a sleep gives them
+    _to_full   how long is left. `lie_down`, `_wait` and `_is_over` ask it
+               beside the gauge and the clock, and a body that has them all
+               sleeps as if there were none
+
+A collapse does not wait for them, and a `rest` gives them as being awake does.
+No line and no log speaks of them: how one woke is told by the gauge, as it is
+when only the clock is left (OQ-MH1).
+
+A fault in them is logged and reads as a body that has them all (`_of_points`),
+so that it ends no chain of steps and keeps nobody asleep.
+
 WHAT A SLEEPER MAY
 ------------------
 Look and speak (NID4). What takes hands or feet is refused, by the same call and
@@ -191,8 +212,8 @@ from evennia.utils import logger
 from evennia.utils.utils import delay
 
 from world import (
-    activity_log, client_state, encumbrance, fatigue, gametime_utils, timed_actions,
-    wounds)
+    activity_log, client_state, encumbrance, fatigue, gametime_utils, magic_points,
+    timed_actions, wounds)
 from world.fatigue import HOUR, LEVEL_POINTS
 
 # hours: game hours to one fatigue level. ceiling: the gauge's value where the
@@ -424,8 +445,8 @@ def lie_down(body):
     One that has collapsed is told that it lies there, which comes first since
     it sleeps too. One who sleeps is told so and sleeps on: a word typed twice
     costs no sleep, where a second `rest` ends the rest. There is nothing to
-    gain at the place's ceiling and under an hour awake. Then the slot answers
-    for whatever else the body is busy with.
+    gain at the place's ceiling, under an hour awake and with every Magic Point
+    left. Then the slot answers for whatever else the body is busy with.
 
     Args:
         body (Object): a character.
@@ -441,7 +462,8 @@ def lie_down(body):
         return
     bedding = bedding_for(body)
     bedded = bedding is not None
-    if gauge.current >= _row(bedded).ceiling and _clock(body) < HOUR:
+    mended = gauge.current >= _row(bedded).ceiling and not _to_full(body, bedded)
+    if mended and _clock(body) < HOUR:
         body.msg(NOT_TIRED if gauge.current >= BEDDED.ceiling
                  else _of_the_ground(body, GROUND_NO_MORE))
         return
@@ -717,6 +739,7 @@ def reckon(body):
         "at": gametime_utils.get_absolute_gametime(),
         "seconds": record["seconds"] + since,
     }
+    _of_points(magic_points.slept, body, since, bool(record["bedded"]))
     row = _row(record["bedded"])
     fatigue.recover(body, points_for(row, after) - points_for(row, before), row.ceiling)
     if _is_away(body) and not record["bedded"] and is_night(since / HOUR):
@@ -738,7 +761,11 @@ def _begin(body, bedding, collapsed):
 
 
 def _write(body, bedding, collapsed, away):
-    """Write the record of a sleep that begins now."""
+    """
+    Write the record of a sleep that begins now. The Magic Points of the hours
+    awake are settled first, since what is slept is counted in their place.
+    """
+    _of_points(magic_points.settle, body)
     gauge = body.traits.get("fatigue")
     body.db.sleep = {
         "away": away,
@@ -807,10 +834,30 @@ def _clock(body):
     return awake if awake >= 1 else 0
 
 
+def _of_points(ask, body, *args):
+    """
+    What a function of `world.magic_points` answers of `body`; 0, and the fault
+    logged, if it raises.
+    """
+    try:
+        return ask(body, *args)
+    except Exception:
+        logger.log_trace(f"sleep: the Magic Points of {body.dbref} are passed over")
+        return 0
+
+
+def _to_full(body, bedded):
+    """Seconds of sleep, at the book's rate, until no Magic Point is missing."""
+    return _of_points(magic_points.seconds_to_full, body, bedded)
+
+
 def _wait(body, bedded, seconds):
     """
     Real seconds to the next reckoning: `STEP`, or what is left of the sleep, or
     of the collapse: the wait for the first point above 0.
+
+    The Magic Points of what no call has reckoned yet are not counted in, so
+    after a reload a sleep for them can end a `STEP` late.
 
     Args:
         body (Object): a character.
@@ -830,8 +877,9 @@ def _wait(body, bedded, seconds):
     if wanted:
         to_ceiling = (points_for(row, hours) + wanted) * row.hours / LEVEL_POINTS - hours
     to_morning = 0 if down else min(_clock(body) / HOUR, max(0, NIGHT_HOURS - hours))
+    to_full = 0 if down else _to_full(body, bedded) / HOUR
     # Rounded first: a float's error would else cost a whole second.
-    left = math.ceil(round(real_seconds(max(to_ceiling, to_morning)), 6))
+    left = math.ceil(round(real_seconds(max(to_ceiling, to_morning, to_full)), 6))
     return max(1, min(STEP, left))
 
 
@@ -843,11 +891,12 @@ def _has_all(body, bedded):
 
 def _is_over(body, bedded):
     """
-    Whether the body wakes by itself: what the place can give it has, and its
-    clock is at nothing, which a night makes it.
+    Whether the body wakes by itself: what the place can give it has, its clock
+    is at nothing, which a night makes it, and no Magic Point is missing.
     """
     return body.traits.get("fatigue") is None or (
-        _has_all(body, bedded) and not _clock(body))
+        not _to_full(body, bedded)
+        and _has_all(body, bedded) and not _clock(body))
 
 
 def _waking_line(body, record):

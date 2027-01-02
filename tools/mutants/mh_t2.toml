@@ -1,0 +1,146 @@
+# Sleep gives the Magic Points back, and lack of them is a reason to sleep
+# (Hearth Magic MH-T2, MHD2; MG4, MG5).
+# Run, in a git worktree: python3 tools/mutate.py tools/mutants/mh_t2.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   MHM17 -- the hours awake are lost as a sleep begins.
+#   MHM18 -- all that was slept is given again at each reckoning, and so at a
+#            log-out.
+#   MHM19 -- the twelve times of the keyboard applied twice.
+#   MHM20 -- the body wakes when it is rested, whatever is missing.
+#   MHM21 -- a rested body with nothing left is told that it is not tired.
+#   MHM22 -- the wait does not ask, and a rested body is reckoned each second.
+#   MHM23 -- game seconds read as hours: a sleep ends at the next half minute.
+#   MHM24 -- a fallen body is held down for its points.
+#   MHM25 -- the wait on bedding worked out as on the ground.
+#   MHM26 -- bedding's rate on the bare ground.
+#   MHM27 -- a fault in the points is let through.
+#   MHM28 -- a fault reads as something missing, and nobody wakes.
+#   MHM29 -- the line of a waking counts the points (OQ-MH1).
+#   MHM30 -- the hours awake are lost at a log-out alone.
+#   MHM31 -- the last of a point is no reason to lie down.
+
+# Run 2027-01-02 (seven worktrees, two or three mutants in each; baseline 41
+# tests OK): all fifteen killed, each by the tests predicted.
+
+modules = ["tests.test_sleep_and_points"]
+
+[[mutant]]
+id = "MHM17"
+file = "world/sleep.py"
+old = '''    _of_points(magic_points.settle, body)
+'''
+new = ''
+expect = "test_the_hours_awake_before_it_are_kept"
+
+[[mutant]]
+id = "MHM18"
+file = "world/sleep.py"
+old = "magic_points.slept, body, since, "
+new = 'magic_points.slept, body, record["seconds"] + since, '
+expect = ["test_out_of_a_sleep_for_ten_seconds", "test_they_come_by_the_half_minute"]
+
+[[mutant]]
+id = "MHM19"
+file = "world/sleep.py"
+old = "magic_points.slept, body, since, "
+new = "magic_points.slept, body, since * SLEEP_SPEED, "
+expect = ["test_from_empty_to_full", "test_they_come_by_the_half_minute", "test_on_the_ground"]
+
+[[mutant]]
+id = "MHM20"
+file = "world/sleep.py"
+old = '''        not _to_full(body, bedded)
+        and _has_all'''
+new = '''        _has_all'''
+expect = ["test_from_empty_to_full", "test_until_the_last_of_them_is_mended"]
+
+[[mutant]]
+id = "MHM21"
+file = "world/sleep.py"
+old = " and not _to_full(body, bedded)\n    if mended"
+new = "\n    if mended"
+expect = ["test_rested_and_empty_on_bedding", "test_rested_and_empty_on_the_ground"]
+
+[[mutant]]
+id = "MHM22"
+file = "world/sleep.py"
+old = "max(to_ceiling, to_morning, to_full)"
+new = "max(to_ceiling, to_morning)"
+expect = "test_a_step_is_half_a_minute"
+
+[[mutant]]
+id = "MHM23"
+file = "world/sleep.py"
+old = "_to_full(body, bedded) / HOUR"
+new = "_to_full(body, bedded)"
+expect = "test_one_point_and_not_to_the_next_half_minute"
+
+[[mutant]]
+id = "MHM24"
+file = "world/sleep.py"
+old = "to_full = 0 if down else "
+new = "to_full = "
+expect = "test_it_is_let_go_as_soon_and_sleeps_on"
+
+[[mutant]]
+id = "MHM25"
+file = "world/sleep.py"
+old = "_of_points(magic_points.seconds_to_full, body, bedded)"
+new = "_of_points(magic_points.seconds_to_full, body)"
+expect = "test_one_point_and_not_to_the_next_half_minute"
+
+[[mutant]]
+id = "MHM26"
+file = "world/sleep.py"
+old = 'since, bool(record["bedded"]))'
+new = "since, True)"
+expect = ["test_from_empty_to_full", "test_on_the_ground"]
+
+[[mutant]]
+id = "MHM27"
+file = "world/sleep.py"
+old = '''        return ask(body, *args)
+    except Exception:
+'''
+new = '''        return ask(body, *args)
+    except ValueError:
+'''
+expect = ["test_the_sleep_is_as_that_of_a_full_body", "test_it_keeps_nobody_from_waking"]
+
+[[mutant]]
+id = "MHM28"
+file = "world/sleep.py"
+old = '''are passed over")
+        return 0
+'''
+new = '''are passed over")
+        return 1
+'''
+expect = ["test_the_sleep_is_as_that_of_a_full_body", "test_it_is_no_reason_to_lie_down"]
+
+[[mutant]]
+id = "MHM29"
+file = "world/sleep.py"
+old = '''    if not _has_all(body, record["bedded"]):
+'''
+new = '''    if not _has_all(body, record["bedded"]) or _to_full(body, record["bedded"]):
+'''
+expect = "test_rested_and_got_up_before_they_are_back"
+
+[[mutant]]
+id = "MHM30"
+file = "world/sleep.py"
+old = '''    _of_points(magic_points.settle, body)
+'''
+new = '''    if not away:
+        _of_points(magic_points.settle, body)
+'''
+expect = "test_the_hours_awake_before_it_are_kept"
+
+[[mutant]]
+id = "MHM31"
+file = "world/sleep.py"
+old = "not _to_full(body, bedded)\n    if mended"
+new = "_to_full(body, bedded) < HOUR\n    if mended"
+expect = "test_one_that_lacks_the_last_of_a_point"

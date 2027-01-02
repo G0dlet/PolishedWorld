@@ -30,6 +30,7 @@
 # the tick's own roll could lay the body down, so they passed by the die. The
 # roll is pinned now, and they kill it.
 # NI-T8 moved NIM55's place; the spec run again, all killed.
+# MH-T2 gave NIM70's line a third reason; aimed anew.
 
 modules = ["tests.test_collapse"]
 
@@ -282,6 +283,6 @@ expect = [
 [[mutant]]
 id = "NIM70"
 file = "world/sleep.py"
-old = '''math.ceil(round(real_seconds(max(to_ceiling, to_morning)), 6))'''
-new = '''math.ceil(real_seconds(max(to_ceiling, to_morning)))'''
+old = '''math.ceil(round(real_seconds(max(to_ceiling, to_morning, to_full)), 6))'''
+new = '''math.ceil(real_seconds(max(to_ceiling, to_morning, to_full)))'''
 expect = "test_in_the_middle_it_lies_on_and_is_let_go_when_it_would_have_been"
