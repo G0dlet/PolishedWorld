@@ -199,7 +199,7 @@ class TestTeachLines(_Lesson):
 
     def test_a_teacher_who_can_no_longer_teach(self):  # :1502
         self._offered()
-        with mock.patch("commands.crafting_commands._can_transmit", return_value=False):
+        with mock.patch("world.knowledge._can_transmit", return_value=False):
             said = self.call(CmdLearn(), f"{CLOTH} from {LABEL}", caller=self.char2)
         self.assertIn(f"{SEEN_BY_LABEL} can't teach you that.", ansi.strip_ansi(said))
 

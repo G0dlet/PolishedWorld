@@ -38,6 +38,18 @@ The trivial-work gate (E.2) lives here for the same reason: `routine_for()`
 answers *does this recipe still teach this crafter?*, and the `ladder_top()` it
 needs reads the same registry, so by the Rev 24 rule it joins the module that
 already does rather than opening a new reader.
+
+WHAT A WORD MEANS (Hearth Magic MH-T4; MHD4, MHD5)
+--------------------------------------------------
+    look_up(char, word)    what a typed word means to this body, or None
+    look_up_exact(name)    what a written name is, or None
+    match_name(word, names)    the rule for a shortened name, alone
+
+`teach`, `learn`, `inscribe` and `scribe` ask here what is meant, whether
+everyone knows it, whether a body knows it or may pass it on, and how it is
+learned. Each kind of knowledge is a class in `KINDS`, and a second kind is a
+second class there. `craft` and `recipes` are about recipes and never ask:
+`_resolve_recipe` matches by the same rule over the recipes alone.
 """
 
 from collections import Counter
@@ -72,6 +84,30 @@ def recipe_names():
     """
     _load_recipes()
     return sorted(_RECIPE_CLASSES)
+
+
+def match_name(word, names):
+    """
+    The one of `names` that `word` means (MHD5), or None.
+
+    A whole name goes before a shortened one: the name itself, else the one
+    that starts with the word, else the one that has it somewhere. More than
+    one fit is no fit. The rule is the crafting contrib's own (`craft()`), which `craft`
+    runs at completion, so the two must agree.
+
+    Args:
+        word (str): what was typed, in lower case as the names are.
+        names (iterable of str): the names there are to mean.
+
+    Returns:
+        str | None
+    """
+    names = list(names)
+    if word in names:
+        return word
+    fits = ([name for name in names if name.startswith(word)]
+            or [name for name in names if word in name])
+    return fits[0] if len(fits) == 1 else None
 
 
 def trivial_band():
@@ -231,6 +267,98 @@ def _can_transmit(char, recipe_name):
     # successful do_craft, so nothing temporary can lift it. See module
     # docstring.
     return char.recipe_mastery.count(recipe_name) >= MASTERY_TRANSMIT_THRESHOLD
+
+
+class RecipeKnowledge:
+    """
+    One recipe as something to know: the first row of `KINDS`.
+
+    Any kind answers the same: `kind`, its word; `names_for` and `exists` of
+    the kind, and the rest of the one thing it holds.
+
+    Args:
+        name (str): the canonical name, which `exists`.
+    """
+
+    kind = "recipe"
+
+    def __init__(self, name):
+        self.name = name
+
+    @classmethod
+    def names_for(cls, char):
+        """
+        The names a word typed by `char` can mean. Every recipe, known or not:
+        the refusals tell of a recipe as they always have. A kind that is not
+        to be heard of leaves out what `char` does not know, so that no answer
+        gives it away, a shortened name that fits two included (MHD5).
+        """
+        return recipe_names()
+
+    @classmethod
+    def exists(cls, name):
+        """Whether `name` is, whole, one of this kind."""
+        _load_recipes()
+        return name in _RECIPE_CLASSES
+
+    def is_common(self):
+        """Whether everyone knows it, so that there is nothing to pass on."""
+        return not getattr(_RECIPE_CLASSES[self.name], "requires_knowledge", False)
+
+    def known_by(self, char):
+        """Whether `char` has learned it."""
+        return char.knows_recipe(self.name)
+
+    def may_be_passed_on_by(self, char):
+        """Whether `char` may teach it or write it down."""
+        return _can_transmit(char, self.name)
+
+    def teach(self, char):
+        """Make it `char`'s. The caller has asked `known_by` first."""
+        char.learn_recipe(self.name)
+
+
+# The kinds of knowledge there are. No name may be in two of them (MHD5).
+KINDS = (RecipeKnowledge,)
+
+
+def look_up(char, word):
+    """
+    What `word`, typed by `char`, means among all there is to know.
+
+    The kinds are matched together and not one after the other, so a whole
+    name in any of them goes before a shortened one in another.
+
+    Args:
+        char (Character): who typed it.
+        word (str): what was typed.
+
+    Returns:
+        RecipeKnowledge | None: one of `KINDS`; None when nothing fits, or
+            more than one thing.
+    """
+    kind_of = {name: kind for kind in KINDS for name in kind.names_for(char)}
+    name = match_name(word, kind_of)
+    return kind_of[name](name) if name is not None else None
+
+
+def look_up_exact(name):
+    """
+    What `name` is, when it was written by the game and not typed: a scroll's
+    or a book's, or the one in a teacher's offer. Never a shortened one, which
+    could mean something else than what was written.
+
+    Args:
+        name (str | None): the canonical name.
+
+    Returns:
+        RecipeKnowledge | None: one of `KINDS`; None when there is no such
+            thing (any more).
+    """
+    for kind in KINDS:
+        if kind.exists(name):
+            return kind(name)
+    return None
 
 
 def render_recipe_detail(cls, extra_lines=None):

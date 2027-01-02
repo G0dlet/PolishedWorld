@@ -1,0 +1,204 @@
+# One lookup for what a word means, and the two faults: `learn` took any
+# crafted thing for a scroll, and a teacher taught asleep (Hearth Magic MH-T4,
+# MHD4, MHD5, MHD8).
+# Run, in a git worktree: python3 tools/mutate.py tools/mutants/mh_t4.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   MHM56 -- the method on every object, a shirt with it.
+#   MHM57 -- the teacher's state asked at the offer alone.
+#   MHM58 -- only a sleeping teacher is refused.
+#   MHM59 -- the offer is lost with the teacher's sleep.
+#   MHM60 -- an offer never lapses while the teacher sleeps.
+#   MHM61 -- a shortened name goes before a whole one.
+#   MHM62 -- a part of a name counts as its start.
+#   MHM63 -- of more than one fit the first is taken.
+#   MHM64 -- one kind is asked after the other.
+#   MHM65 -- the lookup does not say who asks.
+#   MHM66 -- a written name is matched as a typed one.
+#   MHM67 -- what everyone knows is taught all the same.
+#   MHM68 -- anyone may pass a recipe on.
+#   MHM69 -- who is taught learns nothing.
+#   MHM70 -- nobody knows anything already, so a scroll and a book are spent again.
+#   MHM71 -- a blank scroll answers with no name.
+#   MHM72 -- a blank book answers none at all.
+#   MHM73 -- a book is read as a scroll.
+#   MHM74 -- `craft` and `recipes` take a whole name alone.
+
+# Run 2027-01-02 (six worktrees, three or four mutants in each; baseline 100
+# tests OK): all nineteen killed, each by a test predicted.
+
+modules = [
+    "tests.test_one_lookup", "tests.test_knowledge", "tests.test_names_teach_arrival"]
+
+[[mutant]]
+id = "MHM56"
+file = "typeclasses/objects.py"
+old = '''    def is_body(self):
+        """
+        Whether a fight can meet this (Close Combat ML-T14b): no.'''
+new = '''    holds_many = False
+
+    def teaches(self):
+        return [self.db.recipe] if self.db.recipe else []
+
+    def is_body(self):
+        """
+        Whether a fight can meet this (Close Combat ML-T14b): no.'''
+expect = ["test_a_crafted_shirt", "test_only_a_scroll_and_a_book_answer"]
+
+[[mutant]]
+id = "MHM57"
+file = "commands/crafting_commands.py"
+old = '''        if teacher.is_helpless():
+'''
+new = '''        if False:
+'''
+expect = ["test_asleep", "test_collapsed", "test_senseless"]
+
+[[mutant]]
+id = "MHM58"
+file = "commands/crafting_commands.py"
+old = '''        if teacher.is_helpless():
+'''
+new = '''        if teacher.db.sleep:
+'''
+expect = ["test_senseless"]
+
+[[mutant]]
+id = "MHM59"
+file = "commands/crafting_commands.py"
+old = '''            caller.msg(NO_STATE_TO_TEACH.'''
+new = '''            caller.ndb.pending_teach = None
+            caller.msg(NO_STATE_TO_TEACH.'''
+expect = ["test_asleep", "test_awake_again_within_the_offers_time"]
+
+[[mutant]]
+id = "MHM60"
+file = "commands/crafting_commands.py"
+old = '''            time.time() > expires_at
+'''
+new = '''            (time.time() > expires_at and not teacher.is_helpless())
+'''
+expect = ["test_an_offer_whose_time_is_out_has_lapsed_all_the_same"]
+
+[[mutant]]
+id = "MHM61"
+file = "world/knowledge.py"
+old = '''    if word in names:
+        return word
+    fits = ('''
+new = '''    fits = ('''
+expect = ["test_a_whole_name_goes_before_a_shortened_one"]
+
+[[mutant]]
+id = "MHM62"
+file = "world/knowledge.py"
+old = '''[name for name in names if name.startswith(word)]
+            or [name for name in names if word in name]'''
+new = '''[name for name in names if word in name]'''
+expect = ["test_the_start_goes_before_a_part"]
+
+[[mutant]]
+id = "MHM63"
+file = "world/knowledge.py"
+old = '''return fits[0] if len(fits) == 1 else None'''
+new = '''return fits[0] if fits else None'''
+expect = ["test_more_than_one_start_is_no_fit", "test_a_word_that_finds_none"]
+
+[[mutant]]
+id = "MHM64"
+file = "world/knowledge.py"
+old = '''    kind_of = {name: kind for kind in KINDS for name in kind.names_for(char)}
+    name = match_name(word, kind_of)
+    return kind_of[name](name) if name is not None else None
+'''
+new = '''    for kind in KINDS:
+        name = match_name(word, kind.names_for(char))
+        if name is not None:
+            return kind(name)
+    return None
+'''
+expect = ["test_a_shortened_name_that_fits_both_kinds_fits_none"]
+
+[[mutant]]
+id = "MHM65"
+file = "world/knowledge.py"
+old = '''kind.names_for(char)}'''
+new = '''kind.names_for(None)}'''
+expect = ["test_who_may_not_hear_of_it_is_told_nothing"]
+
+[[mutant]]
+id = "MHM66"
+file = "world/knowledge.py"
+old = '''        if kind.exists(name):
+            return kind(name)
+'''
+new = '''        found = match_name(name or "", kind.names_for(None))
+        if found:
+            return kind(found)
+'''
+expect = ["test_a_written_name_is_taken_whole"]
+
+[[mutant]]
+id = "MHM67"
+file = "world/knowledge.py"
+old = '''return not getattr(_RECIPE_CLASSES[self.name], "requires_knowledge", False)'''
+new = '''return False'''
+expect = ["test_what_everyone_knows", "test_what_is_written_and_cannot_be_learned"]
+
+[[mutant]]
+id = "MHM68"
+file = "world/knowledge.py"
+old = '''        return _can_transmit(char, self.name)
+'''
+new = '''        return True
+'''
+expect = ["test_known_and_learned_and_passed_on", "test_a_teacher_who_can_no_longer_teach"]
+
+[[mutant]]
+id = "MHM69"
+file = "world/knowledge.py"
+old = '''        char.learn_recipe(self.name)
+'''
+new = '''        pass
+'''
+expect = ["test_known_and_learned_and_passed_on", "test_a_scroll_from_before"]
+
+[[mutant]]
+id = "MHM70"
+file = "world/knowledge.py"
+old = '''        return char.knows_recipe(self.name)
+'''
+new = '''        return False
+'''
+expect = ["test_what_one_knows_already", "test_learn_already_known_keeps_scroll"]
+
+[[mutant]]
+id = "MHM71"
+file = "typeclasses/scroll.py"
+old = '''return [self.db.recipe] if self.db.recipe else []'''
+new = '''return [self.db.recipe]'''
+expect = ["test_what_they_answer"]
+
+[[mutant]]
+id = "MHM72"
+file = "typeclasses/books.py"
+old = '''return list(self.db.recipes or [])'''
+new = '''return self.db.recipes'''
+expect = ["test_what_they_answer"]
+
+[[mutant]]
+id = "MHM73"
+file = "typeclasses/books.py"
+old = '''    holds_many = True
+'''
+new = '''    holds_many = False
+'''
+expect = ["test_a_book_from_before", "test_a_book_asks_which"]
+
+[[mutant]]
+id = "MHM74"
+file = "commands/crafting_commands.py"
+old = '''knowledge.match_name(name, knowledge.recipe_names())'''
+new = '''name'''
+expect = ["test_by_the_same_rule"]

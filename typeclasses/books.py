@@ -47,6 +47,9 @@ from typeclasses.durable import DurableObject
 class Book(DurableObject, Object):
     """A perishable, multi-recipe book: named by its stamp, worn down per study."""
 
+    # `learn` asks which is meant, and wears a book down (see Scroll).
+    holds_many = True
+
     def stamp(self, recipes):
         """Give this book its identity: the recipes it holds, and a distinct key.
 
@@ -71,6 +74,16 @@ class Book(DurableObject, Object):
         # _SaverList, which is fine to read/iterate.
         self.db.recipes = list(recipes)
         self.key = "book of " + ", ".join(recipes)
+
+    def teaches(self):
+        """
+        What `learn` can take from this, as `Scroll.teaches` (MHD8).
+
+        Returns:
+            list[str]: the canonical names in the author's order, or none when
+                it is blank.
+        """
+        return list(self.db.recipes or [])
 
     def get_display_desc(self, looker, **kwargs):
         """Render flavour + the recipe NAMES + the condition line on `look`.

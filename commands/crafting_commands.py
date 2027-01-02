@@ -40,7 +40,7 @@ from world.recipe_mastery import (
     MASTERY_STEP_SIZE,
     MASTERY_TITLES,
 )
-from world import activity_log, client_state, fatigue, names, timed_actions
+from world import activity_log, client_state, fatigue, knowledge, names, timed_actions
 
 # Real-time seconds between reverse-engineering attempts (Component E.2). A
 # conservative dev value: the disassemble roll is already destructive (the item
@@ -147,6 +147,13 @@ TEACH_TIMEOUT = 60
 # lesson is the bulk-transfer channel's live sibling. Tune -> docs/BACKLOG.md.
 TEACH_COOLDOWN = 120
 
+# `learn` on a thing with no writing on it (Hearth Magic MH-T4, MHD8), a
+# crafted one or a stone. Not "nothing to learn from that", which a blank
+# scroll is told: a garment can teach, to whoever takes it apart.
+NOTHING_WRITTEN = "There's nothing written there to learn from."
+# `learn` from a teacher who sleeps, has collapsed or lies senseless.
+NO_STATE_TO_TEACH = "{Teacher} is in no state to teach."
+
 
 def _resolve_recipe(name):
     """
@@ -155,21 +162,15 @@ def _resolve_recipe(name):
     unique substring `in` match. Returns the class or None (no instantiation --
     requires_knowledge and name are class attributes).
 
-    NOTE: this duplicates ~5 lines of the contrib's matcher and reads its private
-    _RECIPE_CLASSES/_load_recipes because the contrib exposes no public resolver.
-    pre_craft (B.1) is the real backstop if this drifts; logged in docs/BACKLOG.md
-    to consolidate once/if the contrib stabilises a public resolver API.
+    For `craft` and `recipes`, which are about recipes alone. What can be
+    taught, written down or learned is `knowledge.look_up`'s, by the same rule
+    (`match_name`; Hearth Magic MH-T4).
+
+    NOTE: the rule is a copy of the contrib's matcher, which exposes no public
+    resolver. pre_craft (B.1) is the real backstop if this drifts; logged in
+    docs/BACKLOG.md to consolidate once/if the contrib stabilises one.
     """
-    _load_recipes()
-    cls = _RECIPE_CLASSES.get(name, None)
-    if cls:
-        return cls
-    matches = [key for key in _RECIPE_CLASSES if key.startswith(name)]
-    if not matches:
-        matches = [key for key in _RECIPE_CLASSES if name in key]
-    if len(matches) == 1:
-        return _RECIPE_CLASSES[matches[0]]
-    return None
+    return _RECIPE_CLASSES.get(knowledge.match_name(name, knowledge.recipe_names()))
 
 
 class CmdCraftGated(CmdCraft):
@@ -945,22 +946,22 @@ class CmdInscribe(Command):
 
         # Resolve the typed name the same fuzzy way craft/recipes do (exact ->
         # prefix -> substring), so a prefix works. None -> no such recipe at all.
-        cls = _resolve_recipe(recipe_input)
-        if cls is None:
+        known = knowledge.look_up(caller, recipe_input)
+        if known is None:
             caller.msg("You don't know of any recipe by that name.")
             return
-        recipe_name = cls.name
+        recipe_name = known.name
 
         # Common (ungated) recipes are knowledge everyone already has -- nothing
         # to transmit. Distinct message from the mastery guard below.
-        if not getattr(cls, "requires_knowledge", False):
+        if known.is_common():
             caller.msg("Everyone already knows this. There's nothing to inscribe.")
             return
 
         # Shared mastery gate (F/G/H): must KNOW it and have completed it five
         # times. Collapses "haven't learned it" and "haven't made enough" into
         # one message on purpose -- if you don't know it, you've made none.
-        if not _can_transmit(caller, recipe_name):
+        if not known.may_be_passed_on_by(caller):
             caller.msg("You haven't made enough of these to inscribe it.")
             return
 
@@ -1082,24 +1083,24 @@ class CmdScribe(Command):
         # the same recipe twice is nonsense and would double it in the key).
         recipe_names = []
         for name in typed:
-            cls = _resolve_recipe(name)
-            if cls is None:
+            known = knowledge.look_up(caller, name)
+            if known is None:
                 caller.msg(f"You don't know of any recipe called '{name}'.")
                 return
             # Common (ungated) recipes are knowledge everyone already has -- nothing
             # to bind into a book. Same distinction inscribe draws.
-            if not getattr(cls, "requires_knowledge", False):
+            if known.is_common():
                 caller.msg(
-                    f"Everyone already knows |w{cls.name}|n -- there's nothing to scribe there."
+                    f"Everyone already knows |w{known.name}|n -- there's nothing to scribe there."
                 )
                 return
             # Per-recipe mastery gate (shared with inscribe/teach): you must KNOW
             # each recipe and have completed it five times to write it down.
-            if not _can_transmit(caller, cls.name):
-                caller.msg(f"You haven't made enough |w{cls.name}|n to scribe it.")
+            if not known.may_be_passed_on_by(caller):
+                caller.msg(f"You haven't made enough |w{known.name}|n to scribe it.")
                 return
-            if cls.name not in recipe_names:
-                recipe_names.append(cls.name)
+            if known.name not in recipe_names:
+                recipe_names.append(known.name)
 
         # Book-specific floor ON TOP of the per-recipe gate. Read permanent .current
         # (not effective .value): a fleeting buff must not confer the standing to
@@ -1259,15 +1260,15 @@ class CmdTeach(Command):
 
         # Resolve the typed name the same fuzzy way craft/recipes/inscribe do
         # (exact -> prefix -> substring). None -> no such recipe at all.
-        cls = _resolve_recipe(recipe_input)
-        if cls is None:
+        known = knowledge.look_up(caller, recipe_input)
+        if known is None:
             caller.msg("You don't know of any recipe by that name.")
             return
-        recipe_name = cls.name
+        recipe_name = known.name
 
         # Common (ungated) recipes are knowledge everyone already has -- there is
         # no lesson to give. Same distinction inscribe and scribe draw.
-        if not getattr(cls, "requires_knowledge", False):
+        if known.is_common():
             caller.msg("Everyone already knows this. There's nothing to teach.")
             return
 
@@ -1275,7 +1276,7 @@ class CmdTeach(Command):
         # times. NOTE the Teaching *skill* is deliberately NOT consulted -- Legend
         # p.72-73 treats Teaching as an amplifier, never a gate (decomposition
         # section 2(d)); a Teaching bonus is deferred -> docs/BACKLOG.md.
-        if not _can_transmit(caller, recipe_name):
+        if not known.may_be_passed_on_by(caller):
             caller.msg("You haven't made enough of these to teach it.")
             return
 
@@ -1356,7 +1357,7 @@ class CmdLearn(Command):
 
     A living teacher is the third source: once someone has offered to `teach` you
     something, this is how you accept. The offer lapses quickly, and both of you
-    must still be in the same room when you take it up.
+    must still be in the same room, and awake, when you take it up.
     """
 
     key = "learn"
@@ -1415,31 +1416,30 @@ class CmdLearn(Command):
         if not target:
             return
 
-        # A book carries db.recipes (a LIST, G.1); a scroll carries db.recipe (a
-        # single name) and leaves db.recipes None. Branch on that: the book path is
-        # G.3, the scroll path below is F.2/F.3 verbatim.
-        book_recipes = target.db.recipes
-        if book_recipes is not None:
-            self._learn_from_book(caller, target, book_recipes, recipe_request)
+        # The thing says what it teaches (MHD8), and only a scroll and a book
+        # can. Its Attributes are not asked: every crafted thing carries the
+        # name of its recipe, for `disassemble`, and a shirt was once read as a
+        # scroll and used up by it.
+        teaches = getattr(target, "teaches", None)
+        if teaches is None:
+            caller.msg(NOTHING_WRITTEN)
             return
-
-        # The recipe stamp. Written by `inscribe` (F.1) onto the scroll instance;
-        # a blank/uninscribed scroll leaves it None. Nothing is consumed here.
-        recipe_name = target.db.recipe
-        if not recipe_name:
+        written = teaches()
+        if not written:
             caller.msg("There's nothing to learn from that.")
             return
+        if target.holds_many:
+            self._learn_from_book(caller, target, written, recipe_request)
+            return
+        (recipe_name,) = written
 
         # Resolve the stamped name by EXACT key: the stamp is the canonical recipe
         # name (self.name), so no fuzzy match is wanted (a prefix collision must
         # not resolve a different recipe). A recipe since removed/renamed resolves
         # to None -> nothing to learn, and the scroll is NOT consumed: no reason to
-        # burn it for vanished knowledge. (Reads the contrib's private registry --
-        # the same coupling _resolve_recipe and CmdDisassemble already carry,
-        # logged in docs/BACKLOG.md.)
-        _load_recipes()
-        cls = _RECIPE_CLASSES.get(recipe_name)
-        if cls is None:
+        # burn it for vanished knowledge.
+        known = knowledge.look_up_exact(recipe_name)
+        if known is None:
             caller.msg("There's nothing to learn from that.")
             return
 
@@ -1447,19 +1447,18 @@ class CmdLearn(Command):
         # refuses to write one, so this only bites on a hand-stamped or seeded
         # scroll -- but the guard is what keeps the known-set's invariant intact:
         # it holds ADVANCED recipes only, so tagging a common one here would
-        # double-list it in `recipes`. Refuse BEFORE learn_recipe tags anything,
-        # and don't consume.
-        if not getattr(cls, "requires_knowledge", False):
+        # double-list it in `recipes`. Refuse BEFORE anything is learned, and
+        # don't consume.
+        if known.is_common():
             caller.msg("Everyone already knows this. There's nothing to learn.")
             return
 
-        # learn_recipe is the single chokepoint and returns False when the recipe
-        # was ALREADY known -- that signal is exactly why we can be kind here and
-        # leave the scroll intact for someone who can still use it. Read-then-write
-        # on the tag set, serialised safely by the single-threaded reactor.
-        if not caller.learn_recipe(recipe_name):
+        # ALREADY known -> leave the scroll intact for someone who can still use
+        # it. Read-then-write, serialised safely by the single-threaded reactor.
+        if known.known_by(caller):
             caller.msg("You already know this recipe. You set the scroll aside, unread.")
             return
+        known.teach(caller)
 
         # Committed: the knowledge is tagged, so the scroll is spent. Capture the
         # display name first (get_display_name needs a live object); delete() runs
@@ -1538,6 +1537,13 @@ class CmdLearn(Command):
             caller.msg("That lesson has lapsed.")
             return True
 
+        # Nor does one who sleeps, has collapsed or lies senseless teach
+        # (MHD8). The offer is left as it is: who wakes within its time can
+        # still give the lesson that was agreed to.
+        if teacher.is_helpless():
+            caller.msg(NO_STATE_TO_TEACH.format(Teacher=names.line_start(teacher, caller)))
+            return True
+
         # `learn from <teacher>` (no recipe named) takes the one thing on offer.
         # Naming a DIFFERENT recipe is a typo, not a second offer -- say so rather
         # than silently teaching something else.
@@ -1553,9 +1559,8 @@ class CmdLearn(Command):
         # or turned common since the offer went out is no longer transmissible, and
         # the common-guard is what keeps the known-set's "advanced recipes only"
         # invariant intact.
-        _load_recipes()
-        cls = _RECIPE_CLASSES.get(recipe_name)
-        if cls is None or not getattr(cls, "requires_knowledge", False):
+        known = knowledge.look_up_exact(recipe_name)
+        if known is None or known.is_common():
             caller.ndb.pending_teach = None
             caller.msg("There's nothing to learn there.")
             return True
@@ -1565,7 +1570,7 @@ class CmdLearn(Command):
         # crafts, which cannot fall, but the recipe may have left the registry
         # or the teacher's knowledge since the offer). The student is not told
         # the teacher's count.
-        if not _can_transmit(teacher, recipe_name):
+        if not known.may_be_passed_on_by(teacher):
             caller.ndb.pending_teach = None
             caller.msg(f"{names.line_start(teacher, caller)} can't teach you that.")
             return True
@@ -1576,15 +1581,15 @@ class CmdLearn(Command):
         # clear and the tag write below.
         caller.ndb.pending_teach = None
 
-        # learn_recipe is the single chokepoint and returns False when the recipe
-        # was ALREADY known. Nothing is consumed by a lesson, so an already-known
-        # recipe costs nobody anything -- we just say so to both sides.
-        if not caller.learn_recipe(recipe_name):
+        # Nothing is consumed by a lesson, so an already-known recipe costs
+        # nobody anything -- we just say so to both sides.
+        if known.known_by(caller):
             caller.msg("You already know this recipe. The lesson is a pleasant one anyway.")
             teacher.msg(
                 f"{names.line_start(caller, teacher)} already knows |y{recipe_name}|n."
             )
             return True
+        known.teach(caller)
 
         # Launch Minimum L2.2: the lesson is the teach event. `teach` only
         # leaves an offer (ndb.pending_teach); knowledge moves here, on the
@@ -1619,7 +1624,7 @@ class CmdLearn(Command):
         nothing.
         """
         if recipe_request is None:
-            held = ", ".join(book_recipes) if book_recipes else "nothing"
+            held = ", ".join(book_recipes)
             caller.msg(
                 "Which recipe? (usage: |wlearn <recipe> from <book>|n). "
                 f"That book holds: {held}."
@@ -1631,7 +1636,7 @@ class CmdLearn(Command):
         wanted = recipe_request.lower()
         match = next((r for r in book_recipes if r.lower() == wanted), None)
         if match is None:
-            held = ", ".join(book_recipes) if book_recipes else "nothing"
+            held = ", ".join(book_recipes)
             caller.msg(
                 f"That book doesn't hold a |w{recipe_request}|n recipe. It holds: {held}."
             )
@@ -1641,9 +1646,8 @@ class CmdLearn(Command):
         # path). A recipe removed/renamed since the book was scribed resolves to
         # None -> nothing to learn, and the book is NOT worn: no reason to spend a
         # study on vanished knowledge.
-        _load_recipes()
-        cls = _RECIPE_CLASSES.get(match)
-        if cls is None:
+        known = knowledge.look_up_exact(match)
+        if known is None:
             caller.msg("There's nothing to learn from that.")
             return
 
@@ -1651,17 +1655,18 @@ class CmdLearn(Command):
         # requires_knowledge), so this only bites a hand-stamped/seeded book -- but
         # it keeps the known-set's "advanced only" invariant. Refuse before tagging,
         # and don't wear.
-        if not getattr(cls, "requires_knowledge", False):
+        if known.is_common():
             caller.msg("Everyone already knows this. There's nothing to learn.")
             return
 
         # Already known -> be kind, wear nothing, leave the book for the next reader
         # (parity with the scroll's "set aside, unread").
-        if not caller.learn_recipe(match):
+        if known.known_by(caller):
             caller.msg(
                 "You already know this recipe. You leaf past it, leaving the book untouched."
             )
             return
+        known.teach(caller)
 
         # Committed: the lesson took, so it costs the binding one study. Capture the
         # display name while the book is live, wear it, then decide survival. Per

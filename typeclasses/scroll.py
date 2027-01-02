@@ -34,6 +34,9 @@ from world.knowledge import render_recipe_detail_by_name
 class Scroll(Object):
     """A one-use recipe scroll: named/described by its stamp, consumed by `learn`."""
 
+    # `learn` uses a scroll up, and need not ask which of several is meant.
+    holds_many = False
+
     def stamp(self, recipe_name):
         """Give this scroll its identity: what it teaches, and a distinct key.
 
@@ -48,6 +51,17 @@ class Scroll(Object):
         """
         self.db.recipe = recipe_name
         self.key = f"scroll of {recipe_name}"
+
+    def teaches(self):
+        """
+        What `learn` can take from this (Hearth Magic MH-T4, MHD8). Only a
+        scroll and a book have this method. `db.recipe` alone says nothing:
+        every crafted thing has it, for `disassemble`.
+
+        Returns:
+            list[str]: the one canonical name, or none when it is blank.
+        """
+        return [self.db.recipe] if self.db.recipe else []
 
     def get_display_desc(self, looker, **kwargs):
         """Render flavour + recipe detail from the stamp (F.4).

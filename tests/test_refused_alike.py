@@ -301,8 +301,9 @@ class TestDeeds(RefusalTestBase):
         self.deed("remove", "shirt", lambda: not shirt.db.worn)
 
     def test_learn(self):
-        scroll = self.thing(self.char1, "scroll")
-        scroll.db.recipe = "cloth"
+        (scroll,) = spawn("scroll")     # a real one: nothing else teaches (MHD8)
+        scroll.stamp("cloth")
+        scroll.location = self.char1
         self.assertFalse(self.char1.knows_recipe("cloth"))      # premise
         self.deed("learn", "scroll", lambda: self.char1.knows_recipe("cloth"))
         self.assertIsNone(scroll.pk)
