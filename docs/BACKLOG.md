@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 241 · 2027-01-02** — **two entries added, and three annotated, one of them DONE**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 11 and README Rev 301, after the merge `68ea5e9` (PR #65), tagged `alpha-20270102`, not deployed. BACKLOG was searched for *repair*, *mend*, *broken* and *condition* first. **Added** (*Crafting & Tools*): *A repair takes no time* and *A thing at 0 % falls apart*, both Adam's. **DONE:** *A test of `look` in a grid room does not hold the season still*. **Annotated:** *A test of the corpse's clock can miss by a game second* and *The mutant specs' `old`s that match other than once*. 254 entries, counted by `tools/due.py`.
 > **Rev 240 · 2027-01-01** — **three entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 10 and README Rev 300. **DONE:** *A body's and a statue's name carry the owner's live state word*, built on `feature/sleep`. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
 > **Rev 239 · 2027-01-01** — **four entries annotated, two of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 9 and README Rev 299. **DONE:** *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* and *Two comments say no command lands a fish*, both built on `feature/sleep`. **Annotated:** *Survival loop tuning* and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
 > **Rev 238 · 2027-01-01** — **two entries annotated, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 8 and README Rev 298. **Annotated:** *Time away heals vs the statue as a snapshot*, which is DONE and has its one exception, and *The mutant specs' `old`s that match other than once*. No status changes. 252 entries, counted by `tools/due.py`.
@@ -1445,6 +1446,24 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **To decide then:** whether *open* means no longer learned, a lower floor, or new recipes; whether the floor still follows the time; and what is left to teach and sell if more is open.
 - **Trigger:** the metallurgy epic's decomposition (tools first); or the alpha's `craft` lines read for a calibration, which needs a view of `tier` and `duration`, logged today and not shown; or Adam's word.
 - **Origin:** Adam, 2026-12-25; the thought is dated 2026-11-27 in Food Decomposition OQ-FO8. Waiting on this: *A batch that follows the craft's outcome*, *A craft asks which of several identical materials* and Projectiles OQ-PJ5. Neighbours: *Metal tools + craft-station / forge* and *Every knowledge-gated recipe has a profession grantor*.
+- **Status:** OPEN
+
+### A repair takes no time
+- **What:** `repair` rolls, spends its materials and writes the new condition in the moment it is typed, and its 40 seconds (`REPAIR_COOLDOWN`, `commands/repair_commands.py`) are a wait before the next one. A craft waits first, on the timed-action slot, and resolves at the end. So a robe is mended in the middle of a danger, and nothing can interrupt it. Found by Adam, mending a bedroll in sleep's protocol. *Arms of Legend*, p. 44 (*Tasks*): building or repairing something always takes time, and torn clothing has a Task Round of five minutes to an hour. Textiles Design WP-L3 calls the shipped repair a timed act, which it is not.
+- **Why deferred:** it is not sleep's, and concerns everything that is mended.
+- **Smallest fix:** `craft`'s shape (*Crafting resolves instantly*, DONE): the checks when it is typed, and the materials, the roll and the write at the end, asked again there. The cooldown goes, as `craft_cooldown` did.
+- **To decide then:** how long, and whether a tent takes longer than a shirt; and what ends it, a step or a blow.
+- **Trigger:** the next change to `commands/repair_commands.py`, or the entry below, whichever comes first. *Repair, disassemble and hunt have no command tests of their own* comes due with it.
+- **Origin:** Adam, 2027-01-02, in the protocol of Sleep Decomposition NI-T10.
+- **Status:** OPEN
+
+### A thing at 0 % falls apart
+- **What:** Adam's rule: a thing whose condition reaches 0 % goes to pieces, and only one that has 1 % or more can be mended. Today it stays, gives nothing, and is mended as any other (`DurableObject.is_broken`, `typeclasses/durable.py`): garments, tools, weapons, the healer's kit, the tent and the bedroll. Three already end: a book crumbles when it is studied, a water vessel splits at the dip after its last, and the wares of Pottery Design PP11 are to be broken and gone.
+- **Why deferred:** it concerns everything with a condition, and a rule for the bedroll alone would be one more (Adam, 2027-01-02, as recommended). Sleep was merged with the roll as it was built, *until it is mended*.
+- **What stands against it, to be changed with it:** Temperature Design, *a garment at zero is not destroyed*; the words of the roll and of `help sleep`; a pitched tent at 0, which stands and keeps nothing off; and the fumble by which a launcher's cord snaps, its condition at 0 at once and `repair` to mend it (Gear GR24, `_snap` in `world/fight.py`), which would be the end of a whole bow.
+- **To decide then:** what tells the owner in time, since a last point can go in the middle of a craft or of a night away; whether a botched repair, which takes 10 points, may be the end of the thing; what a worn garment leaves, and whether it goes through `remove` (*Worn clothing leaves without `remove()`*); whether anything is left of it, as rags of a robe; and what is at 0 in a database when the rule comes.
+- **Trigger:** a task of its own, on Adam's word, or the next design that gives a new kind of thing a condition.
+- **Origin:** Adam, 2027-01-02, in the protocol of Sleep Decomposition NI-T10.
 - **Status:** OPEN
 
 ---
@@ -5476,13 +5495,15 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Why deferred:** It is no part of NI-T1, whose run found it. The mend is small: the season patched, as `tests/test_room_fragments_hook.py` does.
 - **Trigger:** before the next whole suite, which is NI-T10's: it would end in `FAILED`.
 - **Origin:** Sleep and Bedroll Decomposition NI-T1, 2027-01-01.
-- **Status:** OPEN
+- **Annotation (2027-01-02, Sleep Decomposition Rev 11, NI-T10):** mended before the whole suite, which was green. Why the run read winter: the clock of a test run follows the real one, and a game year is 91 real days at a `TIME_FACTOR` of 4, so the test failed from 2026-12-31 and would have until 2027-01-21, and again from 2027-04-01. The season is patched in the test.
+- **Status:** DONE (`07a3565`, merged as `68ea5e9`, PR #65)
 
 ### A test of the corpse's clock can miss by a game second
 - **What:** `TestGraceClockIsUnscaled.test_raw_clock_is_the_unscaled_span` (`tests/test_death_contract.py`) failed once in a wide run on 2027-01-01, *19.99986 != 20*, which is half a game second, and passed when its module was run again. `make_corpse` ages the body on the live game clock, and the test reads it with the clock pinned. That the seam between the two is the cause is a guess; it was not looked into.
 - **Why deferred:** It is no part of NI-T3, whose run found it, and nothing in play depends on it.
 - **Trigger:** the next time it fails, or the next change to `make_corpse`. NI-T10 runs the whole suite: a lone failure here is this one.
 - **Origin:** Sleep and Bedroll Decomposition NI-T3, 2027-01-01.
+- **Annotation (2027-01-02, Sleep Decomposition Rev 11, NI-T10):** the whole suite was run once, and it passed. Not looked into.
 - **Status:** OPEN
 
 ### `PolishedWorld_System_Backlog.md` lives at the wrong altitude for its location
@@ -6568,6 +6589,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2027-01-01, Sleep Decomposition Rev 8, NI-T7):** NI-T7 moved the anchors of three older mutants, NIM40, NIM43 and FOM13, and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** NI-T8 moved the anchors of nine older mutants, FOM13, NIM19, NIM22, NIM39, NIM55, NIM99, NIM100, NIM126 and NIM129, and mended them in the same commit. Not counted again.
 - **Annotation (2027-01-01, Sleep Decomposition Rev 10, NI-T9):** NI-T9 moved the anchors of six older mutants, NIM44, NIM48, NIM86, NIM100, NIM139 and ROM96, and mended them in the same commit. Not counted again.
+- **Annotation (2027-01-02, Sleep Decomposition Rev 11, NI-T10):** counted again at `68ea5e9`: **174 of 1423, in 46 of 215 specs**. Of the older ones in the files that sleep changed, 462 were run and killed, 30 of them in copies of 13 specs with the names corrected; the specs in the repository are as they were. **Sleep moved one that was hidden by its path:** MLM12 in `ml_t5.toml`, `stop`'s refusal, matched before the slice with the name corrected and does not after it, so it is cut again by hand when that spec is mended. The status is unchanged.
 - **Status:** OPEN
 
 ### Two test docstrings count what the code no longer has
