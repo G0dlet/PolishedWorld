@@ -20,8 +20,11 @@ WHAT IS WORTH TESTING HERE
 4. **Exclusion is explicit and does not interrupt** (D3). `rest` during a chore
    is answered with the chore's label and the chore still pays; `work` during a
    rest is answered with the rest's label and the rest still ticks.
-5. **Every way a rest ends empties the slot**: toggle, move, full gauge, missing
-   gauge, death, logout.
+5. **Every way a rest ends empties the slot**: toggle, move, the ceiling,
+   missing gauge, death, logout.
+6. **Rest stops at Winded** (Sleep and Bedroll NI-T1, NID2). A point every 15
+   real seconds, never past 80, refused from there with a line that says why;
+   the awake clock is left alone (`tests/test_fatigue.py`, TestRestAndTheClock).
 
 ⚠️ THE TICK IS DRIVEN BY HAND
 ------------------------------
@@ -68,13 +71,16 @@ from commands.work_commands import CmdWork, _cooldown_key, _finish_task
 from typeclasses import characters
 from typeclasses.characters import _announce_getting_up, _rest_tick
 from world import fatigue as fatigue_rules
+from world import sleep as sleep_rules
 from world import timed_actions
 
 from tests.names_fixture import describe
 from tests.test_work_command import WorkTestBase, _marker_of, captured_messages
 
 
-TIRED = 50  # well below full, well above zero: several ticks from either edge
+TIRED = 50  # well below the ceiling, well above zero: many ticks from either edge
+CEILING = 80   # the top of Winded, where rest stops (NID2); by hand
+INTERVAL = 15  # real seconds to a point (Sleep and Bedroll §4, 3); by hand
 SEEN = "A weathered woman"  # char1 as char2 reads it at the start of a line (NM-T10)
 
 
@@ -126,16 +132,30 @@ class TestRestOccupiesTheSlot(RestTestBase):
         # on its first call rather than here.
         with mock.patch("world.timed_actions.delay") as scheduled:
             marker = self.start_rest()
-        scheduled.assert_called_once_with(
-            self.char1.rest_interval, _rest_tick, self.char1, marker
-        )
+        scheduled.assert_called_once_with(INTERVAL, _rest_tick, self.char1, marker)
 
-    def test_a_full_gauge_is_refused_and_occupies_nothing(self):
+    def test_a_fresh_body_is_refused_and_occupies_nothing(self):
         # The fatigue trap from the handoff: this sentence comes from
         # start_resting(), not from the slot. It must not leave a record behind.
-        self.fatigue.current = self.fatigue.max
-        self.call(CmdRest(), "", "You are not tired.", caller=self.char1)
+        for value in (CEILING + 1, self.fatigue.max):
+            self.fatigue.current = value
+            self.call(CmdRest(), "", "You are not tired.", caller=self.char1)
+            self.assertIsNone(timed_actions.is_busy(self.char1), value)
+
+    def test_at_the_ceiling_it_is_refused_and_told_why(self):
+        self.fatigue.current = CEILING
+        returned = self.call(CmdRest(), "", sleep_rules.REST_NO_MORE, caller=self.char1)
+        self.assertNotIn("settle", returned)
         self.assertIsNone(timed_actions.is_busy(self.char1))
+
+    def test_winded_below_the_ceiling_may_rest(self):
+        # 61-79 reads *winded* as 80 does. Refused by the word, a body at 61
+        # would be worse off than one at 60, which may rest to 80.
+        for value in (61, CEILING - 1):
+            self.fatigue.current = value
+            self.assertEqual(self.char1.fatigue_desc(), "winded", value)
+            self.assertIsNotNone(self.start_rest(), value)
+            self.char1.ndb.timed_action = None
 
 
 class TestRestTicks(RestTestBase):
@@ -147,21 +167,17 @@ class TestRestTicks(RestTestBase):
     is busy forever after the gauge is full).
     """
 
-    def test_a_tick_restores_rest_recovery_and_keeps_the_slot(self):
+    def test_a_tick_restores_a_point_and_keeps_the_slot(self):
         marker = self.start_rest()
         with mock.patch("typeclasses.characters.delay") as rescheduled:
             _rest_tick(self.char1, marker)
-        self.assertEqual(self.fatigue.current, TIRED + self.char1.rest_recovery)
+        self.assertEqual(self.fatigue.current, TIRED + 1)
         self.assertIs(_marker_of(self.char1), marker)
-        rescheduled.assert_called_once_with(
-            self.char1.rest_interval, _rest_tick, self.char1, marker
-        )
+        rescheduled.assert_called_once_with(INTERVAL, _rest_tick, self.char1, marker)
 
-    def test_rest_ticks_to_full_then_empties_the_slot(self):
+    def test_rest_ticks_to_the_ceiling_then_empties_the_slot(self):
         marker = self.start_rest()
-        # Ticks needed, from the source constants rather than from memory.
-        needed = -(-(self.fatigue.max - TIRED) // self.char1.rest_recovery)
-        self.assertGreater(needed, 1)  # otherwise "keeps the slot" is untested here
+        needed = CEILING - TIRED   # a point a tick
 
         ticks = 0
         with captured_messages(self.char1) as seen, \
@@ -172,12 +188,24 @@ class TestRestTicks(RestTestBase):
                 ticks += 1
 
         self.assertEqual(ticks, needed)
-        self.assertEqual(self.fatigue.current, self.fatigue.max)
+        self.assertEqual(self.fatigue.current, CEILING)
+        self.assertEqual(self.char1.fatigue_desc(), "winded")
         self.assertIsNone(timed_actions.is_busy(self.char1))
         # Every tick but the last rescheduled; the last did not.
         self.assertEqual(rescheduled.call_count, needed - 1)
-        self.assertIn("You feel fully rested.", _joined(seen))
-        self.assertIn(f"{SEEN} gets up, looking refreshed.", _joined(room))
+        self.assertEqual(seen.count(sleep_rules.REST_DONE), 1, seen)
+        self.assertIn(f"{SEEN} gets up, moving more easily.", _joined(room))
+
+    def test_a_gauge_above_the_ceiling_is_not_lowered(self):
+        # Raised past the ceiling while the rest ran (staff, or a later
+        # system): the tick ends the rest and takes nothing.
+        marker = self.start_rest()
+        self.fatigue.current = 90
+        with mock.patch("typeclasses.characters.delay") as rescheduled:
+            _rest_tick(self.char1, marker)
+        self.assertEqual(self.fatigue.current, 90)
+        self.assertIsNone(timed_actions.is_busy(self.char1))
+        rescheduled.assert_not_called()
 
     def test_a_missing_gauge_ends_the_rest_and_empties_the_slot(self):
         marker = self.start_rest()
@@ -204,7 +232,7 @@ class TestRestToggle(RestTestBase):
         with mock.patch("typeclasses.characters.delay"):
             _rest_tick(self.char1, marker)
         after_one_tick = self.fatigue.current
-        self.assertEqual(after_one_tick, TIRED + self.char1.rest_recovery)
+        self.assertEqual(after_one_tick, TIRED + 1)
 
         self.call(CmdRest(), "", caller=self.char1)  # toggle off
         with mock.patch("typeclasses.characters.delay") as rescheduled:
@@ -244,7 +272,7 @@ class TestMovementInterruptsRest(RestTestBase):
         with mock.patch("typeclasses.characters.delay"):
             _rest_tick(self.char1, marker)  # receipt: the live marker moves the gauge
         after_one_tick = self.fatigue.current
-        self.assertEqual(after_one_tick, TIRED + self.char1.rest_recovery)
+        self.assertEqual(after_one_tick, TIRED + 1)
 
         self.char1.at_pre_move(self.room2)
         with mock.patch("typeclasses.characters.delay") as rescheduled:
@@ -287,10 +315,8 @@ class TestStaleRestTicks(RestTestBase):
         with mock.patch("typeclasses.characters.delay") as rescheduled:
             _rest_tick(self.char1, stale)
             _rest_tick(self.char1, fresh)
-        self.assertEqual(self.fatigue.current, TIRED + self.char1.rest_recovery)
-        rescheduled.assert_called_once_with(
-            self.char1.rest_interval, _rest_tick, self.char1, fresh
-        )
+        self.assertEqual(self.fatigue.current, TIRED + 1)
+        rescheduled.assert_called_once_with(INTERVAL, _rest_tick, self.char1, fresh)
 
 
 @override_settings(TREASURY_DBREF="")

@@ -21,7 +21,7 @@ WHAT EACH TEST PUTS PRESSURE ON
   (no *You cannot go there.*); a rest -- every timed action -- is refused
   by `timed_actions.start` (choice A). **The first refusal leaves the
   timed-action slot empty**: the test of §2's third choice, red against a
-  version that set `db.collapsed`, whose refusal arms fatigue's recovery.
+  version that set `db.collapsed`, whose refusal arms a sleep.
   Knocking out interrupts what the slot held, as a collapse does.
 - `TestWaking`: from the stored time, so nothing depends on the alarm -- a
   command after the time wakes the body; the alarm wakes it by itself;
@@ -31,7 +31,7 @@ WHAT EACH TEST PUTS PRESSURE ON
   table is not); a second knock-out keeps the later time and says *goes
   dark* once.
 - `TestTwoCauses`: a body collapsed and knocked out is still down when
-  either ends; while a wound keeps it out, the collapse's recovery is not
+  either ends; while a wound keeps it out, the collapse's sleep is not
   armed, and a refusal says nothing of it.
 - `TestEnds`: a death ends it without a waking line (WN9); `revive` -- HL's,
   with no caller in WN -- wakes it now.
@@ -50,7 +50,7 @@ from tests.names_fixture import describe
 from tests.test_fatigue import SEEN
 from tests.test_wound_states import LOSE, MADE, ROLL, WIN
 from typeclasses.characters import _rest_tick
-from world import hero_points, timed_actions, wounds
+from world import hero_points, sleep, timed_actions, wounds
 
 NOW = 1_000_000.0
 
@@ -229,7 +229,7 @@ class TestTwoCauses(_Out):
 
     def test_while_out_the_collapse_is_not_armed_and_says_nothing(self):
         with mock.patch.object(self.char1, "msg") as msg:
-            self.char1.arm_collapse()
+            sleep.arm(self.char1)
         self.assertIsNone(self.slot())
         self.assertEqual(_said(msg), [])
 
@@ -237,7 +237,7 @@ class TestTwoCauses(_Out):
         self.at(60)
         self.assertTrue(self.char1.refuse_if_collapsed("down"))
         self.assertIsNone(self.stored())
-        self.assertIsNotNone(self.slot())   # the collapse's recovery, armed by that refusal
+        self.assertIsNotNone(self.slot())   # the collapse's sleep, begun by that refusal
 
     def test_up_from_the_collapse_the_wound_still_holds(self):
         self.char1.attributes.remove("collapsed")

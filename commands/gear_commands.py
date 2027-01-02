@@ -7,9 +7,12 @@ commands/gear_commands.py
     wield <item> [right|left]    alias `hold`; anything carried can be held
     unwield <item>
 
+`wear` and `remove` are the clothing contrib's, with the body's question before
+them (Sleep and Bedroll NI-T6).
+
 The commands hold no rule of the hands: every refusal is `gear.hold`'s
 reason, said to the caller as it comes. The one rule they ask first is the
-body's: a collapsed or unconscious body is refused by
+body's: a sleeping, collapsed or unconscious body is refused by
 `Character.refuse_if_collapsed` (S3.4, WN11), as `eat` and `drink` are.
 
 One line goes to the whole room, the caller included, as the clothing
@@ -20,6 +23,9 @@ they know (Combat Design TR3).
 Not a timed action: *Ready Weapon* costs a Combat Action in a fight
 (core p. 128), which is ML's.
 """
+
+from evennia.contrib.game_systems.clothing.clothing import CmdRemove as _ContribCmdRemove
+from evennia.contrib.game_systems.clothing.clothing import CmdWear as _ContribCmdWear
 
 from commands.command import Command
 from world import fatigue, gear
@@ -123,3 +129,23 @@ class CmdUnwield(Command):
             caller.msg(NOT_HOLDING)
             return
         _announce(caller, UNWIELD, obj)
+
+
+class CmdWear(_ContribCmdWear):
+    __doc__ = _ContribCmdWear.__doc__
+
+    def func(self):
+        """The contrib's wear, once the body may use its hands."""
+        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        super().func()
+
+
+class CmdRemove(_ContribCmdRemove):
+    __doc__ = _ContribCmdRemove.__doc__
+
+    def func(self):
+        """The contrib's remove, once the body may use its hands."""
+        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
+        super().func()

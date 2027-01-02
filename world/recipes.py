@@ -14,7 +14,7 @@ Knowledge partition (Stage 3, Component A -- MongooseCraftRecipe.requires_knowle
   common / ungated (inherit requires_knowledge = False) -- survival, tool and
     weapon recipes nobody has to LEARN: twine, waterskin, stone knife, bone needle,
     stone axe, club, sling bullet, sling, quarterstaff, spear, bow, milling stones,
-    target shield, bandage, drying rack, hand line, and the four roasts.
+    target shield, bandage, bedroll, drying rack, hand line, and the four roasts.
     Not having to learn a recipe is not the same as being able to make it: the
     skill ladder below still floors some of them.
   learnable / knowledge-gated (requires_knowledge = True) -- refined goods that a
@@ -129,7 +129,8 @@ def _apply_quality_condition(obj):
     each garment recipe (every ClothingWithBuffs output), each pure weapon's
     (every Weapon output, GR21), the healer's kit's (Healing HL-T6: its
     condition is how many operations it lasts), the hand line's (Fishing
-    FI-T11: how many fish) and the tent's (Shelter RO-T6), so they share one
+    FI-T11: how many fish), the tent's (Shelter RO-T6) and the bedroll's
+    (Sleep and Bedroll NI-T8: how many nights), so they share one
     quality->condition mapping instead of duplicating branches. Named for both
     since GR-T2; it was _apply_garment_quality, and the table
     GARMENT_CONDITION_BY_BAND.
@@ -757,6 +758,30 @@ class TentRecipe(MongooseCraftRecipe):
     def _finalize_item(self, obj, outcome):
         # Quality scales how long the tent stands in the weather (Shelter
         # RO-T6): the garments' mapping. See _apply_quality_condition.
+        _apply_quality_condition(obj)
+
+
+class BedrollRecipe(MongooseCraftRecipe):
+    """Stitch two bolts of cloth into a stuffed pad: a bedroll (Sleep and Bedroll NI-T8).
+
+    Ungated (NID5): without one a night out of the temple wakes a body Winded
+    at best, so whoever can get the cloth may make one. The fibre is the
+    stuffing and the twine ties it, where the book has a leather cord (AoL,
+    *Bedroll*), which would take a second trade. min_skill is the input
+    chain's: cloth sits at 20.
+    """
+
+    name = "bedroll"
+    discipline = "weaving"
+    consumable_tags = ["cloth", "cloth", "fiber", "fiber", "twine"]
+    output_prototypes = ["bedroll"]
+    tool_tag = "needle"                    # OPTIONAL: needle eases stitching (baseline 0); improvised -20
+    craft_duration = 30
+    min_skill = 20                               # E.1 rung 20: cloth's floor
+
+    def _finalize_item(self, obj, outcome):
+        # Quality -> start condition (+ superior alias): how many nights it
+        # lasts. See _apply_quality_condition.
         _apply_quality_condition(obj)
 
 

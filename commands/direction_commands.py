@@ -28,7 +28,7 @@ The body is asked first, as a step through an exit asks it
 (`Character.at_pre_move`), so a body that cannot walk hears the same
 refusal whichever way it turns: a wound that keeps it out, `OUT_COLD`; a
 collapse, `CANNOT_MOVE` (both through `refuse_if_collapsed`, which re-arms
-a collapse's recovery as every refused command does); lying on the ground,
+a collapse's sleep as every refused command does); lying on the ground,
 `STILL_DOWN`. Nothing moves, so leaving a fight costs no free exchange
 (`fight.disengage` is the exit's, and nobody leaves).
 

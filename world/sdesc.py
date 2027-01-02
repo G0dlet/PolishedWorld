@@ -45,6 +45,11 @@ raises, it returns the stored `_sdesc` -- the contrib's text -- and a raise is
 logged; the fallback is memoised too, so a broken composer logs once a
 second, not once per receiver. `forget()` drops the memo (`@appearance`).
 
+`get(state=False)` is the same text without the state word, for what names a
+character that is elsewhere: its body on the ground, and a tent it has pitched
+(Sleep and Bedroll NI-T9). The hood and the garment stay, or a body would show
+the feature its owner hides. It has a memo of its own.
+
 The search reads `sdesc.get()` like every contrib reader (`rpsystem.py:391`),
 so a shown word finds the character and a dropped or hidden one does not
 (OQ-NM9 (6)).
@@ -67,6 +72,7 @@ from evennia.utils import logger
 from world import encumbrance
 from world import fatigue as fatigue_rules
 from world import gear
+from world import sleep
 from world import wet
 from world import wounds
 
@@ -122,6 +128,7 @@ NOUNS = {
 HOODED = "hooded"
 
 # The state words. Wet's are those that others see (Wet WTD9): *damp* is none.
+# *sleeping* is a collapsed body's too (Sleep and Bedroll NI-T5, NID4).
 # A wound's four, heavier first (Close Combat ML16, MLD10): *senseless* for a
 # body a wound keeps out, *bleeding* while any location's clock runs, *maimed*
 # for a location maimed or severed, *wounded* for a disabled limb.
@@ -130,10 +137,11 @@ BLEEDING_WORD = "bleeding"
 MAIMED_WORD = "maimed"
 WOUNDED_WORD = "wounded"
 WOUND_WORDS = (SENSELESS_WORD, BLEEDING_WORD, MAIMED_WORD, WOUNDED_WORD)
+SLEEPING_WORD = "sleeping"
 FATIGUE_WORD = "haggard"
 LOAD_WORD = "burdened"
 WET_WORDS = tuple(wet.SEEN)
-STATE_WORDS = WOUND_WORDS + (FATIGUE_WORD, LOAD_WORD) + WET_WORDS
+STATE_WORDS = WOUND_WORDS + (SLEEPING_WORD, FATIGUE_WORD, LOAD_WORD) + WET_WORDS
 
 # The clothing types that can show, outermost first (Gear GR7): a cloak hides
 # the armour under it, and armour shows over a tunic. The order is written out
@@ -174,6 +182,11 @@ def _wounds(char):
     return None
 
 
+def _sleep(char):
+    """*sleeping* for one whose player is there (`sleep.lies_asleep`), or None."""
+    return SLEEPING_WORD if sleep.lies_asleep(char) else None
+
+
 def _wet(char):
     """*wet* or *soaked* (Wet WTD9); a damp body shows nothing."""
     word = wet.word_of(char)
@@ -196,7 +209,7 @@ def _load(char):
 
 
 # Worst first; the first that gives a word is shown.
-STATE_READERS = (_wounds, _wet, _fatigue, _load)
+STATE_READERS = (_wounds, _sleep, _wet, _fatigue, _load)
 
 
 # -- composition ----------------------------------------------------------------
@@ -314,9 +327,13 @@ def state_word(char):
     return None
 
 
-def compose(char):
+def compose(char, state=True):
     """
     `char`'s short description, composed now. Raises without valid facts.
+
+    Args:
+        char (Character): the character.
+        state (bool): False leaves the state word out.
     """
     facts = facts_of(char)
     if facts is None:
@@ -327,7 +344,7 @@ def compose(char):
         facts["age"],
         facts["feature"],
         char.stats.siz.value,
-        state=state_word(char),
+        state=state_word(char) if state else None,
         garment=garment_word(char, showing),
         hooded=is_hooded(char, showing),
     )
@@ -360,22 +377,23 @@ class LiveSdescHandler(SdescHandler):
 
     def __init__(self, obj):
         super().__init__(obj)
-        self._memo = None   # (text, time.monotonic() when it was made)
+        self._memo = {}   # by `state`: (text, time.monotonic() when it was made)
 
-    def get(self):
+    def get(self, state=True):
         if facts_of(self.obj) is None:
             return super().get()
         now = time.monotonic()
-        if self._memo is not None and now - self._memo[1] < MEMO_SECONDS:
-            return self._memo[0]
+        made = self._memo.get(state)
+        if made is not None and now - made[1] < MEMO_SECONDS:
+            return made[0]
         try:
-            text = compose(self.obj)
+            text = compose(self.obj, state)
         except Exception:
             logger.log_trace(f"Names: could not compose the short description of {self.obj.dbref}")
             text = super().get()
-        self._memo = (text, now)
+        self._memo[state] = (text, now)
         return text
 
     def forget(self):
         """Drop the memo, so the next `get()` composes."""
-        self._memo = None
+        self._memo.clear()

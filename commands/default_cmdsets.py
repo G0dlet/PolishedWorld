@@ -22,7 +22,8 @@ from commands.admin_commands import CmdAppearance, CmdWeather
 from commands.world_commands import CmdRoomLook, CmdTime
 from commands.grid_commands import GridCmdSet
 from commands.direction_commands import DirectionCmdSet
-from commands.consumption_commands import CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest
+from commands.consumption_commands import (
+    CmdEat, CmdDrink, CmdEmpty, CmdPour, CmdRest, CmdSleep, CmdWake)
 from commands.fire_commands import CmdBuildFire, CmdFeedFire
 from commands.shelter_commands import CmdBuildLeanTo, CmdInvite, CmdPitchTent, CmdTakeDownTent
 from commands.fishing_commands import CmdFish, CmdReel, CmdSlack, CmdStrike
@@ -33,7 +34,7 @@ from commands.repair_commands import CmdRepair
 from commands.currency_commands import CmdWallet, CmdPay, CmdEconomy
 from commands.work_commands import CmdWork
 from commands.inventory_commands import CmdDrop, CmdGet, CmdGive, CmdInventory, CmdPut
-from commands.gear_commands import CmdUnwield, CmdWield
+from commands.gear_commands import CmdRemove, CmdUnwield, CmdWear, CmdWield
 from commands.fight_commands import CmdAim, CmdAttack, CmdLoad, CmdShoot, CmdStop, CmdTactics
 from commands.crafting_commands import (
     CmdCraftGated,
@@ -62,11 +63,8 @@ from commands.names_commands import (
 # (clothing.py:702) and would re-run a foreign at_cmdset_creation on top of ours.
 # `cover` and `uncover` are the contrib's, subclassed in names_commands so the
 # room panel follows a changed layer (Names NM-T17); `wear` and `remove` push
-# from the garment's own methods (typeclasses/clothing.py).
-from evennia.contrib.game_systems.clothing.clothing import (
-    CmdWear,
-    CmdRemove,
-)
+# from the garment's own methods (typeclasses/clothing.py), and are subclassed
+# in gear_commands so that a body that sleeps or lies is refused (NI-T6).
 
 class CharacterCmdSet(default_cmds.CharacterCmdSet):
     """
@@ -119,6 +117,9 @@ class CharacterCmdSet(default_cmds.CharacterCmdSet):
         self.add(CmdEmpty())
         self.add(CmdPour())
         self.add(CmdRest())
+        # Sleep and Bedroll NI-T3
+        self.add(CmdSleep())
+        self.add(CmdWake())
 
         self.add(CmdForage())
         self.add(CmdRefill())

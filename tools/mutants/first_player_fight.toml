@@ -102,7 +102,7 @@ expect = [
 id = "FPM11"
 # A senseless body told that it twists.
 file = "world/fight.py"
-old = '''    glancing = GLANCING if said and not record.senseless else GLANCING_ALONE
+old = '''    glancing = GLANCING if said and record.defence != HELPLESS else GLANCING_ALONE
 '''
 new = '''    glancing = GLANCING if said else GLANCING_ALONE
 '''

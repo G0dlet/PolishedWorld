@@ -58,7 +58,7 @@ from world import activity_log
 from world import client_state
 from world import names
 
-from world import encumbrance
+from world import encumbrance, fatigue
 from world.currency import format_copper, parse_amount
 
 # The search's own multimatch regex, compiled the way evennia/objects/manager.py
@@ -321,6 +321,8 @@ class CmdPWTrade(CmdBaseTrade):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         if not self.args:
             handler = caller.ndb.tradehandler
             if handler and handler.trade_started:
@@ -506,6 +508,8 @@ class CmdPWOffer(_PerReader, CmdBaseOffer):
     def func(self):
         """implement the offer"""
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         if not self.args:
             caller.msg(self._USAGE)
             return
@@ -956,6 +960,8 @@ class CmdPWAccept(_PerReader, CmdBaseAccept):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         if not self.trade_started:
             caller.msg("Wait until the other party has accepted to trade with you.")
             return

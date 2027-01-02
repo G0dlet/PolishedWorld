@@ -44,13 +44,21 @@ faster), to `db.awake_seconds` (`advance_clock`). Past `threshold()` --
 (10 + CON) game hours -- each further whole hour is one Athletics test
 (`tests_due`, counted in `db.awake_tests`), rolled by `awake_test` with the
 physical modifier and `need_penalty()`. The tick writes the gauge: a failure
-costs `LEVEL_POINTS` (lock B1). A rest that reaches full calls `reset_clock`
-(SL10), and so does a death, which sets the gauge to `RESPAWN_AT` (S3.5,
-SL12). Both attributes are read with a default of 0, so characters made
-before S3.3 need no backfill (lock A1).
+costs `LEVEL_POINTS` (lock B1). A death sets the gauge to `RESPAWN_AT` and
+calls `reset_clock` (S3.5, SL12). `rest` leaves the clock alone (Sleep and
+Bedroll NID2, which replaces SL10): only sleep turns it back, a nap by its own
+length (`take_off_clock`) and a night to nothing. Both attributes are read with
+a default of 0, so characters made before S3.3 need no backfill (lock A1).
 
 The tests are involuntary: `awake_test` calls `skill_check` and never
 `attempt_skill_improvement` -- standing still must not train Athletics.
+
+UPWARD (Sleep and Bedroll NI-T1)
+--------------------------------
+`recover` gives back what rest has earned, to a ceiling, and never lowers. The
+rates and the ceilings are `world/sleep.py`'s, a collapse's too: it is a sleep
+(NI-T4), and only its roll and its lines are here. `lower_to` is the one thing
+that sleep takes: a night away on the bare ground wakes nobody Fresh (NI-T7).
 
 Movement, Strike Rank and Combat Action effects of the levels are Stage 5's
 (NP-L5). No Django or Evennia import: the character is read through its own
@@ -163,12 +171,12 @@ def advance_clock(char, game_seconds):
     char.db.awake_seconds = (char.db.awake_seconds or 0) + spent
 
 
-def tests_due(char):
+def _hours_past(char):
     """
-    Whole hours past the threshold not yet rolled.
+    Whole hours the clock stands past the threshold, rolled for or not.
 
-    An hour is due once it is complete: one second short of
-    `threshold + HOUR` none is.
+    An hour counts once it is complete: one second short of
+    `threshold + HOUR` none does.
 
     Returns:
         int: 0 or more.
@@ -176,10 +184,17 @@ def tests_due(char):
     limit = threshold(char)
     if limit is None:
         return 0
-    past = (char.db.awake_seconds or 0) - limit
-    if past < HOUR:
-        return 0
-    return max(0, int(past // HOUR) - (char.db.awake_tests or 0))
+    return max(0, int(((char.db.awake_seconds or 0) - limit) // HOUR))
+
+
+def tests_due(char):
+    """
+    Whole hours past the threshold not yet rolled.
+
+    Returns:
+        int: 0 or more.
+    """
+    return max(0, _hours_past(char) - (char.db.awake_tests or 0))
 
 
 def need_penalty(char):
@@ -208,9 +223,63 @@ def awake_test(char):
 
 
 def reset_clock(char):
-    """Start the day again: clock and count to zero (a rest to full, SL10)."""
+    """Start the day again: clock and count to zero (a death, SL12)."""
     char.db.awake_seconds = 0
     char.db.awake_tests = 0
+
+
+def take_off_clock(char, hours):
+    """
+    Turn the awake clock back by the hours slept, to nothing at the least.
+
+    The count of tests follows it: no more hours may stand as rolled than the
+    clock still has past the threshold, or a nap would buy as many hours free
+    of tests after it as it took off.
+
+    Args:
+        char (Character): the character.
+        hours (int or float): game hours slept; 0 or less takes nothing off.
+    """
+    if hours <= 0:
+        return
+    char.db.awake_seconds = max(0, (char.db.awake_seconds or 0) - hours * HOUR)
+    char.db.awake_tests = min(char.db.awake_tests or 0, _hours_past(char))
+
+
+def recover(char, points, ceiling):
+    """
+    Give back tiredness: raise the gauge by `points`, to `ceiling` at most.
+
+    Never lowers: a gauge already above the ceiling stays where it is. Pushes
+    nothing to the client; the caller does, after its last write.
+
+    Args:
+        char (Character): the character; one without the gauge is left alone.
+        points (int): whole points (`sleep.points_for`).
+        ceiling (int): a row's ceiling in `world/sleep.py`.
+    """
+    gauge = char.traits.get("fatigue")
+    if gauge is None:
+        return
+    raised = min(gauge.current + points, ceiling)
+    if raised > gauge.current:
+        gauge.current = raised
+
+
+def lower_to(char, ceiling):
+    """
+    Bring the gauge down to `ceiling`, for a night away with no bedding (NID1).
+
+    Never raises: a gauge at the ceiling or under it stays where it is. Pushes
+    nothing to the client, as `recover`.
+
+    Args:
+        char (Character): the character; one without the gauge is left alone.
+        ceiling (int): a row's ceiling in `world/sleep.py`.
+    """
+    gauge = char.traits.get("fatigue")
+    if gauge is not None and gauge.current > ceiling:
+        gauge.current = ceiling
 
 
 # --- Respawn at Wearied (S3.5) --------------------------------------------------
@@ -227,15 +296,9 @@ RESPAWN_AT = 40
 # rolled on each tick that finds the gauge at 0 (lock D1).
 DIFFICULT = -20
 
-# The forced rest ends when the gauge reaches this (Tired). A placeholder:
-# Rest slice 2 replaces it with NP14's "out of Debilitated, at the place's
-# row" (OQ-S3).
-COLLAPSE_WAKE_AT = 41
-
-# The timed-action slot's key and label (`timed_actions.start`): the label
-# is what `rest`, `craft` and `work` answer with -- "You are already lying
-# where you fell." (lock I1).
-COLLAPSE_KEY = "collapse"
+# The timed-action slot's label while the body cannot get up (`world/sleep.py`,
+# whose sleep holds the slot): what `rest`, `craft` and `work` answer with --
+# "You are already lying where you fell." (lock I1).
 COLLAPSE_LABEL = "lying where you fell"
 
 # The lines (OQ-S4, lock I1). Room lines name the character through `$You()`,
@@ -244,10 +307,14 @@ COLLAPSE_LABEL = "lying where you fell"
 # `$conj`, which never reads `gender`) follow the character's (NM-T15b).
 FALL = "Your legs fold, and the ground comes up to meet you."
 FALL_ROOM = "$You() sways and goes down where $pron(you) $pconj(stand)."
-WAKE = "You stir, and get slowly to your feet."
-WAKE_ROOM = "$You() stirs and gets slowly up."
 CANNOT_MOVE = "Your legs will not carry you."
 CANNOT_HANDLE = "Your hands will not obey you."
+# `wake`, while the gauge has not left 0, and the line once it has (NI-T4).
+CANNOT_WAKE = "Your eyes will not open yet."
+LET_GO = (
+    "Somewhere under the weight of it you hear your own breath. You can "
+    "|wwake|n now, or sleep on."
+)
 
 
 def collapse_test(char):

@@ -98,7 +98,7 @@ from evennia.contrib.rpg.rpsystem.rpsystem import EmoteError, RecogError, SdescE
 from evennia.utils import ansi, logger
 from evennia.utils.utils import inherits_from
 
-from world import client_state
+from world import client_state, fatigue
 
 _CHARACTER = "typeclasses.characters.Character"
 _MULTIMATCH_REGEX = re.compile(settings.SEARCH_MULTIMATCH_REGEX, re.I + re.U)
@@ -689,6 +689,8 @@ class CmdCover(_ContribCmdCover):
 
     def func(self):
         """The contrib's cover (clothing.py:562-597), then the room panel."""
+        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         before = _layers(self.caller)
         super().func()
         _layers_changed(self.caller, before)
@@ -699,6 +701,8 @@ class CmdUncover(_ContribCmdUncover):
 
     def func(self):
         """The contrib's uncover (clothing.py:616-639), then the room panel."""
+        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         before = _layers(self.caller)
         super().func()
         _layers_changed(self.caller, before)

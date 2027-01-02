@@ -498,6 +498,8 @@ class TestNoPurse(TakingTestBase):
         from evennia.objects.objects import DefaultCharacter
 
         plain = create.create_object(DefaultCharacter, key="plain", location=self.room1)
+        # `get` asks the body first (NI-T6); in play only a Character types it.
+        plain.refuse_if_collapsed = lambda line: False
         pile = self.pile_in(self.room1, 7)
         out = self.call(CmdGet(), "coins", caller=plain)
         self.assertIn("You have no way to carry coin.", out)

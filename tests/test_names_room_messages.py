@@ -56,9 +56,8 @@ from tests.test_craft_command import CraftFixtureMixin
 from tests.test_currency import LedgerIsolationMixin
 from tests.test_currency_commands import SecondSessionMixin
 from tests.test_work_command import WorkTestBase, _marker_of
-from typeclasses.characters import _collapse_tick, _rest_tick
-from world import fatigue as fatigue_rules
-from world import creature_wounds, names
+from typeclasses.characters import _rest_tick
+from world import creature_wounds, names, sleep
 
 CHARACTER = "typeclasses.characters.Character"
 LABEL = "mia of the Ford"      # char4's recog of the actor, char1
@@ -263,12 +262,12 @@ class TestRest(_Timers, _Readers, EvenniaCommandTest):
         self.call(CmdRest(), "", "You settle down to rest.", caller=self.char1)
         self.assert_read("settles down to rest.")
 
-    def test_gets_up_refreshed(self):  # _rest_tick
+    def test_gets_up_rested(self):  # _rest_tick, sleep.REST_DONE_ROOM
         self.call(CmdRest(), "", caller=self.char1)
         fatigue = self.char1.traits.fatigue
         fatigue.current = fatigue.max
         _rest_tick(self.char1, _marker_of(self.char1))
-        self.assert_read("gets up, looking refreshed.")
+        self.assert_read("gets up, moving more easily.")
 
     def test_gets_up(self):  # _announce_getting_up, through the toggle
         self.call(CmdRest(), "", caller=self.char1)
@@ -282,13 +281,13 @@ class TestCollapse(_Timers, _Readers, EvenniaCommandTest):
         self.assertTrue(self.char1.db.collapsed)  # receipt: the fall ran
         self.assert_read("sways and goes down where they stand.")
 
-    def test_wakes(self):  # _collapse_tick, fatigue.WAKE_ROOM
+    def test_wakes(self):  # sleep._interrupted, sleep.WAKE_ROOM
         self.char1.collapse()
-        marker = _marker_of(self.char1)
-        self.char1.traits.fatigue.current = fatigue_rules.COLLAPSE_WAKE_AT
-        _collapse_tick(self.char1, marker)
-        self.assertFalse(self.char1.db.collapsed)  # receipt: the wake ran
-        self.assert_read("stirs and gets slowly up.")
+        self.char1.traits.fatigue.current = 1
+        sleep._sleep_tick(self.char1, _marker_of(self.char1))
+        self.assertFalse(self.char1.db.collapsed)  # receipt: it was let go
+        sleep.get_up(self.char1)
+        self.assert_read("wakes and gets up.")
 
 
 class TestCreatureFelled(_Readers, EvenniaCommandTest):

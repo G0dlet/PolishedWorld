@@ -130,7 +130,9 @@ at `start()` is what the player reads -- *You break off what you were doing.*,
 (a rest's *gets up* to the room). T12's warning, that a thin wrapper interrupts
 whatever is there, is met by each action carrying its own line; this command
 adds none. A rest stopped here reads its recorded line, not `rest`'s own
-*You stop resting.* (OQ-ML8, ML-T5's STOPP 0).
+*You stop resting.* (OQ-ML8, ML-T5's STOPP 0). One exception: a sleep's
+recorded line is of danger, *You start awake.*, so `stop` ends a sleep as
+`wake` does (`sleep.get_up`, Sleep and Bedroll NI-T9).
 
 Nothing is consumed or paid before a timed action's callback (D7), so a
 stopped chore pays nothing and a stopped craft uses nothing; the time is gone.
@@ -154,16 +156,17 @@ is read at the next exchange (ML6).
 
 A COLLAPSED BODY IS REFUSED FIRST
 ---------------------------------
-A collapse's recovery holds the slot and carries no line. Interrupted, it
-would end in silence and leave `db.collapsed` with no clock to clear it. So
-the refusal comes before anything else, as it does in `at_pre_move`, with the
-same line: a collapsed body is told it cannot get up, its recovery runs on,
+A collapse is a sleep that cannot be ended until the gauge has left 0 (Sleep
+and Bedroll NI-T4), and it holds the slot. Interrupted, it would end in silence
+and the body be on its feet. So the refusal comes before anything else, as it
+does in `at_pre_move`, with the same line: a collapsed body is told it cannot
+get up, its sleep runs on,
 and a body a wound has knocked out is told `wounds.OUT_COLD`
 (`Character.refuse_if_collapsed`, S3.4, WN11).
 """
 
 from commands.command import Command
-from world import fatigue, gear, haven, fight, names, timed_actions
+from world import fatigue, gear, haven, fight, names, sleep, timed_actions
 
 # ML-T5's STOPP 0, val 3: the slot is empty.
 NOTHING_TO_STOP = "You aren't doing anything."
@@ -541,9 +544,11 @@ class CmdStop(Command):
       stop
 
     Leaves off whatever keeps you busy: a fight, a chore, a craft, a rest,
-    the tending of a wound. A chore stopped pays nothing and a craft uses
-    nothing; a wound is left as it was. The time you spent is gone.
-    A body that has fallen where it stood cannot stop lying there.
+    a sleep, the tending of a wound. A chore stopped pays nothing and a
+    craft uses nothing; a wound is left as it was. The time you spent is
+    gone, but what you have slept is not.
+
+    A body that has just fallen from weariness cannot get up at once.
     """
 
     key = "stop"
@@ -553,10 +558,14 @@ class CmdStop(Command):
     def func(self):
         """
         Refuse a collapsed body, tell an idle one so, and otherwise interrupt
-        the slot with no reason, so the action speaks for itself.
+        the slot with no reason, so the action speaks for itself. A sleep is
+        ended as by `wake`, whose lines say how one woke.
         """
         caller = self.caller
-        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE):
+        if caller.refuse_if_collapsed(fatigue.CANNOT_MOVE, sleeper_may=True):
+            return
+        if sleep.is_asleep(caller):
+            sleep.get_up(caller)
             return
         if timed_actions.is_busy(caller) is None:
             caller.msg(NOTHING_TO_STOP)

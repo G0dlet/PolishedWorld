@@ -247,6 +247,9 @@ def _seed_rooms(counts):
         # On the haven alone; a room without the Attribute is none (HV2, HV3).
         if spec["is_haven"]:
             attributes.append(("is_haven", True))
+        # On the temple alone; a room without the Attribute is bare (NID3).
+        if spec["is_bedded"]:
+            attributes.append(("is_bedded", True))
         if spec["spawn_creatures"]:
             attributes.append(("spawn_creatures", dict(spec["spawn_creatures"])))
             tags.append(SPAWN_TAG)

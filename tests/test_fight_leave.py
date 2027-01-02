@@ -40,7 +40,7 @@ from unittest import mock
 
 from evennia.utils.create import create_object
 
-from world import fatigue, fight, timed_actions, wounds
+from world import fight, sleep, timed_actions, wounds
 from tests.test_fight_beat import DIE, EXCHANGE, _Beat, _record, heard
 from tests.test_fight_exchange import CHARACTER, D100, RIGHT_ARM, START, STRIKE, _Exchange
 
@@ -284,7 +284,7 @@ class TestTheSurprise(_Exchange):
 
     def test_a_collapsed_bodys_recovery_runs_on(self):
         self.char1.db.collapsed = True
-        marker = timed_actions.start(self.char1, fatigue.COLLAPSE_KEY, 60, lambda *a: None,
+        marker = timed_actions.start(self.char1, sleep.KEY, 60, lambda *a: None,
                                      label="collapsed")
         with mock.patch("world.fight._weapon_damage", return_value=0), \
                 mock.patch("world.fight._damage_modifier", return_value=0):

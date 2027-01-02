@@ -5,7 +5,7 @@ Fishing Design FD3).
 `world.fishing.land` makes one fish from the numbers `measure` drew: it
 spawns the species' prototype, writes the numbers, the fill and the harm,
 starts the clock with the hours the harm has used, and only then puts the
-fish in the angler's hands. No command calls it before FI-T16.
+fish in the angler's hands.
 
 WHAT EACH CLASS PUTS PRESSURE ON
 --------------------------------

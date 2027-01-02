@@ -23,7 +23,7 @@ from world.crafting_quality import quality_band, SUPERIOR
 from world.thermal import apply_thermal_stress
 from typeclasses import shelter
 from typeclasses.durable import DurableObject
-from world import activity_log, client_state
+from world import activity_log, client_state, fatigue
 
 # Realtime seconds before repair can be re-run (in line with the tailoring
 # recipes' craft_duration ~40; a craft waits before it resolves, a repair after).
@@ -69,16 +69,17 @@ class CmdRepair(Command):
     Usage:
       repair <item>
 
-    It mends garments, tools, weapons, armour and tents, and tests your Craft
-    skill. A garment or a tent is patched with cloth and twine, and a needle
-    makes the work easier. Other things need other materials, and you are told
-    which if you lack them.
+    It mends garments, tools, weapons, armour, tents and bedrolls, and tests
+    your Craft skill. A garment, a tent or a bedroll is patched with cloth and
+    twine, and a needle makes the work easier. Other things need other
+    materials, and you are told which if you lack them.
 
     Success restores condition; a critical repair makes it as good as new; a
     botch damages it further. The materials are used up whether or not the
     repair goes well.
 
-    A tent that is pitched must be taken down first.
+    A tent that is pitched must be taken down first, and what lies in a sack
+    must be taken out of it.
     """
 
     key = "repair"
@@ -88,6 +89,8 @@ class CmdRepair(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         # Cooldown gate -> free bailout, nothing consumed.
         if not caller.cooldowns.ready("repair"):

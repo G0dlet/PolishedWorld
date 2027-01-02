@@ -9,7 +9,7 @@ for allowing Characters to traverse the exit to its destination.
 
 from evennia.objects.objects import DefaultExit
 
-from world import wounds
+from world import sleep, wounds
 
 from .objects import ObjectParent
 
@@ -27,12 +27,14 @@ class Exit(ObjectParent, DefaultExit):
 
     def at_failed_traverse(self, traversing_object, **kwargs):
         """
-        Say nothing to a collapsed body (Survival Loop S3.4, lock B1), to
-        one a wound has knocked out (Wounds WN-T9), or to one that lies on
-        the ground (DR10 (4); Dangerous Rooms DR-T20).
+        Say nothing to a collapsed body (Survival Loop S3.4, lock B1), to a
+        sleeper (Sleep and Bedroll NI-T6), to one a wound has knocked out
+        (Wounds WN-T9), or to one that lies on the ground (DR10 (4);
+        Dangerous Rooms DR-T20).
 
         `Character.at_pre_move` refused its walk and already said why (*Your
-        legs will not carry you.*, *You lie senseless where you fell.*,
+        legs will not carry you.*, *You are asleep. wake gets you up.*,
+        *You lie senseless where you fell.*,
         *You are still on the ground.*);
         Evennia's *You cannot go there.* after it would be a second, wrong
         reason. Every other failure keeps it. A body no longer standing by
@@ -42,7 +44,7 @@ class Exit(ObjectParent, DefaultExit):
         """
         if not traversing_object.pk or traversing_object.location != self.location:
             return
-        if traversing_object.attributes.get("collapsed"):
+        if traversing_object.attributes.get("collapsed") or sleep.is_asleep(traversing_object):
             return
         if wounds.unconscious(traversing_object):
             return

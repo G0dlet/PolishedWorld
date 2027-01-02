@@ -9,6 +9,9 @@
 #
 # Run 2026-12-27 (copy of the worktree; baseline 61 tests OK): both killed by
 # exactly the predicted tests.
+#
+# 2027-01-01 (Sleep and Bedroll NI-T4): DTM9 was given its new place in the
+# source, where the collapse is read before the interrupt.
 
 modules = ["tests.test_fight_prone", "tests.test_death_room_line"]
 
@@ -29,10 +32,10 @@ expect = [
 id = "DTM9"
 file = "typeclasses/characters.py"
 old = '''            try:
-                self._tell_room_of_death(killer)
+                self._tell_room_of_death(killer, had_lain)
 '''
 new = '''            try:
                 self.ndb.melee_prone_until = None
-                self._tell_room_of_death(killer)
+                self._tell_room_of_death(killer, had_lain)
 '''
 expect = "test_a_body_brought_down_does_not_sink"

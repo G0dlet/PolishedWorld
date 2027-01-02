@@ -549,7 +549,7 @@ class TestTheBloodAndTheSenseless(_Attack):
 
     def test_the_senseless_do_not_twist_aside(self):
         rec = hit(weapon=self.wolf.fighting_with().main, rolled=8, through=8, senseless=True,
-                  outcome={"dies": False, "wounds": [{
+                  defence=fight.HELPLESS, outcome={"dies": False, "wounds": [{
                       "location": "chest", "level": "serious", "test": None, "state": None,
                       "unconscious": True, "minutes": None, "clock": False, "dies": False,
                       "glancing": True}]})

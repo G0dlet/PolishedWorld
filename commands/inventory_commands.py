@@ -83,7 +83,7 @@ from evennia.utils import crop, group_objects_by_key_and_desc, make_iter
 from evennia.utils.ansi import raw as raw_ansi
 
 from typeclasses.consumables import read_pack
-from world import encumbrance, gear
+from world import encumbrance, fatigue, gear
 
 # clothing.py:664 -- the contrib's line for an empty inventory, kept word for word.
 EMPTY = "You are not carrying or wearing anything."
@@ -222,6 +222,8 @@ class CmdGet(CmdContainerGet):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         caller.ndb._enc_refused = False
         try:
             self._get()
@@ -336,6 +338,8 @@ class CmdPut(ContribCmdPut):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         caller.ndb._put_refused = False
         try:
             self._put()
@@ -508,6 +512,8 @@ class CmdDrop(EvenniaCmdDrop):
         self.zero = _zero_typed(self)
 
     def func(self):
+        if self.caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         _drop(self)
 
 
@@ -593,6 +599,8 @@ class CmdGive(EvenniaCmdGive):
     def func(self):
         """Evennia's `CmdGive.func` (`general.py:561`), searching stacked."""
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
         if not self.args or not self.rhs:
             caller.msg("Usage: give <inventory object> = <target>")
             return

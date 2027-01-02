@@ -40,7 +40,7 @@ from world.recipe_mastery import (
     MASTERY_STEP_SIZE,
     MASTERY_TITLES,
 )
-from world import activity_log, client_state, names, timed_actions
+from world import activity_log, client_state, fatigue, names, timed_actions
 
 # Real-time seconds between reverse-engineering attempts (Component E.2). A
 # conservative dev value: the disassemble roll is already destructive (the item
@@ -236,6 +236,8 @@ class CmdCraftGated(CmdCraft):
         Nothing read here decides anything there.
         """
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         # 1. Which recipe. parse() (inherited) has populated self.recipe,
         # lowercased, and _resolve_recipe matches it the way contrib craft()
@@ -786,6 +788,8 @@ class CmdDisassemble(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         target_name = self.args.strip()
         if not target_name:
@@ -931,6 +935,8 @@ class CmdInscribe(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         recipe_input = self.args.strip()
         if not recipe_input:
@@ -1049,6 +1055,8 @@ class CmdScribe(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         raw = self.args.strip()
         if not raw:
@@ -1233,6 +1241,8 @@ class CmdTeach(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         raw = self.args.strip()
         if not raw:
@@ -1355,6 +1365,8 @@ class CmdLearn(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         raw = self.args.strip()
         if not raw:

@@ -8,21 +8,37 @@ is needed. Condition buffs (starving/dehydrated) are cleared by the survival
 ticker on its next pass once the gauge is back above zero.
 """
 
+import inspect
 import re
 
+from django.conf import settings
 from evennia.utils.utils import inherits_from
 from commands.command import Command
 from world import timed_actions
 from world import activity_log
 from world import client_state
 from world import fatigue
+from world import names
+from world import sleep
+from world import sleep_help
 from world import water
+from world import wounds
 from typeclasses.consumables import Drink, Food, WaterVessel
 
 # What `eat` says of a food's stage (Food Decomposition §3, FOD4): after the
 # food's own line for a turning one, and in its place for one that is off.
 TURNING_LINE = "It has begun to turn, and sits badly."
 OFF_LINE = "It stinks. You would be sick."
+
+# `wake <name>` (Sleep and Bedroll NI-T5, NID4): one line to the room, read by
+# each from their own side, and a reason for each who is not woken, to the one
+# who typed alone.
+SHAKEN = "$You(waker) $conj(shake) $you(sleeper) awake."
+NOT_A_SLEEPER = "You cannot wake {target}."
+STONE = "Stone does not wake."
+SENSELESS = "{Target} lies senseless. Shaking will not help."
+NOT_YET = "You shake {target}, but {they} will not wake yet."
+NOT_ASLEEP = "{Target} is already awake."
 
 
 class CmdEat(Command):
@@ -447,12 +463,14 @@ class CmdPour(Command):
 
 class CmdRest(Command):
     """
-    Rest to recover fatigue over time.
+    Sit down and rest.
 
     Usage:
       rest
 
-    Begin resting. Use 'rest' again, |wstop|n, or move, to end it.
+    Rest takes the worst of the weariness off you, slowly and anywhere. The
+    last of it only sleep will take: see |whelp sleep|n. Use 'rest' again,
+    |wstop|n, or move, to end it.
 
     Crafting, working and resting each take time, and you can only be
     doing one of them at once.
@@ -477,10 +495,100 @@ class CmdRest(Command):
 
         The branch reads the record's `key`, not its `label`: the label is
         player-facing wording and free to change; the key is the identity.
+
+        A body that sleeps, has fallen or lies senseless is refused before the
+        slot is asked (NI-T6).
         """
         caller = self.caller
+        if caller.refuse_if_collapsed(sleep.FELL):
+            return
         record = timed_actions.is_busy(caller)
         if record is not None and record.key == "rest":
             caller.stop_resting()
             return
         caller.start_resting()
+
+
+class CmdSleep(Command):
+    """
+    Lie down and sleep.
+
+    Usage:
+      sleep
+    """
+
+    key = "sleep"
+    help_category = "survival"
+
+    def get_help(self, caller, cmdset):
+        """
+        How it is typed, and then the topic's text (`world/sleep_help.py`).
+        Evennia lets a command's help go before a topic of the same name, so
+        the topic is called `fatigue` and its text is read from here as well.
+        An alias of this command would be a word that lies down when typed.
+        """
+        return f"{inspect.cleandoc(self.__doc__)}\n\n{sleep_help.help_text()}"
+
+    def func(self):
+        """`world.sleep` does all of it."""
+        sleep.lie_down(self.caller)
+
+
+class CmdWake(Command):
+    """
+    Wake up, or wake another.
+
+    Usage:
+      wake
+      wake <someone>
+
+    Ends your sleep, or that of someone here. What was slept is not lost.
+    """
+
+    key = "wake"
+    help_category = "survival"
+
+    def func(self):
+        """
+        End the caller's own sleep, or that of the one who is named, found as
+        `treat` finds a patient (TR5; `names.find_other`).
+
+        A sleeper does not wake another, nor itself by a name mistyped. What
+        keeps the one named from waking is asked the gravest first, by readers
+        that wake no one, and told to the caller alone.
+        """
+        caller = self.caller
+        text = self.args.strip()
+        if not text:
+            sleep.get_up(caller)
+            return
+        if caller.refuse_if_collapsed(fatigue.CANNOT_WAKE, sleeper_may=True):
+            return
+        target = names.find_other(caller, text)
+        if not target:
+            return   # find_other() has told the caller
+        if target is caller:
+            sleep.get_up(caller)
+            return
+        if sleep.is_asleep(caller):
+            caller.msg(sleep.ASLEEP)
+            return
+        if not inherits_from(target, settings.BASE_CHARACTER_TYPECLASS):
+            named = getattr(target, "name_in_sentence", target.get_display_name)
+            caller.msg(NOT_A_SLEEPER.format(target=named(caller)))
+            return
+        if target.is_statue:
+            caller.msg(STONE)
+            return
+        name = target.name_in_sentence(caller)
+        if wounds.lies_senseless(target):
+            caller.msg(SENSELESS.format(Target=names.line_start(target, caller)))
+        elif target.db.collapsed:
+            caller.msg(NOT_YET.format(target=name, they=names.pronoun(target, "you")))
+        elif not sleep.rouse(target):
+            caller.msg(NOT_ASLEEP.format(Target=names.line_start(target, caller)))
+        else:
+            caller.location.msg_contents(
+                SHAKEN, from_obj=caller,
+                mapping={"waker": names.InSentence(caller),
+                         "sleeper": names.InSentence(target)})

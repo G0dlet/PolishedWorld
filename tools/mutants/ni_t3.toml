@@ -1,0 +1,228 @@
+# A player lies down, sleeps and gets up (Sleep and Bedroll NI-T3, NID2).
+# Run: python3 tools/mutate.py tools/mutants/ni_t3.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM28 -- the ground lowers at the keyboard.
+#   NIM29 -- the day runs on in sleep.
+#   NIM30 -- the part of a point is lost at each reckoning.
+#   NIM31 -- the record is left after waking.
+#   NIM32 -- the bedding is asked about again at each reckoning.
+#   NIM33 -- the stamp does not move, and all is given again.
+#   NIM34 -- a night is a long nap.
+#   NIM35 -- interrupt empties the slot and the body sleeps on.
+#   NIM36 -- one who is Fresh may never sleep the day off.
+#   NIM37 -- the hour's bound read with <=.
+#   NIM38 -- a second `sleep` ends the first, as `rest` does.
+#   NIM39 -- a body that a wound holds sleeps on without its player.
+#   NIM40 -- a second session's login ends a sleep that runs.
+#   NIM41 -- nobody is armed at a reload.
+#   NIM42 -- the last wait is a whole step, and the waking late.
+#   NIM43 -- a clock that runs backwards takes back what was slept.
+#   NIM44 -- awake at the ceiling with the day still to sleep off.
+#   NIM45 -- a roll that is deleted was no bedding.
+#   NIM46 -- `wake` with somebody's name ends one's own sleep.
+#   NIM47 -- the slot is taken anew from a sleep that runs.
+#   NIM48 -- the ground's refusal says that one is not tired.
+
+# Run 2027-01-01 (five copies of the worktree; baseline 66 tests OK): twenty of
+# twenty-one killed, each by the tests predicted. NIM43 survived: the test read
+# the gauge, which `recover` never lowers, and not the hours slept. It reads both
+# now, and NIM43 is killed.
+#
+# 2027-01-01 (NI-T4): NIM29 and NIM35 were given their new place in the source.
+# NI-T7 moved NIM40's and NIM43's place; the spec run again, all killed.
+# So did NI-T8 with NIM39's, and NI-T9 with NIM44's and NIM48's.
+
+modules = ["tests.test_sleeping"]
+
+[[mutant]]
+id = "NIM28"
+file = "world/fatigue.py"
+old = '''    if raised > gauge.current:
+'''
+new = '''    if raised != gauge.current:
+'''
+expect = "test_when_it_wakes_by_itself_on_the_ground"
+
+[[mutant]]
+id = "NIM29"
+file = "world/survival_ticker.py"
+old = '''    if sleep.is_asleep(char) or char.db.collapsed:
+        sleep.arm(char)
+    elif gauge is not None:
+'''
+new = '''    if gauge is not None:
+'''
+expect = ["test_the_day_stands_still", "test_no_awake_test", "test_no_fall_at_nothing"]
+
+[[mutant]]
+id = "NIM30"
+file = "world/sleep.py"
+old = '''points_for(row, after) - points_for(row, before), row.ceiling)'''
+new = '''points_for(row, after - before), row.ceiling)'''
+expect = "test_reckoned_once_or_a_hundred_times_it_is_the_same"
+
+[[mutant]]
+id = "NIM31"
+file = "world/sleep.py"
+old = '''    finally:
+        body.attributes.remove("sleep")
+'''
+new = '''    finally:
+        pass
+'''
+expect = "test_it_ends_the_sleep_and_gives_what_was_slept"
+
+[[mutant]]
+id = "NIM32"
+file = "world/sleep.py"
+old = '''    row = _row(record["bedded"])
+    fatigue.recover'''
+new = '''    row = _row(bedding_for(body) is not None)
+    fatigue.recover'''
+expect = ["test_bedding_is_read_once", "test_bedding_that_comes_later_gives_nothing"]
+
+[[mutant]]
+id = "NIM33"
+file = "world/sleep.py"
+old = '''        **record,
+        "at": gametime_utils.get_absolute_gametime(),
+'''
+new = '''        **record,
+'''
+expect = "test_every_half_minute_the_gauge_has_moved"
+
+[[mutant]]
+id = "NIM34"
+file = "world/sleep.py"
+old = '''    if is_night(after):
+'''
+new = '''    if False:
+'''
+expect = "test_a_night_starts_the_day_again"
+
+[[mutant]]
+id = "NIM35"
+file = "world/sleep.py"
+old = '''else STARTLED, on_interrupt=_interrupted,'''
+new = '''else STARTLED,'''
+expect = ["test_a_teleport", "test_stop"]
+
+[[mutant]]
+id = "NIM36"
+file = "world/sleep.py"
+old = ''' and _clock(body) < HOUR:
+'''
+new = ''':
+'''
+expect = "test_fresh_and_an_hour_awake_may"
+
+[[mutant]]
+id = "NIM37"
+file = "world/sleep.py"
+old = ''' and _clock(body) < HOUR:
+'''
+new = ''' and _clock(body) <= HOUR:
+'''
+expect = "test_fresh_and_an_hour_awake_may"
+
+[[mutant]]
+id = "NIM38"
+file = "world/sleep.py"
+old = '''        arm(body)
+        body.msg(ALREADY)
+        return
+'''
+new = '''        get_up(body)
+        return
+'''
+expect = "test_a_second_sleep_ends_nothing"
+
+[[mutant]]
+id = "NIM39"
+file = "typeclasses/characters.py"
+old = '''            bedding = sleep_rules.leave(self)
+'''
+new = '''            if not wounds.holds_body(self):
+                bedding = sleep_rules.leave(self)
+'''
+expect = "test_a_body_a_wound_holds_sleeps_no_longer_either"
+
+[[mutant]]
+id = "NIM40"
+file = "world/sleep.py"
+old = '''.has("sleep") or (held is not None and held.key == KEY):
+'''
+new = '''.has("sleep"):
+'''
+expect = "test_a_second_session_does_not_end_a_sleep_that_runs"
+
+[[mutant]]
+id = "NIM41"
+file = "server/conf/at_server_startstop.py"
+old = '''    sleep.at_reload()
+'''
+new = ''''''
+expect = "test_it_sleeps_on_and_wakes_when_it_would_have"
+
+[[mutant]]
+id = "NIM42"
+file = "world/sleep.py"
+old = '''    return max(1, min(STEP, left))
+'''
+new = '''    return STEP
+'''
+expect = "test_when_it_wakes_by_itself_on_bedding"
+
+[[mutant]]
+id = "NIM43"
+file = "world/sleep.py"
+old = '''    return max(0, passed) * (1 if'''
+new = '''    return passed * (1 if'''
+expect = "test_a_clock_that_runs_backwards_takes_nothing_and_goes_on"
+
+[[mutant]]
+id = "NIM44"
+file = "world/sleep.py"
+old = '''_has_all(body, bedded) and not _clock(body))
+'''
+new = '''_has_all(body, bedded))
+'''
+expect = "test_when_it_wakes_by_itself_on_bedding"
+
+[[mutant]]
+id = "NIM45"
+file = "world/sleep.py"
+old = '''    row = _row(record["bedded"])
+    fatigue.recover'''
+new = '''    row = _row(record["bedding"] is not None)
+    fatigue.recover'''
+expect = "test_a_roll_that_is_deleted_was_bedding_all_the_same"
+
+[[mutant]]
+id = "NIM46"
+file = "commands/consumption_commands.py"
+old = '''        if not text:
+            sleep.get_up(caller)
+'''
+new = '''        if True:
+            sleep.get_up(caller)
+'''
+expect = "test_with_a_name_it_does_not_end_ones_own"
+
+[[mutant]]
+id = "NIM47"
+file = "world/sleep.py"
+old = '''    if held is not None and held.key == KEY:
+        return
+'''
+new = ''''''
+expect = "test_a_sleep_that_runs_is_not_begun_again"
+
+[[mutant]]
+id = "NIM48"
+file = "world/sleep.py"
+old = '''NOT_TIRED if gauge.current >= BEDDED.ceiling
+                 else _of_the_ground(body, GROUND_NO_MORE)'''
+new = '''NOT_TIRED'''
+expect = "test_the_ground_has_no_more_to_give"

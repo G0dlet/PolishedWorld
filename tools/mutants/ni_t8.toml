@@ -1,0 +1,264 @@
+# A bed to carry, and it wears out (Sleep and Bedroll NI-T8, NID5).
+# Run: python3 tools/mutate.py tools/mutants/ni_t8.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM144 -- a week away wears by its length (the cap gone).
+#   NIM145 -- what is left over of a nap is lost.
+#   NIM146 -- the roll comes before the pallets.
+#   NIM147 -- a roll at nothing is bedding.
+#   NIM148 -- the recipe has to be learned.
+#   NIM149 -- a roll in a pack is not found.
+#   NIM150 -- the least worn comes first.
+#   NIM151 -- time away that gave nothing does not wear it.
+#   NIM152 -- what was left over at nothing is held against a mended roll.
+#   NIM153 -- a log-out asks for bedding anew, and the roll is worn through.
+#   NIM154 -- the senseless and the dead are told of it.
+#   NIM155 -- one that has given it away is told.
+#   NIM156 -- it is told before the line of what woke the sleeper.
+#   NIM157 -- a fault in the wear goes on into the waking.
+#   NIM158 -- every roll starts whole.
+#   NIM159 -- a point for every eight hours.
+#   NIM160 -- what somebody carried has is the carrier's.
+#   NIM161 -- a look does not say that it is worn through.
+#   NIM162 -- a collapse falls beside the roll.
+#   NIM163 -- `repair` refuses it.
+#   NIM164 -- it asks for no skill.
+
+# Run 2027-01-01 (copies of the worktree; baseline 44 tests OK): all twenty-one
+# killed, each by a test predicted.
+
+modules = ["tests.test_bedroll"]
+
+[[mutant]]
+id = "NIM144"
+file = "world/sleep.py"
+old = '''slept_on(min(record["seconds"], NIGHT_HOURS * HOUR))'''
+new = '''slept_on(record["seconds"])'''
+expect = [
+    "test_a_night_and_a_week",
+    "test_ten_hours_are_eight",
+]
+
+[[mutant]]
+id = "NIM145"
+file = "typeclasses/bedroll.py"
+old = '''0 if self.is_broken else left_over)'''
+new = '''0)'''
+expect = [
+    "test_naps_add_up",
+    "test_two_naps_are_a_point",
+]
+
+[[mutant]]
+id = "NIM146"
+file = "world/sleep.py"
+old = '''    if is_bedded(body.location):
+        return body.location
+    return min(filter(_is_bedding, encumbrance.carried_things(body)),
+               key=lambda thing: getattr(thing, "condition", 100), default=None)
+'''
+new = '''    return min(filter(_is_bedding, encumbrance.carried_things(body)),
+               key=lambda thing: getattr(thing, "condition", 100),
+               default=body.location if is_bedded(body.location) else None)
+'''
+expect = [
+    "test_the_pallets_spare_it",
+]
+
+[[mutant]]
+id = "NIM147"
+file = "typeclasses/bedroll.py"
+old = '''        return not self.is_broken
+'''
+new = '''        return True
+'''
+expect = [
+    "test_at_one_and_at_nothing",
+]
+
+[[mutant]]
+id = "NIM148"
+file = "world/recipes.py"
+old = '''    name = "bedroll"
+'''
+new = '''    name = "bedroll"
+    requires_knowledge = True
+'''
+expect = [
+    "test_its_quality_is_where_it_starts",
+]
+
+[[mutant]]
+id = "NIM149"
+file = "world/sleep.py"
+old = '''    return min(filter(_is_bedding, encumbrance.carried_things(body)),
+'''
+new = '''    return min(filter(_is_bedding, body.contents),
+'''
+expect = [
+    "test_in_a_pack_that_is_carried",
+    "test_in_the_pack",
+]
+
+[[mutant]]
+id = "NIM150"
+file = "world/sleep.py"
+old = '''    return min(filter(_is_bedding,'''
+new = '''    return max(filter(_is_bedding,'''
+expect = [
+    "test_the_most_worn_first_wherever_it_is",
+    "test_one_roll_of_two",
+]
+
+[[mutant]]
+id = "NIM151"
+file = "world/sleep.py"
+old = '''    _wear(body, record, told)
+    hours = record["seconds"] / HOUR
+    now_at = None if gauge is None else gauge.current
+    away = bool(record.get("away"))
+    if away and now_at == left_at and not is_night(hours):
+        return None
+'''
+new = '''    hours = record["seconds"] / HOUR
+    now_at = None if gauge is None else gauge.current
+    away = bool(record.get("away"))
+    if away and now_at == left_at and not is_night(hours):
+        return None
+    _wear(body, record, told)
+'''
+expect = [
+    "test_time_that_gave_nothing_wears_it",
+]
+
+[[mutant]]
+id = "NIM152"
+file = "typeclasses/bedroll.py"
+old = '''0 if self.is_broken else left_over)'''
+new = '''left_over)'''
+expect = [
+    "test_nothing_is_the_floor_and_takes_what_was_left_over",
+]
+
+[[mutant]]
+id = "NIM153"
+file = "world/sleep.py"
+old = '''bedding_for(body) if bedding is None else bedding'''
+new = '''bedding_for(body)'''
+expect = [
+    "test_the_night_goes_on_on_a_roll_that_the_keyboard_wore_out",
+]
+
+[[mutant]]
+id = "NIM154"
+file = "world/sleep.py"
+old = '''_end(body, told=False)'''
+new = '''_end(body)'''
+expect = [
+    "test_the_senseless_and_the_dead_are_not",
+]
+
+[[mutant]]
+id = "NIM155"
+file = "world/sleep.py"
+old = '''
+            and bedding in encumbrance.carried_things(body)):'''
+new = '''):'''
+expect = [
+    "test_given_away",
+]
+
+[[mutant]]
+id = "NIM156"
+file = "world/sleep.py"
+old = '''delay(0, _tell_worn_through, body, bedding)'''
+new = '''_tell_worn_through(body, bedding)'''
+expect = [
+    "test_after_the_line_of_what_woke_it",
+]
+
+[[mutant]]
+id = "NIM157"
+file = "world/sleep.py"
+old = '''        slept_on(min(record["seconds"], NIGHT_HOURS * HOUR))
+    except Exception:'''
+new = '''        slept_on(min(record["seconds"], NIGHT_HOURS * HOUR))
+    except KeyError:'''
+expect = [
+    "test_a_fault_in_the_wear_wakes_the_body_all_the_same",
+]
+
+[[mutant]]
+id = "NIM158"
+file = "world/recipes.py"
+old = '''        # lasts. See _apply_quality_condition.
+        _apply_quality_condition(obj)'''
+new = '''        # lasts. See _apply_quality_condition.
+        pass'''
+expect = [
+    "test_its_quality_is_where_it_starts",
+]
+
+[[mutant]]
+id = "NIM159"
+file = "typeclasses/bedroll.py"
+old = '''POINT_HOURS = 4'''
+new = '''POINT_HOURS = 8'''
+expect = [
+    "test_a_point_for_every_four_hours",
+]
+
+[[mutant]]
+id = "NIM160"
+file = "world/encumbrance.py"
+old = '''        level = [obj for obj in level if not _is_skipped(obj)]
+'''
+new = ''''''
+expect = [
+    "test_what_a_body_that_is_carried_has",
+]
+
+[[mutant]]
+id = "NIM161"
+file = "typeclasses/bedroll.py"
+old = '''return self.WORN_THROUGH if self.is_broken else ""'''
+new = '''return ""'''
+expect = [
+    "test_the_look_says_so",
+]
+
+[[mutant]]
+id = "NIM162"
+file = "world/sleep.py"
+old = '''_begin(body, bedding_for(body), collapsed=True)'''
+new = '''_begin(body, None, collapsed=True)'''
+expect = [
+    "test_a_collapse_sleeps_on_it_too",
+]
+
+[[mutant]]
+id = "NIM163"
+file = "typeclasses/bedroll.py"
+old = '''    POINT_HOURS = 4
+'''
+new = '''    POINT_HOURS = 4
+    mendable = False
+'''
+expect = [
+    "test_a_roll_at_nothing_is_bedding_again",
+]
+
+[[mutant]]
+id = "NIM164"
+file = "world/recipes.py"
+old = '''    min_skill = 20                               # E.1 rung 20: cloth's floor
+
+    def _finalize_item(self, obj, outcome):
+        # Quality -> start condition (+ superior alias): how many nights it'''
+new = '''    min_skill = 0
+
+    def _finalize_item(self, obj, outcome):
+        # Quality -> start condition (+ superior alias): how many nights it'''
+expect = [
+    "test_below_the_floor_nothing_is_spent",
+]

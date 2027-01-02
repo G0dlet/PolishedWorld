@@ -34,6 +34,7 @@ from world import activity_log
 from world import decay
 from world import wounds
 from world import sdesc as sdesc_rules
+from world import sleep as sleep_rules
 from world import skill_base
 from world import thermal
 from world import wet
@@ -623,6 +624,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         lies where it fell, a body and not a statue, and `turn_to_stone` runs
         when the hold ends -- from the waking, `wounds.stop_clock` or the
         death (Wounds WN-T10, choice B).
+
+        A sleep ends with its player's going (Sleep and Bedroll NI-T3), and
+        before the hold is asked about: a body that bleeds on would otherwise
+        sleep on at the keyboard's rate with nobody there. The night away is
+        another sleep, and begins with the stone (NI-T7), on the bedding that
+        was slept on already (NI-T8). A fault in it is logged and stops no
+        log-out.
         """
         # Bail if any sessions are still puppeting (multisession scenarios)
         if self.sessions.count():
@@ -634,11 +642,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         from world import fight
 
         fight.fight_left(self)
+        bedding = None
+        try:
+            bedding = sleep_rules.leave(self)
+        except Exception:
+            logger.log_trace(f"at_post_unpuppet: ending the sleep of {self.dbref} failed")
         if wounds.holds_body(self):
             return
-        self.turn_to_stone()
+        self.turn_to_stone(bedding=bedding)
 
-    def turn_to_stone(self, announce=True):
+    def turn_to_stone(self, announce=True, bedding=None):
         """
         The statue begins (Wounds WN-T10, choice B): with `announce`, the line
         and the room's push. Called by
@@ -647,17 +660,20 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         `at_character_death` for a body that died with no player -- it comes
         to the temple without a word, and the death pushes the rooms.
 
-        A statue is a snapshot (HL10, Healing HL-T3): nothing is stamped here
-        and nothing is credited at the next puppet, so the body comes back
-        with the wounds and the `db.heal_progress` it left with. A stamp of
-        time away stored before HL is left where it is, unread.
+        A statue is a snapshot (HL10, Healing HL-T3): the body comes back with
+        the wounds and the `db.heal_progress` it left with, as hungry, as wet
+        and as cold. A stamp of time away stored before HL is left where it is,
+        unread. The one exception is tiredness (Sleep and Bedroll NI-T7, NID1):
+        the statue sleeps, from here (`sleep_rules.stamp`), and the next puppet
+        gives the gauge and the awake clock what it has slept. `bedding` is what
+        a body that slept as its player went lay on, or None.
 
         What the statue carries does not age (Food Decomposition FOD3; Decay
         DKP6): the pack is settled first, on every road here, so each thing
         with a decay record books its age to now and reads the statue's
-        factor 0 from here on (`decay.settle_carried`). A settle is not a
-        stamp of time away: nothing is read back at the puppet but the
-        record, which has not moved. `is_statue` reads True on each road --
+        factor 0 from here on (`decay.settle_carried`). A settle credits no
+        time away: nothing is read back at the puppet but the decay record,
+        which has not moved. `is_statue` reads True on each road --
         the unpuppet has no session and asked the hold, the wound's road asks
         the same two things, and a death has emptied the pack (OQ-FO2). A
         fault in the clock is logged and stops no log-out.
@@ -666,6 +682,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             decay.settle_carried(self)
         except Exception:
             logger.log_trace(f"turn_to_stone: settling the pack of {self.dbref} failed")
+        try:
+            sleep_rules.stamp(self, bedding)
+        except Exception:
+            logger.log_trace(f"turn_to_stone: the night of {self.dbref} did not begin")
         # Note: we deliberately do NOT call super() in at_post_unpuppet.
         # Default behavior would set self.location = None, which would
         # break the statue logout system.
@@ -701,19 +721,28 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         DefaultCharacter's version would send the one-message look, and it
         never calls its own parent, so nothing else is skipped
         (tests/test_room_look.py TestHookMro). Without a location the look
-        and the arrival line are left out instead of raising. Nothing is
-        credited for the time away (HL10): a statue heals nothing.
+        and the arrival line are left out instead of raising. A statue heals
+        nothing (HL10); what it has slept is given here (NI-T7, below).
 
         The pack is settled first (Food Decomposition FOD3): what was carried
         through the stone reads the player's factor 1 again from here, with
         the age it left with. First, so that a fault further on does not skip
         it; in its own `try`, so that a fault in the clock stops no log-in
         (OQ-FO2).
+
+        Then the time away is slept (Sleep and Bedroll NI-T7, NID1), before the
+        room is shown or told anything: what a crash left would read *sleeping*
+        in the arrival line. How the body woke is said after the room's lines.
         """
         try:
             decay.settle_carried(self)
         except Exception:
             logger.log_trace(f"at_post_puppet: settling the pack of {self.dbref} failed")
+        woke = None
+        try:
+            woke = sleep_rules.come_back(self)
+        except Exception:
+            logger.log_trace(f"at_post_puppet: the night of {self.dbref} was not given")
         self.msg(_("\nYou become |c{name}|n.\n").format(name=self.key))
         if self.location is not None:
             room_text.room_look(self, self.location)
@@ -735,10 +764,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         self.ndb.left_out_told = None
         # WT-T4: and what was told of the wet (world/wet.py).
         self.ndb.wet_told = None
-        # S3.4: a body that logged out collapsed is still down; the statue
-        # logout cleared its slot, so the recovery starts again here.
+        # S3.4: a body that logged out collapsed, and whose gauge has not left
+        # 0 while it was away, is still down and sleeps on here (NI-T4).
         if self.db.collapsed:
-            self.arm_collapse()
+            sleep_rules.arm(self)
         # W4.1: every webclient panel gets its state (WC5). OOB only, so
         # where it sits among the text below changes nothing on screen;
         # push never raises. Sent in chargen too -- chargen's end pushes
@@ -760,6 +789,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 from_obj=self,
                 exclude=[self],
             )
+        if woke:
+            self.msg(woke)
 
         # CC3.2: last, so the menu is the final thing on the screen. Its
         # cmdset replaces the character's until node_done -- that is the gate.
@@ -995,10 +1026,28 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         The name `looker` knows this character by, without the statue: the
         recog or the short description (Names K2, K3). For a statue's own
-        lines and look, and for a player's body, whose owner is a statue most
-        of the time anyone finds it.
+        lines and look.
         """
         return super().get_display_name(looker=looker, **kwargs)
+
+    def absent_name(self, looker):
+        """
+        `living_name` without the word for how this character is now, for what
+        names one that may be elsewhere: its body on the ground, and a tent it
+        has pitched (Sleep and Bedroll NI-T9). A body is not *sleeping* because
+        its owner is.
+
+        Args:
+            looker (Object or None): who reads it.
+
+        Returns:
+            str: the recog, or the short description with no state word.
+        """
+        if looker is None:
+            return self.sdesc.get(state=False)
+        if looker == self or not hasattr(looker, "recog") or looker.recog.get(self):
+            return self.living_name(looker)
+        return looker.process_sdesc(self.sdesc.get(state=False), self)
 
     def name_in_sentence(self, looker=None, **kwargs):
         """
@@ -1098,6 +1147,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             thermal.comfort_of(self).seen,
             self._attacking(looker),
             self._lying(),
+            sleep_rules.LABEL if sleep_rules.lies_asleep(self) else "",
         )
         text = " ".join(f"{subject} {part}." for part in parts if part)
         return f"{self.db.desc}\n\n{text}" if self.db.desc else text
@@ -1426,6 +1476,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     def is_helpless(self):
         """
         Whether a blow at this body is a critical with no roll (HB1; MLD8):
+        it sleeps (`sleep_rules.lies_asleep`, Sleep and Bedroll NI-T5, NID4),
         it has collapsed (`db.collapsed`, S3.4), or a wound keeps it out
         (`wounds.lies_senseless`, ML-T6). It only reads -- the fight asks it
         at every blow, and it must wake no one: `wounds.unconscious` would.
@@ -1435,7 +1486,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Returns:
             bool
         """
-        return bool(self.attributes.get("collapsed")) or wounds.lies_senseless(self)
+        return (bool(self.attributes.get("collapsed")) or sleep_rules.lies_asleep(self)
+                or wounds.lies_senseless(self))
 
     def is_body(self):
         """
@@ -1571,8 +1623,10 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         The line this body is told when it may begin nothing, or None (DR2;
         DR-T1): `wounds.OUT_COLD` while a wound keeps it out (Wounds WN-T9).
         Read through `wounds.unconscious`, the reader that wakes: a body
-        whose time has passed comes to here and begins. A collapse is not
-        asked: its recovery holds the slot, and `start`'s busy line answers.
+        whose time has passed comes to here and begins. A sleep, a collapse's
+        too, is not asked: it takes its own slot through `start`, which asks
+        here first, and would be refused it. Once it holds the slot, `start`'s
+        busy line answers; the commands have asked `refuse_if_collapsed` before.
 
         Returns:
             str or None
@@ -2152,10 +2206,6 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         """
         return self.tags.get(category=KNOWN_RECIPE_CATEGORY, return_list=True)
 
-    # --- Rest / fatigue recovery ---
-    rest_interval = 10    # seconds between recovery ticks (lower during dev)
-    rest_recovery = 5     # fatigue restored per interval (integer; gauge is int-based)
-    
     def apply_health_damage(self, amount, *, location, source=None, made=None,
                             how=None, quiet_clock=False):
         """
@@ -2246,6 +2296,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                     if minutes is None:
                         minutes = wounds.minutes_until(deadline)
                 if wound["unconscious"] and minutes:
+                    # A sleeper knocked out never woke (NI-T5).
+                    sleep_rules.lose(self)
                     wounds.knock_out(self, wound["location"], minutes)
         # W4.2: after the death check, so a fatal blow sends the refilled
         # value (death also schedules all four).
@@ -2329,22 +2381,27 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             fields["after"] = wounds.source_of(self)
         activity_log.record("death", self, **fields)
 
-    def _tell_room_of_death(self, killer):
+    def _tell_room_of_death(self, killer, had_lain=False):
         """
         Say this death to the room, the dead left out. A fatal blow has no
         line of its own (Close Combat ML5, MLD11), so this one stands for it.
 
-        A body that lies already -- senseless, collapsed or brought down --
+        A body that lies already -- asleep, senseless, collapsed or brought down --
         does not sink to the ground. A wound's clock ("wound") has told the
         room itself (`wounds._clock_due`), and a body that is nowhere has no
         room to tell.
+
+        Args:
+            killer (Object | str | None): as `at_character_death`'s.
+            had_lain (bool): whether the body lay asleep or collapsed when it
+                died; the death has ended both by now.
         """
         if killer == "wound" or not self.location:
             return
         # At the call: see `_attacking`.
         from world import fight
 
-        lying = self.is_helpless() or fight.lies(self)
+        lying = had_lain or self.is_helpless() or fight.lies(self)
         line = wounds.CLOCK_OUT_ROOM if lying else wounds.DEATH_ROOM
         self.location.msg_contents(line, from_obj=self, exclude=self)
 
@@ -2434,7 +2491,12 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # abort the death sequence and strand the character at 0 HP.
             # interrupt() empties the slot before it messages anyone, so the
             # slot is clear even when this logs.
+            # A sleep and a collapse end here, and the room's line asks whether
+            # the body lay: read first. They end before the interrupt and in
+            # silence, for who dies asleep has not woken (NI-T4, NI-T5).
+            had_lain = sleep_rules.is_asleep(self) or bool(self.db.collapsed)
             try:
+                sleep_rules.lose(self)
                 timed_actions.interrupt(self)
             except Exception:
                 logger.log_trace(
@@ -2444,7 +2506,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # After the interrupt, so a rester gets up before it falls, and
             # before the body is moved: `$You()` is read while it is here.
             try:
-                self._tell_room_of_death(killer)
+                self._tell_room_of_death(killer, had_lain)
             except Exception:
                 logger.log_trace(f"at_character_death: the room was not told of {self}")
 
@@ -2537,7 +2599,7 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # S3.5 (SL12): not fresh, though -- death's chill is tiredness. The
             # body comes back Wearied whatever it died at, and its day starts
             # again, so the awake clock cannot roll on the tick after respawn.
-            # Rest mends it; the death message says so.
+            # Sleep mends it; the death message says so.
             fatigue = self.traits.get("fatigue")
             if fatigue:
                 fatigue.current = fatigue_rules.RESPAWN_AT
@@ -2548,9 +2610,9 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
             # anyway once the gauge reads above min; this just avoids the lag).
             for condition_key in ("starving", "dehydrated"):
                 self.buffs.remove(condition_key)
-            # S3.4 (SL11): death ends a collapse; the interrupt above already
-            # emptied its slot.
-            self.attributes.remove("collapsed")
+            # S3.4 (SL11): death ends a collapse; the interrupt above has done
+            # it already for a body with a player.
+            sleep_rules.release(self)
             # A fall's stamp outlives the move (BACKLOG *A body brought down and
             # killed gets up where it comes back*). Not before the room is told
             # of the death: that line asks whether the body lay.
@@ -2601,13 +2663,17 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Two refusals, in this order. The order follows T8's precedent for
         `work`: the gate about the action the player NAMED runs first.
 
-        1. "You are not tired." -- checked here, before the slot is touched, so
-           a refused rest never occupies the slot and never has to give it back.
+        1. Rested as far as rest goes, at the ceiling of `sleep_rules.REST` or
+           above it -- checked here, before the slot is touched, so a refused
+           rest never occupies the slot and never has to give it back. A Fresh
+           body is not tired; one at the ceiling is still winded, and is told
+           that sleep is what is left (Sleep and Bedroll NID2). The gauge is
+           asked and not the level's word: 61-79 is winded too, and may rest.
         2. "You are already <label>." -- written by `timed_actions.start()`
            itself (T2) when the slot holds anything, a chore included. Nothing
            is said here; `None` is the whole signal.
 
-        Busy AND fully rested therefore answers "You are not tired.". Both are
+        Busy AND Fresh therefore answers "You are not tired.". Both are
         true; the one that wins is about the action the player asked for.
 
         Nobody hears "settles down" until `start()` has succeeded: those lines
@@ -2621,13 +2687,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         fatigue = self.traits.get("fatigue")
         if fatigue is None:
             return
-        if fatigue.current >= fatigue.max:
-            self.msg("You are not tired.")
+        if fatigue.current > sleep_rules.REST.ceiling:
+            self.msg(sleep_rules.NOT_TIRED)
+            return
+        if fatigue.current == sleep_rules.REST.ceiling:
+            self.msg(sleep_rules.REST_NO_MORE)
             return
         marker = timed_actions.start(
             self,
             "rest",
-            self.rest_interval,
+            sleep_rules.seconds_a_point(sleep_rules.REST),
             _rest_tick,
             label="resting",
             interrupt_msg="You get up, interrupting your rest.",
@@ -2673,62 +2742,44 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         Fall where you stand (S3.4, SL11): the survival tick calls this when a
         Debilitated body fails its Difficult test.
 
-        Whatever the slot held is interrupted (its own line first), the flag
-        `db.collapsed` is set -- in `db`, so a reload or a relog does not wake
-        anyone -- the body and the room are told, and the recovery starts.
+        Whatever the slot held is interrupted (its own line first), the sleep
+        of one that has fallen begins (`sleep_rules.fall`, Sleep and Bedroll
+        NI-T4; `db.collapsed`, in `db`, so a reload or a relog does not wake
+        anyone), and the body and the room are told -- first, so that the room
+        reads the name of one who is awake yet (NI-T5). A body a wound keeps out
+        lies already and does not fall.
         """
+        if wounds.unconscious(self):
+            return
         timed_actions.interrupt(self)
-        self.db.collapsed = True
         self.msg(fatigue_rules.FALL)
         if self.location:
             self.location.msg_contents(
                 fatigue_rules.FALL_ROOM, from_obj=self, exclude=self
             )
-        self.arm_collapse()
+        sleep_rules.fall(self)
 
-    def arm_collapse(self):
+    def refuse_if_collapsed(self, line, sleeper_may=False):
         """
-        Start a collapse's recovery unless it already runs (S3.4, lock H1).
-
-        Called by `collapse()`, and to re-arm a flagged body whose slot is
-        gone -- a reload empties `ndb`, a statue logout clears the slot -- by
-        the survival tick, `at_post_puppet` and every refusal. Anything else in
-        the slot (a rest or a chore started while the slot stood empty) is
-        interrupted first. Nothing starts while a wound keeps the body out
-        (Wounds WN-T9): `timed_actions.start` would refuse it aloud.
-        """
-        if wounds.unconscious(self):
-            # A wound has the body (Wounds WN-T9, choice A): the recovery
-            # starts when it comes to, from the next refusal or tick.
-            return
-        record = timed_actions.is_busy(self)
-        if record is not None and record.key == fatigue_rules.COLLAPSE_KEY:
-            return
-        if record is not None:
-            timed_actions.interrupt(self)
-        timed_actions.start(
-            self,
-            fatigue_rules.COLLAPSE_KEY,
-            self.rest_interval,
-            _collapse_tick,
-            label=fatigue_rules.COLLAPSE_LABEL,
-        )
-
-    def refuse_if_collapsed(self, line):
-        """
-        Refuse an action a collapsed body cannot take (S3.4, SL11), or a body
-        a wound has knocked out (Wounds WN-T9; WN11: one refusal, two causes).
+        Refuse what takes hands or feet to a body that has collapsed (S3.4,
+        SL11), that a wound has knocked out (Wounds WN-T9; WN11) or that sleeps
+        (Sleep and Bedroll NI-T6, NID4): one refusal, three causes, the gravest
+        first. `tests/test_refused_alike.py` holds the list of who asks.
 
         A wound's unconsciousness is asked first: the body is told
         `wounds.OUT_COLD`, whatever `line` says, and nothing is armed -- its
-        waking is its own stored time, not fatigue's recovery (§2's third
-        choice), so this refusal leaves the timed-action slot as it was.
-        Otherwise a collapse: says `line` and re-arms the recovery if a
-        reload left the slot empty (lock H1). The commands call it first,
-        before parsing anything.
+        waking is its own stored time and no sleep's (§2's third choice), so
+        this refusal leaves the timed-action slot as it was. Otherwise a
+        collapse: says `line` and arms the sleep if it has lost its slot, or
+        was never begun (lock H1; `sleep_rules.arm`). A sleeper is told
+        `sleep_rules.ASLEEP`, whatever `line` says, and its slot is armed the
+        same way. The commands call it first, before parsing anything.
 
         Args:
             line (str): what a collapsed body is told.
+            sleeper_may (bool): whether an ordinary sleep refuses nothing:
+                for `sleep`, `wake` and `stop`, which answer a sleeper
+                themselves.
 
         Returns:
             bool: True when refused (the caller returns), False otherwise.
@@ -2736,10 +2787,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         if wounds.unconscious(self):
             self.msg(wounds.OUT_COLD)
             return True
-        if not self.db.collapsed:
+        if self.db.collapsed:
+            self.msg(line)
+        elif sleep_rules.is_asleep(self) and not sleeper_may:
+            self.msg(sleep_rules.ASLEEP)
+        else:
             return False
-        self.msg(line)
-        self.arm_collapse()
+        sleep_rules.arm(self)
         return True
 
     def refuse_if_out_of_the_fight(self):
@@ -2760,7 +2814,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
     def at_pre_move(self, destination, move_type="move", **kwargs):
         """
-        Refuse a collapsed body's walk (S3.4); otherwise interrupt whatever
+        Refuse the walk of a body that has collapsed (S3.4), lies senseless or
+        sleeps (NI-T6); otherwise interrupt whatever
         timed action is in progress, and allow the move.
 
         One line for every timed action there is or will be (Epic A, D1). The
@@ -2790,12 +2845,13 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
 
         A collapsed body cannot walk (S3.4, SL11): an exit's move
         (`move_type="traverse"`) is refused BEFORE the interrupt, so the
-        collapse's own recovery in the slot runs on. Only the walk is refused
+        collapse's sleep in the slot runs on. Only the walk is refused
         (lock A1, OQ-S2): `teleport` (staff `@tel`, `home`, a deleted room),
         a bare `move` and `move_hooks=False` paths go through. The exit's own
         *You cannot go there.* is silenced for a collapsed body
         (`Exit.at_failed_traverse`, lock B1). A body a wound has knocked out
-        is refused the same walk through the same refusal (Wounds WN-T9).
+        is refused the same walk through the same refusal (Wounds WN-T9), and
+        so is a sleeper, before any attacker is given its free blow (NI-T6).
 
         Leaving under attack (SR3, Close Combat ML-T24): after the collapse's
         refusal and before the interrupt, a traverse gives every attacker
@@ -3101,8 +3157,9 @@ def _rest_tick(char, marker):
     """
     One recovery step of a rest. Reschedules itself while the rest continues.
 
-    The tuning knobs stay on the class (`rest_interval`, `rest_recovery`) and
-    are read through `char`, so a subclass can still override them.
+    A step is one point, and its length follows from `sleep_rules.REST`, the
+    book's light activity (Sleep and Bedroll NID2): every 15 real seconds, to
+    the top of Winded. The awake clock is left alone; only sleep turns it back.
 
     Three ways out, and who empties the slot in each:
 
@@ -3111,15 +3168,12 @@ def _rest_tick(char, marker):
       the unpuppeted body (T3); a stale tick must not clear anything, because
       the slot may now hold a newer rest or a chore that is none of its
       business.
-    - **The rest ends here** -- fully rested, or no fatigue gauge at all. This
+    - **The rest ends here** -- at its ceiling, or no fatigue gauge at all. This
       function empties the slot with `claim()` (T11), as the first statement of
       the branch: before any message, so a `msg()` that raises cannot leave the
       character resting forever. `claim()` cannot be refused at that point --
       `is_current()` said yes in this same synchronous call, and the reactor is
-      single-threaded -- so its return value is not consulted. A rest that
-      reaches full then starts the day again (`fatigue_rules.reset_clock`,
-      S3.3, SL10), also before any message; a rest that ends short of full
-      leaves the awake clock as it is.
+      single-threaded -- so its return value is not consulted.
     - **Otherwise** -- reschedule with `delay(..., marker)` directly. Not via
       `start()`: the slot is occupied by this very rest, so `start()` would
       refuse it.
@@ -3134,54 +3188,18 @@ def _rest_tick(char, marker):
     if fatigue is None:
         timed_actions.claim(char, marker)
         return
-    fatigue.current += char.rest_recovery   # auto-clamps to max
+    row = sleep_rules.REST
+    fatigue_rules.recover(char, 1, row.ceiling)
     client_state.push(char, "survival")   # W4.2
-    if fatigue.current >= fatigue.max:
+    if fatigue.current >= row.ceiling:
         timed_actions.claim(char, marker)
-        fatigue_rules.reset_clock(char)   # S3.3: a full rest starts the day again
-        char.msg("You feel fully rested.")
+        char.msg(sleep_rules.REST_DONE)
         if char.location:
             char.location.msg_contents(
-                "$You() gets up, looking refreshed.", from_obj=char, exclude=char
+                sleep_rules.REST_DONE_ROOM, from_obj=char, exclude=char
             )
         return
-    delay(char.rest_interval, _rest_tick, char, marker)   # reschedule
-
-
-def _collapse_tick(char, marker):
-    """
-    One recovery step of a collapse (S3.4, SL11): the rest gain, until the
-    gauge reaches `fatigue_rules.COLLAPSE_WAKE_AT`.
-
-    The rest's shape (`_rest_tick`): `is_current()` refuses a stale marker and
-    clears the slot of an unpuppeted body -- the flag stays in `db`, so the
-    next puppet re-arms the recovery (`Character.arm_collapse`). Waking empties
-    the slot with `claim()` and clears the flag before any message, so a
-    `msg()` that raises cannot leave a body down for good.
-
-    Args:
-        char (Character): the collapsed character.
-        marker (object): the token `timed_actions.start()` minted.
-    """
-    if not timed_actions.is_current(char, marker):
-        return
-    fatigue = char.traits.get("fatigue")
-    if fatigue is None:
-        timed_actions.claim(char, marker)
-        char.attributes.remove("collapsed")
-        return
-    fatigue.current += char.rest_recovery   # auto-clamps to max
-    client_state.push(char, "survival")
-    if fatigue.current >= fatigue_rules.COLLAPSE_WAKE_AT:
-        timed_actions.claim(char, marker)
-        char.attributes.remove("collapsed")
-        char.msg(fatigue_rules.WAKE)
-        if char.location:
-            char.location.msg_contents(
-                fatigue_rules.WAKE_ROOM, from_obj=char, exclude=char
-            )
-        return
-    delay(char.rest_interval, _collapse_tick, char, marker)   # reschedule
+    delay(sleep_rules.seconds_a_point(row), _rest_tick, char, marker)   # reschedule
 
 
 def _announce_getting_up(char):

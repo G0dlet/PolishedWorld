@@ -15,7 +15,8 @@ from evennia.utils import logger
 from world.survival_buffs import Starving, Dehydrated
 from world.thermal import apply_thermal_stress
 from world import wounds
-from world import client_state, fatigue, gametime_utils, healing, hero_points, timed_actions, wet
+from world import (
+    client_state, fatigue, gametime_utils, healing, hero_points, sleep, timed_actions, wet)
 
 # Base depletion per tick, before buff modifiers. Tunable.
 # Thirst bites faster than hunger (loosely echoes Legend: thirst in hours,
@@ -81,10 +82,15 @@ def _deplete_character(char):
     a second test in the same tick reads the level the first one left. A
     failure at 0 changes nothing and says nothing (lock E1).
 
-    Then the collapse (S3.4, SL11): a collapsed body has its recovery
-    re-armed if a reload wiped the slot, and is not rolled for again; a body
-    at 0 that is not resting (lock E1) rolls the Difficult test and falls on
-    a failure.
+    Then the collapse (S3.4, SL11): a body at 0 that is not resting (lock E1)
+    rolls the Difficult test and falls on a failure.
+
+    In sleep the day stands still (Sleep and Bedroll NI-T3): no clock, no awake
+    test and no collapse's roll. What is asked is whether the body sleeps now,
+    so a sleep begun or ended since the last tick is counted wrong by that
+    span at the most. The slot is armed again if something emptied it. A body
+    that has collapsed sleeps (NI-T4), and one that lies without a sleep is
+    given it here.
 
     Healing runs after the conditions (S2.1), so a Starving or Dehydrated
     condition applied this tick already stops it, and a character the
@@ -112,7 +118,9 @@ def _deplete_character(char):
         trait.current -= _whole_points(char, key, rate)
     _apply_survival_conditions(char)
     gauge = char.traits.get("fatigue")
-    if gauge is not None:
+    if sleep.is_asleep(char) or char.db.collapsed:
+        sleep.arm(char)
+    elif gauge is not None:
         fatigue.advance_clock(char, elapsed)
         for _ in range(fatigue.tests_due(char)):
             result = fatigue.awake_test(char)
@@ -120,9 +128,7 @@ def _deplete_character(char):
                 continue
             gauge.current -= fatigue.LEVEL_POINTS   # clamps at min
             char.msg(fatigue.AWAKE_FAILED)
-        if char.db.collapsed:
-            char.arm_collapse()
-        elif gauge.current <= gauge.min and not _resting(char):
+        if gauge.current <= gauge.min and not _resting(char):
             result = fatigue.collapse_test(char)
             if result is not None and not result["success"]:
                 char.collapse()

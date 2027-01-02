@@ -86,7 +86,7 @@ from typeclasses.treasury import (
     get_configured_dbref,
     resolve_treasury,
 )
-from world import economy_log, names
+from world import economy_log, fatigue, names
 from world.currency import format_copper, format_gamegold, parse_amount
 
 
@@ -186,6 +186,8 @@ class CmdPay(Command):
 
         if not hasattr(caller, "currency"):
             caller.msg("You have no coin to pay with.")
+            return
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
             return
 
         raw = self.args.strip()

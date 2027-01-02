@@ -122,24 +122,27 @@ class TestIsHaven(EvenniaTest):
         self.assertIs(is_haven(self.room1), False)
 
 
-def reaches(tree):
-    """How many times a module names the flag as an Attribute."""
+def reaches(tree, name=ATTRIBUTE):
+    """How many times a module names the flag `name` as an Attribute."""
     count = 0
     for node in ast.walk(tree):
-        if (isinstance(node, ast.Attribute) and node.attr == ATTRIBUTE
+        if (isinstance(node, ast.Attribute) and node.attr == name
                 and isinstance(node.value, ast.Attribute) and node.value.attr == "db"):
             count += 1
-        elif isinstance(node, ast.Constant) and node.value == ATTRIBUTE:
+        elif isinstance(node, ast.Constant) and node.value == name:
             count += 1
     return count
 
 
-def production_census():
-    """The production files that name the flag, as paths from the root."""
+def production_census(name=ATTRIBUTE):
+    """
+    The production files that name the flag `name`, as paths from the root.
+    `tests/test_sleep.py` asks it of `is_bedded`.
+    """
     found = set()
     for top in PRODUCTION:
         for path in sorted((ROOT / top).rglob("*.py")):
-            if reaches(ast.parse(path.read_text(encoding="utf-8"))):
+            if reaches(ast.parse(path.read_text(encoding="utf-8")), name):
                 found.add(path.relative_to(ROOT).as_posix())
     return found
 

@@ -6,9 +6,9 @@ Player command for hunting passive creatures.
 
 Hunting is resolved as a single Mongoose Legend OPPOSED skill test -- the
 hunter's Hunting skill against the creature's flee_skill -- not as combat rounds.
-Creatures do not fight back (see typeclasses/creatures.py), which keeps the
-hunt -> corpse -> harvest loop decoupled from a combat system that does not exist
-yet. A win routes through Creature.at_death() (Corpse spawn lands in Task H3.2).
+A creature that fights back is no quarry: `hunt` refuses it (`NO_QUARRY`, DR8
+(5)), and `attack` and `shoot` begin that fight (world/fight.py). A win routes
+through Creature.at_death(), which leaves the corpse that `harvest` works on.
 """
 
 from random import choice
@@ -292,6 +292,8 @@ class CmdHarvest(Command):
 
     def func(self):
         caller = self.caller
+        if caller.refuse_if_collapsed(fatigue.CANNOT_HANDLE):
+            return
 
         # 1. Per-character real-time rate limit.
         if not caller.cooldowns.ready("harvest"):

@@ -255,7 +255,7 @@ class TestTheStatue(_Clock):
                 _spy_stone(self.char2) as stone:
             self.char2.at_post_unpuppet()
         self.assertIn(STONE, "\n".join(_said(witness)))
-        stone.assert_called_once_with()
+        stone.assert_called_once_with(bedding=None)
 
     def test_unconsciousness_holds_the_body_and_its_waking_turns_it_to_stone(self):
         wounds.knock_out(self.char2, "head", 1)

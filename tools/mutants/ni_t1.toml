@@ -1,0 +1,167 @@
+# The rates of sleep and rest, and `rest` that stops at Winded (Sleep and
+# Bedroll NI-T1, NID2).
+# Run: python3 tools/mutate.py tools/mutants/ni_t1.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   NIM1  -- `recover` without its ceiling.
+#   NIM2  -- `recover` lowers what stands above the ceiling.
+#   NIM3  -- a rest that ends starts the day again.
+#   NIM4  -- a nap leaves the count of tests as it was, and buys free hours.
+#   NIM5  -- a nap sets the count to nothing, and hours are rolled for twice.
+#   NIM6  -- the factor left out: a point every three real minutes.
+#   NIM7  -- a rest at the ceiling is begun.
+#   NIM8  -- refused by the level's word: 61 may not rest and 60 may.
+#   NIM9  -- a collapse at the rest's pace (removed by NI-T4).
+#   NIM10 -- a float's error costs a point.
+#   NIM11 -- a night of exactly eight hours is a nap.
+#   NIM12 -- the clock goes under nothing.
+#   NIM13 -- no awake test falls during a rest.
+#   NIM14 -- `rest` at the bedding's row.
+#   NIM15 -- the rest runs on until the gauge is full, which it never is.
+#   NIM16 -- hours less than nothing put time on the clock.
+
+# Run 2027-01-01 (copies of the worktree; baseline 131 tests OK): all sixteen
+# killed, each by the tests predicted. In a first run NIM10 survived: the test
+# asked for each number of hours by itself, which a float gets right. It adds
+# the hours up now, where the error is.
+#
+# 2027-01-01 (NI-T4): NIM9 is removed with what it aimed at, the collapse's own
+# rate; tools/mutants/ni_t4.toml has the collapse now.
+
+modules = ["tests.test_sleep", "tests.test_rest", "tests.test_fatigue"]
+
+[[mutant]]
+id = "NIM1"
+file = "world/fatigue.py"
+old = '''    raised = min(gauge.current + points, ceiling)
+'''
+new = '''    raised = gauge.current + points
+'''
+expect = "test_it_stops_at_the_ceiling"
+
+[[mutant]]
+id = "NIM2"
+file = "world/fatigue.py"
+old = '''    if raised > gauge.current:
+'''
+new = '''    if raised != gauge.current:
+'''
+expect = ["test_above_the_ceiling_nothing_changes", "test_a_gauge_above_the_ceiling_is_not_lowered"]
+
+[[mutant]]
+id = "NIM3"
+file = "typeclasses/characters.py"
+old = '''        char.msg(sleep_rules.REST_DONE)
+'''
+new = '''        fatigue_rules.reset_clock(char)
+        char.msg(sleep_rules.REST_DONE)
+'''
+expect = "test_a_rest_from_wearied_to_its_end_leaves_the_clock"
+
+[[mutant]]
+id = "NIM4"
+file = "world/fatigue.py"
+old = '''    char.db.awake_tests = min(char.db.awake_tests or 0, _hours_past(char))
+'''
+new = '''    char.db.awake_tests = char.db.awake_tests or 0
+'''
+expect = ["test_three_hours_at_five_past_leave_two_tests_counted", "test_the_hour_after_a_nap_is_rolled_for"]
+
+[[mutant]]
+id = "NIM5"
+file = "world/fatigue.py"
+old = '''    char.db.awake_tests = min(char.db.awake_tests or 0, _hours_past(char))
+'''
+new = '''    char.db.awake_tests = 0
+'''
+expect = ["test_three_hours_at_five_past_leave_two_tests_counted", "test_the_hour_after_a_nap_is_rolled_for"]
+
+[[mutant]]
+id = "NIM6"
+file = "world/sleep.py"
+old = '''    return hours * HOUR / (SLEEP_SPEED * settings.TIME_FACTOR)
+'''
+new = '''    return hours * HOUR / settings.TIME_FACTOR
+'''
+expect = ["test_a_point", "test_a_level", "test_a_night", "test_the_first_tick_is_the_module_level_callback"]
+
+[[mutant]]
+id = "NIM7"
+file = "typeclasses/characters.py"
+old = '''        if fatigue.current == sleep_rules.REST.ceiling:
+'''
+new = '''        if False:
+'''
+expect = "test_at_the_ceiling_it_is_refused_and_told_why"
+
+[[mutant]]
+id = "NIM8"
+file = "typeclasses/characters.py"
+old = '''        if fatigue.current == sleep_rules.REST.ceiling:
+'''
+new = '''        if self.fatigue_desc() == "winded":
+'''
+expect = "test_winded_below_the_ceiling_may_rest"
+
+[[mutant]]
+id = "NIM10"
+file = "world/sleep.py"
+old = '''    return int(round(hours * LEVEL_POINTS / row.hours, 6))
+'''
+new = '''    return int(hours * LEVEL_POINTS / row.hours)
+'''
+expect = "test_a_floats_error_costs_no_point"
+
+[[mutant]]
+id = "NIM11"
+file = "world/sleep.py"
+old = '''    return hours >= NIGHT_HOURS
+'''
+new = '''    return hours > NIGHT_HOURS
+'''
+expect = "test_the_bound"
+
+[[mutant]]
+id = "NIM12"
+file = "world/fatigue.py"
+old = '''    char.db.awake_seconds = max(0, (char.db.awake_seconds or 0) - hours * HOUR)
+'''
+new = '''    char.db.awake_seconds = (char.db.awake_seconds or 0) - hours * HOUR
+'''
+expect = "test_the_clock_stops_at_nothing"
+
+[[mutant]]
+id = "NIM13"
+file = "world/survival_ticker.py"
+old = '''        for _ in range(fatigue.tests_due(char)):
+'''
+new = '''        for _ in range(0 if _resting(char) else fatigue.tests_due(char)):
+'''
+expect = "test_the_awake_tests_still_fall_during_a_rest"
+
+[[mutant]]
+id = "NIM14"
+file = "world/sleep.py"
+old = '''REST = Row(hours=4, ceiling=80)      # to Winded
+'''
+new = '''REST = BEDDED
+'''
+expect = ["test_hours_a_level", "test_ceilings", "test_rest_ticks_to_the_ceiling_then_empties_the_slot"]
+
+[[mutant]]
+id = "NIM15"
+file = "typeclasses/characters.py"
+old = '''    if fatigue.current >= row.ceiling:
+'''
+new = '''    if fatigue.current >= fatigue.max:
+'''
+expect = "test_rest_ticks_to_the_ceiling_then_empties_the_slot"
+
+[[mutant]]
+id = "NIM16"
+file = "world/fatigue.py"
+old = '''    if hours <= 0:
+'''
+new = '''    if hours == 0:
+'''
+expect = "test_no_hours_or_fewer_change_nothing"
