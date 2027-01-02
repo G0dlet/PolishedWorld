@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 245 · 2027-01-02** — **two entries added and three annotated, one of them DONE**, docs only, on `main`, with `docs/PolishedWorld_Hearth_Magic_Decomposition.md` Rev 5 and README Rev 309, after `a17c029` on `feature/hearth-magic`, not merged. BACKLOG was searched for *inscribe*, *scribe*, *scroll*, *capital* and *lower case* first. **Added** (*Crafting & Tools*): *`inscribe`, `scribe` and `teach` do not find a recipe typed with a capital* and *`learn <recipe> from <scroll>` does not ask whether the scroll holds it*. **DONE:** *`learn` takes any crafted thing for a scroll*. **Annotated:** *A trade or a lesson can be finished with a sleeper*, whose lesson is done and whose trade is left, and *`CmdCraftGated` recipe-resolver duplication*. 257 entries, counted by `tools/due.py`.
 > **Rev 244 · 2027-01-02** — **one entry added and one annotated, none DONE**, docs only, on `main`, with `docs/PolishedWorld_Hearth_Magic_Decomposition.md` Rev 1 (new), the Magic Design note Rev 2, roadmap Rev 167 and README Rev 305. BACKLOG was searched for *learn*, *scroll* and *db.recipe* first. **Added** (*Crafting & Tools*): *`learn` takes any crafted thing for a scroll*. **Annotated:** *A trade or a lesson can be finished with a sleeper*, whose half about the lesson is MH-T4's. 255 entries, counted by `tools/due.py`.
 > **Rev 243 · 2027-01-02** — **one entry annotated, none added and none DONE**, docs only, on `main`, with `docs/system_designs/PolishedWorld_Magic_Design.md` Rev 1 (new), roadmap Rev 166 and README Rev 304: *Magic on a projectile*, whose trigger, Stage 7's design, is reached. 254 entries, counted by `tools/due.py`.
 > **Rev 242 · 2027-01-02** — **two entries annotated, none added and none DONE**, docs only, on `main`, in NI-T11a (`docs/PolishedWorld_Sleep_Decomposition.md` Rev 12), after the merge `68ea5e9` (PR #65), tagged `alpha-20270102`, not deployed. **Annotated:** *Survival loop tuning*, which owns sleep's numbers, and *First Aid for a body felled by fatigue*. *A collapsed body's instant commands* and *Others cannot tell a body lies senseless* were DONE before, and need nothing. 254 entries, counted by `tools/due.py`.
@@ -628,6 +629,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   and `commands/crafting_commands.py`. This is the move F.3 made for
   `render_recipe_detail_by_name`, for the same reason.
 - **Origin:** Recipe Knowledge decomp §7 (Task B.2); §10 (Task E.2).
+- **Annotation (Rev 245, 2027-01-02):** since Hearth Magic MH-T4 (`a17c029` on `feature/hearth-magic`) the rule stands once, as `match_name` in `world/knowledge.py`, and `_resolve_recipe` borrows it for `craft` and `recipes`. `learn` no longer reads the registry. The same two modules import it.
 - **Status:** OPEN
 
 ### Prototype keys leak into player-facing recipe names (both directions)
@@ -1475,6 +1477,23 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** a thing answers by a method what it teaches, and only `Scroll` and `Book` have one.
 - **Trigger:** `docs/PolishedWorld_Hearth_Magic_Decomposition.md` MH-T4, or a player who finds it before.
 - **Origin:** the source reading for that decomposition, 2027-01-02.
+- **Annotation (Rev 245, 2027-01-02):** built as above in MH-T4. A thing without the method answers *There's nothing written there to learn from.* and is not touched; `disassemble` reads the same Attribute as before.
+- **Status:** DONE (Hearth Magic MH-T4, `a17c029` on `feature/hearth-magic`, not merged yet)
+
+### `inscribe`, `scribe` and `teach` do not find a recipe typed with a capital
+- **What:** `inscribe Cloth` answers *You don't know of any recipe by that name.*, and so do `teach` and, in its own words, `scribe`; `recipes Cloth` finds it, since `CmdRecipes` lowers what is typed and the three do not (`commands/crafting_commands.py`). Run in a test database, 2027-01-02. It was so before MH-T4, which kept it.
+- **Why deferred:** MH-T4 was to change no word a player reads but for its two faults (Adam, 2027-01-02).
+- **Smallest fix:** `look_up` in `world/knowledge.py` lowers the word, with a test; the answers that repeat it keep it as typed.
+- **Trigger:** `docs/PolishedWorld_Hearth_Magic_Decomposition.md` MH-T5, which writes these commands' words anew, or the next change to `look_up`.
+- **Origin:** MH-T4's STOPP 0, 2027-01-02.
+- **Status:** OPEN
+
+### `learn <recipe> from <scroll>` does not ask whether the scroll holds it
+- **What:** `learn twine from scroll` with a scroll of leather teaches leather and uses the scroll up: a scroll holds one thing, so `CmdLearn.func` passes over the name that was typed. A book and a teacher both say that they have another. Run in a test database, 2027-01-02.
+- **Why deferred:** nobody is given less than the scroll holds, and it is no part of MH-T4 (Adam, 2027-01-02).
+- **Smallest fix:** a name that was typed and is not the scroll's is refused, with what the scroll holds, and nothing is spent.
+- **Trigger:** `docs/PolishedWorld_Hearth_Magic_Decomposition.md` MH-T5, after which a scroll may hold a spell, or a player who loses a scroll by it.
+- **Origin:** MH-T4's STOPP 0, 2027-01-02.
 - **Status:** OPEN
 
 ---
@@ -3307,6 +3326,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Trigger:** a player who reports it, or the next change to `CmdPWAccept` or to `_learn_from_teacher`.
 - **Origin:** Sleep and Bedroll Decomposition NI-T6, 2027-01-01.
 - **Annotation (Rev 244, 2027-01-02):** the lesson is ordered, in `docs/PolishedWorld_Hearth_Magic_Decomposition.md` MH-T4 (MHD8), which changes `_learn_from_teacher`. The trade is left, and its triggers stand.
+- **Annotation (Rev 245, 2027-01-02):** **the lesson is done** (`a17c029` on `feature/hearth-magic`): the teacher's `is_helpless()` is asked when the student types `learn`, who reads that the teacher *is in no state to teach*, and the offer stands until its time is out. **The trade is left:** `CmdPWAccept`, and the trigger that names it.
 - **Status:** OPEN
 
 ### `drink sea` finds a sea bass in the pack
