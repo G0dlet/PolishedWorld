@@ -46,6 +46,7 @@ from world.progression import (
     xp_threshold,
 )
 from world.skill_xp import SkillXPHandler
+from world.completion_counter import CompletionCounter
 from world.recipe_mastery import RecipeMasteryHandler
 from world.chargen import start_or_resume_chargen
 
@@ -162,6 +163,11 @@ _PRONOUN_SEXES = frozenset({"male", "female"})
 # We store the canonical *recipe name* (MongooseCraftRecipe.name, the recipe-
 # registry key, e.g. "cloth" or "linen shirt"), never a prototype_key.
 KNOWN_RECIPE_CATEGORY = "known_recipe"
+
+# Known spells, kept as known recipes are and apart from them: a spell is a
+# kind of knowledge of its own (MG8, MHD6). The key is the spell's name, a key
+# of world.spells.SPELLS.
+KNOWN_SPELL_CATEGORY = "known_spell"
 
 # Who counts as a giver when a receive is refused (W2.1): the same path the
 # encumbrance walk skips characters by, so a statue or an NPC counts too.
@@ -347,9 +353,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     @lazy_property
     def recipe_mastery(self):
         """
-        Per-recipe completed-craft counter (Recipe Mastery M1, MD1). Storage
-        only -- as of M1 nothing reads it for gameplay; M2.1 makes `do_craft`
-        its single writer.
+        Per-recipe completed-craft counter (Recipe Mastery M1, MD1), with
+        `do_craft` as its single writer.
 
         Same list of what is NOT here as `skill_xp` and `currency`: no
         `at_object_creation` initialisation and no AttributeProperty, so there
@@ -358,6 +363,16 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
         0 in every recipe.
         """
         return RecipeMasteryHandler(self, db_attribute="recipe_mastery")
+
+    @lazy_property
+    def spell_mastery(self):
+        """
+        How many castings of each spell have succeeded (Hearth Magic MH-T3,
+        MHD6), for the right to pass it on. The counter recipes use, without
+        their bonus to the roll, and an Attribute of its own; `cast` is to be
+        its one writer. Nothing is stored before the first, and no backfill.
+        """
+        return CompletionCounter(self, db_attribute="spell_mastery")
 
     @lazy_property
     def sdesc(self):
@@ -1890,7 +1905,8 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
     # BD8's "own rule": read from the table, not listed, since a style is a
     # trait only once used (BD3) and a row that has not been used is not
     # shown; the ranged styles wait for the slice that rolls them. Fishing joined
-    # with the strike (FID10; Fishing FI-T15). Brawn waits
+    # with the strike (FID10; Fishing FI-T15). Common Magic exists (MG9) and
+    # joins with `cast` (Hearth Magic MH-T7). Brawn waits
     # too (ML20: nothing rolls it yet), and perception, stealth and athletics
     # have no call-site at all; an empty bar beside them reads as broken, and
     # hiding the rows would hide the fact that they are untrained content.
@@ -2205,6 +2221,49 @@ class Character(ObjectParent, ClothedCharacter, ContribRPCharacter):
                 need determinism should sort there.
         """
         return self.tags.get(category=KNOWN_RECIPE_CATEGORY, return_list=True)
+
+    # --- Spell knowledge (Hearth Magic MH-T3, MHD6) ---
+    # The same three for spells, under KNOWN_SPELL_CATEGORY. They are storage
+    # and query alone: who may cast or pass one on is asked elsewhere, and the
+    # skill comes by world.skill_base.ensure_common_magic.
+
+    def knows_spell(self, name):
+        """
+        Return True if this character has learned the spell `name`.
+
+        Args:
+            name (str): a key of world.spells.SPELLS; case is irrelevant.
+
+        Returns:
+            bool: True if the spell's tag is present on this character.
+        """
+        return self.tags.has(name, category=KNOWN_SPELL_CATEGORY)
+
+    def learn_spell(self, name):
+        """
+        Teach this character the spell `name`, idempotently, as `learn_recipe`
+        does a recipe (and with its multiplayer note).
+
+        Args:
+            name (str): a key of world.spells.SPELLS; case is irrelevant.
+
+        Returns:
+            bool: True if newly learned this call, False if already known.
+        """
+        if self.knows_spell(name):
+            return False
+        self.tags.add(name, category=KNOWN_SPELL_CATEGORY)
+        return True
+
+    def known_spells(self):
+        """
+        Return the list of spells this character has learned.
+
+        Returns:
+            list[str]: their names in lower case, empty when none is known.
+                Order is unspecified; who shows them sorts them.
+        """
+        return self.tags.get(category=KNOWN_SPELL_CATEGORY, return_list=True)
 
     def apply_health_damage(self, amount, *, location, source=None, made=None,
                             how=None, quiet_clock=False):

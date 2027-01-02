@@ -71,6 +71,12 @@ trait at its base the first time the skill is needed: when a skill list is
 shown (`skills`, `progress`, `sheet`) and, from HL-T12, before surgery's test.
 A character who does not know the recipe gets nothing.
 
+COMMON_MAGIC_TRAITS is Common Magic's (Hearth Magic MH-T3; MG9), the same
+shape for the same reason: an Advanced skill, POW + CHA (p. 48), that the first
+spell brings. `ensure_common_magic` makes it at its base when a skill list is
+shown, for a character who knows a spell; one who knows none gets nothing, and
+no list hints that there is anything to get (MG7).
+
 Combat Styles (BD-T6; BD3, BD4). `base_for` and `value_of` answer for a
 style's key with no trait on the character, and `ensure_style` makes the
 trait at the base the first time a style is used. Every style shares one
@@ -78,8 +84,8 @@ ladder, and each has a row in SKILL_LADDERS so that `ladder(key)` and the
 ladder migration cover a style trait like any other. Nothing in production
 calls `ensure_style` until ML rolls a style.
 
-Pure over the character's handlers, except `ensure_style`, which writes
-one trait: no Django query.
+Pure over the character's handlers, except the three `ensure_`, each of which
+writes one trait: no Django query of its own.
 """
 
 from world import combat_styles
@@ -90,9 +96,9 @@ from world.chargen import SKILL_BASE_PAIRS
 LADDER_TOPS = (19, 39, 59, 79, 94, 100)
 
 # Skill -> its six words, in band order (Tone Guide section 5: concrete,
-# nothing epic). One table for the twelve skills and, below it, the styles:
-# creation, the backfills, `ensure_style`, `ensure_healing` and the ladder
-# migration read it.
+# nothing epic). One table for the thirteen skills and, below it, the styles:
+# creation, the backfills, `ensure_style`, the two skills that knowledge
+# brings and the ladder migration read it.
 SKILL_LADDERS = {
     "athletics": ("feeble", "weak", "capable", "athletic", "strong", "mighty"),
     "perception": (
@@ -122,6 +128,10 @@ SKILL_LADDERS = {
     # A surgeon's road, in trades, as Hunting's ends in one (HL-T6).
     "healing": (
         "butcher", "barber", "bonesetter", "physician", "surgeon", "master surgeon",
+    ),
+    # Whether anything listens to what is said (MH-T3, OQ-MH2).
+    "common_magic": (
+        "unheard", "faltering", "heard", "answered", "heeded", "obeyed",
     ),
 }
 # Every Combat Style reads the same six words (BD-T6).
@@ -171,6 +181,16 @@ HEALING_TRAITS = {
     "healing": {"name": "Healing", "pair": ("int", "pow"), "descs": ladder("healing")},
 }
 
+# Common Magic (MG9): an Advanced skill, made only for a character who knows a
+# spell. The pair is here, not in SKILL_BASE_PAIRS, as Healing's is.
+COMMON_MAGIC_TRAITS = {
+    "common_magic": {
+        "name": "Common Magic",
+        "pair": ("pow", "cha"),
+        "descs": ladder("common_magic"),
+    },
+}
+
 # The recipe whose knowledge is the skill (HL3; world/recipes.py).
 HEALERS_KIT_RECIPE = "healer's kit"
 
@@ -194,6 +214,8 @@ def base_for(char, key):
         pair = combat_styles.pair_for(key)
     if pair is None and key in HEALING_TRAITS:
         pair = HEALING_TRAITS[key]["pair"]
+    if pair is None and key in COMMON_MAGIC_TRAITS:
+        pair = COMMON_MAGIC_TRAITS[key]["pair"]
     stats = getattr(char, "stats", None)
     if pair is None or stats is None:
         return None
@@ -346,3 +368,32 @@ def ensure_healing(char):
         return None
     char.skills.add("healing", HEALING_TRAITS["healing"]["name"], **kwargs)
     return char.skills.get("healing")
+
+
+def ensure_common_magic(char):
+    """
+    The Common Magic trait, made at its base if a character who knows a spell
+    lacks it (MG9; `ensure_healing`'s form, and its multiplayer note).
+
+    Called by the commands that list skills. An existing trait is returned as
+    it is: a trained value is never written over.
+
+    Args:
+        char: a typeclassed object with `skills` and `stats` handlers; one
+            without `known_spells` (no Character) knows none.
+
+    Returns:
+        Trait or None: the trait; None, with nothing written, when the
+            character knows no spell or a characteristic is missing.
+    """
+    known = getattr(char, "known_spells", None)
+    if known is None or not known():
+        return None
+    existing = char.skills.get("common_magic")
+    if existing is not None:
+        return existing
+    kwargs = _counter_kwargs(char, "common_magic")
+    if kwargs is None:
+        return None
+    char.skills.add("common_magic", COMMON_MAGIC_TRAITS["common_magic"]["name"], **kwargs)
+    return char.skills.get("common_magic")

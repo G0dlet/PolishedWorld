@@ -5,29 +5,19 @@ Per-recipe mastery for PolishedWorld: how many of each recipe a character has
 completed. Alpha prerequisite 2, Component M1 (docs/
 PolishedWorld_Recipe_Mastery_Decomposition.md, MD1).
 
-NOTHING READS THIS FOR GAMEPLAY YET. M1 is storage with no consumer. M2.1 makes
-`do_craft` the single writer, M2.2 turns the count into a roll modifier, M3.1
-makes it the transmission gate. Until then the only way in is `@py`.
+`do_craft` (`world/crafting_base.py`) is the one writer. The count is read as a
+bonus to the recipe's roll (MD3), as the right to pass the recipe on
+(`world.knowledge._can_transmit`, MD5) and as the titles `recipes` prints (MD6).
 
 THE STORE
 ---------
 One Attribute, `recipe_mastery`: a mapping from canonical recipe name
-(`MongooseCraftRecipe.name`, the key `knows_recipe` uses) to an int count. The
-handler copies `SkillXPHandler`'s shape (`world/skill_xp.py`) on purpose:
-
-* `_store()` is tested through `collections.abc.Mapping`, never
-  `isinstance(..., dict)` -- Evennia hands back a `_SaverDict`, which is not a
-  `dict` (verified against 6.1.0 when skill_xp shipped).
-* The one write site copies to a plain `dict` and assigns the whole mapping
-  back with `attributes.add`.
-* An invalid amount raises: TypeError for a non-int (and for a bool, which
-  subclasses int), ValueError for an int below 1. Same convention as
-  `SkillXPHandler` and `CurrencyHandler`. It is a bug in calling code, never a
-  condition a player can be in.
+(`MongooseCraftRecipe.name`, the key `knows_recipe` uses) to an int count. How
+it is read and written stands in `world/completion_counter.py`, whose class this
+handler is, with the bonus and the registry added (Hearth Magic MH-T3).
 
 No backfill (MD1): every character starts at 0 in every recipe, including
-characters who crafted for months before this shipped. Nothing is written at
-creation, so the Attribute does not exist until the first completed craft.
+characters who crafted for months before this shipped.
 
 Names are taken as given. The handler does not resolve user-typed names
 (callers already do, via `_resolve_recipe`) and does not refuse a name the
@@ -57,14 +47,11 @@ Every recipe class names one discipline (`MongooseCraftRecipe.discipline`).
 `DISCIPLINES` is the closed set, in display order, with the label `recipes`
 titles are built from (M4.2). Display only: nothing mechanical reads a
 discipline, and no count is ever summed or averaged across one.
-
-Concurrency: `add()` is a read-modify-write. A character runs one timed action
-at a time and Evennia's reactor is single-threaded, so two completions for one
-character cannot interleave; two characters have two Attributes. Do not put a
-yield, `utils.delay` or deferred between the read and the write.
 """
 
 from collections.abc import Mapping
+
+from world.completion_counter import CompletionCounter
 
 MASTERY_STEP = 5
 """Roll modifier gained per completed step."""
@@ -102,7 +89,7 @@ prints the rank before the discipline's label ("Apprentice Leatherworker").
 """
 
 
-class RecipeMasteryHandler:
+class RecipeMasteryHandler(CompletionCounter):
     """
     Per-character completed-craft counter, one int per recipe name.
 
@@ -114,40 +101,10 @@ class RecipeMasteryHandler:
     def __init__(self, obj, db_attribute="recipe_mastery"):
         """
         Args:
-            obj (Object): the object whose counts these are. Duck-typed: only
-                `obj.attributes` is used.
+            obj (Object): the object whose counts these are.
             db_attribute (str): Attribute key for the mapping.
         """
-        self.obj = obj
-        self._db_attribute = db_attribute
-
-    # -- reading -----------------------------------------------------------
-
-    def _store(self):
-        """
-        Returns:
-            Mapping or None: the stored mapping (a `_SaverDict` when read back
-                from the database), or None if nothing has been written.
-        """
-        return self.obj.attributes.get(self._db_attribute, default=None)
-
-    def count(self, recipe_name):
-        """
-        Completed crafts of one recipe.
-
-        Args:
-            recipe_name (str): canonical recipe name.
-
-        Returns:
-            int: the stored count, or 0 if none is stored. A pure read: it
-                never creates the Attribute.
-        """
-        store = self._store()
-        if isinstance(store, Mapping):
-            stored = store.get(recipe_name)
-            if stored is not None:
-                return int(stored)
-        return 0
+        super().__init__(obj, db_attribute)
 
     def step(self, recipe_name):
         """
@@ -182,48 +139,3 @@ class RecipeMasteryHandler:
         if isinstance(store, Mapping):
             names.update(store.keys())
         return {name: self.count(name) for name in sorted(names)}
-
-    # -- writing -----------------------------------------------------------
-
-    @staticmethod
-    def _require_positive(amount):
-        """
-        Reject anything that is not an int >= 1. `bool` is refused explicitly
-        because it subclasses int: without that, `add(name, True)` would count
-        a craft.
-        """
-        if isinstance(amount, bool) or not isinstance(amount, int):
-            raise TypeError(f"amount must be an int, got {type(amount).__name__}: {amount!r}")
-        if amount < 1:
-            raise ValueError(f"amount must be at least 1, got {amount}")
-
-    def add(self, recipe_name, amount=1):
-        """
-        Count completed crafts of a recipe. The only write site.
-
-        Args:
-            recipe_name (str): canonical recipe name.
-            amount (int): crafts to add, >= 1.
-
-        Returns:
-            int: the new count.
-
-        Raises:
-            TypeError: `amount` is not an int, or is a bool.
-            ValueError: `amount` is below 1.
-
-        Validation runs before the read, so a rejected call leaves the store
-        exactly as it was (and creates no Attribute).
-        """
-        self._require_positive(amount)
-        store = self._store()
-        updated = dict(store) if isinstance(store, Mapping) else {}
-        new_count = self.count(recipe_name) + amount
-        updated[recipe_name] = new_count
-        self.obj.attributes.add(self._db_attribute, updated)
-        return new_count
-
-    def __repr__(self):
-        store = self._store()
-        stored = dict(store) if isinstance(store, Mapping) else {}
-        return f"<RecipeMasteryHandler({self.obj}): {stored}>"

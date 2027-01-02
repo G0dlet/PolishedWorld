@@ -1,0 +1,234 @@
+# Spells can be known and are counted, and they bring Common Magic
+# (Hearth Magic MH-T3, MHD5, MHD6; MG7, MG9, MG10; OQ-MH2, OQ-MH3).
+# Run, in a git worktree: python3 tools/mutate.py tools/mutants/mh_t3.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   MHM32 -- the skill for everyone.
+#   MHM33 -- INT / 3 rounded down.
+#   MHM34 -- a spell's count under the recipes' Attribute.
+#   MHM35 -- a trained value written over by the base.
+#   MHM36 -- the wrong pair: POW + INT.
+#   MHM37 -- a passing bonus to the skill raises the Magnitude.
+#   MHM38 -- a passing bonus to INT raises its ceiling.
+#   MHM39 -- no Magnitude at all under 20 %.
+#   MHM40 -- INT is no ceiling.
+#   MHM41 -- a spell is kept among the recipes.
+#   MHM42 -- a spell learned twice is new twice.
+#   MHM43 -- `skills` does not make the skill.
+#   MHM44 -- `progress` does not.
+#   MHM45 -- `sheet` does not.
+#   MHM46 -- creation asks for the skill, and so refuses every character.
+#   MHM47 -- the label before the call: a bar that cannot move.
+#   MHM48 -- creation says that nothing reads CHA.
+#   MHM49 -- the spells' counter is the recipes' handler, bonus and all.
+#   MHM50 -- a count that is not written.
+#   MHM51 -- a bool counts as a casting.
+#   MHM52 -- a casting of no castings is counted.
+#   MHM53 -- *Ignite* can be cast stronger.
+#   MHM54 -- a skill not made yet is read as 0.
+#   MHM55 -- the store asked for as a dict, which a stored one is not.
+
+# Run 2027-01-02 (twelve worktrees, two mutants in each; baseline 32 tests OK):
+# all twenty-four killed, each by a test predicted.
+
+modules = ["tests.test_spells"]
+
+[[mutant]]
+id = "MHM32"
+file = "world/skill_base.py"
+old = '''    if known is None or not known():
+        return None
+'''
+new = ''
+expect = ["test_who_knows_no_spell_has_none", "test_no_skill_list_hints_at_it_to_one_who_does_not"]
+
+[[mutant]]
+id = "MHM33"
+file = "world/spells.py"
+old = "ceiling = -(-int(intelligence) // INT_PER_MAGNITUDE)"
+new = "ceiling = int(intelligence) // INT_PER_MAGNITUDE"
+expect = "test_int_is_the_ceiling_and_a_third_is_rounded_up"
+
+[[mutant]]
+id = "MHM34"
+file = "typeclasses/characters.py"
+old = 'return CompletionCounter(self, db_attribute="spell_mastery")'
+new = 'return CompletionCounter(self, db_attribute="recipe_mastery")'
+expect = "test_it_is_not_the_recipes_count"
+
+[[mutant]]
+id = "MHM35"
+file = "world/skill_base.py"
+old = '''    existing = char.skills.get("common_magic")
+    if existing is not None:
+        return existing
+'''
+new = '''    if char.skills.get("common_magic") is not None:
+        char.skills.remove("common_magic")
+'''
+expect = "test_a_trained_value_is_never_written_over"
+
+[[mutant]]
+id = "MHM36"
+file = "world/skill_base.py"
+old = '"pair": ("pow", "cha"),'
+new = '"pair": ("pow", "int"),'
+expect = "test_any_of_the_three_brings_it_at_pow_plus_cha"
+
+[[mutant]]
+id = "MHM37"
+file = "world/spells.py"
+old = "skill = trait.current if"
+new = "skill = trait.value if"
+expect = "test_a_passing_change_moves_nothing"
+
+[[mutant]]
+id = "MHM38"
+file = "world/spells.py"
+old = "intelligence.base if"
+new = "intelligence.value if"
+expect = "test_a_passing_change_moves_nothing"
+
+[[mutant]]
+id = "MHM39"
+file = "world/spells.py"
+old = "return max(1, min(int(skill) // SKILL_PER_MAGNITUDE, ceiling))"
+new = "return min(int(skill) // SKILL_PER_MAGNITUDE, ceiling)"
+expect = ["test_the_table", "test_it_is_never_less_than_one"]
+
+[[mutant]]
+id = "MHM40"
+file = "world/spells.py"
+old = "return max(1, min(int(skill) // SKILL_PER_MAGNITUDE, ceiling))"
+new = "return max(1, int(skill) // SKILL_PER_MAGNITUDE)"
+expect = ["test_int_is_the_ceiling_and_a_third_is_rounded_up", "test_a_body_is_read_by_its_skill_and_its_int"]
+
+[[mutant]]
+id = "MHM41"
+file = "typeclasses/characters.py"
+old = 'KNOWN_SPELL_CATEGORY = "known_spell"'
+new = 'KNOWN_SPELL_CATEGORY = "known_recipe"'
+expect = "test_a_spell_is_no_recipe_and_a_recipe_no_spell"
+
+[[mutant]]
+id = "MHM42"
+file = "typeclasses/characters.py"
+old = '''        if self.knows_spell(name):
+            return False
+'''
+new = ''
+expect = ["test_learned_once_and_known_already_the_second_time", "test_whatever_the_case"]
+
+[[mutant]]
+id = "MHM43"
+file = "commands/character_commands.py"
+old = '''        skill_base.ensure_common_magic(char)
+
+        # Get all skills
+'''
+new = '''
+        # Get all skills
+'''
+expect = "test_every_skill_list_makes_it_for_one_who_knows"
+
+[[mutant]]
+id = "MHM44"
+file = "commands/character_commands.py"
+old = '''        skill_base.ensure_common_magic(char)
+
+        skill_keys = sorted(char.skills.all())
+'''
+new = '''
+        skill_keys = sorted(char.skills.all())
+'''
+expect = ["test_every_skill_list_makes_it_for_one_who_knows", "test_progress_says_that_nothing_teaches_it_yet"]
+
+[[mutant]]
+id = "MHM45"
+file = "commands/character_commands.py"
+old = '''            skill_base.ensure_common_magic(char)
+'''
+new = ''
+expect = "test_every_skill_list_makes_it_for_one_who_knows"
+
+[[mutant]]
+id = "MHM46"
+file = "world/chargen.py"
+old = '''    "perception": ("int", "pow"),
+'''
+new = '''    "perception": ("int", "pow"),
+    "common_magic": ("pow", "cha"),
+'''
+expect = "test_creation_neither_makes_it_nor_asks_for_it"
+
+[[mutant]]
+id = "MHM47"
+file = "typeclasses/characters.py"
+old = '''         "fishing"}
+'''
+new = '''         "fishing", "common_magic"}
+'''
+expect = "test_progress_says_that_nothing_teaches_it_yet"
+
+[[mutant]]
+id = "MHM48"
+file = "world/chargen_menu.py"
+old = '"No skill you start with reads it."'
+new = '"Nothing reads it yet."'
+expect = "test_creation_says_what_is_true_of_charisma_and_no_more"
+
+[[mutant]]
+id = "MHM49"
+file = "typeclasses/characters.py"
+old = 'return CompletionCounter(self, db_attribute="spell_mastery")'
+new = 'return RecipeMasteryHandler(self, db_attribute="spell_mastery")'
+expect = "test_a_spells_count_gives_no_bonus_to_a_roll"
+
+[[mutant]]
+id = "MHM50"
+file = "world/completion_counter.py"
+old = '''        self.obj.attributes.add(self._db_attribute, updated)
+'''
+new = ''
+expect = ["test_each_spell_is_counted_for_itself", "test_it_is_not_the_recipes_count"]
+
+[[mutant]]
+id = "MHM51"
+file = "world/completion_counter.py"
+old = "if isinstance(amount, bool) or not isinstance(amount, int):"
+new = "if not isinstance(amount, int):"
+expect = "test_what_is_no_count_is_refused_and_nothing_written"
+
+[[mutant]]
+id = "MHM52"
+file = "world/completion_counter.py"
+old = "if amount < 1:"
+new = "if amount < 0:"
+expect = "test_what_is_no_count_is_refused_and_nothing_written"
+
+[[mutant]]
+id = "MHM53"
+file = "world/spells.py"
+old = '''no flint.",
+        "progressive": False,
+'''
+new = '''no flint.",
+        "progressive": True,
+'''
+expect = "test_there_are_three_and_which_can_be_cast_stronger"
+
+[[mutant]]
+id = "MHM54"
+file = "world/spells.py"
+old = 'if trait is not None else skill_base.base_for(char, "common_magic")'
+new = "if trait is not None else 0"
+expect = "test_it_is_read_at_the_base_before_the_skill_is_made"
+
+[[mutant]]
+id = "MHM55"
+file = "world/completion_counter.py"
+old = '''        if isinstance(store, Mapping):
+'''
+new = '''        if isinstance(store, dict):
+'''
+expect = ["test_each_spell_is_counted_for_itself", "test_it_is_not_the_recipes_count"]

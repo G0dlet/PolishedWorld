@@ -134,7 +134,12 @@ COMBAT_SENTENCE = "These three are read in a fight."
 
 
 def _feeds(stat):
-    """What reads this characteristic in the alpha, for the allocate screen."""
+    """
+    What reads this characteristic, for the allocate screen: the skills every
+    character has and the derived values. A skill that knowledge brings later
+    is not named (Healing; and Common Magic, of which nobody is told, MG7), so
+    a characteristic only such a one reads gets a line that is true of it.
+    """
     readers = [
         chargen.skill_label(skill)
         for skill, pair in chargen.SKILL_BASE_PAIRS.items()
@@ -142,7 +147,7 @@ def _feeds(stat):
     ]
     readers.extend(_DERIVED_FEEDS.get(stat, ()))
     if not readers:
-        return "Nothing reads it yet."
+        return "No skill you start with reads it."
     return "Feeds " + ", ".join(readers) + "."
 
 

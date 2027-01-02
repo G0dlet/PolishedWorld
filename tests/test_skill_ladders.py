@@ -64,10 +64,12 @@ LADDERS = {
     "fishing": ("empty-handed", "hopeful", "patient", "watchful", "canny", "water-wise"),
     "first_aid": ("squeamish", "fumbling", "steady", "deft", "sure-handed", "unflinching"),
 }
-# Healing (HL-T6) has a ladder and no trait at creation, so it is kept out of
-# LADDERS, which TestEveryBand reads on a fixture character.
+# Healing (HL-T6) and Common Magic (MH-T3) have a ladder and no trait at
+# creation, so they are kept out of LADDERS, which TestEveryBand reads on a
+# fixture character.
 ADVANCED = {
     "healing": ("butcher", "barber", "bonesetter", "physician", "surgeon", "master surgeon"),
+    "common_magic": ("unheard", "faltering", "heard", "answered", "heeded", "obeyed"),
 }
 FIVE_OLDER = ("athletics", "craft", "hunting", "perception", "stealth")
 
@@ -92,11 +94,11 @@ def _backfill():
 
 
 class TestTheTable(EvenniaTest):
-    def test_twelve_skills_with_these_words(self):
+    def test_thirteen_skills_with_these_words(self):
         # The Combat Styles' rows (BD-T6) share one ladder and are pressed
         # in tests/test_combat_styles.py; every other row is one of the eleven
         # every character has (First Aid since HL-T4, Fishing since FI-T6) or
-        # Healing (HL-T6).
+        # one that knowledge brings: Healing (HL-T6), Common Magic (MH-T3).
         self.assertEqual(
             {
                 key: tuple(words)
@@ -106,7 +108,7 @@ class TestTheTable(EvenniaTest):
             {**LADDERS, **ADVANCED},
         )
         # Seven styles since GR-T1 added Staff (Gear GR15).
-        self.assertEqual(len(skill_base.SKILL_LADDERS), 12 + 7)
+        self.assertEqual(len(skill_base.SKILL_LADDERS), 13 + 7)
 
     def test_a_ladder_is_keyed_by_the_top_of_each_band(self):
         for key, words in LADDERS.items():
