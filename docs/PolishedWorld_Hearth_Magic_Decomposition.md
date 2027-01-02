@@ -1,11 +1,12 @@
 # PolishedWorld — Hearth Magic Decomposition (Magic Design's slice 1: MH)
 
+> **Rev 3 · 2027-01-02** — docs only, on `main`, with README Rev 307: the status line, MH-T2's *Shipped* line, OQ-MH1 closed, and dated notes at MH-T11 and MH-T12. `feature/hearth-magic` holds two commits, `2a59bf3` and `b0346be`; nothing is merged. No choice of §2 changes. MH-T3 is next, and the next free mutant is MHM32.
 > **Rev 2 · 2027-01-02** — docs only, on `main`, with README Rev 306: the status line, MH-T1's *Shipped* line and a dated note at MH-T2. `feature/hearth-magic` holds one commit, `2a59bf3`; nothing is merged. No choice of §2 changes. MH-T2 is next, and the next free mutant is MHM17.
 > **Rev 1 · 2027-01-02** — first version, docs only, with `docs/system_designs/PolishedWorld_Magic_Design.md` Rev 2, BACKLOG Rev 244, roadmap Rev 167, `docs/system_designs/HANDOFF.md` Rev 82 and README Rev 305. Decomposes magic's first slice, the hearth. Nineteen choices (MHD1–MHD19), all taken by Adam on 2027-01-02, each as recommended, and thirteen tasks (MH-T1–MH-T13). **In short:** Magic Points are one stored number that sleep gives back; spells travel by the four commands recipes travel by; `cast` takes the points when its time is out; and *Ignite*, *Warmth* and *Cauterise* are the three forms later spells use again.
 > **Canonical:** `docs/PolishedWorld_Hearth_Magic_Decomposition.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Design source:** `docs/system_designs/PolishedWorld_Magic_Design.md` §5, 1: MG2–MG14, MG16 and MG18, under MG17's three rules; `docs/PolishedWorld_Sleep_Decomposition.md` §8, 1; `docs/PolishedWorld_Tone_Guide.md` §5 for every line; `docs/roadmap.md`, *Next* and *Stage 7*.
-**Status:** in progress (Rev 2). MHD1–MHD19 are locked (§2). MH-T1 is done, on `feature/hearth-magic`, not merged. **MH-T2 is next.**
+**Status:** in progress (Rev 3). MHD1–MHD19 are locked (§2). MH-T1 and MH-T2 are done, on `feature/hearth-magic`, not merged. **MH-T3 is next.**
 **Feature branch:** `feature/hearth-magic`, one branch and one merge (MHD19). Create it with `git switch -c feature/hearth-magic --no-track origin/main` when MH-T1 writes code. MH-T13 goes on `main`.
 **Labels:** MH (the slice, for *magic, hearth*), MHD (choices, §2), MH-T (tasks), MHM (mutations), OQ-MH (open questions, §7). `MH` followed by a digit, a hyphen or one of these letters had no hit in `docs/`, `AGENTS.md`, `CLAUDE.md`, `world/`, `commands/`, `typeclasses/`, `server/`, `web/`, `tools/` or `tests/` on 2027-01-02. The design's own labels are MG.
 
@@ -170,6 +171,7 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files, and 
 - **Mutations:** the awake hours not settled; the hours counted twice at a log-out; the twelve times applied twice; `_is_over` that does not ask.
 - **In-game check:** spend with `py`, `sleep` in the temple, and wake full.
 - **Commit:** `feat: sleep gives Magic Points back, and lack of them is a reason to sleep (MG5)`
+- **Shipped (Rev 3):** `b0346be` on `feature/hearth-magic`, tree `c5b5b62`, parent `2a59bf3`. **STOPP 0** (Adam, 2027-01-02, as recommended): no line and no log speaks of points (OQ-MH1); the least part of a point missing is reason enough to lie down; a fault in the points is logged and reads as full; a collapse waits for its first point of tiredness alone. *Rejected:* *You have not slept your fill* for missing points, which reads as tiredness; a threshold as the clock's hour; trusting `_close`, which guards only a sleep's end. **Built:** `_write` settles, `reckon` hands over, and `lie_down`, `_wait` and `_is_over` ask `_to_full`; all go through `_of_points`, which contains a fault. **Known:** after a reload a sleep for points can end up to 30 seconds late, and if the handing over alone fails, the points come at the awake rate and the body can sleep up to three real hours, with `wake` open. **Tests:** seen to fail on *You are not tired.*; 41 in `tests/test_sleep_and_points.py`; 1,638 in 38 modules, OK. MHM17–MHM31 killed, with 22 older ones, each by a test predicted; NIM70 aimed anew. Played on a sandbox server: from empty to full on pallets in 455 seconds with a reload in the middle. Not run: the whole suite, and nothing on the home server.
 
 ### Task MH-T3 — Spells known, counted, and the skill
 - **Goal:** a body can know a spell, count what has succeeded, and have Common Magic (MHD6; MG9, MG10).
@@ -252,7 +254,7 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files, and 
 ### Task MH-T11 — What is shown, and the help
 - **Goal:** a caster can read how they stand, and nobody else is told that there is anything to read (MHD13; MG7).
 - **Dependencies:** MH-T1–MH-T10.
-- **Approach:** the row in `status`; `spells`; a help text in a module of its own, as `help sleep`'s, built from the constants. Whether the topic is shown to one who knows no spell is **OQ-MH6**. Every line of the slice is read beside the others, against the Tone Guide. `help sleep` says that points come back.
+- **Approach:** the row in `status`; `spells`; a help text in a module of its own, as `help sleep`'s, built from the constants. Whether the topic is shown to one who knows no spell is **OQ-MH6**. Every line of the slice is read beside the others, against the Tone Guide. `help sleep` says that points come back. *(Rev 3, 2027-01-02: a rested body that wakes with points missing reads* You are rested. *(OQ-MH1), so the row in `status` and `help sleep` are the only places that tell a caster of it.)*
 - **Testing:** both with no spell, one and three; the numbers against the constants; `status` while asleep; the lists of `tests/test_refused_alike.py`.
 - **Red before green:** no such command.
 - **Mutations:** the row for everyone; a number typed.
@@ -261,7 +263,7 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files, and 
 ### Task MH-T12 — The suite, the mutants, the protocol and the merge
 - **Goal:** the branch is tried whole, played and merged.
 - **Dependencies:** MH-T1–MH-T11.
-- **Approach:** the whole suite and the mutants in a worktree, the older specs that aim at the changed files among them. The protocol first on a sandbox server and then by Adam, with the points, the gauge, the season and the times set by `py`.
+- **Approach:** the whole suite and the mutants in a worktree, the older specs that aim at the changed files among them. The protocol first on a sandbox server and then by Adam, with the points, the gauge, the season and the times set by `py`. *(Rev 3, 2027-01-02: MH-T2's check is played here and not before, by Adam's word. On the sandbox one point took 38 seconds on pallets, ending in* You are rested.*, and 75 on the ground, ending in* The ground has left you stiff.*; from empty to full on pallets took 455.)*
 - **To see in the protocol:** the three scrolls laid out by the seed on the home database and the others left alone; a scroll read; `skills`, `spells` and `status` before and after; each spell failed and succeeded; two at one fire; a step, `stop` and a reload under a casting; the last point, with and without the word, and a friend who wakes the caster; sleep to full on pallets and on the ground; a night away; *Warmth* by a fire, in the wet and over a log-out; *Cauterise* in `treat` and in a long `operate`; a fifth success, `teach`, `inscribe` and `scribe`; what a second character who knows no spell is shown.
 - **To weigh with Adam:** whether a beginner is too weak (OQ-MG1), and whether five is too few (§4).
 - **Commit:** none of its own unless something is mended. Adam merges and tags. A `reload` and the seed on the home database.
@@ -278,7 +280,7 @@ Each begins with its own STOPP 0 and `python3 tools/due.py` over its files, and 
 
 Each is its task's STOPP 0.
 
-- **OQ-MH1** (MH-T2) — **Is a caster told of points at a waking and at the login?** The line of a waking reads the gauge, so a rested body that wakes before it is full of points is told that it is rested. *Leaning:* no line; `status` says it.
+- **OQ-MH1** (MH-T2) — **Is a caster told of points at a waking and at the login?** The line of a waking reads the gauge, so a rested body that wakes before it is full of points is told that it is rested. *Leaning:* no line; `status` says it. **Closed (Rev 3, 2027-01-02, Adam): as it leaned.** A waking speaks of tiredness, as it does already when only the clock is left.
 - **OQ-MH2** (MH-T3) — **The six words of Common Magic's ladder.** They follow the Tone Guide §5, as the surgeon's trades do.
 - **OQ-MH3** (MH-T3) — **Does a passing bonus to the skill raise the Magnitude?** *Leaning:* no: the highest is read from the permanent value, as `routine_for` reads Craft, and the roll from the effective one.
 - **OQ-MH4** (MH-T7) — **What the fallen are told,** and the busy word of the slot.
