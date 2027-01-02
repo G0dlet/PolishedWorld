@@ -1,11 +1,12 @@
 # PolishedWorld — Magic Design Notes (Common Magic first, and nobody begins with it: Magic Points that return in sleep, spells learned from other players, `cast` in the timed-action slot, and a first slice for the hearth: Ignite, Warmth and Cauterise)
 
+> **Rev 2 · 2027-01-02** — dated notes, docs only, on `main`, with `docs/PolishedWorld_Hearth_Magic_Decomposition.md` Rev 1 (new), BACKLOG Rev 244, roadmap Rev 167, `docs/system_designs/HANDOFF.md` Rev 82 and README Rev 305: §5's first slice is decomposed. **OQ-MG6 and OQ-MG7 are closed,** and notes stand at MG6, MG10, MG14 and §5. MG14's five minutes for *Cauterise* did not reach the end of a long operation. No decision changes. Nothing is built.
 > **Rev 1 · 2027-01-02** — first version, docs only, on `main`, with roadmap Rev 166, `docs/system_designs/HANDOFF.md` Rev 81, BACKLOG Rev 243, the Homunculus note Rev 4 and README Rev 304. The design session of the roadmap's Stage 7, and the twenty-seventh note of the one-system series. Written from one session in Claude Code, one STOPP per reply, each choice taken by Adam as recommended (2027-01-02). Eighteen decisions, MG1–MG18, and eight open questions, OQ-MG1–OQ-MG8. Source read at `main` `5f881c6`. Nothing is built.
 > **Canonical:** `docs/system_designs/PolishedWorld_Magic_Design.md` @ G0dlet/PolishedWorld — git wins. If a project-knowledge copy's Rev is lower than the repo's, it's stale.
 
 **Altitude:** design (a stage's first school, before its decomposition).
 **Home:** `docs/roadmap.md`, *Stage 7 — Magic*, and *Next*, (c); the queue's *magic* in `docs/system_designs/HANDOFF.md`.
-**When to read:** when the hearth slice is decomposed (§5, 1); before any spell is added (MG17); when spell foci (MG15), a magic in the fight (§5, 4) or another school is designed; when something else wants to spend or reserve POW (MG3).
+**When to read:** when the hearth slice is built (§5, 1; `docs/PolishedWorld_Hearth_Magic_Decomposition.md`); before any spell is added (MG17); when spell foci (MG15), a magic in the fight (§5, 4) or another school is designed; when something else wants to spend or reserve POW (MG3).
 **Labels:** decisions are MG1–MG18, open questions OQ-MG1–OQ-MG8. `MG` followed by a digit, a hyphen or a family letter had no hit in `docs/`, `AGENTS.md`, `CLAUDE.md`, `world/`, `commands/`, `typeclasses/`, `tools/` or `tests/` on 2027-01-02. There is no MGP, MGQ or MGG.
 
 ---
@@ -93,7 +94,7 @@ Bare ground gives the book's slow rate, since it is not complete rest (AoL), and
 
 **MG5 — Spent points are a reason to sleep.** A rested body may lie down when its points are not full, and sleeps until they are. Without this the rested and empty would gain by logging out, and whoever plays is not to be worse off than whoever does not. The price is hunger, thirst, a worn bedroll and lying helpless.
 
-**MG6 — The last point costs, as in the book,** with its minutes counted in game time: at CON 12, a little over two real minutes and not nine, since a long forced wait falls only on whoever is playing. The player is warned before the last point goes.
+**MG6 — The last point costs, as in the book,** with its minutes counted in game time: at CON 12, a little over two real minutes and not nine, since a long forced wait falls only on whoever is playing. The player is warned before the last point goes. *(Rev 2: it is the unconsciousness of a wound that lays the body out, with no location and lines of its own; a won Resilience test costs a level of tiredness, as on p. 154. The warning is a refusal that names the word to add. Hearth MHD3, MHD11.)*
 
 **MG7 — Points come from the caster's own body and nothing else.** No draught, crystal or offering, and no giving them away. A death changes them neither way, so that dying refills nobody. They are shown only to one who knows a spell. *Rejected:* blood as fuel, which is a school of its own; anything bought or lent, which makes other characters into batteries (§2.4).
 
@@ -103,7 +104,7 @@ Bare ground gives the book's slow rate, since it is not complete rest (AoL), and
 
 **MG9 — The first spell brings the skill,** `common_magic` on POW + CHA (p. 48), made when it is first needed as Healing's is, and it grows by use. CHA has its first reader.
 
-**MG10 — Magnitude follows the skill:** a point for each whole 20 %, at least 1 and at most INT / 3 rounded up. One may always cast weaker.
+**MG10 — Magnitude follows the skill:** a point for each whole 20 %, at least 1 and at most INT / 3 rounded up. One may always cast weaker. *(Rev 2: and does, when no number is given: Magnitude 1. *Ignite* has one strength alone, since the book does not make it Progressive, p. 166. Hearth MHD10.)*
 
 | Common Magic | under 40 % | 40 % | 60 % | 80 % | 100 % |
 |---|---|---|---|---|---|
@@ -131,7 +132,7 @@ The book is silent on a plain failure; one point is Sorcery's rule (p. 194), and
 **MG14 — What the three do.**
 - ***Ignite*** builds or relights a fire as `build fire` does, with no flint. The wood is needed and spent, and rain and snow stop it as they do today. A failure leaves the wood.
 - ***Warmth*** takes one step of cold from its caster for each point of Magnitude, for fifteen real minutes. The book's five would fall between two survival ticks as often as not. *Rejected:* all cold gone, the book's wording — clothes and fire would be needless to a caster.
-- ***Cauterise*** waits for its caster's next First Aid or Healing test, for five real minutes at most, and gives it +10 % a point. Real minutes, since a treatment takes up to three.
+- ***Cauterise*** waits for its caster's next First Aid or Healing test, for five real minutes at most, and gives it +10 % a point. Real minutes, since a treatment takes up to three. *(Rev 2: that is `treat`. `operate` takes two and a half, five or seven and a half, and its test comes last, so the spell would have gone out under the longer ones. The five minutes now run to when the work begins, and the bonus then holds until its test. Hearth MHD16.)*
 
 **MG15 — No ingredients are asked for.** Adam's question at the session: the book asks for none, alchemy is the craft that uses them, and *Ignite* and *Cauterise* already go with goods that are spent. **Spell foci come as a slice of their own:** a made thing that helps one spell by +10 %, as the dowsing rod does, and wears (§5, 2; OQ-MG3). *Rejected:* herbs or tallow to each casting — magic would be one more recipe.
 
@@ -166,7 +167,7 @@ The book is silent on a plain failure; one point is Sorcery's rule (p. 194), and
 
 ## 5. The order of slices
 
-1. **The hearth:** Magic Points, `cast`, learning and the three spells (MG2–MG14, MG16, MG18). Its decomposition is next.
+1. **The hearth:** Magic Points, `cast`, learning and the three spells (MG2–MG14, MG16, MG18). *(Rev 2, 2027-01-02: decomposed, `docs/PolishedWorld_Hearth_Magic_Decomposition.md`, MHD1–MHD19 and MH-T1–MH-T13; until then this said that its decomposition was next. MG15, the foci, is outside it.)*
 2. **Foci** (MG15): goods for the crafts to sell, and small.
 3. **More everyday spells,** each when something in the game can read it: *Light* with darkness, *Becalm* for sleep, *Mason's Boon* and *Armoursmith's Boon* for crafts. The price of *Heal*, *Endurance* and *Repair* is taken here.
 4. **The fight:** Persistence, resistance, casting as a Combat Action, and the spells on a weapon or a missile (BACKLOG *Magic on a projectile*).
@@ -183,8 +184,8 @@ The book is silent on a plain failure; one point is Sorcery's rule (p. 194), and
 - **OQ-MG3 — What a focus is, and how it wears.** One to each spell or to each kind, held or worn, worn by the casting or by the success. *Trigger:* slice 2.
 - **OQ-MG4 — The public word *low-fantasy*.** The game's listing uses it of the world before magic (Tone Guide §1). *Trigger:* the hearth slice's close-out.
 - **OQ-MG5 — The price of *Heal*, *Endurance* and *Repair*** (MG17). *Trigger:* slice 3.
-- **OQ-MG6 — `rest` at the keyboard.** *Found while writing, and not put at a STOPP.* The book's fast rate is for the *fully resting*. Sitting down is light activity in `world/sleep.py`, whose `REST` row gives no whole rest. *Leaning: a rest returns points as being awake does, and only sleep is faster.* *Trigger:* the hearth slice's STOPP 0.
-- **OQ-MG7 — Which state holds a body that has emptied itself** (MG6). *Found while writing.* A wound's unconsciousness names a location and counts real minutes (`wounds.knock_out`); a collapse ends when tiredness leaves 0. Neither fits as it is. *Trigger:* the same.
+- **OQ-MG6 — `rest` at the keyboard.** *Found while writing, and not put at a STOPP.* The book's fast rate is for the *fully resting*. Sitting down is light activity in `world/sleep.py`, whose `REST` row gives no whole rest. *Leaning: a rest returns points as being awake does, and only sleep is faster.* *Trigger:* the hearth slice's STOPP 0. **Closed (Rev 2, 2027-01-02, Adam): as it leaned.** A rest gives points as being awake does, and only sleep is faster.
+- **OQ-MG7 — Which state holds a body that has emptied itself** (MG6). *Found while writing.* A wound's unconsciousness names a location and counts real minutes (`wounds.knock_out`); a collapse ends when tiredness leaves 0. Neither fits as it is. *Trigger:* the same. **Closed (Rev 2, 2027-01-02, Adam): the wound's unconsciousness.** It was ruled out here too strictly: the minutes are converted at the call, and nothing in `world/wounds.py` requires a location. Lines of its own are what it lacks (Hearth MHD3).
 - **OQ-MG8 — *Warmth* and the reserve.** Cold costs hunger and tiredness today and harms nobody. If Temperature Design's reserve is built (KP3, KP4), a step of cold is worth more than it was when MG14 was taken. *Trigger:* Adam's decision on the reserve.
 
 ---

@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 244 · 2027-01-02** — **one entry added and one annotated, none DONE**, docs only, on `main`, with `docs/PolishedWorld_Hearth_Magic_Decomposition.md` Rev 1 (new), the Magic Design note Rev 2, roadmap Rev 167 and README Rev 305. BACKLOG was searched for *learn*, *scroll* and *db.recipe* first. **Added** (*Crafting & Tools*): *`learn` takes any crafted thing for a scroll*. **Annotated:** *A trade or a lesson can be finished with a sleeper*, whose half about the lesson is MH-T4's. 255 entries, counted by `tools/due.py`.
 > **Rev 243 · 2027-01-02** — **one entry annotated, none added and none DONE**, docs only, on `main`, with `docs/system_designs/PolishedWorld_Magic_Design.md` Rev 1 (new), roadmap Rev 166 and README Rev 304: *Magic on a projectile*, whose trigger, Stage 7's design, is reached. 254 entries, counted by `tools/due.py`.
 > **Rev 242 · 2027-01-02** — **two entries annotated, none added and none DONE**, docs only, on `main`, in NI-T11a (`docs/PolishedWorld_Sleep_Decomposition.md` Rev 12), after the merge `68ea5e9` (PR #65), tagged `alpha-20270102`, not deployed. **Annotated:** *Survival loop tuning*, which owns sleep's numbers, and *First Aid for a body felled by fatigue*. *A collapsed body's instant commands* and *Others cannot tell a body lies senseless* were DONE before, and need nothing. 254 entries, counted by `tools/due.py`.
 > **Rev 241 · 2027-01-02** — **two entries added, and three annotated, one of them DONE**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 11 and README Rev 301, after the merge `68ea5e9` (PR #65), tagged `alpha-20270102`, not deployed. BACKLOG was searched for *repair*, *mend*, *broken* and *condition* first. **Added** (*Crafting & Tools*): *A repair takes no time* and *A thing at 0 % falls apart*, both Adam's. **DONE:** *A test of `look` in a grid room does not hold the season still*. **Annotated:** *A test of the corpse's clock can miss by a game second* and *The mutant specs' `old`s that match other than once*. 254 entries, counted by `tools/due.py`.
@@ -1466,6 +1467,14 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **To decide then:** what tells the owner in time, since a last point can go in the middle of a craft or of a night away; whether a botched repair, which takes 10 points, may be the end of the thing; what a worn garment leaves, and whether it goes through `remove` (*Worn clothing leaves without `remove()`*); whether anything is left of it, as rags of a robe; and what is at 0 in a database when the rule comes.
 - **Trigger:** a task of its own, on Adam's word, or the next design that gives a new kind of thing a condition.
 - **Origin:** Adam, 2027-01-02, in the protocol of Sleep Decomposition NI-T10.
+- **Status:** OPEN
+
+### `learn` takes any crafted thing for a scroll
+- **What:** `learn <thing>` reads the Attribute `recipe` on whatever is carried and does not ask what the thing is (`commands/crafting_commands.py`, `CmdLearn.func`), and every crafted thing has it, for `disassemble` (`world/crafting_base.py`). So `learn linen shirt` on a shirt teaches the recipe with no roll and uses the shirt up: *You study the linen shirt and commit the linen shirt recipe to memory. Its work done, the scroll crumbles away.* Run in a script with a test database, 2027-01-02. It goes round `disassemble`'s roll, and round the scroll's and the teacher's work.
+- **Why deferred:** the lines are written anew by Hearth Magic MH-T4, and mending them first would be the same work twice (Adam, 2027-01-02, MHD8).
+- **Smallest fix:** a thing answers by a method what it teaches, and only `Scroll` and `Book` have one.
+- **Trigger:** `docs/PolishedWorld_Hearth_Magic_Decomposition.md` MH-T4, or a player who finds it before.
+- **Origin:** the source reading for that decomposition, 2027-01-02.
 - **Status:** OPEN
 
 ---
@@ -3297,6 +3306,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Smallest fix:** `is_helpless()` asked of the other party where each is finished, with a line for the one who types.
 - **Trigger:** a player who reports it, or the next change to `CmdPWAccept` or to `_learn_from_teacher`.
 - **Origin:** Sleep and Bedroll Decomposition NI-T6, 2027-01-01.
+- **Annotation (Rev 244, 2027-01-02):** the lesson is ordered, in `docs/PolishedWorld_Hearth_Magic_Decomposition.md` MH-T4 (MHD8), which changes `_learn_from_teacher`. The trade is left, and its triggers stand.
 - **Status:** OPEN
 
 ### `drink sea` finds a sea bass in the pack
