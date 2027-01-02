@@ -1,5 +1,6 @@
 # PolishedWorld — Testing Reference (`@py` idioms & gotchas)
 
+> **Rev 59 · 2027-01-02** — **sleep and the bedroll**, docs only, in NI-T11b (`docs/PolishedWorld_Sleep_Decomposition.md` Rev 13), with Lessons Rev 54, roadmap Rev 165 and README Rev 303. New **§51**: the suite and the mutants at the merge, the lines of NI-T10's protocol that are worth typing again, and what was not tried. At §23's rows S3.4 and S3.5 a note each: `rest` stops at Winded, a collapse ends otherwise, and the death's sentence is another.
 > **Rev 58 · 2026-12-31** — **shelter** (merged as `1e463d2`, PR #64, tagged `alpha-20261231`, not deployed), docs only, in RO-T9b (`docs/PolishedWorld_Shelter_Decomposition.md` Rev 11), with Lessons Rev 53, roadmap Rev 163 and README Rev 290. New **§50**: the suite and the mutants, and what a protocol of shelter must know.
 > **Rev 57 · 2026-12-28** — **wet** (merged as `53ea1d4`, PR #63, tagged `alpha-20261228`, not deployed), docs only, in WT-T8b (`docs/PolishedWorld_Wet_Decomposition.md` Rev 10), with Lessons Rev 52, roadmap Rev 160 and README Rev 279. New **§49**: the suite and the mutants, what a protocol of wet must know, and a sandbox server that has to outlive a day.
 > **Rev 56 · 2026-12-27** — **cold and heat** (merged as `b2d40de`, PR #60, tagged `alpha-20261227-2`, not deployed), docs only, in TH-T8b (`docs/PolishedWorld_Cold_And_Heat_Decomposition.md` Rev 9), with Lessons Rev 51, roadmap Rev 156 and README Rev 267. New **§48**: the suite in two halves, a fixture that mutes the weather's turn, and what to know when it is played. Dated notes in §22 and §44.3.
@@ -1505,8 +1506,8 @@ Each task's protocol is written out in its *Shipped* line in the decomposition; 
 | S3.1 | fatigue 0 → *debilitated (-50% to physical tests)* in `status`, `sheet` and the panel; 35 → *wearied*; 100 → *fresh*; the warning at 60, silent at 61 and 59 |
 | S3.2 | `physical_modifier()` −50, −30, 0; overloaded at 0 → −70; a craft at 40 went through |
 | S3.3 | the tick no longer lowers fatigue; `rest` to full → `(100, 0, 0)`; an hour past the day → one real roll; a pinned 97 → the line, *You feel winded.*, `(80, 2)` |
-| S3.4 | a pinned fall → the line and `tester` hearing it; walk, drink and empty refused, `say` heard; the wake at 45; a reload kept the collapse; `rest` to full → `(100, 0, 0)` |
-| S3.5 | a death → the line with *Rest mends the weariness that comes with it.*, no *You feel*; respawn at 40, clock 0, `fatigue_rate` 125; `help death` with the sentence; after the buff, still 40 |
+| S3.4 | a pinned fall → the line and `tester` hearing it; walk, drink and empty refused, `say` heard; the wake at 45; a reload kept the collapse; `rest` to full → `(100, 0, 0)` *(Rev 59: since `68ea5e9` a collapse lets go at the first point, 15 seconds on the ground, and `rest` stops at 80; §51)* |
+| S3.5 | a death → the line with *Rest mends the weariness that comes with it.*, no *You feel*; respawn at 40, clock 0, `fatigue_rate` 125; `help death` with the sentence; after the buff, still 40 *(Rev 59: since `68ea5e9` the sentence is* Sleep mends the weariness that comes with it.*)* |
 | S4.1 | the full suite on the local merge result, tree `2271ab3`: 1607 OK in 681 s; Node 142 |
 
 ## 24. Arrival
@@ -2460,6 +2461,65 @@ py me.search("tent").attributes.get("pitched").update({"exposed": me.search("ten
 ### 50.3 What was not tried
 
 Snow on a running server, which the tests do; the webclient's panel at the moment of a renewal; and wear in real time.
+
+## 51. Sleep and the bedroll
+
+*(Sleep Decomposition NI-T1–NI-T10; ten commits on `feature/sleep`, 2027-01-01; merged as `68ea5e9`, PR #65, tagged `alpha-20270102`, not deployed. New test modules: `test_sleep`, `test_sleeping`, `test_collapse`, `test_sleeper_and_others`, `test_refused_alike`, `test_night_away`, `test_bedroll` and `test_sleep_words`.)*
+
+### 51.1 Running it
+
+- **The suite:** 6,736 in 244 modules, in eight parts at `07a3565`: 795, 822, 849, 896, 841, 920, 753 and 860, all `OK`, one skipped.
+- **The mutants:** NIM1–NIM191 without NIM9 and NIM27, 189, in `ni_t1.toml` to `ni_t9.toml`. With 462 older ones that aim at the files the slice changed, 651 were killed and none survived.
+- **Node:** 227 of 227.
+- **A test run's clock follows the real one,** and a game year is 91 real days: a test that reads the season holds it still (`07a3565`).
+
+### 51.2 In play
+
+`NAME` is the second character's. What §49.2 says of making a body well first and of `global_search=True` holds here.
+
+- **Set the gauge and the clock, never the game's time.** The pair answers `[None, 60]`. 79 is a point under Winded, 98 two under full, and the clock is in seconds:
+
+```
+py [setattr(me.traits.get("fatigue"), "current", 60), me.traits.get("fatigue").current]
+```
+
+```
+py [setattr(me.db, "awake_seconds", 5 * 3600), me.db.awake_seconds]
+```
+
+- **A night away is made by moving its stamp, while the player is out.** The next login then gives eight hours. One who is on and awake has no stamp, and the line raises:
+
+```
+py me.search("NAME", global_search=True).db.sleep.update({"at": me.search("NAME", global_search=True).db.sleep["at"] - 8 * 3600})
+```
+
+- **Ten seconds away say nothing** and are not logged: it was no night, and gave no point.
+- **A collapse leaves fifteen seconds on the ground, and eight on bedding.** The gauge is set to 0, and then the line below; `get stick` (*Your hands will not obey you.*), `east` (*Your legs will not carry you.*) and the friend's `wake` come **at once, in that order** (lesson 678). Later the same commands answer *You are asleep.*, which is right for a sleeper:
+
+```
+py me.collapse()
+```
+
+- **A wolf that warns wakes a sleeper.** It is made beside the typist, moved to the sleeper and gone after four seconds:
+
+```
+py [(wolf.move_to(me.search("NAME", global_search=True).location), __import__("evennia.utils.utils", fromlist=["x"]).delay(4, wolf.delete)) for wolf in __import__("evennia.prototypes.spawner", fromlist=["x"]).spawn("wolf")]
+```
+
+- **A wolf that bites without a warning** is one that has met its prey: the same line, with `setattr(wolf.ndb, "creature_met", [me.search("NAME", global_search=True)])` first in the tuple and 6 for 4. A miss wakes too. At *the world goes dark* the bite has knocked the sleeper out, and then nobody wakes, which is right as well.
+- **The bedroll near its end:** `condition` 1, a log-out in the middle of a sleep, the stamp moved, and the login tells of the night first and of the roll last:
+
+```
+py setattr(me.search("NAME", global_search=True).search("bedroll").db, "condition", 1)
+```
+
+- **After a `reload` in the middle of a sleep** `status` shows more than before; typed at once it may show the same. A collapse outlives its `reload` too.
+- **`help tired` answers with sleep's text:** the receipt that `world/help_entries.py` was read.
+- **A temple seeded before the slice has no pallets** until the Alpha Runbook's lines are typed (§7, *Sleep on a running database*), and `sleep` there is on bare ground.
+
+### 51.3 What was not tried
+
+On a running server: a shot at a sleeper, a crash in the middle of a sleep, and the road back to an older tag, which was tried in test databases.
 
 ## Domain quick-refs
 

@@ -30,7 +30,7 @@ a top-level bullet under one of them, and anything else is ignored.
 - Character creation
 - Death and recovering your body
 - A webclient with panels, frames, icons and pictures
-- Healing over time, real tiredness and drinking at the spring
+- Healing over time, real tiredness, sleep and bedrolls, and drinking at the spring
 - Strangers known by how they look, and names given in play
 - Combat
 - Roe deer in the forest
