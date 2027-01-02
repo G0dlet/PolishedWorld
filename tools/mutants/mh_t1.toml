@@ -1,0 +1,178 @@
+# The points: one record, reckoned when it is asked for (Hearth Magic MH-T1,
+# MHD1; MG3, MG4).
+# Run, in a git worktree: python3 tools/mutate.py tools/mutants/mh_t1.toml --parallel 4
+#
+# Predicted, worked through before the run:
+#   MHM1  -- the part of a point lost each time it is reckoned.
+#   MHM2  -- the ceiling stored the first time it is read.
+#   MHM3  -- a reading that writes.
+#   MHM4  -- bedding's rate on the bare ground.
+#   MHM5  -- the last point there is cannot be taken.
+#   MHM6  -- points given past the ceiling stay in a record.
+#   MHM7  -- the hours slept added to the same hours awake.
+#   MHM8  -- a clock that runs backwards takes points.
+#   MHM9  -- a refusal that writes: the time of the record is moved.
+#   MHM10 -- the wait rounded down, and a body woken a second too early.
+#   MHM11 -- a body whose POW is gone loses its record, and is full as it returns.
+#   MHM12 -- the second is not moved, and the same hours are counted again.
+#   MHM13 -- a faulty record empties nobody but is heard of by nobody.
+#   MHM14 -- less than nothing taken, which gives.
+#   MHM15 -- the same rate for everyone, and not by POW.
+#   MHM16 -- a POW that has fallen does not cut what the record holds.
+
+# Run 2027-01-02 (four worktrees, four mutants in each; baseline 48 tests OK):
+# all sixteen killed, each by the tests predicted.
+
+modules = ["tests.test_magic_points"]
+
+[[mutant]]
+id = "MHM1"
+file = "world/magic_points.py"
+old = '''        "left": int(left),
+'''
+new = '''        "left": int(left) // PARTS * PARTS,
+'''
+expect = ["test_awake_once_and_a_thousand_times", "test_asleep_once_and_a_thousand_times"]
+
+[[mutant]]
+id = "MHM2"
+file = "world/magic_points.py"
+old = '''    return 0 if power is None else max(0, int(power.value))
+'''
+new = '''    if not char.attributes.has("magic_ceiling"):
+        char.attributes.add("magic_ceiling", 0 if power is None else max(0, int(power.value)))
+    return char.attributes.get("magic_ceiling")
+'''
+expect = "test_the_ceiling_is_read_each_time"
+
+[[mutant]]
+id = "MHM3"
+file = "world/magic_points.py"
+old = '''    return _left(char) // PARTS
+'''
+new = '''    settle(char)
+    return _left(char) // PARTS
+'''
+expect = "test_a_reading_writes_nothing"
+
+[[mutant]]
+id = "MHM4"
+file = "world/magic_points.py"
+old = '''    return most * BEDDED if bedded else most
+'''
+new = '''    return most * BEDDED
+'''
+expect = ["test_on_the_ground_at_the_keyboard", "test_on_the_ground_away"]
+
+[[mutant]]
+id = "MHM5"
+file = "world/magic_points.py"
+old = '''    if points * PARTS > left:
+'''
+new = '''    if points * PARTS >= left:
+'''
+expect = "test_all_there_is"
+
+[[mutant]]
+id = "MHM6"
+file = "world/magic_points.py"
+old = '''    if left >= most * PARTS:
+'''
+new = '''    if left == most * PARTS:
+'''
+expect = "test_never_past_the_ceiling"
+
+[[mutant]]
+id = "MHM7"
+file = "world/magic_points.py"
+old = '''    left = most * PARTS if record is None else record["left"]
+'''
+new = '''    left = most * PARTS if record is None else _left(char)
+'''
+expect = "test_the_hours_slept_stand_for_the_hours_passed"
+
+[[mutant]]
+id = "MHM8"
+file = "world/magic_points.py"
+old = '''    passed = max(0, gametime_utils.get_absolute_gametime() - record["at"])
+'''
+new = '''    passed = gametime_utils.get_absolute_gametime() - record["at"]
+'''
+expect = "test_backwards_it_gives_nothing_and_takes_nothing"
+
+[[mutant]]
+id = "MHM9"
+file = "world/magic_points.py"
+old = '''    if points * PARTS > left:
+        return False
+'''
+new = '''    if points * PARTS > left:
+        _write(char, left)
+        return False
+'''
+expect = "test_one_more_than_there_is_is_refused_and_writes_nothing"
+
+[[mutant]]
+id = "MHM10"
+file = "world/magic_points.py"
+old = '''    return -(-missing // _rate(most, bedded))
+'''
+new = '''    return missing // _rate(most, bedded)
+'''
+expect = "test_it_is_rounded_up_and_is_enough"
+
+[[mutant]]
+id = "MHM11"
+file = "world/magic_points.py"
+old = '''    most = ceiling(char)
+    if not most:
+        return
+'''
+new = '''    most = ceiling(char)
+'''
+expect = "test_the_record_stands_until_the_power_is_back"
+
+[[mutant]]
+id = "MHM12"
+file = "world/magic_points.py"
+old = '''        "at": gametime_utils.get_absolute_gametime(),
+'''
+new = '''        "at": (_read(char) or {"at": gametime_utils.get_absolute_gametime()})["at"],
+'''
+expect = ["test_twice_in_one_second_is_once", "test_awake_once_and_a_thousand_times"]
+
+[[mutant]]
+id = "MHM13"
+file = "world/magic_points.py"
+old = '''    logger.log_err(
+        f"magic_points: {char.dbref} read as full, a faulty record: {stored!r}")
+'''
+new = ''
+expect = "test_it_reads_as_full_and_is_logged"
+
+[[mutant]]
+id = "MHM14"
+file = "world/magic_points.py"
+old = '''    if points < 0:
+'''
+new = '''    if False:
+'''
+expect = "test_less_than_nothing_is_a_fault_in_the_caller"
+
+[[mutant]]
+id = "MHM15"
+file = "world/magic_points.py"
+old = '''    return most * BEDDED if bedded else most
+'''
+new = '''    return 12 * BEDDED if bedded else 12
+'''
+expect = ["test_awake", "test_on_bedding_away"]
+
+[[mutant]]
+id = "MHM16"
+file = "world/magic_points.py"
+old = '''    return min(most * PARTS, record["left"] + passed * _rate(most, False))
+'''
+new = '''    return record["left"] + passed * _rate(most, False)
+'''
+expect = "test_it_falls_and_rises_and_the_record_stands"
