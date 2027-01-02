@@ -1,5 +1,6 @@
 # AGENTS.md — PolishedWorld
 
+> **Rev 19 · 2027-01-02** — shelter and sleep, after their merges `1e463d2` (PR #64) and `68ea5e9` (PR #65; `docs/PolishedWorld_Sleep_Decomposition.md` Rev 12, NI-T11a). §3's table gains **`Tent`** and **`Bedroll`**, one prototype each and none for you to author. Every typeclass `world/prototypes.py` names has a row. Nothing else changes.
 > **Rev 18 · 2026-12-26** — fishing, after its merge `d84f6ec` (PR #57; `docs/PolishedWorld_Fishing_Decomposition.md` Rev 20, FI-T19a). §3's table gains **`Fish`** and **`FishingGround`**, neither for you to author: a species is a row in `world/fish_data.py` beside its prototype. `Food`'s row gains the two keys every food has had since the food's merge, and `ResourceNode`'s two that a node may set, `yield_count` and `stock_lines`. Every typeclass `world/prototypes.py` names has a row.
 > **Rev 17 · 2026-12-25** — three typeclasses that §3's table lacked, though it says that no other exists: **`Container`**, which the sack, the backpack and the saddlebag have, and **`HealersKit`** and **`DryingRack`**, one prototype each and none for you to author. `Object`'s row no longer names containers. Found at the water vessels' close (`docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 7, VS-T6b); every typeclass `world/prototypes.py` names has a row now.
 > **Rev 16 · 2026-12-25** — the water vessels, after their merge `31a838d` (PR #55; `docs/PolishedWorld_Water_Vessels_Decomposition.md` Rev 6, VSD2, VS-T6a). §3's table gains **`WaterVessel`**, and `Drink`'s row says what sets the two apart: whether the vessel is made to be drunk from. Neither has a field that says so; the typeclass is the choice. Nothing else changes.
@@ -298,6 +299,8 @@ Only these `typeclass` strings exist — never use any other without FLAGging:
 | `typeclasses.resources.FishingGround` | a place to fish — the existing `fishing_ground` prototype only; never author one | — |
 | `typeclasses.healers_kit.HealersKit` | the healer's kit — the existing `healers_kit` prototype only; never author one | — |
 | `typeclasses.drying_rack.DryingRack` | the drying rack — the existing `drying_rack` prototype only; never author one | — |
+| `typeclasses.shelter.Tent` | the tent, which is pitched — the existing `tent` prototype only; never author one | — |
+| `typeclasses.bedroll.Bedroll` | the bedroll, which is slept on — the existing `bedroll` prototype only; never author one | — |
 | `typeclasses.scroll.Scroll` | recipe scrolls — the existing `scroll` prototype only; never author one | — |
 | `typeclasses.books.Book` | recipe books — the existing `book` prototype only; never author one | — |
 

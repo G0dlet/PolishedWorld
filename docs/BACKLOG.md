@@ -1,5 +1,6 @@
 # PolishedWorld — Consolidated Backlog
 
+> **Rev 242 · 2027-01-02** — **two entries annotated, none added and none DONE**, docs only, on `main`, in NI-T11a (`docs/PolishedWorld_Sleep_Decomposition.md` Rev 12), after the merge `68ea5e9` (PR #65), tagged `alpha-20270102`, not deployed. **Annotated:** *Survival loop tuning*, which owns sleep's numbers, and *First Aid for a body felled by fatigue*. *A collapsed body's instant commands* and *Others cannot tell a body lies senseless* were DONE before, and need nothing. 254 entries, counted by `tools/due.py`.
 > **Rev 241 · 2027-01-02** — **two entries added, and three annotated, one of them DONE**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 11 and README Rev 301, after the merge `68ea5e9` (PR #65), tagged `alpha-20270102`, not deployed. BACKLOG was searched for *repair*, *mend*, *broken* and *condition* first. **Added** (*Crafting & Tools*): *A repair takes no time* and *A thing at 0 % falls apart*, both Adam's. **DONE:** *A test of `look` in a grid room does not hold the season still*. **Annotated:** *A test of the corpse's clock can miss by a game second* and *The mutant specs' `old`s that match other than once*. 254 entries, counted by `tools/due.py`.
 > **Rev 240 · 2027-01-01** — **three entries annotated, one of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 10 and README Rev 300. **DONE:** *A body's and a statue's name carry the owner's live state word*, built on `feature/sleep`. **Annotated:** *`attack` on a thing whose class is missing raises*, whose trigger was reached and not taken, and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
 > **Rev 239 · 2027-01-01** — **four entries annotated, two of them DONE, none added**, docs only, on `main`, with `docs/PolishedWorld_Sleep_Decomposition.md` Rev 9 and README Rev 299. **DONE:** *Cloth's registry sinks lack `inscribe`, `scribe` and `repair`* and *Two comments say no command lands a fish*, both built on `feature/sleep`. **Annotated:** *Survival loop tuning* and *The mutant specs' `old`s that match other than once*. 252 entries, counted by `tools/due.py`.
@@ -2655,6 +2656,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
   ends there in 7.5 to 15 real seconds, so there is almost nobody to
   rescue, and a level is five minutes' rest. What is left of the trigger is
   its second half, a healer's report.
+- **Annotation (2027-01-02, Sleep Decomposition Rev 12, NI-T11a):** built as foretold (`68ea5e9`): a collapse lets go after 15 real seconds on the ground and 8 on bedding. `wake <name>` does not lift one. The trigger is a healer's report alone.
 - **Status:** OPEN
 
 ### A new, tired character who wounds itself seldom binds the wound
@@ -3176,6 +3178,7 @@ Each entry: **What · Why deferred · Trigger · Origin · Status**
 - **Annotation (2027-01-01, Sleep Decomposition Rev 9, NI-T8):** the bedroll's point is `Bedroll.POINT_HOURS` in
   `typeclasses/bedroll.py`, and its cap of eight hours a sleep is `sleep.NIGHT_HOURS`. Two points are less than half a
   fibre in mending. **What would say that they are wrong:** nobody mends a roll, or everyone goes back to the temple.
+- **Annotation (2027-01-02, Sleep Decomposition Rev 12, NI-T11a):** sleep is merged (`68ea5e9`, PR #65), and **its numbers are this entry's from now on.** In `world/sleep.py`: twelve times the book's rate at the keyboard (`SLEEP_SPEED`), a night's eight game hours (`NIGHT_HOURS`), and the hours to a level and the ceiling of bedding, the ground and `rest` (`BEDDED`, `GROUND`, `REST`), which are the book's. In `typeclasses/bedroll.py`: a point for four hours slept (`Bedroll.POINT_HOURS`). `COLLAPSE_WAKE_AT`, in *What*, is gone. **What would say that they are wrong:** the log has a `sleep` line for each sleep that ended, but for an hour or so away that gave nothing, with `hours`, `bedded`, `collapsed`, `away`, `before` and `after`. Nights away that are nearly all without bedding say that the bedroll is too dear; no line with `away` false, that nobody lies down at the keyboard.
 - **Status:** OPEN
 
 ### Armour's warmth in the comfort bands
